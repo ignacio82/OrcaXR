@@ -4461,6 +4461,51 @@ export class ProjectPickScene {
 if (Symbol.dispose) ProjectPickScene.prototype[Symbol.dispose] = ProjectPickScene.prototype.free;
 
 /**
+ * One volume's planar cut, prepared on a session guard.
+ */
+export class ProjectPlanarCut {
+    static __wrap(ptr) {
+        const obj = Object.create(ProjectPlanarCut.prototype);
+        obj.__wbg_ptr = ptr;
+        ProjectPlanarCutFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ProjectPlanarCutFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_projectplanarcut_free(ptr, 0);
+    }
+    /**
+     * The `PlanarCutReply`: the parts and geometries, or the refusal.
+     * @returns {string}
+     */
+    reply() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.projectplanarcut_reply(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) ProjectPlanarCut.prototype[Symbol.dispose] = ProjectPlanarCut.prototype.free;
+
+/**
  * One live preflight result, read item by item as contract JSON.
  */
 export class ProjectPreflight {
@@ -5480,6 +5525,23 @@ export class ProjectSession {
         }
     }
     /**
+     * Prepare one volume's planar cut on the state `guard` captured: a
+     * `PlanarCutRequest`. Its `reply` gives the parts or the refusal.
+     * @param {ProjectGuard} guard
+     * @param {string} request
+     * @returns {ProjectPlanarCut}
+     */
+    planar_cut(guard, request) {
+        _assertClass(guard, ProjectGuard);
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_planar_cut(this.__wbg_ptr, guard.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ProjectPlanarCut.__wrap(ret[0]);
+    }
+    /**
      * @param {number} id
      * @returns {boolean}
      */
@@ -5609,6 +5671,23 @@ export class ProjectSession {
         var ptr0 = isLikeNone(label) ? 0 : passArray16ToWasm0(label, wasm.__wbindgen_malloc);
         var len0 = WASM_VECTOR_LEN;
         const ret = wasm.projectsession_stage_paint_stroke(this.__wbg_ptr, stroke.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * Stage a prepared planar cut under the host's names (a `PlanarCutStage`)
+     * for `executeStaged`. A cut whose state changed refuses `stale`.
+     * @param {ProjectPlanarCut} cut
+     * @param {string} request
+     * @returns {number}
+     */
+    stage_planar_cut(cut, request) {
+        _assertClass(cut, ProjectPlanarCut);
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_stage_planar_cut(this.__wbg_ptr, cut.__wbg_ptr, ptr0, len0);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -10137,6 +10216,9 @@ const ProjectPaintStrokeFinalization = (typeof FinalizationRegistry === 'undefin
 const ProjectPickSceneFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_projectpickscene_free(ptr, 1));
+const ProjectPlanarCutFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_projectplanarcut_free(ptr, 1));
 const ProjectPreflightFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_projectpreflight_free(ptr, 1));

@@ -92,8 +92,8 @@ export class ActionContext {
   setCameraView(view: string): void {
     this.workspace.setCameraView(view);
   }
-  autoOrient(): void {
-    this.workspace.autoOrientSelectedModel();
+  async autoOrient(): Promise<void> {
+    await this.workspace.autoOrientSelectedModel();
   }
   async dropToBed(): Promise<void> {
     await this.workspace.dropSelectedToBed();
@@ -403,8 +403,8 @@ export class ActionContext {
   async addMagnetHole(spec?: Parameters<OrcaWorkspace['addMagnetHole']>[0]): Promise<void> {
     await this.workspace.addMagnetHole(spec);
   }
-  cutPlane(): void {
-    this.workspace.cutSelectedByPlane();
+  async cutPlane(): Promise<void> {
+    await this.workspace.cutSelectedByPlane();
   }
 
   // ---- Instances ------------------------------------------------------

@@ -5017,9 +5017,10 @@ object ProjectIntents {
         data class LayOnFace(val value: ProjectIntents.PlacementLayOnFace) : PlacementRequest
         data class LayOnFacet(val value: ProjectIntents.PlacementLayOnFacet) : PlacementRequest
         data class DropToBed(val value: ProjectIntents.PlacementSelection) : PlacementRequest
+        data class AutoOrient(val value: ProjectIntents.PlacementSelection) : PlacementRequest
     }
     private fun readPlacementRequest(v: Any): PlacementRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("mirror", "resetRotation", "resetScale", "resetTransform", "centerOnPlate", "scaleToFit", "layOnFace", "layOnFacet", "dropToBed"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("mirror", "resetRotation", "resetScale", "resetTransform", "centerOnPlate", "scaleToFit", "layOnFace", "layOnFacet", "dropToBed", "autoOrient"), true)
         return when(val key = obj.keys().next()) {
             "mirror" -> PlacementRequest.Mirror(readPlacementMirror(obj.get(key)))
             "resetRotation" -> PlacementRequest.ResetRotation(readPlacementSelection(obj.get(key)))
@@ -5030,6 +5031,7 @@ object ProjectIntents {
             "layOnFace" -> PlacementRequest.LayOnFace(readPlacementLayOnFace(obj.get(key)))
             "layOnFacet" -> PlacementRequest.LayOnFacet(readPlacementLayOnFacet(obj.get(key)))
             "dropToBed" -> PlacementRequest.DropToBed(readPlacementSelection(obj.get(key)))
+            "autoOrient" -> PlacementRequest.AutoOrient(readPlacementSelection(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -5044,6 +5046,7 @@ object ProjectIntents {
             is PlacementRequest.LayOnFace -> w.field("layOnFace") { writePlacementLayOnFace(w, v.value) }
             is PlacementRequest.LayOnFacet -> w.field("layOnFacet") { writePlacementLayOnFacet(w, v.value) }
             is PlacementRequest.DropToBed -> w.field("dropToBed") { writePlacementSelection(w, v.value) }
+            is PlacementRequest.AutoOrient -> w.field("autoOrient") { writePlacementSelection(w, v.value) }
         } }
     }
     data class PlacementDrop(val instanceId: List<Int>, val minZBeforeMm: Double, val deltaZMm: Double)
@@ -5645,6 +5648,129 @@ object ProjectIntents {
         return VolumeSplitStage(readIds(obj.get("volumeIds")), readIds(obj.get("assetIds")), readOptionalSeparatedObjects(obj.get("objects")))
     }
     private fun writeVolumeSplitStage(w: ProjectIntentWriter, v: VolumeSplitStage) {
+        w.obj {
+            w.field("volumeIds") { writeIds(w, v.volumeIds) }
+            w.field("assetIds") { writeIds(w, v.assetIds) }
+            w.field("objects") { writeOptionalSeparatedObjects(w, v.objects) }
+        }
+    }
+    enum class CutConnectorKind {Plug,Dowel,Snap}
+    private fun readCutConnectorKind(v: Any): CutConnectorKind {
+        return when(v) {"plug" -> CutConnectorKind.Plug;"dowel" -> CutConnectorKind.Dowel;"snap" -> CutConnectorKind.Snap; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeCutConnectorKind(w: ProjectIntentWriter, v: CutConnectorKind) {
+        w.literal(when(v) {CutConnectorKind.Plug -> "plug";CutConnectorKind.Dowel -> "dowel";CutConnectorKind.Snap -> "snap";})
+    }
+    enum class CutConnectorShape {Circle,Triangle,Square,Hexagon}
+    private fun readCutConnectorShape(v: Any): CutConnectorShape {
+        return when(v) {"circle" -> CutConnectorShape.Circle;"triangle" -> CutConnectorShape.Triangle;"square" -> CutConnectorShape.Square;"hexagon" -> CutConnectorShape.Hexagon; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeCutConnectorShape(w: ProjectIntentWriter, v: CutConnectorShape) {
+        w.literal(when(v) {CutConnectorShape.Circle -> "circle";CutConnectorShape.Triangle -> "triangle";CutConnectorShape.Square -> "square";CutConnectorShape.Hexagon -> "hexagon";})
+    }
+    data class CutConnectorSpec(val kind: CutConnectorKind, val shape: CutConnectorShape, val depthMm: Double, val sizeMm: Double, val toleranceMm: Double, val offsetXMm: Double, val offsetYMm: Double)
+    private fun readCutConnectorSpec(v: Any): CutConnectorSpec {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "shape", "depthMm", "sizeMm", "toleranceMm", "offsetXMm", "offsetYMm"), false)
+        return CutConnectorSpec(readCutConnectorKind(obj.get("kind")), readCutConnectorShape(obj.get("shape")), readFinite(obj.get("depthMm")), readFinite(obj.get("sizeMm")), readFinite(obj.get("toleranceMm")), readFinite(obj.get("offsetXMm")), readFinite(obj.get("offsetYMm")))
+    }
+    private fun writeCutConnectorSpec(w: ProjectIntentWriter, v: CutConnectorSpec) {
+        w.obj {
+            w.field("kind") { writeCutConnectorKind(w, v.kind) }
+            w.field("shape") { writeCutConnectorShape(w, v.shape) }
+            w.field("depthMm") { writeFinite(w, v.depthMm) }
+            w.field("sizeMm") { writeFinite(w, v.sizeMm) }
+            w.field("toleranceMm") { writeFinite(w, v.toleranceMm) }
+            w.field("offsetXMm") { writeFinite(w, v.offsetXMm) }
+            w.field("offsetYMm") { writeFinite(w, v.offsetYMm) }
+        }
+    }
+    private fun readCutConnectorSpecs(v: Any): List<CutConnectorSpec> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readCutConnectorSpec(array.get(it)) }
+    }
+    private fun writeCutConnectorSpecs(w: ProjectIntentWriter, v: List<CutConnectorSpec>) {
+        w.array(v, 0, 32) { writeCutConnectorSpec(w, it) }
+    }
+    data class PlanarCutRequest(val volumeId: List<Int>, val zMm: Double, val normal: List<Double>, val keepUpper: Boolean, val keepLower: Boolean, val placeUpperOnCut: Boolean, val placeLowerOnCut: Boolean, val confirmClearPaint: Boolean, val connectors: List<CutConnectorSpec>)
+    private fun readPlanarCutRequest(v: Any): PlanarCutRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("volumeId", "zMm", "normal", "keepUpper", "keepLower", "placeUpperOnCut", "placeLowerOnCut", "confirmClearPaint", "connectors"), false)
+        return PlanarCutRequest(readId(obj.get("volumeId")), readFinite(obj.get("zMm")), readVector(obj.get("normal")), readFlag(obj.get("keepUpper")), readFlag(obj.get("keepLower")), readFlag(obj.get("placeUpperOnCut")), readFlag(obj.get("placeLowerOnCut")), readFlag(obj.get("confirmClearPaint")), readCutConnectorSpecs(obj.get("connectors")))
+    }
+    private fun writePlanarCutRequest(w: ProjectIntentWriter, v: PlanarCutRequest) {
+        w.obj {
+            w.field("volumeId") { writeId(w, v.volumeId) }
+            w.field("zMm") { writeFinite(w, v.zMm) }
+            w.field("normal") { writeVector(w, v.normal) }
+            w.field("keepUpper") { writeFlag(w, v.keepUpper) }
+            w.field("keepLower") { writeFlag(w, v.keepLower) }
+            w.field("placeUpperOnCut") { writeFlag(w, v.placeUpperOnCut) }
+            w.field("placeLowerOnCut") { writeFlag(w, v.placeLowerOnCut) }
+            w.field("confirmClearPaint") { writeFlag(w, v.confirmClearPaint) }
+            w.field("connectors") { writeCutConnectorSpecs(w, v.connectors) }
+        }
+    }
+    private fun readPlanarCutParts(v: Any): List<VolumeSplitPart> {
+        val array = ProjectIntentJson.list(v, 1, 131072)
+        return List(array.length()) { readVolumeSplitPart(array.get(it)) }
+    }
+    private fun writePlanarCutParts(w: ProjectIntentWriter, v: List<VolumeSplitPart>) {
+        w.array(v, 1, 131072) { writeVolumeSplitPart(w, it) }
+    }
+    data class PlanarCutPreview(val parts: List<VolumeSplitPart>, val geometries: List<VolumeSplitGeometry>, val contourLoopCount: Long, val clearsPaint: Boolean)
+    private fun readPlanarCutPreview(v: Any): PlanarCutPreview {
+        val obj = ProjectIntentJson.fields(v, setOf("parts", "geometries", "contourLoopCount", "clearsPaint"), false)
+        return PlanarCutPreview(readPlanarCutParts(obj.get("parts")), readVolumeSplitGeometries(obj.get("geometries")), readCounter(obj.get("contourLoopCount")), readFlag(obj.get("clearsPaint")))
+    }
+    private fun writePlanarCutPreview(w: ProjectIntentWriter, v: PlanarCutPreview) {
+        w.obj {
+            w.field("parts") { writePlanarCutParts(w, v.parts) }
+            w.field("geometries") { writeVolumeSplitGeometries(w, v.geometries) }
+            w.field("contourLoopCount") { writeCounter(w, v.contourLoopCount) }
+            w.field("clearsPaint") { writeFlag(w, v.clearsPaint) }
+        }
+    }
+    enum class PlanarCutRefusalCode {UnknownVolume,AssetMetadata,MissingAsset,InvalidMesh,InvalidTransform,InvalidPlane,PlaneMissesVolume,EmptyResult,InvalidConnector,ConnectorOutOfBounds,PaintConfirmationRequired}
+    private fun readPlanarCutRefusalCode(v: Any): PlanarCutRefusalCode {
+        return when(v) {"unknownVolume" -> PlanarCutRefusalCode.UnknownVolume;"assetMetadata" -> PlanarCutRefusalCode.AssetMetadata;"missingAsset" -> PlanarCutRefusalCode.MissingAsset;"invalidMesh" -> PlanarCutRefusalCode.InvalidMesh;"invalidTransform" -> PlanarCutRefusalCode.InvalidTransform;"invalidPlane" -> PlanarCutRefusalCode.InvalidPlane;"planeMissesVolume" -> PlanarCutRefusalCode.PlaneMissesVolume;"emptyResult" -> PlanarCutRefusalCode.EmptyResult;"invalidConnector" -> PlanarCutRefusalCode.InvalidConnector;"connectorOutOfBounds" -> PlanarCutRefusalCode.ConnectorOutOfBounds;"paintConfirmationRequired" -> PlanarCutRefusalCode.PaintConfirmationRequired; else -> throw InvalidProjectIntent()}
+    }
+    private fun writePlanarCutRefusalCode(w: ProjectIntentWriter, v: PlanarCutRefusalCode) {
+        w.literal(when(v) {PlanarCutRefusalCode.UnknownVolume -> "unknownVolume";PlanarCutRefusalCode.AssetMetadata -> "assetMetadata";PlanarCutRefusalCode.MissingAsset -> "missingAsset";PlanarCutRefusalCode.InvalidMesh -> "invalidMesh";PlanarCutRefusalCode.InvalidTransform -> "invalidTransform";PlanarCutRefusalCode.InvalidPlane -> "invalidPlane";PlanarCutRefusalCode.PlaneMissesVolume -> "planeMissesVolume";PlanarCutRefusalCode.EmptyResult -> "emptyResult";PlanarCutRefusalCode.InvalidConnector -> "invalidConnector";PlanarCutRefusalCode.ConnectorOutOfBounds -> "connectorOutOfBounds";PlanarCutRefusalCode.PaintConfirmationRequired -> "paintConfirmationRequired";})
+    }
+    data class PlanarCutRefusal(val code: PlanarCutRefusalCode, val message: List<Int>)
+    private fun readPlanarCutRefusal(v: Any): PlanarCutRefusal {
+        val obj = ProjectIntentJson.fields(v, setOf("code", "message"), false)
+        return PlanarCutRefusal(readPlanarCutRefusalCode(obj.get("code")), readEditText(obj.get("message")))
+    }
+    private fun writePlanarCutRefusal(w: ProjectIntentWriter, v: PlanarCutRefusal) {
+        w.obj {
+            w.field("code") { writePlanarCutRefusalCode(w, v.code) }
+            w.field("message") { writeEditText(w, v.message) }
+        }
+    }
+    sealed interface PlanarCutReply {
+        data class Prepared(val value: ProjectIntents.PlanarCutPreview) : PlanarCutReply
+        data class Refused(val value: ProjectIntents.PlanarCutRefusal) : PlanarCutReply
+    }
+    private fun readPlanarCutReply(v: Any): PlanarCutReply {
+        val obj = ProjectIntentJson.fields(v, setOf("prepared", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "prepared" -> PlanarCutReply.Prepared(readPlanarCutPreview(obj.get(key)))
+            "refused" -> PlanarCutReply.Refused(readPlanarCutRefusal(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writePlanarCutReply(w: ProjectIntentWriter, v: PlanarCutReply) {
+        w.obj { when(v) {
+            is PlanarCutReply.Prepared -> w.field("prepared") { writePlanarCutPreview(w, v.value) }
+            is PlanarCutReply.Refused -> w.field("refused") { writePlanarCutRefusal(w, v.value) }
+        } }
+    }
+    data class PlanarCutStage(val volumeIds: List<List<Int>>, val assetIds: List<List<Int>>, val objects: OptionalSeparatedObjects)
+    private fun readPlanarCutStage(v: Any): PlanarCutStage {
+        val obj = ProjectIntentJson.fields(v, setOf("volumeIds", "assetIds", "objects"), false)
+        return PlanarCutStage(readIds(obj.get("volumeIds")), readIds(obj.get("assetIds")), readOptionalSeparatedObjects(obj.get("objects")))
+    }
+    private fun writePlanarCutStage(w: ProjectIntentWriter, v: PlanarCutStage) {
         w.obj {
             w.field("volumeIds") { writeIds(w, v.volumeIds) }
             w.field("assetIds") { writeIds(w, v.assetIds) }
@@ -11832,6 +11958,12 @@ object ProjectIntents {
     fun encodeVolumeSplitReply(value: VolumeSplitReply): String = ProjectIntentWriter().also { writeVolumeSplitReply(it, value) }.finish()
     fun decodeVolumeSplitStage(text: String): VolumeSplitStage = readVolumeSplitStage(ProjectIntentJson.parse(text))
     fun encodeVolumeSplitStage(value: VolumeSplitStage): String = ProjectIntentWriter().also { writeVolumeSplitStage(it, value) }.finish()
+    fun decodePlanarCutRequest(text: String): PlanarCutRequest = readPlanarCutRequest(ProjectIntentJson.parse(text))
+    fun encodePlanarCutRequest(value: PlanarCutRequest): String = ProjectIntentWriter().also { writePlanarCutRequest(it, value) }.finish()
+    fun decodePlanarCutReply(text: String): PlanarCutReply = readPlanarCutReply(ProjectIntentJson.parse(text))
+    fun encodePlanarCutReply(value: PlanarCutReply): String = ProjectIntentWriter().also { writePlanarCutReply(it, value) }.finish()
+    fun decodePlanarCutStage(text: String): PlanarCutStage = readPlanarCutStage(ProjectIntentJson.parse(text))
+    fun encodePlanarCutStage(value: PlanarCutStage): String = ProjectIntentWriter().also { writePlanarCutStage(it, value) }.finish()
     fun decodeVolumeSimplifyRequest(text: String): VolumeSimplifyRequest = readVolumeSimplifyRequest(ProjectIntentJson.parse(text))
     fun encodeVolumeSimplifyRequest(value: VolumeSimplifyRequest): String = ProjectIntentWriter().also { writeVolumeSimplifyRequest(it, value) }.finish()
     fun decodeVolumeSimplifyReply(text: String): VolumeSimplifyReply = readVolumeSimplifyReply(ProjectIntentJson.parse(text))

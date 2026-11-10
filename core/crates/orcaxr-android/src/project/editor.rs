@@ -371,6 +371,46 @@ pub(super) fn stage_volume_split(
         })
     })
 }
+/// Prepare one volume's planar cut on the state `guard` captured.
+pub(super) fn planar_cut(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    guard: jlong,
+    request: JString<'_>,
+) -> Result<jlong> {
+    let request = decoded(env, &request, wire::decode_planar_cut_request)?;
+    let guard = with_guard(guard, |g| Ok(g.clone()))?;
+    capture(|| {
+        with_session(handle, |s| {
+            s.planar_cut(&guard, &request)
+                .map(|cut| Record::PlanarCut(Box::new(cut)))
+                .map_err(session_error)
+        })
+    })
+}
+/// The planar cut's parts and geometries, or its refusal.
+pub(super) fn planar_cut_reply(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jstring> {
+    let json = with_planar_cut(handle, |cut| {
+        encoded(&cut.reply(), wire::encode_planar_cut_reply)
+    })?;
+    string(env, json)
+}
+/// The planar cut's staged commit ID under the host's names.
+pub(super) fn stage_planar_cut(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    cut: jlong,
+    request: JString<'_>,
+) -> Result<jlong> {
+    let request = decoded(env, &request, wire::decode_planar_cut_stage)?;
+    with_planar_cut(cut, |cut| {
+        with_session(handle, |s| {
+            s.stage_planar_cut(cut, &request)
+                .map(|id| id as jlong)
+                .map_err(session_error)
+        })
+    })
+}
 /// Decimate one volume's mesh on the state `guard` captured.
 pub(super) fn volume_simplify(
     env: &mut JNIEnv<'_>,

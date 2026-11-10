@@ -92,4 +92,9 @@
     <string name="xr_rail_group_paint">ペイント</string>
     <string name="xr_rail_group_plate">プレート</string>
     <string name="dialog_recreate_model_colors_cancel">取消し</string>
+    <string name="action_paint_erase_all">全てを消去</string>
+    <string name="action_tool_hollow">中空</string>
+    <string name="action_toggle_preview">プレビュー</string>
+    <string name="action_view_open_gcode">G-codeを開く…</string>
+    <string name="action_help_config_folder">構成フォルダを表示</string>
 </resources>

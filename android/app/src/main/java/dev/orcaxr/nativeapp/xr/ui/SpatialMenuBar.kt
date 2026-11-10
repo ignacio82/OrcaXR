@@ -82,7 +82,7 @@ fun SpatialMenuBar(
                     val areaName = stringResource(areaRes)
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = XrSpatialTokens.MinTouchTarget)
                             .clip(RoundedCornerShape(XrSpatialTokens.CornerRadiusChild))
                             .spatialPanel(strong = isSelected, radius = XrSpatialTokens.CornerRadiusChild)
                             .clickable(role = Role.Tab) { onSelectArea(areaRes) }
@@ -108,7 +108,7 @@ fun SpatialMenuBar(
                 IconButton(
                     onClick = { run("file_save_project") },
                     enabled = !model.busy,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_symbol_save),
@@ -122,7 +122,7 @@ fun SpatialMenuBar(
                 IconButton(
                     onClick = { run("edit_undo") },
                     enabled = canUndo,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_symbol_undo),
@@ -136,7 +136,7 @@ fun SpatialMenuBar(
                 IconButton(
                     onClick = { run("edit_redo") },
                     enabled = canRedo,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_symbol_redo),
@@ -148,7 +148,7 @@ fun SpatialMenuBar(
                 // Search / Command Palette
                 IconButton(
                     onClick = openPalette,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(OrcaActionGlyphs.search),
@@ -160,7 +160,7 @@ fun SpatialMenuBar(
                 // Recenter Cockpit
                 IconButton(
                     onClick = onRecenter,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_symbol_explore),
@@ -173,7 +173,7 @@ fun SpatialMenuBar(
                 val xrAdapter = dev.orcaxr.nativeapp.xr.LocalXrAdapter.current
                 IconButton(
                     onClick = { xrAdapter?.requestHomeSpace() },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_symbol_view_in_ar),

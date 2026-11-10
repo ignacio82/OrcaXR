@@ -108,6 +108,30 @@ jstring boolean_mesh(JNIEnv* env, jclass, jstring job, jstring a_stl, jlong a_by
     return env->NewStringUTF(result);
 }
 
+jstring step_import(JNIEnv* env, jclass, jstring job, jstring input_step, jlong input_bytes, jstring input_sha256,
+                    jstring output_stl, jdouble linear_deflection, jdouble angle_deflection) {
+    std::string paths[4];
+    const jstring values[4] = {job, input_step, input_sha256, output_stl};
+    for (int i = 0; i < 4; ++i) {
+        if (!ascii(env, values[i], paths[i]) || input_bytes < 0) {
+            return env->NewStringUTF(R"({"schemaVersion":1,"outcome":"failed","stage":"inputs","code":"invalid-input","message":"The STEP import request is not valid."})");
+        }
+    }
+    orcaxr_step_request request{};
+    request.job_directory = paths[0].c_str();
+    request.input_step = paths[1].c_str();
+    request.input_bytes = static_cast<unsigned long long>(input_bytes);
+    request.input_sha256 = paths[2].c_str();
+    request.output_stl = paths[3].c_str();
+    request.linear_deflection = static_cast<double>(linear_deflection);
+    request.angle_deflection = static_cast<double>(angle_deflection);
+    char result[ORCAXR_ENGINE_RESULT_BYTES];
+    if (orcaxr_engine_step_import(&request, result, sizeof result) == ORCAXR_ENGINE_INVALID) {
+        return env->NewStringUTF(R"({"schemaVersion":1,"outcome":"failed","stage":"output","code":"invalid-result","message":"The engine's result did not fit."})");
+    }
+    return env->NewStringUTF(result);
+}
+
 void cancel(JNIEnv*, jclass) {
     orcaxr_engine_cancel();
 }
@@ -132,6 +156,9 @@ const JNINativeMethod METHODS[] = {
     {const_cast<char*>("nativeBoolean"),
      const_cast<char*>("(Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
      reinterpret_cast<void*>(boolean_mesh)},
+    {const_cast<char*>("nativeStepImport"),
+     const_cast<char*>("(Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;DD)Ljava/lang/String;"),
+     reinterpret_cast<void*>(step_import)},
     {const_cast<char*>("nativeCancel"), const_cast<char*>("()V"), reinterpret_cast<void*>(cancel)},
     {const_cast<char*>("nativeProgress"), const_cast<char*>("()Ljava/lang/String;"), reinterpret_cast<void*>(progress)},
 };

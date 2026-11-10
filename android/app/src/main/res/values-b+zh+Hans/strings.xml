@@ -107,4 +107,13 @@
     <string name="xr_rail_group_paint">绘制</string>
     <string name="xr_rail_group_plate">盘</string>
     <string name="dialog_recreate_model_colors_cancel">取消</string>
+    <string name="action_file_import_zip">导入 ZIP 压缩文件…</string>
+    <string name="action_view_auto_perspective">自动透视</string>
+    <string name="action_view_show_gcode_window">显示G-code窗口</string>
+    <string name="action_load_model_from_path">进料</string>
+    <string name="action_paint_erase_all">擦除所有绘制</string>
+    <string name="action_tool_hollow">空心</string>
+    <string name="action_toggle_preview">预览</string>
+    <string name="action_view_open_gcode">打开G-code…</string>
+    <string name="action_help_config_folder">打开配置文件夹</string>
 </resources>

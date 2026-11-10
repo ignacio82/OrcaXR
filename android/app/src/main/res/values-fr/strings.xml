@@ -105,4 +105,13 @@
     <string name="xr_rail_group_paint">Peindre</string>
     <string name="xr_rail_group_plate">Plaque</string>
     <string name="dialog_recreate_model_colors_cancel">Annuler</string>
+    <string name="action_file_import_zip">Importer une archive Zip…</string>
+    <string name="action_view_auto_perspective">Perspective Automatique</string>
+    <string name="action_view_show_gcode_window">Afficher la fenêtre du G-code</string>
+    <string name="action_load_model_from_path">Charger</string>
+    <string name="action_paint_erase_all">Effacer tout</string>
+    <string name="action_tool_hollow">Creux</string>
+    <string name="action_toggle_preview">Aperçu</string>
+    <string name="action_view_open_gcode">Ouvrir G-code…</string>
+    <string name="action_help_config_folder">Afficher le dossier de configuration</string>
 </resources>

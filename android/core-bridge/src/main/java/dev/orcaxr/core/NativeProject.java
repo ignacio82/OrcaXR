@@ -448,6 +448,11 @@ final class NativeProject {
     static native long volumeSplit(long handle, long guard, String request);
     static native String volumeSplitReply(long handle);
     static native long stageVolumeSplit(long handle, long split, String request);
+    // Planar cuts: prepare one volume's cut on a current guard, read the parts
+    // or refusal, then stage them under host IDs as parts or objects.
+    static native long planarCut(long handle, long guard, String request);
+    static native String planarCutReply(long handle);
+    static native long stagePlanarCut(long handle, long cut, String request);
     // Simplification: decimate one volume's mesh on a current guard, read the
     // summary or refusal and page the result's bytes, then stage it under a
     // host asset ID.

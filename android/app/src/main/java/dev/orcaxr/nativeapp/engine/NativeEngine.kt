@@ -55,6 +55,17 @@ internal object NativeEngine {
         output: String,
     ): String
 
+    /** Tessellates one staged STEP CAD file into a binary STL on the calling thread; answers the engine's result document. */
+    @JvmStatic external fun nativeStepImport(
+        job: String,
+        input: String,
+        inputBytes: Long,
+        inputSha256: String,
+        output: String,
+        linearDeflection: Double,
+        angleDeflection: Double,
+    ): String
+
     /** Asks the running job to stop at the engine's next cancellation point; callable from any thread. */
     @JvmStatic external fun nativeCancel()
 

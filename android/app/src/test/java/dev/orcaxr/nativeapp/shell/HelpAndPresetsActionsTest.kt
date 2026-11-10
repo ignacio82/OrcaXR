@@ -13,7 +13,7 @@ class HelpAndPresetsActionsTest {
         val expectedHelp = listOf(
             "help_shortcuts", "help_docs", "help_report_bug", "help_about", "help_language",
             "help_tutorial", "help_tip_of_day", "help_check_updates", "help_setup_wizard", "help_search",
-            "help_mcp_settings", "help_ai_assistant",
+            "help_startup_recovery", "help_mcp_settings", "help_ai_assistant",
         )
         assertEquals(expectedHelp.sorted(), AppActions.HELP.sorted())
         for (action in AppActions.HELP) {

@@ -361,6 +361,145 @@ export function layInstanceOnFace(
   ];
 }
 
+/**
+ * Automatically orient each selected instance (`tool_face_detector`) to
+ * minimize 45-degree overhang area, maximize flat bed contact area, and lower
+ * center of mass, resting on Z=0.
+ */
+export function autoOrientInstances(
+  state: ProjectState,
+  assets: AssetRepository,
+  instanceIds: readonly InstanceId[],
+): InstanceTransformChange[] {
+  if (instanceIds.length === 0) throw new TransformOperationError('Nothing is selected', 'empty-selection');
+  const seen = new Set<InstanceId>();
+  const changes: InstanceTransformChange[] = [];
+  for (const instanceId of instanceIds) {
+    if (seen.has(instanceId)) continue;
+    seen.add(instanceId);
+    const found = findInstance(state, instanceId);
+    if (!found) throw new TransformOperationError(`Unknown instance ${instanceId}`, 'unknown-instance');
+
+    interface FacetSample {
+      readonly normal: Vec3;
+      readonly area: number;
+      readonly centroid: Vec3;
+    }
+    const facets: FacetSample[] = [];
+    for (const volume of found.object.volumes) {
+      if (volume.role !== 'model') continue;
+      const payload = assets.peek(volume.source.assetId);
+      if (!payload) throw new TransformOperationError(`Volume ${volume.id} has no readable mesh`, 'invalid-facet');
+      const { positions, indices } = decodeIndexedMeshAsset(payload);
+      const [sx, sy, sz] = volume.transform.scale;
+      const [tx, ty, tz] = volume.transform.translationMm;
+      const vtx = (idx: number): Vec3 => {
+        const scaled: Vec3 = [positions[idx * 3] * sx, positions[idx * 3 + 1] * sy, positions[idx * 3 + 2] * sz];
+        const rot = rotateVector(scaled, volume.transform.rotation);
+        return [rot[0] + tx, rot[1] + ty, rot[2] + tz];
+      };
+      for (let t = 0; t + 2 < indices.length; t += 3) {
+        const a = vtx(indices[t]);
+        const b = vtx(indices[t + 1]);
+        const c = vtx(indices[t + 2]);
+        const ab: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const ac: Vec3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const cross: Vec3 = [
+          ab[1] * ac[2] - ab[2] * ac[1],
+          ab[2] * ac[0] - ab[0] * ac[2],
+          ab[0] * ac[1] - ab[1] * ac[0],
+        ];
+        const len = Math.hypot(cross[0], cross[1], cross[2]);
+        if (len <= 1e-9) continue;
+        facets.push({
+          normal: [cross[0] / len, cross[1] / len, cross[2] / len],
+          area: 0.5 * len,
+          centroid: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3],
+        });
+      }
+    }
+    if (facets.length === 0) {
+      throw new TransformOperationError(`Object ${found.object.id} has no model facets`, 'invalid-facet');
+    }
+
+    const clusters: { sum: Vec3; area: number }[] = [];
+    for (const f of facets) {
+      let matched = false;
+      for (const c of clusters) {
+        const len = Math.hypot(c.sum[0], c.sum[1], c.sum[2]);
+        if (len > 1e-9) {
+          const dir: Vec3 = [c.sum[0] / len, c.sum[1] / len, c.sum[2] / len];
+          const dot = dir[0] * f.normal[0] + dir[1] * f.normal[1] + dir[2] * f.normal[2];
+          if (dot >= 0.996194698) {
+            c.sum = [
+              c.sum[0] + f.normal[0] * f.area,
+              c.sum[1] + f.normal[1] * f.area,
+              c.sum[2] + f.normal[2] * f.area,
+            ];
+            c.area += f.area;
+            matched = true;
+            break;
+          }
+        }
+      }
+      if (!matched) {
+        clusters.push({
+          sum: [f.normal[0] * f.area, f.normal[1] * f.area, f.normal[2] * f.area],
+          area: f.area,
+        });
+      }
+    }
+    clusters.sort((a, b) => b.area - a.area);
+    const candidates: Vec3[] = [
+      [0, 0, -1],
+      [0, 0, 1],
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+    ];
+    for (const c of clusters.slice(0, 24)) {
+      const len = Math.hypot(c.sum[0], c.sum[1], c.sum[2]);
+      if (len > 1e-9) candidates.push([c.sum[0] / len, c.sum[1] / len, c.sum[2] / len]);
+    }
+
+    const overhangCos = -0.7071067811865476;
+    let bestNormal: Vec3 = [0, 0, -1];
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const cand of candidates) {
+      const down: Vec3 = [-cand[0], -cand[1], -cand[2]];
+      let minZ = Number.POSITIVE_INFINITY;
+      let totalArea = 0;
+      let weightedZ = 0;
+      for (const f of facets) {
+        const z = f.centroid[0] * down[0] + f.centroid[1] * down[1] + f.centroid[2] * down[2];
+        if (z < minZ) minZ = z;
+        totalArea += f.area;
+        weightedZ += z * f.area;
+      }
+      const comHeight = totalArea > 0 ? weightedZ / totalArea - minZ : 0;
+      let overhangPenalty = 0;
+      let contactArea = 0;
+      for (const f of facets) {
+        const dotUp = f.normal[0] * down[0] + f.normal[1] * down[1] + f.normal[2] * down[2];
+        const z = f.centroid[0] * down[0] + f.centroid[1] * down[1] + f.centroid[2] * down[2] - minZ;
+        if (dotUp <= -0.995 && z <= 0.25) {
+          contactArea += f.area;
+        } else if (dotUp < overhangCos && z > 0.25) {
+          overhangPenalty += f.area * (-dotUp - 0.7071067811865476);
+        }
+      }
+      const score = overhangPenalty * 3.0 - contactArea * 1.5 + comHeight * 0.25;
+      if (score < bestScore) {
+        bestScore = score;
+        bestNormal = cand;
+      }
+    }
+    changes.push(...layInstanceOnFace(state, assets, { instanceId, localNormal: bestNormal }));
+  }
+  return changes;
+}
+
 function eachInstance(
   state: ProjectState,
   instanceIds: readonly InstanceId[],

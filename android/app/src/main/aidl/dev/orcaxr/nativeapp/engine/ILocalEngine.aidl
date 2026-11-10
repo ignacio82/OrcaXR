@@ -32,6 +32,12 @@ interface ILocalEngine {
      */
     boolean startBoolean(String job, long aBytes, String aSha256, long bBytes, String bSha256, String op, IBinder owner);
 
+    /**
+     * Starts STEP tessellation job [job] whose staged input STEP has [inputBytes] and [inputSha256].
+     * [owner] is the editor's token: its death cancels the job. False when a job is already running.
+     */
+    boolean startStepImport(String job, long inputBytes, String inputSha256, double linearDeflection, double angleDeflection, IBinder owner);
+
     /** The job's status document: running with progress, done with the engine's result, or unknown. */
     String poll(String job);
 

@@ -130,6 +130,7 @@ enum Record {
     Editor(Box<editor::Editor>),
     PaintStroke(Box<orcaxr_project::facets::paint_stroke::PaintStroke>),
     VolumeSplit(Box<orcaxr_project::split::VolumeSplit>),
+    PlanarCut(Box<orcaxr_project::cut::PlanarCut>),
     VolumeSimplify(Box<orcaxr_project::simplify::VolumeSimplify>),
     MeasureVolume(Box<orcaxr_project::measure::MeasureVolume>),
     MeshPacket(Box<orcaxr_project::mesh_packet::MeshPacket>),
@@ -235,6 +236,11 @@ access!(
     with_volume_split,
     VolumeSplit,
     Box<orcaxr_project::split::VolumeSplit>
+);
+access!(
+    with_planar_cut,
+    PlanarCut,
+    Box<orcaxr_project::cut::PlanarCut>
 );
 access!(
     with_volume_simplify,

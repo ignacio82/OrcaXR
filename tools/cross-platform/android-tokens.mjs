@@ -62,41 +62,56 @@ const SYMBOLS = "web/public/icons/material";
 // The catalogue actions the app performs and shows with a glyph (generated in
 // catalogue order). `AppActionsTest` holds the app's own list to this one.
 const APP_ACTIONS = [
-  "file_new_project", "file_open_project", "file_import_model", "file_save_project", "file_save_project_as",
-  "file_export_gcode", "file_export_all_plates", "file_export_stl", "file_export_all_stls", "file_export_3mf",
-  "file_export_config", "file_export_obj", "file_export_logs",
-  "edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste", "edit_duplicate",
-  "edit_delete_selected", "edit_delete_all", "edit_select_all", "edit_deselect_all",
-  "view_camera_default", "view_camera_top", "view_camera_front", "view_camera_left", "view_camera_right",
-  "view_camera_rear", "view_camera_bottom", "view_perspective_toggle", "view_show_labels", "view_show_overhang",
-  "view_show_wireframe", "view_show_navigator", "view_show_outline", "view_show_printable_box",
-  "tool_move", "tool_rotate", "tool_scale", "tool_lay_on_face", "tool_paint",
-  "add_instance", "instance_to_object", "fill_bed_with_instances",
-  "mirror_x", "mirror_y", "mirror_z", "reset_rotation", "reset_scale", "center_on_plate", "toggle_printable",
-  "scale_to_fit_volume", "drop_to_bed", "delete_models",
-  "add_handy_model", "add_primitive_cube", "add_primitive_cylinder", "add_primitive_sphere", "add_primitive_cone",
-  "add_primitive_disc", "add_primitive_torus", "add_calibration_tower", "add_calibration_cube",
-  "repair_model", "simplify_model", "mesh_boolean_union", "add_plate", "delete_plate", "mesh_boolean_subtract",
-  "paint_smart_configure", "paint_smart_request", "paint_smart_apply", "paint_smart_cancel",
-  "mesh_boolean_intersection", "arrange_all", "duplicate_plate", "split_to_objects", "split_to_parts",
-  "tool_support_paint", "tool_seam_paint", "tool_fuzzy_skin", "tool_smart_paint", "tool_smart_paint_image",
-  "tool_brim_ears", "brim_ears_auto", "brim_ears_clear",
-  "add_emboss", "emboss_load_font", "emboss_apply", "tool_measure", "tool_assembly", "assembly_explode", "assembly_align",
-  "tool_svg", "svg_load_drawing", "svg_apply",
-  "add_modifier", "add_support_enforcer", "add_support_blocker", "set_negative_part", "variable_layer_height",
-  "slice_active_plate", "slice_all_plates", "slice_cancel", "save_gcode_to_downloads", "save_all_plate_gcode", "send_to_printer",
-  "calib_temperature", "calib_flow_pass1", "calib_flow_pass2", "calib_flow_yolo", "calib_flow_yolo_perfectionist",
-  "calib_pressure_advance", "calib_retraction", "calib_max_flow", "calib_vfa", "calib_tolerance",
-  "calib_junction_deviation", "calib_input_shaping_frequency", "calib_input_shaping_damping",
-  "calib_view_history", "calib_record_result", "calib_compare_results", "calib_rerun_result",
+  "file_recover_project", "file_download_recovery", "file_discard_recovery", "file_new_project", "file_open_project",
+  "file_open_recent", "file_import_model", "file_import_config", "file_import_zip", "file_save_project",
+  "file_save_project_as", "file_export_gcode", "file_export_all_plates", "file_export_stl", "file_export_all_stls",
+  "file_export_3mf", "file_export_config", "file_export_obj", "file_open_gcode", "file_export_logs",
+  "edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste",
+  "edit_duplicate", "edit_delete_selected", "edit_delete_all", "edit_select_all", "edit_deselect_all",
+  "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament", "filament_remap",
+  "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range", "view_camera_default", "view_camera_top",
+  "view_camera_front", "view_camera_left", "view_camera_right", "view_camera_rear", "view_camera_bottom",
+  "view_perspective_toggle", "view_show_labels", "view_show_overhang", "view_show_wireframe", "view_show_navigator",
+  "view_show_outline", "view_show_printable_box", "load_model_from_path", "tool_move", "tool_rotate",
+  "tool_scale", "tool_lay_on_face", "tool_paint", "add_instance", "instance_to_object",
+  "fill_bed_with_instances", "mirror_x", "mirror_y", "mirror_z", "reset_rotation",
+  "reset_scale", "center_on_plate", "toggle_printable", "scale_to_fit_volume", "drop_to_bed",
+  "delete_models", "add_handy_model", "add_primitive_cube", "add_primitive_cylinder", "add_primitive_sphere",
+  "add_primitive_cone", "add_primitive_disc", "add_primitive_torus", "add_calibration_tower", "add_calibration_cube",
+  "repair_model", "simplify_model", "simplify_preview", "simplify_apply", "simplify_cancel",
+  "mesh_boolean_union", "add_plate", "activate_plate", "delete_plate", "rename_plate",
+  "reorder_plates", "set_plate_printable", "mesh_boolean_subtract", "paint_select_filament_1", "paint_select_filament_2",
+  "paint_select_filament_3", "paint_select_filament_4", "paint_select_filament_5", "paint_select_filament_6", "paint_select_filament_7",
+  "paint_select_filament_8", "paint_select_filament_9", "paint_configure", "paint_smart_configure", "paint_smart_request",
+  "paint_smart_apply", "paint_smart_cancel", "paint_erase_all", "mesh_boolean_intersection", "arrange_all",
+  "duplicate_plate", "split_to_objects", "split_to_parts", "tool_cut", "tool_support_paint",
+  "tool_seam_paint", "tool_fuzzy_skin", "tool_smart_paint", "tool_smart_paint_image", "tool_brim_ears",
+  "brim_ears_configure", "brim_ears_remove", "brim_ears_auto", "brim_ears_clear", "add_emboss",
+  "emboss_load_font", "emboss_configure", "emboss_apply", "tool_measure", "measure_clear",
+  "tool_assembly", "assembly_explode", "assembly_align", "tool_face_detector", "tool_svg",
+  "svg_load_drawing", "svg_configure", "svg_apply", "add_modifier", "add_support_enforcer",
+  "add_support_blocker", "add_height_range", "set_negative_part", "variable_layer_height", "slice_active_plate",
+  "slice_all_plates", "slice_cancel", "toggle_preview", "save_gcode_to_downloads", "save_all_plate_gcode",
+  "view_open_gcode", "preview_configure", "send_to_printer", "calib_temperature", "calib_flow_pass1",
+  "calib_flow_pass2", "calib_flow_yolo", "calib_flow_yolo_perfectionist", "calib_pressure_advance", "calib_retraction",
+  "calib_max_flow", "calib_vfa", "calib_tolerance", "calib_junction_deviation", "calib_input_shaping_frequency",
+  "calib_input_shaping_damping", "calib_view_history", "calib_record_result", "calib_compare_results", "calib_rerun_result",
   "calib_apply_result", "calib_delete_result", "calib_choose", "calib_configure", "calib_reset_parameters",
   "calib_place_geometry", "calib_sweep_export", "calib_session_discard", "calib_session_keep", "calib_export_history",
-  "add_magnet", "auto_place_wipe",
-  "presets_install_printer", "presets_create_custom", "presets_update_custom", "presets_delete_custom",
-  "presets_export_bundle", "presets_import_bundle",
-  "printer_inspect_filaments", "recreate_model_colors_fullspectrum",
-  "help_setup_wizard", "help_search", "help_shortcuts", "help_tutorial", "help_docs",
-  "help_report_bug", "help_tip_of_day", "help_check_updates", "help_language", "help_about",
+  "filament_virtual_mutate", "settings_apply_project", "settings_apply_scoped", "add_magnet", "auto_place_wipe",
+  "scan_network", "printer_test_connection", "printer_inspect_filaments", "printer_pause_print", "printer_resume_print",
+  "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart", "printer_browse_storage", "printer_print_stored_file",
+  "printer_rename_stored_file", "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send", "printer_run_macro",
+  "printer_list_macros", "printer_show_status", "printer_view_history", "view_webcam", "recreate_model_colors_fullspectrum",
+  "presets_install_printer", "presets_create_custom", "presets_update_custom", "presets_delete_custom", "presets_export_bundle",
+  "presets_import_bundle", "help_startup_recovery", "help_setup_wizard", "help_search", "help_shortcuts",
+  "help_tutorial", "help_docs", "help_report_bug", "help_tip_of_day", "help_check_updates",
+  "help_language", "help_about",
+];
+
+const ANDROID_EXTRA_GLYPHS = [
+  { id: "help_mcp_settings", symbol: "deployed_code" },
+  { id: "help_ai_assistant", symbol: "wand_stars" },
 ];
 
 const problems = [];
@@ -388,18 +403,21 @@ function actionGlyphs() {
     if (!known.has(id)) problem(`${id} is not a catalogue action`);
   if (new Set(APP_ACTIONS).size !== APP_ACTIONS.length)
     problem("APP_ACTIONS repeats an action");
-  return catalogue
-    .filter((action) => APP_ACTIONS.includes(action.id))
-    .map((action) => {
-      if (!hasIcon(action.icon))
-        problem(`${action.id}'s icon ${action.icon} has no glyph`);
-      const shortcuts = ariaShortcutValue(action.shortcuts);
-      return {
-        id: action.id,
-        symbol: icon(action.icon).xr,
-        shortcut: shortcuts ? shortcutHint(shortcuts) : undefined,
-      };
-    });
+  return [
+    ...catalogue
+      .filter((action) => APP_ACTIONS.includes(action.id))
+      .map((action) => {
+        if (!hasIcon(action.icon))
+          problem(`${action.id}'s icon ${action.icon} has no glyph`);
+        const shortcuts = ariaShortcutValue(action.shortcuts);
+        return {
+          id: action.id,
+          symbol: icon(action.icon).xr,
+          shortcut: shortcuts ? shortcutHint(shortcuts) : undefined,
+        };
+      }),
+    ...ANDROID_EXTRA_GLYPHS,
+  ];
 }
 
 const resource = (symbol) => `ic_symbol_${symbol}`;

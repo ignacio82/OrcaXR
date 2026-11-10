@@ -106,4 +106,13 @@
     <string name="xr_rail_group_paint">Рисовать</string>
     <string name="xr_rail_group_plate">Стол</string>
     <string name="dialog_recreate_model_colors_cancel">Отмена</string>
+    <string name="action_file_import_zip">Импорт ZIP-архив…</string>
+    <string name="action_view_auto_perspective">Автоперспектива</string>
+    <string name="action_view_show_gcode_window">Показать окно G-кода</string>
+    <string name="action_load_model_from_path">Выдавить</string>
+    <string name="action_paint_erase_all">Очистить всё</string>
+    <string name="action_tool_hollow">Полость</string>
+    <string name="action_toggle_preview">Предпросмотр нарезки</string>
+    <string name="action_view_open_gcode">Открыть файл G-кода…</string>
+    <string name="action_help_config_folder">Показать конфигурационную папку</string>
 </resources>

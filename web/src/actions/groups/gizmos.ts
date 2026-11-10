@@ -12,7 +12,7 @@
  */
 import type { ActionDefinition as Action } from '../ActionRegistry';
 
-const UNAVAILABLE_TOOL_IDS = new Set(['tool_face_detector', 'tool_hollow']);
+const UNAVAILABLE_TOOL_IDS = new Set(['tool_hollow']);
 
 function tool(
   id: string,
@@ -381,14 +381,17 @@ export const gizmoActions: Action[] = [
       return ctx.applyAssemblyAlignment(request.kind, request.parameter);
     },
   },
-  tool(
-    'tool_face_detector',
-    'Auto Face Orientation',
-    'face_detector',
-    'Detect the best flat face and orient to it',
-    'faceDetector',
-    'toolbar',
-  ),
+  {
+    id: 'tool_face_detector',
+    context: ['object'],
+    label: 'Auto Face Orientation',
+    icon: 'face_detector',
+    group: 'scene',
+    disclosure: 'toolbar',
+    hint: 'Detect the best flat face and orient to it',
+    isEnabled: (s) => s.hasInstanceSelection,
+    run: (ctx) => ctx.autoOrient(),
+  },
   {
     id: 'tool_svg',
     label: 'SVG Part',

@@ -538,6 +538,42 @@ impl ProjectSession {
             .map(|id| id as f64)
             .map_err(|value| error(session_error(value)))
     }
+    /// Prepare one volume's planar cut on the state `guard` captured: a
+    /// `PlanarCutRequest`. Its `reply` gives the parts or the refusal.
+    pub fn planar_cut(
+        &self,
+        guard: &ProjectGuard,
+        request: &str,
+    ) -> Result<ProjectPlanarCut, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request =
+            wire::decode_planar_cut_request(request).map_err(|_| error("invalid_request"))?;
+        self.inner
+            .planar_cut(&guard.inner, &request)
+            .map(|inner| ProjectPlanarCut { inner })
+            .map_err(|value| error(session_error(value)))
+    }
+    /// Stage a prepared planar cut under the host's names (a `PlanarCutStage`)
+    /// for `executeStaged`. A cut whose state changed refuses `stale`.
+    pub fn stage_planar_cut(
+        &mut self,
+        cut: &ProjectPlanarCut,
+        request: &str,
+    ) -> Result<f64, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request =
+            wire::decode_planar_cut_stage(request).map_err(|_| error("invalid_request"))?;
+        self.inner
+            .stage_planar_cut(&cut.inner, &request)
+            .map(|id| id as f64)
+            .map_err(|value| error(session_error(value)))
+    }
     /// Decimate one volume's mesh on the state `guard` captured: a
     /// `VolumeSimplifyRequest`. Its `reply` gives the summary, unchanged or
     /// the refusal, and `mesh` pages the result's bytes.
@@ -1009,6 +1045,19 @@ impl ProjectVolumeSplit {
     pub fn reply(&self) -> Result<String, JsValue> {
         use orcaxr_contracts::project_intent_types as wire;
         wire::encode_volume_split_reply(&self.inner.reply()).map_err(|_| error("output_limit"))
+    }
+}
+/// One volume's planar cut, prepared on a session guard.
+#[wasm_bindgen]
+pub struct ProjectPlanarCut {
+    inner: orcaxr_project::cut::PlanarCut,
+}
+#[wasm_bindgen]
+impl ProjectPlanarCut {
+    /// The `PlanarCutReply`: the parts and geometries, or the refusal.
+    pub fn reply(&self) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        wire::encode_planar_cut_reply(&self.inner.reply()).map_err(|_| error("output_limit"))
     }
 }
 /// One volume's decimation, prepared on a session guard.

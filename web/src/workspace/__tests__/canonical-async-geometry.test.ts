@@ -216,4 +216,25 @@ await test('settled resolves after every queued edit, applied or refused, so cap
   }
 });
 
+await test('planar cut and auto-orient commit through guarded staged work and undo in one boundary', async () => {
+  const { controller, imported } = setup();
+  try {
+    const before = footprint(controller);
+    const oriented = await controller.autoOrientInstances([imported.instanceId]);
+    assert.equal(oriented.length, 1);
+    assert.equal(await controller.undoAsync(), true);
+    assert.equal(controller.captureProjectExportGuard().semanticHash, before.identity.semanticHash);
+
+    const cutResult = await controller.cutSelectedByPlane(0);
+    assert.ok(cutResult.lowerTriangles >= 12);
+    assert.ok(cutResult.upperTriangles >= 12);
+    assert.deepEqual(volumes(controller), ['model', 'model']);
+    assert.equal(await controller.undoAsync(), true);
+    assert.deepEqual(volumes(controller), ['model']);
+    assert.equal(controller.captureProjectExportGuard().semanticHash, before.identity.semanticHash);
+  } finally {
+    controller.dispose();
+  }
+});
+
 console.log(`canonical async geometry tests passed: ${passed}`);

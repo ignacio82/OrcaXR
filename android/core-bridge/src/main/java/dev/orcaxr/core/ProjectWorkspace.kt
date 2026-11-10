@@ -1274,6 +1274,12 @@ class ProjectWorkspace(
             ProjectIntents.PlacementRequest.LayOnFacet(ProjectIntents.PlacementLayOnFacet(units(instanceId), units(volumeId), triangle))
         }) { }
 
+    /** "Auto-orient": each instance rotated to minimize 45-degree overhangs and maximize flat bed contact area, resting on the bed. */
+    fun autoOrient(instanceIds: List<String>): CompletableFuture<Unit> =
+        placement({ PlacementGestures.AUTO_ORIENT }, {
+            ProjectIntents.PlacementRequest.AutoOrient(ProjectIntents.PlacementSelection(ids(instanceIds)))
+        }) { }
+
     /**
      * "Arrange" plate [plateId] in the project's printable area ([WorkspaceBed.areaMm]), keeping its wipe tower
      * clear, as one entry; answers the arrangement (what moved, what did not
@@ -1386,6 +1392,18 @@ class ProjectWorkspace(
             ?: return@place nothing()
         val plan = planned(session, ProjectIntents.PlacementRequest.DropToBed(ProjectIntents.PlacementSelection(origins.origins.map { it.instanceId })))
         Planned(plan.changes, PlacementGestures.batch(transformSequence.incrementAndGet()), plan.drops)
+    }
+
+    /**
+     * Auto-orient (`tool_face_detector`): rotates the selected instances to
+     * minimize 45-degree overhangs and maximize flat bed contact area, resting
+     * on the bed; answers how many, null without a selected instance.
+     */
+    fun autoOrientSelected(): CompletableFuture<Int?> = place { session, _ ->
+        val ids = selectedInstances(session)
+        if (ids.isEmpty()) return@place nothing()
+        val plan = planned(session, ProjectIntents.PlacementRequest.AutoOrient(ProjectIntents.PlacementSelection(ids(ids))))
+        Planned(plan.changes, PlacementGestures.AUTO_ORIENT, ids.size)
     }
 
     /** Auto-arrange Plate (`arrange_all`): the active plate on its bed; null when the project has none. */
@@ -2555,6 +2573,74 @@ class ProjectWorkspace(
             throw failure
         }
     }
+
+    /**
+     * Planar Cut of the primary selected instance's first model volume using
+     * [configuration], staged as parts of the same object ([toObjects] false)
+     * or separate objects ([toObjects] true) in one undoable step.
+     */
+    fun cutSelected(configuration: PlanarCutConfiguration, toObjects: Boolean = configuration.toObjects): CompletableFuture<PlanarCutResult> = refreshed(
+        outcome(
+            actor.inspect { session ->
+                val instanceId = primaryInstance(whole(session), "Cut requires a primary selected model instance")
+                val (volumeId, objectName, instanceCount) = session.snapshot().use { snapshot ->
+                    snapshot.query().use { root ->
+                        val inst = ProjectFacts.instance(root, instanceId) ?: throw ProjectFailure("Unknown instance $instanceId")
+                        val objName = ProjectFacts.objectNode(root, inst.objectId)?.use { ProjectFacts.text(it, QueryText.NAME) }?.ifEmpty { null } ?: inst.objectId
+                        val objFacts = ProjectFacts.objects(root, inst.plateId).firstOrNull { it.id == inst.objectId }
+                            ?: throw ProjectFailure("Unknown object ${inst.objectId}")
+                        val firstVolId = objFacts.volumes.firstOrNull { it.model }?.id
+                            ?: throw ProjectFailure("Selected object has no model volume to cut")
+                        Triple(firstVolId, objName, objFacts.instances.size)
+                    }
+                }
+                val request = ProjectIntents.PlanarCutRequest(
+                    units(volumeId),
+                    configuration.zMm,
+                    configuration.normal,
+                    configuration.keepUpper,
+                    configuration.keepLower,
+                    configuration.placeUpperOnCut,
+                    configuration.placeLowerOnCut,
+                    configuration.confirmClearPaint,
+                    configuration.connectors,
+                )
+                val prepared = session.captureGuard().use { guard -> session.planarCut(guard, request) }
+                try {
+                    val preview = when (val reply = prepared.reply()) {
+                        is ProjectIntents.PlanarCutReply.Refused -> throw ProjectFailure(text(reply.value.message))
+                        is ProjectIntents.PlanarCutReply.Prepared -> reply.value
+                    }
+                    val volumeIds = preview.parts.map { ids.next() }
+                    val assetIds = preview.parts.map { ids.next() }
+                    val objects = if (toObjects && volumeIds.size > 1) {
+                        ProjectIntents.OptionalSeparatedObjects.Value(separated(volumeIds.drop(1), instanceCount))
+                    } else {
+                        ProjectIntents.OptionalSeparatedObjects.Absent(ProjectIntents.Empty)
+                    }
+                    val stage = ProjectIntents.PlanarCutStage(
+                        volumeIds.map(::units),
+                        assetIds.map(::units),
+                        objects,
+                    )
+                    Triple(prepared, stage, PlanarCutResult(preview.parts.size, preview.contourLoopCount, toObjects, objectName))
+                } catch (failure: Throwable) {
+                    prepared.close()
+                    throw failure
+                }
+            },
+        ).thenCompose { result ->
+            @Suppress("UNCHECKED_CAST")
+            val inspected = ((result as? ProjectOutcome.Inspected) ?: throw failure(result, null)).result.getOrThrow() as Triple<ProjectPlanarCut, ProjectIntents.PlanarCutStage, PlanarCutResult>
+            val (prepared, stage, cutResult) = inspected
+            outcome(actor.stage { session, _ -> session.stagePlanarCut(prepared, stage) })
+                .whenComplete { _, _ -> prepared.close() }
+                .thenApply { outcome ->
+                    stagedStep(outcome)
+                    cutResult
+                }
+        },
+    )
 
     /** The simplify preview shown, until it is applied or cancelled (the browser's `simplifyPreview`). */
     @Volatile var simplifyPreview: SimplifyPreview? = null

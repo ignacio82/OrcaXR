@@ -107,4 +107,13 @@
     <string name="xr_rail_group_paint">Malen</string>
     <string name="xr_rail_group_plate">Aktuelle Platte drucken</string>
     <string name="dialog_recreate_model_colors_cancel">Abbrechen</string>
+    <string name="action_file_import_zip">Zip-Archiv importieren…</string>
+    <string name="action_view_auto_perspective">Automatische Perspektive</string>
+    <string name="action_view_show_gcode_window">G-Code-Fenster anzeigen</string>
+    <string name="action_load_model_from_path">Laden</string>
+    <string name="action_paint_erase_all">Alles gemalte löschen</string>
+    <string name="action_tool_hollow">Hohl</string>
+    <string name="action_toggle_preview">Vorschau</string>
+    <string name="action_view_open_gcode">Öffne G-Code…</string>
+    <string name="action_help_config_folder">Konfigurationsordner anzeigen</string>
 </resources>

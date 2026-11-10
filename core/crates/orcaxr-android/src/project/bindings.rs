@@ -1894,6 +1894,25 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_planarCut, planar_cut, jlong,
+    handle: jlong,
+    guard: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_planarCutReply, planar_cut_reply, jstring,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_stagePlanarCut, stage_planar_cut, jlong,
+    handle: jlong,
+    cut: jlong,
+    request: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_volumeSimplify, volume_simplify, jlong,
     handle: jlong,
     guard: jlong,

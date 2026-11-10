@@ -48,16 +48,14 @@ for (const line of parityDocument.split('\n')) {
 }
 
 const UNAVAILABLE_IDS = [
-  'tool_cut',
   'help_config_folder',
   'view_perspective_toggle',
   'view_auto_perspective',
   'view_show_gcode_window',
-  'tool_face_detector',
   'tool_hollow',
 ].sort();
 
-const CANONICAL_CUTOVER_GATED_IDS = ['tool_cut'] as const;
+const CANONICAL_CUTOVER_GATED_IDS = [] as const;
 
 const CANONICAL_ACTIONS_LEFT_ENABLED = [
   'file_new_project',
@@ -66,6 +64,8 @@ const CANONICAL_ACTIONS_LEFT_ENABLED = [
   'mesh_boolean_subtract',
   'mesh_boolean_intersection',
   'split_to_parts',
+  'tool_cut',
+  'tool_face_detector',
   'add_modifier',
   'add_support_enforcer',
   'add_support_blocker',

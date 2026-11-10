@@ -71,6 +71,16 @@ class LocalBooleanJob internal constructor(
     val revision: ProjectRevision?,
 )
 
+/** One STEP CAD tessellation job's private input and output STL. */
+class LocalStepJob internal constructor(
+    val id: String,
+    val directory: File,
+    val input: LocalSliceInput,
+    val output: File,
+    val linearDeflection: Double = 0.003,
+    val angleDeflection: Double = 0.5,
+)
+
 /** What the engine reported of one job ([LocalSlicing.result]): its own result document, read strictly. */
 sealed interface LocalEngineResult {
     /** The G-code is written and closed: its length and SHA-256 as the engine read them back. */
@@ -247,6 +257,30 @@ object LocalSlicing {
             SyncedOutput(FileOutputStream(fileB)).use(writeB)
             val inputB = sealed(fileB, MAX_MESH_BYTES)
             return LocalBooleanJob(id, directory, inputA, inputB, op, File(directory, "output.stl"), targetInstanceId, otherInstanceId, revision)
+        } catch (failure: Throwable) {
+            deleteTree(directory.toPath())
+            throw failure
+        }
+    }
+
+    /** Stages one STEP CAD tessellation job under [root]: private directory, input STEP, sealed. */
+    fun stageStepImport(
+        root: File,
+        id: String,
+        linearDeflection: Double = 0.003,
+        angleDeflection: Double = 0.5,
+        write: (OutputStream) -> Unit,
+    ): LocalStepJob {
+        require(JOB.matches(id)) { "invalid_job" }
+        val base = root.toPath()
+        Files.createDirectories(base)
+        check(Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS)) { "invalid_job_root" }
+        val directory = Files.createDirectory(base.resolve(id)).toFile()
+        try {
+            val inputFile = File(directory, "input.step")
+            SyncedOutput(FileOutputStream(inputFile)).use(write)
+            val input = sealed(inputFile, MAX_MESH_BYTES)
+            return LocalStepJob(id, directory, input, File(directory, "output.stl"), linearDeflection, angleDeflection)
         } catch (failure: Throwable) {
             deleteTree(directory.toPath())
             throw failure

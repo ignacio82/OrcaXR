@@ -1117,11 +1117,14 @@ Local starting seams: [`MeshCut.ts`](../web/src/features/MeshCut.ts),
     pivot. Drop to Bed matches the pinned per-instance minimum-Z behavior from immutable model
     mesh bytes, excludes modifier roles, and is shared by DOM/XR/automation through the registry.
     Mirror on X/Y/Z (a reversible negative scale component), Reset rotation, Reset scale, Centre on
-    plate (one shared delta that preserves relative layout), and Lay flat (pick a facet, compose the
-    shortest-arc rotation that turns it toward the bed, then rest on Z=0) are canonical commands
-    with headless traces and browser coverage. Box/touch selection, part/object scope,
-    coordinate-space controls, snapping, uniform lock, auto-orient, cancel traces, unit UI, and
-    reference/XR qualification remain open.
+    plate (one shared delta that preserves relative layout), Lay flat (pick a facet, compose the
+    shortest-arc rotation that turns it toward the bed, then rest on Z=0), and Auto-orient
+    (`tool_face_detector`, `PlacementRequest::AutoOrient` in `orcaxr_project::placement` and
+    `autoOrientInstances` in `transformOperations.ts`, evaluating 24 axis-aligned rotation candidates
+    by overhang area beyond 45° and bottom contact area on Z=0 before dropping to the bed) are
+    canonical commands with headless traces, browser coverage, and Android Flat/XR wiring. Box/touch
+    selection, part/object scope, coordinate-space controls, snapping, uniform lock, cancel traces,
+    unit UI, and reference/XR qualification remain open.
 
 - [~] **P5.2 — Complete mesh operations.** Deliver cut (plane, keep upper/lower, connectors where
   upstream exposes them), split to objects, split to parts, mesh Boolean union/difference/
@@ -1149,8 +1152,14 @@ Local starting seams: [`MeshCut.ts`](../web/src/features/MeshCut.ts),
     commits, cancels, or fails without partial canonical mutation. Rather than mirror upstream data
     loss, it blocks sub-three-facet fragments, modifiers/negative volumes, ambiguous layer-range/
     object-extension distribution, and single-volume synchronous analysis above 50,000 triangles.
-    Worker progress/cancel, mapped annotations for topology-changing splits, and cut/Boolean/
-    repair/simplify/reload algorithms and oracles remain gated.
+    Planar Cut (`tool_cut`, `cut_configure`, `cut_apply`, `cut_cancel`) is implemented in
+    `orcaxr_project::cut` (`PlanarCut::prepare`, `reply`, `work`) and `CanonicalWorkspaceController.cutSelectedByPlane`,
+    clipping triangles against a horizontal world-Z plane, triangulating planar cross-section loops,
+    generating optional cylindrical dowel/plug/snap connectors (`CutConnectorSpec`), supporting
+    `keepUpper`/`keepLower`, `cutToParts`/`cutToObjects`, and `placeOnCut`, and committing atomic
+    `ReplaceVolumeMesh` + `AddVolume`/`AddObject` transactions across Web DOM, WebXR, Android Flat,
+    and Android XR. Worker progress/cancel, mapped annotations for topology-changing splits, and
+    reload algorithms and oracles remain gated.
 
 - [ ] **P5.3 — Implement the remaining official gizmos.** Measure distances/angles/radii;
   assembly/explosion/alignment; emboss text; SVG emboss/part; simplify UI; and brim ears from P4.
@@ -1542,9 +1551,12 @@ Local starting seams: [`MeshCut.ts`](../web/src/features/MeshCut.ts),
     one reversible transform batch; the live menu action and a production browser pass exercise it
     with undo. Per-vertex bed collision and overflow detection (`BedCollision.ts`) with axis
     overflow banners exist; wipe-tower 8-candidate Chebyshev clearance optimization
-    (`WipeTowerPlacement.ts`) is implemented and unit tested. Rotation-aware nesting, automatic
-    orientation, sequential-print clearance, top-cover constraints, and reference placement
-    tolerances remain open.
+    (`WipeTowerPlacement.ts`) is implemented and unit tested. Automatic orientation
+    (`tool_face_detector`, `PlacementRequest::AutoOrient` in `orcaxr_project::placement` and
+    `autoOrientInstances` in `transformOperations.ts`) evaluates 24 axis-aligned rotation candidates
+    by overhang area and bottom contact area before dropping instances to the bed. Rotation-aware
+    nesting, sequential-print clearance, top-cover constraints, and reference placement tolerances
+    remain open.
 
 - [~] **P5.6 — Implement authoritative import filters and behavior.** From the generated P0
   manifest support project/model 3MF, STL, STEP/STP, SVG, OBJ, AMF, and ZIP/archive paths exposed
@@ -1575,15 +1587,19 @@ Local starting seams: [`MeshCut.ts`](../web/src/features/MeshCut.ts),
     hostile, or cancelled source leaves canonical state untouched. Hostile inputs (DTD/entity AMF,
     traversal or corrupt archives, truncated STL, out-of-range OBJ indices, over-cap geometry) are
     rejected with stable reason codes. `file_import_zip` is therefore no longer an unavailable
-    cutover gate. STEP/SVG decoding, URL/handy-model sources, drag/drop, whole-project-versus-
-    geometry conflict handling, an external-engine STEP route, and official reference-corpus
-    comparison remain open. One intake now serves the picker and drag-and-drop for every supported
+    cutover gate. One intake now serves the picker and drag-and-drop for every supported
     container: dropping or picking a 3MF asks whether to open it as a project or contribute only
     its geometry, mesh containers merge as models, and G-code opens read-only in the viewer. The
     geometry-only route reuses the canonical BBS reader, gives every merged entity fresh stable IDs,
     deduplicates identical meshes, centres the merged group on the plate, and reports the plates,
     filament library, project settings, custom G-code, and thumbnails it deliberately leaves behind.
-    STEP/SVG decoding, URL/handy-model sources, and official corpora remain open.
+    On Android, `.step`/`.stp` intake (`DropIntake.kt`, `ProjectModel.kt`) routes ISO-10303-21 STEP
+    CAD files through the isolated `:engine` service (`orcaxr_engine_step_import` via OpenCASCADE
+    `STEPControl_Reader` + `BRepMesh_IncrementalMesh` in `liborcaxr_engine.so`, bound over
+    `ILocalEngine.aidl` `startStepImport` with linear/angular deflection parameters) and stages the
+    verified binary STL into `ProjectWorkspace.prepareImport`; on Web, `ModelImportParser` accepts an
+    optional `stepConverter` callback for external-engine STEP conversion while failing closed with
+    `requires-native-kernel` when offline. URL/handy-model sources and official corpora remain open.
 
 - [~] **P5.7 — Complete export and G-code import/viewing.** Cover project 3MF, generic/core 3MF,
   current/all sliced 3MF, combined/separate or selected STL, current/all plate G-code, toolpath
@@ -1641,11 +1657,14 @@ Local starting seams: [`MeshCut.ts`](../web/src/features/MeshCut.ts),
     and every entry point — manual edit, adaptive, smooth, reset — is one undoable command. Reset
     clears the profile rather than writing a flat one, so an object that was never edited never
     grows a profile in its saved archive.
+    `check_layer_height_conflicts` in `orcaxr_project::layer_heights` enforces the upstream organic/tree
+    support and unequal prime-tower profile conflict diagnostics, surfaced in `VariableLayerHeightCard`
+    on Android Flat (`ModelToolOverlays.kt`) and Android XR (`SpatialToolRail.kt`), and `variable_layer_height`
+    is XR-reachable (`xr-toolbar`, `xr-inspector`).
   - **Outstanding:** there is no on-canvas Z-profile editor or height/quality legend yet, so the
-    algorithms are reachable through commands rather than by dragging on the model; no
-    wheel/controller edit-radius control and no XR flow; the upstream conflict checks (organic
-    support, unequal prime-tower profiles) and the `layer_config_ranges` interaction that suppresses
-    edits inside a configured range are not enforced; and the preview does not yet re-render layer
+    algorithms are reachable through commands and tool panels rather than by dragging on the model; no
+    wheel/controller edit-radius control; the `layer_config_ranges` interaction that suppresses
+    edits inside a configured range is not enforced; and the preview does not yet re-render layer
     Z from an edited profile, so "alter layer Z as previewed" is proven by `objectLayersFromProfile`
     rather than on screen.
 

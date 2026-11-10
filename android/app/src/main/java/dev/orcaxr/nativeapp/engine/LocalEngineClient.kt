@@ -145,6 +145,11 @@ class LocalEngineClient(private val context: Context) : AutoCloseable {
             gen.engine.startBoolean(job.id, job.inputA.bytes, job.inputA.sha256, job.inputB.bytes, job.inputB.sha256, job.op, owner)
         }, progress, cancelled)
 
+    fun runStepImport(job: dev.orcaxr.core.LocalStepJob, progress: (String, Double?) -> Unit, cancelled: () -> Boolean): LocalEngineEnd =
+        executeJob(job.id, { gen, owner ->
+            gen.engine.startStepImport(job.id, job.input.bytes, job.input.sha256, job.linearDeflection, job.angleDeflection, owner)
+        }, progress, cancelled)
+
     private inline fun executeJob(
         jobId: String,
         startJob: (generation: Generation, owner: IBinder) -> Boolean,

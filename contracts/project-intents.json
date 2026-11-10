@@ -3352,7 +3352,8 @@
         "scaleToFit": "PlacementScaleToFit",
         "layOnFace": "PlacementLayOnFace",
         "layOnFacet": "PlacementLayOnFacet",
-        "dropToBed": "PlacementSelection"
+        "dropToBed": "PlacementSelection",
+        "autoOrient": "PlacementSelection"
       }
     },
     "PlacementDrop": {
@@ -3747,6 +3748,108 @@
       }
     },
     "VolumeSplitStage": {
+      "kind": "object",
+      "fields": {
+        "volumeIds": "Ids",
+        "assetIds": "Ids",
+        "objects": "OptionalSeparatedObjects"
+      }
+    },
+    "CutConnectorKind": {
+      "kind": "enum",
+      "values": [
+        "plug",
+        "dowel",
+        "snap"
+      ]
+    },
+    "CutConnectorShape": {
+      "kind": "enum",
+      "values": [
+        "circle",
+        "triangle",
+        "square",
+        "hexagon"
+      ]
+    },
+    "CutConnectorSpec": {
+      "kind": "object",
+      "fields": {
+        "kind": "CutConnectorKind",
+        "shape": "CutConnectorShape",
+        "depthMm": "Finite",
+        "sizeMm": "Finite",
+        "toleranceMm": "Finite",
+        "offsetXMm": "Finite",
+        "offsetYMm": "Finite"
+      }
+    },
+    "CutConnectorSpecs": {
+      "kind": "array",
+      "items": "CutConnectorSpec",
+      "min": 0,
+      "max": 32
+    },
+    "PlanarCutRequest": {
+      "kind": "object",
+      "fields": {
+        "volumeId": "Id",
+        "zMm": "Finite",
+        "normal": "Vector",
+        "keepUpper": "Flag",
+        "keepLower": "Flag",
+        "placeUpperOnCut": "Flag",
+        "placeLowerOnCut": "Flag",
+        "confirmClearPaint": "Flag",
+        "connectors": "CutConnectorSpecs"
+      }
+    },
+    "PlanarCutParts": {
+      "kind": "array",
+      "items": "VolumeSplitPart",
+      "min": 1,
+      "max": 131072
+    },
+    "PlanarCutPreview": {
+      "kind": "object",
+      "fields": {
+        "parts": "PlanarCutParts",
+        "geometries": "VolumeSplitGeometries",
+        "contourLoopCount": "Counter",
+        "clearsPaint": "Flag"
+      }
+    },
+    "PlanarCutRefusalCode": {
+      "kind": "enum",
+      "values": [
+        "unknownVolume",
+        "assetMetadata",
+        "missingAsset",
+        "invalidMesh",
+        "invalidTransform",
+        "invalidPlane",
+        "planeMissesVolume",
+        "emptyResult",
+        "invalidConnector",
+        "connectorOutOfBounds",
+        "paintConfirmationRequired"
+      ]
+    },
+    "PlanarCutRefusal": {
+      "kind": "object",
+      "fields": {
+        "code": "PlanarCutRefusalCode",
+        "message": "EditText"
+      }
+    },
+    "PlanarCutReply": {
+      "kind": "union",
+      "variants": {
+        "prepared": "PlanarCutPreview",
+        "refused": "PlanarCutRefusal"
+      }
+    },
+    "PlanarCutStage": {
       "kind": "object",
       "fields": {
         "volumeIds": "Ids",
@@ -7535,6 +7638,9 @@
     "VolumeSplitRequest",
     "VolumeSplitReply",
     "VolumeSplitStage",
+    "PlanarCutRequest",
+    "PlanarCutReply",
+    "PlanarCutStage",
     "VolumeSimplifyRequest",
     "VolumeSimplifyReply",
     "VolumeSimplifyStage",

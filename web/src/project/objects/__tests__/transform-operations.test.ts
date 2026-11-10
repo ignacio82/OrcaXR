@@ -13,6 +13,7 @@ import { encodeIndexedMeshAsset } from '../../meshCodec';
 import { computeCanonicalInstanceBounds } from '../bounds';
 import {
   TransformOperationError,
+  autoOrientInstances,
   centerInstancesOnPlate,
   layInstanceOnFace,
   mirrorInstances,
@@ -334,6 +335,52 @@ test('an exact fit produces no changes, and a bad volume is refused', () => {
     () => scaleInstancesToFitPrintVolume(state, assets, [], box(200, 200, 200)),
     (error: unknown) => error instanceof TransformOperationError && error.code === 'empty-selection',
   );
+});
+
+test('auto-orients an inverted pyramid onto its flat base at Z=0', () => {
+  const ids = new UuidIdSource(seededRandom(0x4121));
+  const state: ProjectState = createEmptyProject({ idSource: ids, now: '2026-08-08T00:00:00.000Z' });
+  const assets = new InMemoryAssetRepository();
+  const pyramid = encodeIndexedMeshAsset({
+    id: entityId<'asset'>('import:test:pyramid'),
+    positions: [-10, -10, 20, 10, -10, 20, 10, 10, 20, -10, 10, 20, 0, 0, 0],
+    indices: [0, 1, 2, 0, 2, 3, 0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0],
+    sourceFilename: 'pyramid.stl',
+  });
+  state.sourceAssets.push(pyramid.descriptor);
+  assets.put(pyramid.descriptor, pyramid.bytes);
+  const instanceId = ids.next<'instance'>('instance');
+  state.plates[0].objects.push({
+    id: ids.next('object'),
+    name: 'Pyramid',
+    config: {},
+    volumes: [
+      {
+        id: ids.next('volume'),
+        name: 'Body',
+        role: 'model',
+        source: { assetId: pyramid.descriptor.id, topologyRevision: 0, triangleCount: 6 },
+        transform: identityTransform(),
+        config: {},
+        annotations: emptyFacetAnnotations(),
+      },
+    ],
+    instances: [
+      {
+        id: instanceId,
+        transform: { translationMm: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+        printable: true,
+      },
+    ],
+    layerRanges: [],
+  });
+  const oriented = autoOrientInstances(state, assets, [instanceId]);
+  assert.equal(oriented.length, 1);
+  const updated = applyChange(state, instanceId, oriented[0].transform);
+  const bounds = computeCanonicalInstanceBounds(updated, assets, [instanceId], { volumeRoles: ['model'] });
+  assert.ok(Math.abs(bounds.min[2]) < 1e-6, 'rests on Z=0');
+  const rotatedUp = rotateVector([0, 0, 1], oriented[0].transform.rotation);
+  assert.ok(rotatedUp[2] < -0.99, `expected flat base (+Z) rotated to -Z, got ${rotatedUp[2]}`);
 });
 
 console.log(`\nCanonical transform operations: ${passed} tests passed.`);

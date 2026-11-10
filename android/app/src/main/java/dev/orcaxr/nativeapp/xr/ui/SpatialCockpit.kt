@@ -21,10 +21,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.preview.PreviewModel
 import dev.orcaxr.nativeapp.project.ProjectModel
+
+private fun Modifier.suppressPointerPassThrough(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            event.changes.forEach { it.consume() }
+        }
+    }
+}
 
 /**
  * Ergonomic master Spatial Cockpit for Android XR Full Space.
@@ -45,6 +55,7 @@ fun SpatialCockpit(
     projectModel: ProjectModel,
     previewModel: PreviewModel?,
     modifier: Modifier = Modifier,
+    modalSheet: (@Composable () -> Unit)? = null,
     content: @Composable (Modifier) -> Unit
 ) {
     var isToolRailPinned by remember { mutableStateOf(false) }
@@ -74,7 +85,8 @@ fun SpatialCockpit(
             model = projectModel,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 16.dp, start = 16.dp, end = 16.dp)
+                .suppressPointerPassThrough(),
             onRecenter = onRecenter
         )
 
@@ -84,6 +96,7 @@ fun SpatialCockpit(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 16.dp, top = 80.dp, bottom = 24.dp)
+                    .suppressPointerPassThrough()
             ) {
                 SpatialToolRail(
                     model = projectModel,
@@ -99,6 +112,7 @@ fun SpatialCockpit(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 16.dp, top = 80.dp, bottom = 24.dp)
+                    .suppressPointerPassThrough()
             ) {
                 SpatialInspector(
                     model = projectModel,
@@ -115,12 +129,25 @@ fun SpatialCockpit(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 80.dp, end = 80.dp, bottom = 24.dp)
+                    .suppressPointerPassThrough()
             ) {
                 SpatialPreviewScrubber(
                     model = previewModel,
                     isPinned = isScrubberPinned,
                     onTogglePin = { isScrubberPinned = !isScrubberPinned }
                 )
+            }
+        }
+
+        // Centered Modal Wizard Sheet Slot (1.0 m depth)
+        if (modalSheet != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+                    .suppressPointerPassThrough()
+            ) {
+                modalSheet()
             }
         }
     }

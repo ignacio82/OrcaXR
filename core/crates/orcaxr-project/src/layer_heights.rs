@@ -561,3 +561,115 @@ fn slope_height(face: &Face, max_surface_deviation: f64) -> f64 {
     };
     js_min(max_surface_deviation / 0.184, sloped)
 }
+
+/// Conflicts between an object's Variable Layer Height profile and its
+/// height-range overrides, organic tree supports, or multi-object prime tower.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LayerHeightConflict {
+    /// A height-range override sets `layer_height` over `[min_z_mm, max_z_mm]`.
+    HeightRangeOverride { min_z_mm: f64, max_z_mm: f64 },
+    /// Organic tree supports require uniform layer heights on the object.
+    OrganicTreeSupportIncompatible,
+    /// Multi-object prime tower requires matching layer-height profiles across objects on the plate.
+    PrimeTowerMultiObjectMismatch,
+}
+
+/// Checks `state` for variable layer-height conflicts on `object_id`.
+pub fn check_layer_height_conflicts(
+    state: &crate::model::ProjectState,
+    object_id: &crate::ids::ObjectId,
+) -> Vec<LayerHeightConflict> {
+    use orcaxr_contracts::canonical::Value;
+
+    let mut conflicts = Vec::new();
+    let Some((plate, object)) = state.plates.iter().find_map(|plate| {
+        plate
+            .objects
+            .iter()
+            .find(|obj| obj.id == *object_id)
+            .map(|obj| (plate, obj))
+    }) else {
+        return conflicts;
+    };
+
+    let Some(profile) = &object.layer_height_profile else {
+        return conflicts;
+    };
+    if profile.len() < 4 {
+        return conflicts;
+    }
+
+    let layer_height_key: Vec<u16> = "layer_height".encode_utf16().collect();
+    for range in object.layer_ranges.iter() {
+        if let Value::Object(entries) = range.config.value()
+            && entries.contains_key(&layer_height_key)
+        {
+            conflicts.push(LayerHeightConflict::HeightRangeOverride {
+                min_z_mm: range.min_z_mm.get(),
+                max_z_mm: range.max_z_mm.get(),
+            });
+        }
+    }
+
+    let enable_support_key: Vec<u16> = "enable_support".encode_utf16().collect();
+    let support_type_key: Vec<u16> = "support_type".encode_utf16().collect();
+    let support_style_key: Vec<u16> = "support_style".encode_utf16().collect();
+    let lookup_str = |key: &[u16]| -> Option<String> {
+        let maps: [&crate::model::ConfigMap; 3] = [&object.config, &plate.config, &state.config];
+        for map in maps {
+            if let Value::Object(entries) = map.value()
+                && let Some(val) = entries.get(key)
+            {
+                return match val {
+                    Value::String(s) => Some(String::from_utf16_lossy(s)),
+                    Value::Bool(b) => Some(if *b { "1" } else { "0" }.to_owned()),
+                    Value::Number(n) => Some(n.to_string()),
+                    _ => None,
+                };
+            }
+        }
+        None
+    };
+
+    let support_enabled = matches!(
+        lookup_str(&enable_support_key).as_deref(),
+        Some("1" | "true")
+    );
+    let support_type = lookup_str(&support_type_key).unwrap_or_default();
+    let support_style = lookup_str(&support_style_key).unwrap_or_default();
+    if support_enabled
+        && support_type.contains("tree")
+        && (support_style == "tree_organic" || support_style == "organic")
+    {
+        conflicts.push(LayerHeightConflict::OrganicTreeSupportIncompatible);
+    }
+
+    let prime_tower_enabled = plate
+        .wipe_tower
+        .as_ref()
+        .is_some_and(|w| w.enabled)
+        || matches!(
+            lookup_str(&"enable_prime_tower".encode_utf16().collect::<Vec<_>>()).as_deref(),
+            Some("1" | "true")
+        );
+    if prime_tower_enabled && plate.objects.len() > 1 {
+        let profile_vals: Vec<f64> = profile.iter().map(|n| n.get()).collect();
+        let mismatch = plate.objects.iter().any(|other| {
+            if other.id == *object_id {
+                return false;
+            }
+            match &other.layer_height_profile {
+                None => true,
+                Some(other_prof) => {
+                    let other_vals: Vec<f64> = other_prof.iter().map(|n| n.get()).collect();
+                    other_vals != profile_vals
+                }
+            }
+        });
+        if mismatch {
+            conflicts.push(LayerHeightConflict::PrimeTowerMultiObjectMismatch);
+        }
+    }
+
+    conflicts
+}

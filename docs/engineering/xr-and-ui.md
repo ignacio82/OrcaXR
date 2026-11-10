@@ -207,10 +207,21 @@ P10.10 still requires counters, repeated lifecycle leak checks, and Galaxy XR qu
   the fourth. **Icon-only is not an option**: at 0.9 m an unlabelled glyph is
   ~1.5° of arc and "seam paint" and "fuzzy skin" are indistinguishable. The
   active tool's own bounded numbers and the filament palette are drawn on the
-  rail beside it, not in a panel three presses away. Hidden cards are not
-  automatically free; avoid rebuilding them and use the measured single-owner
-  lifecycle in the XRBlocks contract above rather than a manual `UICard.update`
-  loop.
+  rail beside it, not in a panel three presses away. `tool_face_detector`
+  (Auto-Orient), `tool_cut` (`cut_configure`, `cut_apply`, `cut_cancel`), and
+  `variable_layer_height` are XR-reachable on `xr-toolbar`/`xr-inspector` across
+  both WebXR (`XrToolRail.ts`) and Android XR (`SpatialToolRail.kt`), with inline
+  bounded controls (plane Z height, cut-to-objects/parts, place-on-cut, keep
+  upper/lower, adaptive quality, smooth radius) and `SceneGestureGuard` modal
+  blocking during active cut/layer-height sessions; `tool_hollow` remains
+  explicitly `unavailable` because `GLGizmoHollow` is SLA-only in pinned
+  Snapmaker OrcaSlicer `v2.3.4`. On Android XR, `SpatialCockpit` arranges four
+  ergonomic spatial anchors (`SpatialMenuBar`, `SpatialToolRail`, 3-tab
+  `SpatialInspector`, `SpatialPreviewScrubber`, plus an optional `modalSheet`)
+  with `suppressPointerPassThrough()` and a `58.dp` touch/pinch floor. Hidden
+  cards are not automatically free; avoid rebuilding them and use the measured
+  single-owner lifecycle in the XRBlocks contract above rather than a manual
+  `UICard.update` loop.
 
 - **A layer's height comes from its extrusions, not from the maximum Z in the layer.** `GcodeInspectionModel.buildLayerIndex` used to take the max Z over every record, so a retraction Z-hop on a travel overstated the layer by the hop (a 3.45 mm layer reported 3.85 mm) and anything authored against it landed at a height the printer never prints at. Related: an event marker (`;PAUSE_PRINT`, `;CUSTOM_GCODE`) is emitted *before* the Z move that follows a layer change, so the record's own Z belongs to the previous layer — locate events by `tick.layer` and read that layer's Z, never `tick.zMm`.
 - **Layer events must be projected into `Metadata/custom_gcode_per_layer.xml` or they never reach the slicer.** `state.customGcode` entries with a `layerEvent` are written by `bbsCore.ts` with the engine's own numeric `type` codes (`ColorChange`=0, `PausePrint`=1, `ToolChange`=2, `Template`=3, `Custom`=4) plus the legacy `gcode` attribute pre-2.3 readers key off, and read back on import. Store the event's `top_z`, never a layer index — the engine resolves the height against the layers it produced, and a layer-height change would otherwise silently move the event. Verified behaviour on the U1 profile: pause emits `;PAUSE_PRINT` + `machine_pause_gcode`, custom emits its own body, colour change needs `color_change_gcode` (absent ⇒ an empty `;CUSTOM_GCODE` marker, so the UI only offers kinds whose body the profile declares), and a `ToolChange` event is a MultiAsSingle-mode concept that a multi-extruder project ignores.

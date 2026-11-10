@@ -506,10 +506,7 @@ export const GROUPS: readonly ActionGroup[] = [
   { id: 'system', label: 'System', icon: 'system', order: 11 },
 ];
 
-const CANONICAL_CUTOVER_GATED_REASONS = {
-  tool_cut:
-    'Plane cutting is disabled until canonical topology, annotations, assets, and stable IDs can be replaced atomically.',
-} as const satisfies Readonly<Record<string, string>>;
+const CANONICAL_CUTOVER_GATED_REASONS = {} as const satisfies Readonly<Record<string, string>>;
 
 const CANONICAL_CUTOVER_GATED_IDS = new Set<string>(Object.keys(CANONICAL_CUTOVER_GATED_REASONS));
 
@@ -527,8 +524,8 @@ const UNAVAILABLE_REASONS: Readonly<Record<string, string>> = {
   view_auto_perspective:
     "Auto-switching needs an orthographic mode, which the XR runtime's camera does not offer. See ADAPT-14.",
   view_show_gcode_window: 'The G-code text inspector is not implemented yet.',
-  tool_face_detector: 'Face detection and selection is not implemented yet.',
-  tool_hollow: 'Model hollowing is not implemented yet.',
+  tool_hollow:
+    'Model hollowing (GLGizmoHollow) is SLA-only in pinned Snapmaker OrcaSlicer v2.3.4 and is not applicable to FFF printers (P5.3).',
 };
 
 const INSTANCE_SELECTION_PREREQUISITES = new Set([
@@ -553,6 +550,7 @@ const INSTANCE_SELECTION_PREREQUISITES = new Set([
   'tool_rotate',
   'tool_scale',
   'tool_lay_on_face',
+  'tool_face_detector',
   'tool_paint',
   'tool_cut',
   'tool_smart_paint',

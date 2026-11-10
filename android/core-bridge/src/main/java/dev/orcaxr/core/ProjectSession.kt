@@ -213,6 +213,17 @@ class ProjectSession internal constructor(handle: Long) : ProjectHandle(handle) 
     fun stageVolumeSplit(split: ProjectVolumeSplit, request: ProjectIntents.VolumeSplitStage): ProjectStagedInput = read {
         ProjectStagedInput.own(this, NativeProject.stageVolumeSplit(it, split.reference(), ProjectIntents.encodeVolumeSplitStage(request)))
     }
+    /** Prepare one volume's planar cut on the state [guard] captured:
+     * [ProjectPlanarCut.reply] gives its parts and geometries, or why the
+     * workspace would not cut it. */
+    fun planarCut(guard: ProjectGuard, request: ProjectIntents.PlanarCutRequest): ProjectPlanarCut = read {
+        own(NativeProject.planarCut(it, guard.reference(), ProjectIntents.encodePlanarCutRequest(request)), ::ProjectPlanarCut)
+    }
+    /** A prepared planar cut as one staged edit for `executeStaged`, named by
+     * the host. */
+    fun stagePlanarCut(cut: ProjectPlanarCut, request: ProjectIntents.PlanarCutStage): ProjectStagedInput = read {
+        ProjectStagedInput.own(this, NativeProject.stagePlanarCut(it, cut.reference(), ProjectIntents.encodePlanarCutStage(request)))
+    }
     /** Decimate one volume's mesh on the state [guard] captured, which must
      * still be current: [ProjectVolumeSimplify.reply] gives its summary,
      * unchanged, or why the workspace would not simplify it, and
@@ -533,6 +544,13 @@ class ProjectVolumeSimplify internal constructor(handle: Long) : ProjectHandle(h
 class ProjectVolumeSplit internal constructor(handle: Long) : ProjectHandle(handle) {
     fun reply(): ProjectIntents.VolumeSplitReply = read {
         ProjectIntents.decodeVolumeSplitReply(NativeProject.volumeSplitReply(it))
+    }
+}
+/** One volume's planar cut, prepared by [ProjectSession.planarCut]: its parts
+ * and distinct geometries, or the refusal. */
+class ProjectPlanarCut internal constructor(handle: Long) : ProjectHandle(handle) {
+    fun reply(): ProjectIntents.PlanarCutReply = read {
+        ProjectIntents.decodePlanarCutReply(NativeProject.planarCutReply(it))
     }
 }
 /** One paint gesture, opened by [ProjectSession.paintStroke]. Samples

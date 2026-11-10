@@ -9,6 +9,7 @@
     orcaxr_engine_check_defaults;
     orcaxr_engine_repair;
     orcaxr_engine_boolean;
+    orcaxr_engine_step_import;
   local:
     *;
 };

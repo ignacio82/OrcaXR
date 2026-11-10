@@ -259,4 +259,26 @@ await test('leaves the project untouched when a source cannot be decoded', async
   assert.equal(harness.commands.getHistorySnapshot().undoCount, 0);
 });
 
+await test('tessellates and stages STEP files when stepConverter is configured', async () => {
+  const harness = createHarness();
+  const coordinator = new ProjectImportCoordinator({
+    parser: new ModelImportParser({
+      idSource: harness.ids,
+      clock: () => '2026-08-07T12:00:00.000Z',
+      stepConverter: async () => TRIANGLE_STL,
+    }),
+    commands: harness.commands,
+    now: () => '2026-08-07T12:00:00.000Z',
+  });
+  const prepared = await coordinator.prepare({
+    bytes: utf8('ISO-10303-21;\nHEADER;\nENDSEC;\n'),
+    source: { filename: 'bracket.step' },
+  });
+  assert.equal(prepared.preview.counts.objects, 1);
+  prepared.confirm({ confirmed: true, acknowledgedNoticeIds: prepared.preview.requiredAcknowledgementIds });
+  const plate = harness.project.getSnapshot().state.plates[0];
+  assert.equal(plate.objects.length, 1);
+  assert.equal(plate.objects[0].name, 'bracket');
+});
+
 console.log(`\nModel import staging: ${passed} tests passed.`);

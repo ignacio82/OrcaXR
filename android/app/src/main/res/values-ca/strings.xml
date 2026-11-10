@@ -105,4 +105,13 @@
     <string name="xr_rail_group_paint">Pintar</string>
     <string name="xr_rail_group_plate">Safata</string>
     <string name="dialog_recreate_model_colors_cancel">Cancel·lar</string>
+    <string name="action_file_import_zip">Importar fitxer ZIP…</string>
+    <string name="action_view_auto_perspective">Perspectiva automàtica</string>
+    <string name="action_view_show_gcode_window" formatted="false">Mostra Finestra %Codi-G</string>
+    <string name="action_load_model_from_path">Carregar</string>
+    <string name="action_paint_erase_all">Esborrar tota el pintat</string>
+    <string name="action_tool_hollow">Buit</string>
+    <string name="action_toggle_preview">Previsualització</string>
+    <string name="action_view_open_gcode">Obrir Codi-G…</string>
+    <string name="action_help_config_folder">Mostra la Carpeta Configuració</string>
 </resources>

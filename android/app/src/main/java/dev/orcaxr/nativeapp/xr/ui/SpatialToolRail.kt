@@ -39,6 +39,8 @@ import dev.orcaxr.nativeapp.shell.ActionTexts
 import dev.orcaxr.nativeapp.shell.AppActions
 import dev.orcaxr.nativeapp.shell.LocalActionRunner
 import dev.orcaxr.nativeapp.theme.OrcaActionGlyphs
+import dev.orcaxr.nativeapp.workspace.CutToolCard
+import dev.orcaxr.nativeapp.workspace.VariableLayerHeightCard
 
 /**
  * Spatial Tool Rail for Android XR Full Space, matching the WebXR XrToolRail
@@ -85,7 +87,7 @@ fun SpatialToolRail(
                 )
                 IconButton(
                     onClick = onTogglePin,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(
@@ -106,6 +108,12 @@ fun SpatialToolRail(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (model.cutting) {
+                    CutToolCard(model)
+                } else if (model.variableLayerHeighting) {
+                    VariableLayerHeightCard(model)
+                }
+
                 ToolGroupSection(
                     title = stringResource(R.string.xr_rail_group_transform),
                     actionIds = listOf(
@@ -113,8 +121,10 @@ fun SpatialToolRail(
                         "tool_rotate",
                         "tool_scale",
                         "tool_lay_on_face",
-                        "edit_cut",
-                        "tool_measure"
+                        "tool_face_detector",
+                        "tool_cut",
+                        "tool_measure",
+                        "tool_assembly"
                     ),
                     model = model,
                     onAction = run
@@ -127,7 +137,8 @@ fun SpatialToolRail(
                         "tool_support_paint",
                         "tool_seam_paint",
                         "tool_fuzzy_skin",
-                        "tool_smart_paint"
+                        "tool_smart_paint",
+                        "tool_smart_paint_image"
                     ),
                     model = model,
                     onAction = run
@@ -136,10 +147,17 @@ fun SpatialToolRail(
                 ToolGroupSection(
                     title = stringResource(R.string.xr_rail_group_mesh),
                     actionIds = listOf(
+                        "variable_layer_height",
                         "simplify_model",
                         "repair_model",
+                        "split_to_objects",
                         "split_to_parts",
+                        "mesh_boolean_union",
+                        "mesh_boolean_subtract",
+                        "mesh_boolean_intersection",
                         "add_emboss",
+                        "tool_svg",
+                        "add_magnet",
                         "tool_brim_ears"
                     ),
                     model = model,
@@ -151,6 +169,9 @@ fun SpatialToolRail(
                     actionIds = listOf(
                         "arrange_all",
                         "drop_to_bed",
+                        "center_on_plate",
+                        "scale_to_fit_volume",
+                        "auto_place_wipe",
                         "delete_models"
                     ),
                     model = model,

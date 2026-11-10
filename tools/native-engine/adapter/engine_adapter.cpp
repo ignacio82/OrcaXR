@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "libslic3r/Format/bbs_3mf.hpp"
+#include "libslic3r/Format/STEP.hpp"
 #include "libslic3r/Format/STL.hpp"
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/MeshBoolean.hpp"
@@ -540,6 +541,78 @@ CompletedMesh boolean_mesh(const orcaxr_boolean_request& request, Stage& stage) 
     return {bytes, hex};
 }
 
+CompletedMesh step_import(const orcaxr_step_request& request, Stage& stage) {
+    stage = Stage::Inputs;
+    if (!request.job_directory || !request.input_step || !request.output_stl)
+        throw Failure("invalid-input", "The STEP import request is incomplete.");
+    const fs::path job(request.job_directory);
+    const fs::path input(request.input_step);
+    const fs::path output(request.output_stl);
+    std::error_code error;
+    if (!job.is_absolute() || !output.is_absolute() || fs::is_symlink(job, error) || !fs::is_directory(job, error) ||
+        input.parent_path() != job || output.parent_path() != job || fs::exists(fs::symlink_status(output, error)))
+        throw Failure("invalid-input", "The STEP import job directory is not usable.");
+    verify_input(request.input_step, request.input_bytes, request.input_sha256, MAX_MESH_BYTES, "STEP input");
+    check_cancel();
+
+    stage = Stage::Processing;
+    report(0, "Reading STEP CAD model");
+    Slic3r::Model model;
+    bool is_cancel = false;
+    long mesh_face_num = -1;
+    const double linear_deflection = request.linear_deflection > 0.0 ? request.linear_deflection : 0.003;
+    const double angle_deflection = request.angle_deflection > 0.0 ? request.angle_deflection : 0.5;
+    auto progress_fn = [](int load_stage, int current, int total, bool& cancel) {
+        if (cancel_requested.load(std::memory_order_acquire)) {
+            cancel = true;
+            return;
+        }
+        int pct = 10;
+        if (total > 0) {
+            const int span = std::max(0, std::min(100, (current * 100) / total));
+            pct = load_stage == Slic3r::LOAD_STEP_STAGE_READ_FILE ? 10 :
+                  load_stage == Slic3r::LOAD_STEP_STAGE_GET_SOLID ? 15 + (span * 35) / 100 :
+                  50 + (span * 35) / 100;
+        }
+        report(pct, "Tessellating STEP B-Rep solids");
+    };
+    const bool loaded = Slic3r::load_step(
+        request.input_step, &model, is_cancel, linear_deflection, angle_deflection, false, progress_fn, nullptr, mesh_face_num);
+    if (is_cancel || cancel_requested.load(std::memory_order_acquire)) throw Cancelled{};
+    if (!loaded || model.objects.empty()) {
+        throw Failure("engine", "STEP file contained no valid B-Rep solids.");
+    }
+    check_cancel();
+
+    Slic3r::TriangleMesh merged;
+    for (Slic3r::ModelObject* obj : model.objects) {
+        Slic3r::TriangleMesh obj_mesh = obj->mesh();
+        if (!obj->instances.empty()) {
+            obj_mesh.transform(obj->instances.front()->get_matrix());
+        }
+        merged.merge(obj_mesh);
+    }
+    if (merged.empty()) {
+        throw Failure("engine", "Tessellated STEP mesh is empty.");
+    }
+    check_cancel();
+
+    stage = Stage::Export;
+    report(90, "Writing tessellated STL");
+    if (!Slic3r::store_stl(output.string().c_str(), &merged, true)) {
+        throw Failure("engine", "Failed to write tessellated STEP STL.");
+    }
+    check_cancel();
+
+    stage = Stage::Output;
+    char hex[65];
+    unsigned long long bytes = 0;
+    if (digest_file(output.c_str(), MAX_MESH_BYTES, hex, &bytes) != 0 || bytes == 0)
+        throw Failure("output", "The engine wrote no output mesh.");
+    report(100, "Done");
+    return {bytes, hex};
+}
+
 bool write_result(const nlohmann::json& document, char* result, size_t capacity) {
     // ensure_ascii: the host reads one ASCII document; nothing here is raw engine text.
     const auto text = document.dump(-1, ' ', true, nlohmann::json::error_handler_t::replace);
@@ -693,6 +766,49 @@ extern "C" int orcaxr_engine_boolean(const orcaxr_boolean_request* request, char
         document = failure(stage, "engine", thrown.what());
     } catch (...) {
         document = failure(stage, "engine", "The boolean operation failed.");
+    }
+    if (code == ORCAXR_ENGINE_COMPLETED && cancel_requested.load(std::memory_order_acquire)) {
+        document = {{"schemaVersion", 1}, {"outcome", "cancelled"}, {"stage", stage_name(stage)}};
+        code = ORCAXR_ENGINE_CANCELLED;
+    }
+    if (!write_result(document, result, capacity)) return ORCAXR_ENGINE_INVALID;
+    return code;
+}
+
+extern "C" int orcaxr_engine_step_import(const orcaxr_step_request* request, char* result, size_t capacity) {
+    if (!request || !result || capacity < ORCAXR_ENGINE_RESULT_BYTES) return ORCAXR_ENGINE_INVALID;
+    std::unique_lock<std::mutex> owner(job_mutex, std::try_to_lock);
+    if (!owner.owns_lock()) {
+        write_result(nlohmann::json{{"schemaVersion", 1}, {"outcome", "busy"}}, result, capacity);
+        return ORCAXR_ENGINE_BUSY;
+    }
+    cancel_requested.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(progress.mutex);
+        progress.percent = -1;
+        progress.message.clear();
+        progress.sequence = 0;
+    }
+    boost::log::core::get()->set_logging_enabled(false);
+    Stage stage = Stage::Inputs;
+    nlohmann::json document;
+    int code = ORCAXR_ENGINE_FAILED;
+    try {
+        const auto done = step_import(*request, stage);
+        document = {{"schemaVersion", 1}, {"outcome", "completed"}, {"stage", stage_name(stage)},
+            {"outputBytes", done.bytes}, {"outputSha256", done.sha256}};
+        code = ORCAXR_ENGINE_COMPLETED;
+    } catch (const Cancelled&) {
+        document = {{"schemaVersion", 1}, {"outcome", "cancelled"}, {"stage", stage_name(stage)}};
+        code = ORCAXR_ENGINE_CANCELLED;
+    } catch (const Failure& refused) {
+        document = failure(stage, refused.code, refused.message, refused.option);
+    } catch (const std::bad_alloc&) {
+        document = failure(stage, "memory", "The slicing engine ran out of memory.");
+    } catch (const std::exception& thrown) {
+        document = failure(stage, "engine", thrown.what());
+    } catch (...) {
+        document = failure(stage, "engine", "The STEP import operation failed.");
     }
     if (code == ORCAXR_ENGINE_COMPLETED && cancel_requested.load(std::memory_order_acquire)) {
         document = {{"schemaVersion", 1}, {"outcome", "cancelled"}, {"stage", stage_name(stage)}};

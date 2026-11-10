@@ -1965,6 +1965,432 @@
     },
     "recreate_colors_applied": {
       "key": "workspace.orcaWorkspace.recreateColorsApplied"
+    },
+    "action_file_recover_project": {
+      "key": "action.file_recover_project.label"
+    },
+    "action_hint_file_recover_project": {
+      "key": "action.file_recover_project.hint"
+    },
+    "action_file_download_recovery": {
+      "key": "action.file_download_recovery.label"
+    },
+    "action_hint_file_download_recovery": {
+      "key": "action.file_download_recovery.hint"
+    },
+    "action_file_discard_recovery": {
+      "key": "action.file_discard_recovery.label"
+    },
+    "action_hint_file_discard_recovery": {
+      "key": "action.file_discard_recovery.hint"
+    },
+    "action_file_open_recent": {
+      "key": "action.file_open_recent.label"
+    },
+    "action_hint_file_open_recent": {
+      "key": "action.file_open_recent.hint"
+    },
+    "action_file_import_config": {
+      "key": "action.file_import_config.label"
+    },
+    "action_hint_file_import_config": {
+      "key": "action.file_import_config.hint"
+    },
+    "action_file_import_zip": {
+      "key": "action.file_import_zip.label"
+    },
+    "action_hint_file_import_zip": {
+      "key": "action.file_import_zip.hint"
+    },
+    "action_file_open_gcode": {
+      "key": "action.file_open_gcode.label"
+    },
+    "action_hint_file_open_gcode": {
+      "key": "action.file_open_gcode.hint"
+    },
+    "action_objects_select": {
+      "key": "action.objects_select.label"
+    },
+    "action_hint_objects_select": {
+      "key": "action.objects_select.hint"
+    },
+    "action_objects_rename": {
+      "key": "action.objects_rename.label"
+    },
+    "action_hint_objects_rename": {
+      "key": "action.objects_rename.hint"
+    },
+    "action_objects_reveal": {
+      "key": "action.objects_reveal.label"
+    },
+    "action_hint_objects_reveal": {
+      "key": "action.objects_reveal.hint"
+    },
+    "action_objects_assign_filament": {
+      "key": "action.objects_assign_filament.label"
+    },
+    "action_hint_objects_assign_filament": {
+      "key": "action.objects_assign_filament.hint"
+    },
+    "action_filament_remap": {
+      "key": "action.filament_remap.label"
+    },
+    "action_hint_filament_remap": {
+      "key": "action.filament_remap.hint"
+    },
+    "action_objects_convert_volume_role": {
+      "key": "action.objects_convert_volume_role.label"
+    },
+    "action_hint_objects_convert_volume_role": {
+      "key": "action.objects_convert_volume_role.hint"
+    },
+    "action_layer_event_mutate": {
+      "key": "action.layer_event_mutate.label"
+    },
+    "action_hint_layer_event_mutate": {
+      "key": "action.layer_event_mutate.hint"
+    },
+    "action_objects_edit_layer_range": {
+      "key": "action.objects_edit_layer_range.label"
+    },
+    "action_hint_objects_edit_layer_range": {
+      "key": "action.objects_edit_layer_range.hint"
+    },
+    "action_view_auto_perspective": {
+      "key": "action.view_auto_perspective.label"
+    },
+    "action_hint_view_auto_perspective": {
+      "key": "action.view_auto_perspective.hint"
+    },
+    "action_view_show_gcode_window": {
+      "key": "action.view_show_gcode_window.label"
+    },
+    "action_hint_view_show_gcode_window": {
+      "key": "action.view_show_gcode_window.hint"
+    },
+    "action_load_model_from_path": {
+      "key": "action.load_model_from_path.label"
+    },
+    "action_hint_load_model_from_path": {
+      "key": "action.load_model_from_path.hint"
+    },
+    "action_simplify_preview": {
+      "key": "action.simplify_preview.label"
+    },
+    "action_hint_simplify_preview": {
+      "key": "action.simplify_preview.hint"
+    },
+    "action_simplify_apply": {
+      "key": "action.simplify_apply.label"
+    },
+    "action_hint_simplify_apply": {
+      "key": "action.simplify_apply.hint"
+    },
+    "action_simplify_cancel": {
+      "key": "action.simplify_cancel.label"
+    },
+    "action_hint_simplify_cancel": {
+      "key": "action.simplify_cancel.hint"
+    },
+    "action_activate_plate": {
+      "key": "action.activate_plate.label"
+    },
+    "action_hint_activate_plate": {
+      "key": "action.activate_plate.hint"
+    },
+    "action_rename_plate": {
+      "key": "action.rename_plate.label"
+    },
+    "action_hint_rename_plate": {
+      "key": "action.rename_plate.hint"
+    },
+    "action_reorder_plates": {
+      "key": "action.reorder_plates.label"
+    },
+    "action_hint_reorder_plates": {
+      "key": "action.reorder_plates.hint"
+    },
+    "action_set_plate_printable": {
+      "key": "action.set_plate_printable.label"
+    },
+    "action_hint_set_plate_printable": {
+      "key": "action.set_plate_printable.hint"
+    },
+    "action_paint_select_filament_1": {
+      "key": "action.paint_select_filament_1.label"
+    },
+    "action_hint_paint_select_filament_1": {
+      "key": "action.paint_select_filament_1.hint"
+    },
+    "action_paint_select_filament_2": {
+      "key": "action.paint_select_filament_2.label"
+    },
+    "action_hint_paint_select_filament_2": {
+      "key": "action.paint_select_filament_2.hint"
+    },
+    "action_paint_select_filament_3": {
+      "key": "action.paint_select_filament_3.label"
+    },
+    "action_hint_paint_select_filament_3": {
+      "key": "action.paint_select_filament_3.hint"
+    },
+    "action_paint_select_filament_4": {
+      "key": "action.paint_select_filament_4.label"
+    },
+    "action_hint_paint_select_filament_4": {
+      "key": "action.paint_select_filament_4.hint"
+    },
+    "action_paint_select_filament_5": {
+      "key": "action.paint_select_filament_5.label"
+    },
+    "action_hint_paint_select_filament_5": {
+      "key": "action.paint_select_filament_5.hint"
+    },
+    "action_paint_select_filament_6": {
+      "key": "action.paint_select_filament_6.label"
+    },
+    "action_hint_paint_select_filament_6": {
+      "key": "action.paint_select_filament_6.hint"
+    },
+    "action_paint_select_filament_7": {
+      "key": "action.paint_select_filament_7.label"
+    },
+    "action_hint_paint_select_filament_7": {
+      "key": "action.paint_select_filament_7.hint"
+    },
+    "action_paint_select_filament_8": {
+      "key": "action.paint_select_filament_8.label"
+    },
+    "action_hint_paint_select_filament_8": {
+      "key": "action.paint_select_filament_8.hint"
+    },
+    "action_paint_select_filament_9": {
+      "key": "action.paint_select_filament_9.label"
+    },
+    "action_hint_paint_select_filament_9": {
+      "key": "action.paint_select_filament_9.hint"
+    },
+    "action_paint_configure": {
+      "key": "action.paint_configure.label"
+    },
+    "action_hint_paint_configure": {
+      "key": "action.paint_configure.hint"
+    },
+    "action_paint_erase_all": {
+      "key": "action.paint_erase_all.label"
+    },
+    "action_hint_paint_erase_all": {
+      "key": "action.paint_erase_all.hint"
+    },
+    "action_tool_cut": {
+      "key": "action.tool_cut.label"
+    },
+    "action_hint_tool_cut": {
+      "key": "action.tool_cut.hint"
+    },
+    "action_brim_ears_configure": {
+      "key": "action.brim_ears_configure.label"
+    },
+    "action_hint_brim_ears_configure": {
+      "key": "action.brim_ears_configure.hint"
+    },
+    "action_brim_ears_remove": {
+      "key": "action.brim_ears_remove.label"
+    },
+    "action_hint_brim_ears_remove": {
+      "key": "action.brim_ears_remove.hint"
+    },
+    "action_emboss_configure": {
+      "key": "action.emboss_configure.label"
+    },
+    "action_hint_emboss_configure": {
+      "key": "action.emboss_configure.hint"
+    },
+    "action_measure_clear": {
+      "key": "action.measure_clear.label"
+    },
+    "action_hint_measure_clear": {
+      "key": "action.measure_clear.hint"
+    },
+    "action_tool_face_detector": {
+      "key": "action.tool_face_detector.label"
+    },
+    "action_hint_tool_face_detector": {
+      "key": "action.tool_face_detector.hint"
+    },
+    "action_svg_configure": {
+      "key": "action.svg_configure.label"
+    },
+    "action_hint_svg_configure": {
+      "key": "action.svg_configure.hint"
+    },
+    "action_tool_hollow": {
+      "key": "action.tool_hollow.label"
+    },
+    "action_hint_tool_hollow": {
+      "key": "action.tool_hollow.hint"
+    },
+    "action_add_height_range": {
+      "key": "action.add_height_range.label"
+    },
+    "action_hint_add_height_range": {
+      "key": "action.add_height_range.hint"
+    },
+    "action_toggle_preview": {
+      "key": "action.toggle_preview.label"
+    },
+    "action_hint_toggle_preview": {
+      "key": "action.toggle_preview.hint"
+    },
+    "action_view_open_gcode": {
+      "key": "action.view_open_gcode.label"
+    },
+    "action_hint_view_open_gcode": {
+      "key": "action.view_open_gcode.hint"
+    },
+    "action_preview_configure": {
+      "key": "action.preview_configure.label"
+    },
+    "action_hint_preview_configure": {
+      "key": "action.preview_configure.hint"
+    },
+    "action_filament_virtual_mutate": {
+      "key": "action.filament_virtual_mutate.label"
+    },
+    "action_hint_filament_virtual_mutate": {
+      "key": "action.filament_virtual_mutate.hint"
+    },
+    "action_settings_apply_project": {
+      "key": "action.settings_apply_project.label"
+    },
+    "action_hint_settings_apply_project": {
+      "key": "action.settings_apply_project.hint"
+    },
+    "action_settings_apply_scoped": {
+      "key": "action.settings_apply_scoped.label"
+    },
+    "action_hint_settings_apply_scoped": {
+      "key": "action.settings_apply_scoped.hint"
+    },
+    "action_scan_network": {
+      "key": "action.scan_network.label"
+    },
+    "action_hint_scan_network": {
+      "key": "action.scan_network.hint"
+    },
+    "action_printer_test_connection": {
+      "key": "action.printer_test_connection.label"
+    },
+    "action_hint_printer_test_connection": {
+      "key": "action.printer_test_connection.hint"
+    },
+    "action_printer_pause_print": {
+      "key": "action.printer_pause_print.label"
+    },
+    "action_hint_printer_pause_print": {
+      "key": "action.printer_pause_print.hint"
+    },
+    "action_printer_resume_print": {
+      "key": "action.printer_resume_print.label"
+    },
+    "action_hint_printer_resume_print": {
+      "key": "action.printer_resume_print.hint"
+    },
+    "action_printer_cancel_print": {
+      "key": "action.printer_cancel_print.label"
+    },
+    "action_hint_printer_cancel_print": {
+      "key": "action.printer_cancel_print.hint"
+    },
+    "action_printer_emergency_stop": {
+      "key": "action.printer_emergency_stop.label"
+    },
+    "action_hint_printer_emergency_stop": {
+      "key": "action.printer_emergency_stop.hint"
+    },
+    "action_printer_firmware_restart": {
+      "key": "action.printer_firmware_restart.label"
+    },
+    "action_hint_printer_firmware_restart": {
+      "key": "action.printer_firmware_restart.hint"
+    },
+    "action_printer_browse_storage": {
+      "key": "action.printer_browse_storage.label"
+    },
+    "action_hint_printer_browse_storage": {
+      "key": "action.printer_browse_storage.hint"
+    },
+    "action_printer_print_stored_file": {
+      "key": "action.printer_print_stored_file.label"
+    },
+    "action_hint_printer_print_stored_file": {
+      "key": "action.printer_print_stored_file.hint"
+    },
+    "action_printer_rename_stored_file": {
+      "key": "action.printer_rename_stored_file.label"
+    },
+    "action_hint_printer_rename_stored_file": {
+      "key": "action.printer_rename_stored_file.hint"
+    },
+    "action_printer_download_stored_file": {
+      "key": "action.printer_download_stored_file.label"
+    },
+    "action_hint_printer_download_stored_file": {
+      "key": "action.printer_download_stored_file.hint"
+    },
+    "action_printer_delete_stored_file": {
+      "key": "action.printer_delete_stored_file.label"
+    },
+    "action_hint_printer_delete_stored_file": {
+      "key": "action.printer_delete_stored_file.hint"
+    },
+    "action_printer_console_send": {
+      "key": "action.printer_console_send.label"
+    },
+    "action_hint_printer_console_send": {
+      "key": "action.printer_console_send.hint"
+    },
+    "action_printer_run_macro": {
+      "key": "action.printer_run_macro.label"
+    },
+    "action_hint_printer_run_macro": {
+      "key": "action.printer_run_macro.hint"
+    },
+    "action_printer_list_macros": {
+      "key": "action.printer_list_macros.label"
+    },
+    "action_hint_printer_list_macros": {
+      "key": "action.printer_list_macros.hint"
+    },
+    "action_printer_show_status": {
+      "key": "action.printer_show_status.label"
+    },
+    "action_hint_printer_show_status": {
+      "key": "action.printer_show_status.hint"
+    },
+    "action_printer_view_history": {
+      "key": "action.printer_view_history.label"
+    },
+    "action_hint_printer_view_history": {
+      "key": "action.printer_view_history.hint"
+    },
+    "action_view_webcam": {
+      "key": "action.view_webcam.label"
+    },
+    "action_hint_view_webcam": {
+      "key": "action.view_webcam.hint"
+    },
+    "action_help_startup_recovery": {
+      "key": "action.help_startup_recovery.label"
+    },
+    "action_hint_help_startup_recovery": {
+      "key": "action.help_startup_recovery.hint"
+    },
+    "action_help_config_folder": {
+      "key": "action.help_config_folder.label"
+    },
+    "action_hint_help_config_folder": {
+      "key": "action.help_config_folder.hint"
     }
   },
   "english": [
@@ -2465,7 +2891,33 @@
     "settings_badge_overrides",
     "settings_badge_profile",
     "settings_reset_overrides",
-    "project_settings_title"
+    "project_settings_title",
+    "xr_inspector_plates_header",
+    "xr_inspector_objects_header",
+    "xr_inspector_no_objects",
+    "xr_inspector_add_plate",
+    "xr_inspector_item_fallback",
+    "xr_inspector_toggle_printability",
+    "xr_inspector_tab_objects",
+    "xr_inspector_tab_filaments",
+    "xr_inspector_tab_settings",
+    "xr_rail_group_more",
+    "cut_title",
+    "cut_plane_z",
+    "cut_keep_upper",
+    "cut_keep_lower",
+    "cut_place_upper_on_cut",
+    "cut_place_lower_on_cut",
+    "cut_mode_objects",
+    "cut_mode_parts",
+    "cut_connector_add",
+    "cut_connector_clear",
+    "cut_connector_plug",
+    "cut_connector_dowel",
+    "cut_connector_snap",
+    "cut_apply",
+    "cut_preview",
+    "cut_confirm_clear_paint"
   ],
   "kotlin": [
     {

@@ -23,6 +23,7 @@ import { checkDrift, deltaKeys, parseReleaseRefs } from "./drift.mjs";
 import {
   buildReleaseReport,
   findUnrecordedClaims,
+  readAndroidXrActions,
   readEvidence,
   readTasks,
 } from "./release-report.mjs";
@@ -365,21 +366,22 @@ function releaseReportTests() {
   // An implemented web handler cannot automatically mark Android implemented.
   const t = report.targets?.upstreamMapped?.targets;
   assert.ok(t, "report has target classification for upstream mapped actions");
-  assert.equal(t.webDom.supported, 111, "web DOM supports 111 mapped actions");
-  assert.equal(t.webXr.supported, 107, "webXR supports 107 mapped actions");
-  assert.equal(t.androidFlat.supported, 97, "android flat supports 97 mapped actions");
-  assert.equal(t.androidXr.supported, 0, "android XR has 0 mapped actions until Galaxy XR qualification");
-  assert.ok(
-    t.androidFlat.supported < t.webDom.supported,
-    "web implementation does not automatically mark Android implemented",
+  assert.equal(t.webDom.supported, 112, "web DOM supports 112 mapped actions");
+  assert.equal(t.webXr.supported, 108, "webXR supports 108 mapped actions");
+  assert.equal(t.androidFlat.supported, 112, "android flat supports 112 mapped actions");
+  assert.equal(t.androidXr.supported, 108, "android XR supports 108 mapped actions");
+  assert.equal(
+    readAndroidXrActions({ androidXrUiDir: "/nonexistent/xr/ui" }).size,
+    0,
+    "missing Android XR cockpit surfaces report 0 XR actions",
   );
 
   const c = report.targets?.catalog?.targets;
   assert.ok(c, "report has target classification for action catalog");
-  assert.equal(c.webDom.implemented, 219);
-  assert.equal(c.webXr.implemented, 198);
-  assert.equal(c.androidFlat.implemented, 155);
-  assert.equal(c.androidXr.implemented, 0);
+  assert.equal(c.webDom.implemented, 221);
+  assert.equal(c.webXr.implemented, 200);
+  assert.equal(c.androidFlat.implemented, 221);
+  assert.equal(c.androidXr.implemented, 200);
 }
 
 if (

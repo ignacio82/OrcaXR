@@ -40,6 +40,12 @@ export interface ModelImportParserOptions {
   readonly clock?: () => string;
   readonly limits?: Partial<ModelImportLimits>;
   readonly placement?: ModelImportPlacement;
+  /** Optional external/native STEP-to-STL tessellation converter (`P5.6`). */
+  readonly stepConverter?: (
+    bytes: Uint8Array,
+    filename: string,
+    cancellation?: CancellationToken,
+  ) => Promise<Uint8Array>;
 }
 
 /**
@@ -57,10 +63,33 @@ export class ModelImportParser implements ProjectImportParserPort {
     if (request.mode !== 'merge') {
       throw new Error('Model import adds objects to the open project and supports merge mode only');
     }
-    const decoded = decodeModelImport(request.bytes, {
-      filename: request.source.filename,
-      limits: this.options.limits,
-    });
+    let decoded: DecodedModelImport;
+    try {
+      decoded = decodeModelImport(request.bytes, {
+        filename: request.source.filename,
+        limits: this.options.limits,
+      });
+    } catch (error) {
+      if (
+        error instanceof UnsupportedModelFormatError &&
+        error.reasonCode === 'requires-native-kernel' &&
+        this.options.stepConverter
+      ) {
+        const stlBytes = await this.options.stepConverter(
+          request.bytes,
+          request.source.filename,
+          request.cancellation,
+        );
+        throwIfCancelled(request.cancellation);
+        const converted = decodeModelImport(stlBytes, {
+          filename: request.source.filename.replace(/\.(step|stp)$/i, '.stl'),
+          limits: this.options.limits,
+        });
+        decoded = Object.freeze({ ...converted, filename: request.source.filename });
+      } else {
+        throw error;
+      }
+    }
     throwIfCancelled(request.cancellation);
     return this.stage(decoded, request);
   }

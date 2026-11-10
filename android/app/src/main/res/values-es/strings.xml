@@ -105,4 +105,12 @@
     <string name="xr_rail_group_paint">Pintar</string>
     <string name="xr_rail_group_plate">Bandeja</string>
     <string name="dialog_recreate_model_colors_cancel">Cancelar</string>
+    <string name="action_file_import_zip">Importar archivo Zip…</string>
+    <string name="action_view_show_gcode_window">Mostrar Ventana G-Code</string>
+    <string name="action_load_model_from_path">Cargar</string>
+    <string name="action_paint_erase_all">Borrar todo lo pintado</string>
+    <string name="action_tool_hollow">Hueco</string>
+    <string name="action_toggle_preview">Previsualización</string>
+    <string name="action_view_open_gcode">Abrir G-Code (O)…</string>
+    <string name="action_help_config_folder">Mostrar Carpeta de Configuración</string>
 </resources>

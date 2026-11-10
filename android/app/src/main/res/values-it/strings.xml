@@ -105,4 +105,13 @@
     <string name="xr_rail_group_paint">Pittura</string>
     <string name="xr_rail_group_plate">Piatto</string>
     <string name="dialog_recreate_model_colors_cancel">Annulla</string>
+    <string name="action_file_import_zip">Importa archivio Zip…</string>
+    <string name="action_view_auto_perspective">Vista prospettica automatica</string>
+    <string name="action_view_show_gcode_window">Mostra finestra del G-code</string>
+    <string name="action_load_model_from_path">Carica</string>
+    <string name="action_paint_erase_all">Cancella tutto</string>
+    <string name="action_tool_hollow">Vuoto</string>
+    <string name="action_toggle_preview">Anteprima</string>
+    <string name="action_view_open_gcode">Apri G-code…</string>
+    <string name="action_help_config_folder">Mostra cartella di configurazione</string>
 </resources>

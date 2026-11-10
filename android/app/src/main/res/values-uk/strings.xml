@@ -105,4 +105,12 @@
     <string name="xr_rail_group_paint">Малювання</string>
     <string name="xr_rail_group_plate">Пластина</string>
     <string name="dialog_recreate_model_colors_cancel">Скасувати</string>
+    <string name="action_file_import_zip">Імпорт Zip-архіву…</string>
+    <string name="action_view_show_gcode_window">Показати вікно G-коду</string>
+    <string name="action_load_model_from_path">Завантажити</string>
+    <string name="action_paint_erase_all">Стерти всі малюнки</string>
+    <string name="action_tool_hollow">Порожній</string>
+    <string name="action_toggle_preview">Попередній перегляд</string>
+    <string name="action_view_open_gcode">Відкрити G-код…</string>
+    <string name="action_help_config_folder">Показати папку конфігурації</string>
 </resources>

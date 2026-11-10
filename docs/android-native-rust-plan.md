@@ -143,17 +143,21 @@ Phase notes below that say "part of the round-2 suites" refer to that line.
 ### Resume here
 
 1. Phase 7, model tools:
-   Variable Layer Height (`variable_layer_height`), Magnet Cavities (`add_magnet`),
-   Preview Layer Events (`preview_add_pause`, `preview_add_custom_gcode`), and
-   Wave Overhangs (`wave_overhangs`) are done
+   Variable Layer Height (`variable_layer_height` with `check_layer_height_conflicts`),
+   Magnet Cavities (`add_magnet`), Preview Layer Events (`preview_add_pause`,
+   `preview_add_custom_gcode`), Wave Overhangs (`wave_overhangs`), Planar Cut
+   (`tool_cut`, `cut_configure`, `cut_apply`, `cut_cancel`), Auto-Orient
+   (`tool_face_detector`), and STEP/STP Import (`.step`/`.stp` via `:engine`
+   `orcaxr_engine_step_import`) are done
    ([§](engineering/native-core.md#android-variable-layer-height-magnet-cavities-and-layer-events),
    [§](engineering/native-core.md#android-wave-overhangs)):
-   `VariableLayerHeightCard` in Workspace overlays, `WaveOverhangsCard` in Prepare
-   Process settings with 38 options across 8 groups, notices and quick fixes,
-   `ProjectWorkspace`'s override snapshot and intent application,
-   `addMagnetHole` via negative volume and rename,
+   `VariableLayerHeightCard` and `CutToolCard` in Workspace and Android XR overlays,
+   `WaveOverhangsCard` in Prepare Process settings with 38 options across 8 groups,
+   notices and quick fixes, `ProjectWorkspace`'s override snapshot and intent
+   application, `addMagnetHole` via negative volume and rename, `cutByPlane` via
+   `orcaxr_project::cut::PlanarCut`, `autoOrientSelected` via `PlacementRequest::AutoOrient`,
    and `PreviewScreen` layer scrubber event authoring (`LayerEventType.Pause`/`Custom`).
-   Next remaining: Cut (`tool_cut`), face detector and hollow.
+   `tool_hollow` remains `unavailable` (SLA-only in pinned Snapmaker OrcaSlicer v2.3.4).
    Brim ears and wipe-tower auto-placement are done
    ([§](engineering/native-core.md#android-brim-ears),
    [§](engineering/native-core.md#android-wipe-tower-auto-placement)): the
@@ -208,7 +212,7 @@ Phase notes below that say "part of the round-2 suites" refer to that line.
    reduce-motion override (`MotionPreference`, `OrcaMotionScope`), and extraction of
    all Android-only words previously literal in Kotlin to managed string resources are done
    ([§](engineering/native-core.md#android-view-menu-help-menu-calibration-models-and-reduce-motion)),
-   raising `AppActions.PERFORMED` to 153 actions (with Calibration, Smart Paint, Repair, and mesh Booleans). For the full gap,
+   raising `AppActions.PERFORMED` to 193 actions (with Calibration, Smart Paint, Repair, mesh Booleans, Planar Cut, Auto-Orient, and all menu/preview/paint/brim/emboss/SVG/simplify sub-actions; 221 implemented catalog actions on Web DOM/Android Flat and 200 on WebXR/Android XR). For the full gap,
    compare `AppActions.PERFORMED` (`android/app/.../shell/AppActions.kt`, the
    actions the app performs) with the catalogue in
    `core/crates/orcaxr-contracts/src/capabilities/generated.rs`; some catalogue
@@ -3104,27 +3108,27 @@ and 3.
   an implemented web handler cannot automatically mark Android implemented.
   `tools/parity/release-report.mjs` generates target matrix breakdowns in
   `docs/parity/release-report.json` across all 4 targets (upstream mapped menu
-  actions: Web DOM 111/115, WebXR 107/115, Android Flat 97/115, Android XR 0/115;
-  catalog: Web DOM 219/226, WebXR 198/226, Android Flat 153/226, Android XR 0/226),
+  actions: Web DOM 112/115, WebXR 108/115, Android Flat 112/115, Android XR 108/115;
+  catalog: Web DOM 221/226, WebXR 200/226, Android Flat 221/226, Android XR 200/226),
   verified by `tools/parity/test.mjs`.
 - [x] Close native UI and shared-core coverage for all current implemented
   feature families: object/part/instance tools, FullSpectrum, painting channels,
   preparation/geometry, settings/profiles, slicing/preview/statistics, calibration,
   printer operations, recovery/help/diagnostics, localization, and accessibility.
-  Status (2026-10-14): closed across shared Rust core (`orcaxr-project`, `orcaxr-printer`,
+  Status (2026-11-10): closed across shared Rust core (`orcaxr-project`, `orcaxr-printer`,
   `orcaxr-archive`), JNI bridge, and Android Compose shell across all 11 families:
-  1. Object/part/instance tools: primitives, multi-instance transform, assembly align, lay-flat, cut/copy/paste/duplicate/delete/clear, split-objects, split-parts, instance conversion, bed fill.
+  1. Object/part/instance tools: primitives, multi-instance transform, assembly align, lay-flat, auto-orient (`tool_face_detector`), cut/copy/paste/duplicate/delete/clear, split-objects, split-parts, instance conversion, bed fill.
   2. FullSpectrum: virtual filaments, blending math, ratio/gradient/cycle/match palettes, triangle picker, recipe compiler.
   3. Painting channels: color, support, seam, fuzzy skin; 6 tool shapes; Smart Paint proposal validation, projection, batch commit.
-  4. Preparation/geometry: brim ears, wipe tower, emboss, SVG, simplify, measure, geometry 3MF intake, model repair, mesh booleans.
-  5. Settings/profiles: bundled catalog, user presets, simple/advanced/develop modes, scoped inspector panels, height ranges, adaptive layer height.
+  4. Preparation/geometry: planar cut (`tool_cut` with connectors), brim ears, wipe tower, emboss, SVG, simplify, measure, geometry 3MF intake, STEP/STP tessellation via `:engine`, model repair, mesh booleans.
+  5. Settings/profiles: bundled catalog, user presets, simple/advanced/develop modes, scoped inspector panels, height ranges, adaptive layer height with conflict checks (`check_layer_height_conflicts`), wave overhangs.
   6. Slicing/preview/statistics: active/all plates slicing on external engine or local `:engine` service, stale slice detection, G-code preview viewer with layer scrubber, pause & custom events, downloads and sidecars.
   7. Calibration: 11 calibration workflows, live session banner with hold/restore/adopt document lifecycle, tamper-evident history ledger, comparison, preset application.
   8. Printer operations: Moonraker HTTP/WebSocket boundary, LAN transport policy, local network permissions, Keystore credential vault, printer discovery, status/history/storage/console/camera tabs, send-to-printer workflow.
   9. Recovery/help/diagnostics: `ProjectRecovery` unsaved capture storage, `DocumentOwners` multi-window ownership, Help menu dialogs, diagnostics archive export with privacy redaction.
   10. Localization: 19 generated languages (`values-*/strings.xml`) from `contracts/android-strings.json`, pseudo-locales (`en-XA`, `ar-XB`).
-  11. Accessibility: WCAG AA contrast, TalkBack semantics, `safeDrawing`/`imePadding` edge-to-edge system bar handling, reduce-motion support.
-  Verified by 153 performed actions in `AppActions.kt`, 27 emulator smoke suites, 78 Android unit tests, and `./scripts/quality.sh`.
+  11. Accessibility: WCAG AA contrast, TalkBack semantics, `safeDrawing`/`imePadding` edge-to-edge system bar handling, reduce-motion support, and 4-anchor Android XR `SpatialCockpit` with 58.dp target floor.
+  Verified by 193 performed actions in `AppActions.kt` (221 catalog actions on Android Flat, 200 on Android XR), 27 emulator smoke suites, 242+ Android unit tests, and `./scripts/quality.sh`.
 - [x] Port calibration definition binding, prerequisites, generated resources,
   preview/application, and history. Carry current unsupported firmware/automatic
   execution cases forward visibly; native packaging does not make them valid.

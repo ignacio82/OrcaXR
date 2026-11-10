@@ -107,4 +107,13 @@
     <string name="xr_rail_group_paint">繪製</string>
     <string name="xr_rail_group_plate">列印板</string>
     <string name="dialog_recreate_model_colors_cancel">取消</string>
+    <string name="action_file_import_zip">匯入壓縮檔…</string>
+    <string name="action_view_auto_perspective">自動視角調整</string>
+    <string name="action_view_show_gcode_window">顯示 G-code</string>
+    <string name="action_load_model_from_path">匯入</string>
+    <string name="action_paint_erase_all">擦除所有自訂支撐</string>
+    <string name="action_tool_hollow">空心</string>
+    <string name="action_toggle_preview">預覽</string>
+    <string name="action_view_open_gcode">打開 G-code…</string>
+    <string name="action_help_config_folder">打開設定檔的資料夾</string>
 </resources>

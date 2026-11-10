@@ -6971,6 +6971,7 @@ pub enum PlacementRequest {
     LayOnFace(PlacementLayOnFace),
     LayOnFacet(PlacementLayOnFacet),
     DropToBed(PlacementSelection),
+    AutoOrient(PlacementSelection),
 }
 fn read_placement_request(v: &Value) -> Result<PlacementRequest, InvalidIntent> {
     let object = fields(
@@ -6985,6 +6986,7 @@ fn read_placement_request(v: &Value) -> Result<PlacementRequest, InvalidIntent> 
             "layOnFace",
             "layOnFacet",
             "dropToBed",
+            "autoOrient",
         ],
         true,
     )?;
@@ -7013,6 +7015,9 @@ fn read_placement_request(v: &Value) -> Result<PlacementRequest, InvalidIntent> 
             value,
         )?)),
         "dropToBed" => Ok(PlacementRequest::DropToBed(read_placement_selection(
+            value,
+        )?)),
+        "autoOrient" => Ok(PlacementRequest::AutoOrient(read_placement_selection(
             value,
         )?)),
         _ => Err(InvalidIntent),
@@ -7806,6 +7811,223 @@ pub struct VolumeSplitStage {
 fn read_volume_split_stage(v: &Value) -> Result<VolumeSplitStage, InvalidIntent> {
     let object = fields(v, &["volumeIds", "assetIds", "objects"], false)?;
     Ok(VolumeSplitStage {
+        volume_ids: read_ids(&object["volumeIds"])?,
+        asset_ids: read_ids(&object["assetIds"])?,
+        objects: read_optional_separated_objects(&object["objects"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CutConnectorKind {
+    Plug,
+    Dowel,
+    Snap,
+}
+fn read_cut_connector_kind(v: &Value) -> Result<CutConnectorKind, InvalidIntent> {
+    match v.as_str() {
+        Some("plug") => Ok(CutConnectorKind::Plug),
+        Some("dowel") => Ok(CutConnectorKind::Dowel),
+        Some("snap") => Ok(CutConnectorKind::Snap),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CutConnectorShape {
+    Circle,
+    Triangle,
+    Square,
+    Hexagon,
+}
+fn read_cut_connector_shape(v: &Value) -> Result<CutConnectorShape, InvalidIntent> {
+    match v.as_str() {
+        Some("circle") => Ok(CutConnectorShape::Circle),
+        Some("triangle") => Ok(CutConnectorShape::Triangle),
+        Some("square") => Ok(CutConnectorShape::Square),
+        Some("hexagon") => Ok(CutConnectorShape::Hexagon),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CutConnectorSpec {
+    pub kind: CutConnectorKind,
+    pub shape: CutConnectorShape,
+    pub depth_mm: Finite,
+    pub size_mm: Finite,
+    pub tolerance_mm: Finite,
+    pub offset_x_mm: Finite,
+    pub offset_y_mm: Finite,
+}
+fn read_cut_connector_spec(v: &Value) -> Result<CutConnectorSpec, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "kind",
+            "shape",
+            "depthMm",
+            "sizeMm",
+            "toleranceMm",
+            "offsetXMm",
+            "offsetYMm",
+        ],
+        false,
+    )?;
+    Ok(CutConnectorSpec {
+        kind: read_cut_connector_kind(&object["kind"])?,
+        shape: read_cut_connector_shape(&object["shape"])?,
+        depth_mm: read_finite(&object["depthMm"])?,
+        size_mm: read_finite(&object["sizeMm"])?,
+        tolerance_mm: read_finite(&object["toleranceMm"])?,
+        offset_x_mm: read_finite(&object["offsetXMm"])?,
+        offset_y_mm: read_finite(&object["offsetYMm"])?,
+    })
+}
+pub type CutConnectorSpecs = Vec<CutConnectorSpec>;
+fn read_cut_connector_specs(v: &Value) -> Result<CutConnectorSpecs, InvalidIntent> {
+    list(v, 0, 32)?
+        .iter()
+        .map(read_cut_connector_spec)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanarCutRequest {
+    pub volume_id: Id,
+    pub z_mm: Finite,
+    pub normal: Vector,
+    pub keep_upper: Flag,
+    pub keep_lower: Flag,
+    pub place_upper_on_cut: Flag,
+    pub place_lower_on_cut: Flag,
+    pub confirm_clear_paint: Flag,
+    pub connectors: CutConnectorSpecs,
+}
+fn read_planar_cut_request(v: &Value) -> Result<PlanarCutRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "volumeId",
+            "zMm",
+            "normal",
+            "keepUpper",
+            "keepLower",
+            "placeUpperOnCut",
+            "placeLowerOnCut",
+            "confirmClearPaint",
+            "connectors",
+        ],
+        false,
+    )?;
+    Ok(PlanarCutRequest {
+        volume_id: read_id(&object["volumeId"])?,
+        z_mm: read_finite(&object["zMm"])?,
+        normal: read_vector(&object["normal"])?,
+        keep_upper: read_flag(&object["keepUpper"])?,
+        keep_lower: read_flag(&object["keepLower"])?,
+        place_upper_on_cut: read_flag(&object["placeUpperOnCut"])?,
+        place_lower_on_cut: read_flag(&object["placeLowerOnCut"])?,
+        confirm_clear_paint: read_flag(&object["confirmClearPaint"])?,
+        connectors: read_cut_connector_specs(&object["connectors"])?,
+    })
+}
+pub type PlanarCutParts = Vec<VolumeSplitPart>;
+fn read_planar_cut_parts(v: &Value) -> Result<PlanarCutParts, InvalidIntent> {
+    list(v, 1, 131072)?
+        .iter()
+        .map(read_volume_split_part)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanarCutPreview {
+    pub parts: PlanarCutParts,
+    pub geometries: VolumeSplitGeometries,
+    pub contour_loop_count: Counter,
+    pub clears_paint: Flag,
+}
+fn read_planar_cut_preview(v: &Value) -> Result<PlanarCutPreview, InvalidIntent> {
+    let object = fields(
+        v,
+        &["parts", "geometries", "contourLoopCount", "clearsPaint"],
+        false,
+    )?;
+    Ok(PlanarCutPreview {
+        parts: read_planar_cut_parts(&object["parts"])?,
+        geometries: read_volume_split_geometries(&object["geometries"])?,
+        contour_loop_count: read_counter(&object["contourLoopCount"])?,
+        clears_paint: read_flag(&object["clearsPaint"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanarCutRefusalCode {
+    UnknownVolume,
+    AssetMetadata,
+    MissingAsset,
+    InvalidMesh,
+    InvalidTransform,
+    InvalidPlane,
+    PlaneMissesVolume,
+    EmptyResult,
+    InvalidConnector,
+    ConnectorOutOfBounds,
+    PaintConfirmationRequired,
+}
+fn read_planar_cut_refusal_code(v: &Value) -> Result<PlanarCutRefusalCode, InvalidIntent> {
+    match v.as_str() {
+        Some("unknownVolume") => Ok(PlanarCutRefusalCode::UnknownVolume),
+        Some("assetMetadata") => Ok(PlanarCutRefusalCode::AssetMetadata),
+        Some("missingAsset") => Ok(PlanarCutRefusalCode::MissingAsset),
+        Some("invalidMesh") => Ok(PlanarCutRefusalCode::InvalidMesh),
+        Some("invalidTransform") => Ok(PlanarCutRefusalCode::InvalidTransform),
+        Some("invalidPlane") => Ok(PlanarCutRefusalCode::InvalidPlane),
+        Some("planeMissesVolume") => Ok(PlanarCutRefusalCode::PlaneMissesVolume),
+        Some("emptyResult") => Ok(PlanarCutRefusalCode::EmptyResult),
+        Some("invalidConnector") => Ok(PlanarCutRefusalCode::InvalidConnector),
+        Some("connectorOutOfBounds") => Ok(PlanarCutRefusalCode::ConnectorOutOfBounds),
+        Some("paintConfirmationRequired") => Ok(PlanarCutRefusalCode::PaintConfirmationRequired),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanarCutRefusal {
+    pub code: PlanarCutRefusalCode,
+    pub message: EditText,
+}
+fn read_planar_cut_refusal(v: &Value) -> Result<PlanarCutRefusal, InvalidIntent> {
+    let object = fields(v, &["code", "message"], false)?;
+    Ok(PlanarCutRefusal {
+        code: read_planar_cut_refusal_code(&object["code"])?,
+        message: read_edit_text(&object["message"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlanarCutReply {
+    Prepared(PlanarCutPreview),
+    Refused(PlanarCutRefusal),
+}
+fn read_planar_cut_reply(v: &Value) -> Result<PlanarCutReply, InvalidIntent> {
+    let object = fields(v, &["prepared", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "prepared" => Ok(PlanarCutReply::Prepared(read_planar_cut_preview(value)?)),
+        "refused" => Ok(PlanarCutReply::Refused(read_planar_cut_refusal(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanarCutStage {
+    pub volume_ids: Ids,
+    pub asset_ids: Ids,
+    pub objects: OptionalSeparatedObjects,
+}
+fn read_planar_cut_stage(v: &Value) -> Result<PlanarCutStage, InvalidIntent> {
+    let object = fields(v, &["volumeIds", "assetIds", "objects"], false)?;
+    Ok(PlanarCutStage {
         volume_ids: read_ids(&object["volumeIds"])?,
         asset_ids: read_ids(&object["assetIds"])?,
         objects: read_optional_separated_objects(&object["objects"])?,
@@ -16581,6 +16803,30 @@ pub fn decode_volume_split_stage(text: &str) -> Result<VolumeSplitStage, Invalid
 pub fn encode_volume_split_stage(value: &VolumeSplitStage) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_volume_split_stage(&text)?;
+    Ok(text)
+}
+pub fn decode_planar_cut_request(text: &str) -> Result<PlanarCutRequest, InvalidIntent> {
+    read_planar_cut_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_planar_cut_request(value: &PlanarCutRequest) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_planar_cut_request(&text)?;
+    Ok(text)
+}
+pub fn decode_planar_cut_reply(text: &str) -> Result<PlanarCutReply, InvalidIntent> {
+    read_planar_cut_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_planar_cut_reply(value: &PlanarCutReply) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_planar_cut_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_planar_cut_stage(text: &str) -> Result<PlanarCutStage, InvalidIntent> {
+    read_planar_cut_stage(&super::project_intents::parse(text)?)
+}
+pub fn encode_planar_cut_stage(value: &PlanarCutStage) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_planar_cut_stage(&text)?;
     Ok(text)
 }
 pub fn decode_volume_simplify_request(text: &str) -> Result<VolumeSimplifyRequest, InvalidIntent> {

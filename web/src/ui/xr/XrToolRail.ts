@@ -81,7 +81,7 @@ export const XR_RAIL_GROUPS: readonly RailGroup[] = [
       'simplify_model',
       'repair_model',
       'split_to_parts',
-      'tool_emboss',
+      'add_emboss',
       'tool_svg',
       'tool_brim_ears',
     ],

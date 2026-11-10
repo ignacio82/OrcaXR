@@ -107,4 +107,13 @@
     <string name="xr_rail_group_paint">Pintar</string>
     <string name="xr_rail_group_plate">Placa</string>
     <string name="dialog_recreate_model_colors_cancel">Cancelar</string>
+    <string name="action_file_import_zip">Importar Arquivo Zip…</string>
+    <string name="action_view_auto_perspective">Perspectiva Automática</string>
+    <string name="action_view_show_gcode_window">Mostrar Janela G-code</string>
+    <string name="action_load_model_from_path">Carregar</string>
+    <string name="action_paint_erase_all">Apagar toda a pintura</string>
+    <string name="action_tool_hollow">Oco</string>
+    <string name="action_toggle_preview">Pré-visualizar</string>
+    <string name="action_view_open_gcode">Abrir G-code…</string>
+    <string name="action_help_config_folder">Mostrar Pasta de Configuração</string>
 </resources>

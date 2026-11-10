@@ -53,6 +53,7 @@ pub mod simplify;
 pub mod slicing;
 pub mod smart_paint;
 pub mod split;
+pub mod cut;
 pub mod staging_layout;
 pub mod store;
 pub mod svg;

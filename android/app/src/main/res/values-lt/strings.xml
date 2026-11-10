@@ -105,4 +105,13 @@
     <string name="xr_rail_group_paint">Piešti</string>
     <string name="xr_rail_group_plate">Plokštė</string>
     <string name="dialog_recreate_model_colors_cancel">Atšaukti</string>
+    <string name="action_file_import_zip">Importuoti Zip archyvą…</string>
+    <string name="action_view_auto_perspective">Automatinė perspektyva</string>
+    <string name="action_view_show_gcode_window">Rodyti G-kodo langą</string>
+    <string name="action_load_model_from_path">Įkelti</string>
+    <string name="action_paint_erase_all">Ištrinti visą piešinį</string>
+    <string name="action_tool_hollow">Tuščiaviduris</string>
+    <string name="action_toggle_preview">Peržiūra</string>
+    <string name="action_view_open_gcode">Atidaryti G-kodą…</string>
+    <string name="action_help_config_folder">Rodyti konfigūravimo katalogą</string>
 </resources>

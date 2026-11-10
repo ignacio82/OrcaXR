@@ -8112,13 +8112,28 @@ export class OrcaWorkspace extends xb.Script {
     }
   }
 
-  public autoOrientSelectedModel() {
-    this.setStatus(
-      t(
-        'workspace.orcaWorkspace.autoOrientIsUnavailableUntil',
-        'Auto-orient is unavailable until its analysis commits a canonical transform.',
-      ),
-    );
+  public async autoOrientSelectedModel(): Promise<boolean> {
+    const instances = this.selectedInstanceIdsForTransform();
+    if (instances.length === 0) {
+      this.setStatus(
+        t('workspace.orcaWorkspace.selectAModelInstanceTo', 'Select a model instance to drop to the bed.'),
+      );
+      return false;
+    }
+    try {
+      const changes = await this.canonicalProject.autoOrientInstances(instances);
+      if (this.disposed) return true;
+      this.syncTransformProxy();
+      this.revalidatePublishedGcode();
+      this.recomputePreflight();
+      this.onSelectionTransformChanged?.();
+      this.setStatus(`Auto-oriented ${changes.length} model${changes.length === 1 ? '' : 's'} onto the bed.`);
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.setStatus(`Auto-orient failed: ${message}`);
+      return false;
+    }
   }
 
   /** Stable instance IDs the transform actions operate on. */
@@ -8812,13 +8827,22 @@ export class OrcaWorkspace extends xb.Script {
     return outcome;
   }
 
-  public cutSelectedByPlane() {
-    this.setStatus(
-      t(
-        'workspace.orcaWorkspace.cutIsUnavailableUntilTopology',
-        'Cut is unavailable until topology and annotations commit atomically.',
-      ),
-    );
+  public async cutSelectedByPlane(zMm?: number): Promise<boolean> {
+    try {
+      const result = await this.canonicalProject.cutSelectedByPlane(zMm);
+      if (this.disposed) return true;
+      this.syncTransformProxy();
+      this.revalidatePublishedGcode();
+      this.recomputePreflight();
+      this.setStatus(
+        `Cut model at Z=${result.zMm.toFixed(2)} mm (${result.lowerTriangles} + ${result.upperTriangles} triangles).`,
+      );
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.setStatus(`Cut failed: ${message}`);
+      return false;
+    }
   }
   // --- Edit clipboard (canonical implementation pending) ----------------
   public get hasClipboard(): boolean {

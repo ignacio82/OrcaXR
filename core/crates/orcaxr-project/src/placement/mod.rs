@@ -132,6 +132,9 @@ pub fn plan(
         wire::PlacementRequest::DropToBed(s) => {
             return drop_to_bed(state, &assets, &s.instance_ids);
         }
+        wire::PlacementRequest::AutoOrient(s) => {
+            auto_orient(state, &assets, &s.instance_ids)?
+        }
     };
     Ok(Plan {
         changes,
@@ -710,4 +713,246 @@ fn drop_to_bed(
         ));
     }
     Ok(plan)
+}
+
+#[derive(Clone, Copy)]
+struct AutoOrientTriangle {
+    normal: Vec3,
+    centroid: Vec3,
+    vertices: [Vec3; 3],
+    area: f64,
+}
+
+/// `autoOrientInstances`: selects the candidate bottom normal minimizing
+/// overhanging area above 45°, maximizing flat bed contact area, and lowering
+/// center-of-mass height, then lays each selected instance onto that normal.
+fn auto_orient(
+    state: &ProjectState,
+    assets: &AssetSnapshot,
+    ids: &[Vec<u16>],
+) -> Result<Vec<(InstanceId, Pose)>, Refusal> {
+    if ids.is_empty() {
+        return Err(refuse(Code::EmptySelection, "Nothing is selected"));
+    }
+    let mut seen: Vec<&[u16]> = Vec::new();
+    let mut changes = Vec::new();
+    for id in ids {
+        if seen.contains(&id.as_slice()) {
+            return Err(refuse(
+                Code::DuplicateInstance,
+                format!("Auto-orient contains duplicate instance {}", text(id)),
+            ));
+        }
+        seen.push(id);
+        let found =
+            instance_id(id).and_then(|parsed| find_instance(state, &parsed).map(|f| (parsed, f)));
+        let Some((_, (_, object, instance))) = found else {
+            return Err(refuse(
+                Code::UnknownInstance,
+                format!("Unknown instance {}", text(id)),
+            ));
+        };
+        let inst_scale = instance.transform.scale.map(|n| n.get());
+        let mut triangles = Vec::new();
+        let mut total_area = 0.0;
+        for volume in object.volumes.iter() {
+            if volume.role != VolumeRole::Model {
+                continue;
+            }
+            let asset = volume.source.asset_id.as_utf16().to_vec();
+            let missing = || {
+                refuse(
+                    Code::MissingAsset,
+                    format!(
+                        "Volume {} references missing asset {}",
+                        text(volume.id.as_utf16()),
+                        text(&asset)
+                    ),
+                )
+            };
+            let descriptor = state
+                .source_assets
+                .iter()
+                .find(|d| d.id == volume.source.asset_id)
+                .ok_or_else(missing)?;
+            let lease = assets.peek(&volume.source.asset_id).ok_or_else(missing)?;
+            if !descriptor
+                .matches_value(lease.descriptor())
+                .unwrap_or(false)
+            {
+                return Err(refuse(
+                    Code::AssetMetadata,
+                    format!("Asset repository metadata differs for {}", text(&asset)),
+                ));
+            }
+            let vol_scale = volume.transform.scale.map(|n| n.get());
+            let vol_rot = volume.transform.rotation.map(|n| n.get());
+            let vol_rot_len = hypot(&vol_rot);
+            if !vol_rot_len.is_finite() || vol_rot_len == 0.0 {
+                return Err(refuse(
+                    Code::InvalidRotation,
+                    "A canonical transform quaternion must be non-zero",
+                ));
+            }
+            let vol_quat = vol_rot.map(|v| v / vol_rot_len);
+            let vol_trans = volume.transform.translation_mm.map(|n| n.get());
+            let transform_point = |p: [f64; 3]| -> Result<Vec3, Refusal> {
+                let scaled = [
+                    p[0] * vol_scale[0],
+                    p[1] * vol_scale[1],
+                    p[2] * vol_scale[2],
+                ];
+                let rotated = rotate_vector(scaled, vol_quat);
+                let out = [
+                    (rotated[0] + vol_trans[0]) * inst_scale[0],
+                    (rotated[1] + vol_trans[1]) * inst_scale[1],
+                    (rotated[2] + vol_trans[2]) * inst_scale[2],
+                ];
+                if !out.iter().all(|v| v.is_finite()) {
+                    return Err(refuse(
+                        Code::NonFiniteVertex,
+                        "Canonical bounds contain a non-finite transformed vertex",
+                    ));
+                }
+                Ok(out)
+            };
+            let decoded = crate::mesh::decode_indexed(&lease).map_err(|_| missing())?;
+            let tri_count = decoded.indices.len() / 3;
+            for t in 0..tri_count {
+                let a = transform_point(decoded.positions[decoded.indices[t * 3] as usize])?;
+                let b = transform_point(decoded.positions[decoded.indices[t * 3 + 1] as usize])?;
+                let c = transform_point(decoded.positions[decoded.indices[t * 3 + 2] as usize])?;
+                let cb = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+                let ab = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+                let cross = [
+                    cb[1] * ab[2] - cb[2] * ab[1],
+                    cb[2] * ab[0] - cb[0] * ab[2],
+                    cb[0] * ab[1] - cb[1] * ab[0],
+                ];
+                let double_area = hypot(&cross);
+                if !double_area.is_finite() || double_area <= 1e-9 {
+                    continue;
+                }
+                let area = 0.5 * double_area;
+                let normal = cross.map(|v| v / double_area);
+                let centroid = [
+                    (a[0] + b[0] + c[0]) / 3.0,
+                    (a[1] + b[1] + c[1]) / 3.0,
+                    (a[2] + b[2] + c[2]) / 3.0,
+                ];
+                total_area += area;
+                triangles.push(AutoOrientTriangle {
+                    normal,
+                    centroid,
+                    vertices: [a, b, c],
+                    area,
+                });
+            }
+        }
+        if triangles.is_empty() || total_area <= 0.0 {
+            return Err(refuse(
+                Code::NoGeometry,
+                "Selected instances contain no bounded mesh geometry",
+            ));
+        }
+
+        // Cluster coplanar normals within ~3.6° (dot >= 0.998).
+        let mut clusters: Vec<(Vec3, f64)> = Vec::new();
+        for tri in &triangles {
+            let mut matched = false;
+            for (sum_n, sum_area) in &mut clusters {
+                let len = hypot(sum_n);
+                if len > 1e-9 {
+                    let dir = sum_n.map(|v| v / len);
+                    let dot =
+                        dir[0] * tri.normal[0] + dir[1] * tri.normal[1] + dir[2] * tri.normal[2];
+                    if dot >= 0.998 {
+                        sum_n[0] += tri.normal[0] * tri.area;
+                        sum_n[1] += tri.normal[1] * tri.area;
+                        sum_n[2] += tri.normal[2] * tri.area;
+                        *sum_area += tri.area;
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            if !matched {
+                clusters.push((tri.normal.map(|v| v * tri.area), tri.area));
+            }
+        }
+        clusters.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+        let mut candidates: Vec<Vec3> = Vec::new();
+        for (sum_n, _) in clusters.into_iter().take(24) {
+            let len = hypot(&sum_n);
+            if len > 1e-9 {
+                candidates.push(sum_n.map(|v| v / len));
+            }
+        }
+        for axis in [
+            [0.0, 0.0, -1.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+        ] {
+            let already = candidates.iter().any(|c| {
+                c[0] * axis[0] + c[1] * axis[1] + c[2] * axis[2] >= 0.9999
+            });
+            if !already {
+                candidates.push(axis);
+            }
+        }
+
+        let overhang_cos_threshold = std::f64::consts::FRAC_1_SQRT_2;
+        let area_scale = total_area.sqrt();
+        let mut best_normal = candidates[0];
+        let mut best_score = f64::INFINITY;
+        for cand in candidates {
+            let mut max_proj = f64::NEG_INFINITY;
+            for tri in &triangles {
+                for v in &tri.vertices {
+                    let proj = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
+                    if proj > max_proj {
+                        max_proj = proj;
+                    }
+                }
+            }
+            let mut contact_area = 0.0;
+            let mut overhang_area = 0.0;
+            let mut weighted_height = 0.0;
+            for tri in &triangles {
+                let dot =
+                    tri.normal[0] * cand[0] + tri.normal[1] * cand[1] + tri.normal[2] * cand[2];
+                let c_proj = tri.centroid[0] * cand[0]
+                    + tri.centroid[1] * cand[1]
+                    + tri.centroid[2] * cand[2];
+                let z_height = max_proj - c_proj;
+                weighted_height += z_height * tri.area;
+                if dot >= 0.995 {
+                    let on_bed = tri.vertices.iter().all(|v| {
+                        let p = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
+                        max_proj - p <= 0.15
+                    });
+                    if on_bed {
+                        contact_area += tri.area;
+                    } else if z_height > 0.2 {
+                        overhang_area += tri.area * dot;
+                    }
+                } else if dot > overhang_cos_threshold && z_height > 0.2 {
+                    overhang_area += tri.area * dot;
+                }
+            }
+            let com_height = weighted_height / total_area;
+            let score =
+                2.0 * overhang_area - 1.5 * contact_area + 0.25 * com_height * area_scale;
+            if score < best_score {
+                best_score = score;
+                best_normal = cand;
+            }
+        }
+        changes.extend(lay_on_face(state, assets, id, best_normal)?);
+    }
+    Ok(changes)
 }

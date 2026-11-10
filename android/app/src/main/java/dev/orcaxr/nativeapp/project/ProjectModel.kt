@@ -245,6 +245,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             if (measuring) measure(false)
             if (brimEaring) brimEars(false)
             if (variableLayerHeighting) variableLayerHeight(false)
+            if (cutting) cutTool(false)
             if (paint.state.active) paint.stop()
         }
     })
@@ -566,9 +567,12 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     /** Handles a document picked from an Open or Import file picker. */
     fun intakePick(uri: Uri, preferImport: Boolean = false) {
         val name = displayName(uri)
-        val is3mf = DropIntake.extension(name) == "3mf"
+        val ext = DropIntake.extension(name)
+        val is3mf = ext == "3mf"
         if (is3mf && view.hasObjects) {
             pendingThreeMf = PendingThreeMf(uri, name, isIncoming = false)
+        } else if (ext == "step" || ext == "stp") {
+            importModel(uri)
         } else if (is3mf || !preferImport) {
             open(uri)
         } else {
@@ -713,7 +717,30 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     /** Prepares a model import and shows its preview; nothing changes until it is accepted. */
     fun importModel(uri: Uri) = work {
         val filename = displayName(uri)
-        val candidate = workspace.prepareImport(ContentProjectDocument(resolver, uri), filename).await()
+        val ext = DropIntake.extension(filename)
+        val candidate = if (ext == "step" || ext == "stp") {
+            val jobId = java.util.UUID.randomUUID().toString().replace("-", "")
+            val job = dev.orcaxr.core.LocalSlicing.stageStepImport(engineJobs, jobId) { out ->
+                ContentProjectDocument(resolver, uri).openInput().use { it.copyTo(out) }
+            }
+            try {
+                val end = engine.runStepImport(job, { _, _ -> }, { false })
+                val reported = (end as? dev.orcaxr.core.LocalEngineEnd.Reported)?.result
+                val completed = reported as? dev.orcaxr.core.LocalEngineResult.MeshCompleted
+                    ?: throw IllegalStateException((reported as? dev.orcaxr.core.LocalEngineResult.Failed)?.message ?: "STEP import failed.")
+                val part = File(engineJobs, "$jobId.stl")
+                val (stlBytes, _) = dev.orcaxr.core.LocalSlicing.claimMesh(job.output, completed, part)
+                val stlName = filename.substringBeforeLast('.', filename) + ".stl"
+                workspace.prepareImport(object : ProjectDocumentInput {
+                    override val reportedLength: Long? = stlBytes.size.toLong()
+                    override fun openInput() = java.io.ByteArrayInputStream(stlBytes)
+                }, stlName).await()
+            } finally {
+                dev.orcaxr.core.LocalSlicing.discard(job.directory)
+            }
+        } else {
+            workspace.prepareImport(ContentProjectDocument(resolver, uri), filename).await()
+        }
         showImportPreview(filename, candidate)
     }
 
@@ -1141,6 +1168,8 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             "center_on_plate" -> work { workspace.centerSelectedOnPlate().await() }
             "scale_to_fit_volume" -> work { status(ProjectEditing.scaledStatus(workspace.scaleSelectedToFit().await())) }
             "drop_to_bed" -> work { status(ProjectEditing.droppedStatus(workspace.dropSelectedToBed().await())) }
+            "tool_face_detector" -> autoOrientNow()
+            "tool_cut" -> cutTool(!cutting)
             "arrange_all" -> work { status(ProjectEditing.arrangedStatus(workspace.arrangeActivePlate().await())) }
             "split_to_objects" -> splitToObjects()
             "set_negative_part" -> setNegativePart()
@@ -1249,6 +1278,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                 if (measuring) measure(false)
                 if (brimEaring) brimEars(false)
                 if (variableLayerHeighting) variableLayerHeight(false)
+                if (cutting) cutTool(false)
                 drawnToolsOff()
                 paint.start(channel)
             }
@@ -1263,7 +1293,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
 
     /**
      * Whether toolbar tool [id] is the Workspace's tool now: Lay flat, Measure,
-     * Brim Ears, Emboss Text, SVG Part, Variable Layer Height, the paint channel being painted, or —
+     * Brim Ears, Emboss Text, SVG Part, Variable Layer Height, Cut, the paint channel being painted, or —
      * while none of those is — the gizmo's Move, Rotate or Scale.
      */
     fun toolActive(id: String): Boolean = when (id) {
@@ -1272,6 +1302,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         "tool_assembly" -> measuring && assembling
         "tool_brim_ears" -> brimEaring
         "variable_layer_height" -> variableLayerHeighting
+        "tool_cut" -> cutting
         "add_emboss" -> drawn.embossing
         "tool_svg" -> drawn.svgCutting
         "tool_smart_paint", "tool_smart_paint_image" -> smartPaintSession != null
@@ -1283,10 +1314,10 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
      * Whether the gizmo's handles stand over the selection: only while Move,
      * Rotate or Scale is the Workspace's tool, as the browser's `setTool` shows
      * them (Orca's one gizmo at a time). Under Lay flat, Measure, Brim Ears,
-     * Variable Layer Height, the drawn parts or painting no handle covers the model or takes a press.
+     * Variable Layer Height, Cut, the drawn parts or painting no handle covers the model or takes a press.
      */
     val gizmoShown: Boolean
-        get() = !layingFlat && !measuring && !brimEaring && !variableLayerHeighting && !drawn.embossing && !drawn.svgCutting && !paint.state.active && smartPaintSession == null
+        get() = !layingFlat && !measuring && !brimEaring && !variableLayerHeighting && !cutting && !drawn.embossing && !drawn.svgCutting && !paint.state.active && smartPaintSession == null
 
     /** A document action (New, Open, Save, Save As, Import) for the Project area's pickers and dialogs to carry out. */
     var documentRequest by mutableStateOf<String?>(null)
@@ -1768,6 +1799,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         if (measuring) measure(false)
         if (brimEaring) brimEars(false)
         if (variableLayerHeighting) variableLayerHeight(false)
+        if (cutting) cutTool(false)
         drawnToolsOff()
         if (paint.state.active) paint.stop()
         gizmoMode = mode
@@ -1837,6 +1869,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         if (on && measuring) measure(false)
         if (on && brimEaring) brimEars(false)
         if (on && variableLayerHeighting) variableLayerHeight(false)
+        if (on && cutting) cutTool(false)
         if (on) drawnToolsOff()
         if (on && paint.state.active) paint.stop()
         layingFlat = on
@@ -2073,6 +2106,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         if (on) layFlat(false)
         if (on && brimEaring) brimEars(false)
         if (on && variableLayerHeighting) variableLayerHeight(false)
+        if (on && cutting) cutTool(false)
         if (on) drawnToolsOff()
         if (on && paint.state.active) paint.stop()
         measuring = on
@@ -2244,6 +2278,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             layFlat(false)
             if (measuring) measure(false)
             if (variableLayerHeighting) variableLayerHeight(false)
+            if (cutting) cutTool(false)
             drawnToolsOff()
             if (paint.state.active) paint.stop()
         }
@@ -2363,11 +2398,79 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             layFlat(false)
             if (measuring) measure(false)
             if (brimEaring) brimEars(false)
+            if (cutting) cutTool(false)
             drawnToolsOff()
             if (paint.state.active) paint.stop()
         }
         variableLayerHeighting = on
         vlhStatus = null
+    }
+
+    // ---- The Planar Cut tool (`tool_cut`) and Auto Face Orientation (`tool_face_detector`) ----
+
+    /** Whether the Planar Cut tool (`tool_cut`) is active. */
+    var cutting by mutableStateOf(false)
+        private set
+
+    /** Current planar cut configuration (`PlanarCutConfiguration`). */
+    var cutConfiguration by mutableStateOf(dev.orcaxr.core.PlanarCutConfiguration())
+
+    /** Status message for the Planar Cut tool. */
+    var cutStatus by mutableStateOf<String?>(null)
+
+    /** Turns the Planar Cut tool on or off. */
+    fun cutTool(on: Boolean) {
+        if (on) {
+            layFlat(false)
+            if (measuring) measure(false)
+            if (brimEaring) brimEars(false)
+            if (variableLayerHeighting) variableLayerHeight(false)
+            drawnToolsOff()
+            if (paint.state.active) paint.stop()
+        }
+        cutting = on
+        cutStatus = null
+    }
+
+    /** Executes the planar cut with [cutConfiguration] on the selected model. */
+    fun applyCut() {
+        val cfg = cutConfiguration
+        work {
+            try {
+                val res = workspace.cutSelected(cfg, cfg.toObjects).await()
+                main.post {
+                    val statusText = ModelToolStatus.cutDone(res.objectName, res.partCount, res.toObjects)
+                    cutStatus = statusText
+                    message = statusText
+                }
+            } catch (failure: Throwable) {
+                val reason = cause(failure)
+                main.post {
+                    val statusText = ModelToolStatus.cutFailed(reason.message ?: reason.javaClass.simpleName)
+                    cutStatus = statusText
+                    message = statusText
+                }
+            }
+        }
+    }
+
+    /** Automatically orients the selected instances (`tool_face_detector`) to maximize flat bed contact and minimize overhang area. */
+    fun autoOrientNow() = work {
+        try {
+            val count = workspace.autoOrientSelected().await()
+            main.post {
+                message = if (count == null || count == 0) {
+                    words(R.string.action_hint_tool_face_detector)
+                } else {
+                    "${words(R.string.action_tool_face_detector)}: $count"
+                }
+            }
+        } catch (failure: Throwable) {
+            val reason = cause(failure)
+            main.post {
+                message = "${words(R.string.action_tool_face_detector)}: ${reason.message ?: reason.javaClass.simpleName}"
+            }
+        }
     }
 
     /** Calculate and apply adaptive variable layer heights to the selected model. */

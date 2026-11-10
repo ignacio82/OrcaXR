@@ -106,7 +106,7 @@ fun SpatialPreviewScrubber(
 
                 IconButton(
                     onClick = onTogglePin,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
                 ) {
                     Icon(
                         painter = painterResource(

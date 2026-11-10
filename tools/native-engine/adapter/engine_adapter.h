@@ -52,6 +52,17 @@ typedef struct orcaxr_boolean_request {
     const char* output_stl;
 } orcaxr_boolean_request;
 
+typedef struct orcaxr_step_request {
+    /** An existing private directory holding nothing but the inputs. */
+    const char* job_directory;
+    const char* input_step;
+    unsigned long long input_bytes;
+    const char* input_sha256;
+    const char* output_stl;
+    double linear_deflection;
+    double angle_deflection;
+} orcaxr_step_request;
+
 enum {
     ORCAXR_ENGINE_COMPLETED = 0,
     ORCAXR_ENGINE_FAILED = 1,
@@ -78,6 +89,10 @@ int orcaxr_engine_repair(const orcaxr_repair_request* request, char* result, siz
 /** Performs boolean operation [request] on the calling thread and writes one ASCII JSON result
  * document (NUL-terminated) to [result]. Returns one of the codes above. */
 int orcaxr_engine_boolean(const orcaxr_boolean_request* request, char* result, size_t capacity);
+
+/** Tessellates STEP input [request] on the calling thread and writes one ASCII JSON result
+ * document (NUL-terminated) to [result]. Returns one of the codes above. */
+int orcaxr_engine_step_import(const orcaxr_step_request* request, char* result, size_t capacity);
 
 /** Requests a cooperative stop of the running job, from any thread. A request
  * made while no job runs is dropped when the next job starts. */

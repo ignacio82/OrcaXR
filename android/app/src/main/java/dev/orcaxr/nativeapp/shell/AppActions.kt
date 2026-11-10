@@ -18,6 +18,13 @@ object AppActions {
     /** The File menu's document actions: the Project area's pickers and dialogs carry them out. */
     val DOCUMENT = listOf("file_new_project", "file_open_project", "file_save_project", "file_save_project_as", "file_import_model")
 
+    /** Recovery, recent project, config/ZIP/G-code import and path loading actions in the File group. */
+    val RECOVERY_AND_IMPORT = listOf(
+        "file_recover_project", "file_download_recovery", "file_discard_recovery",
+        "file_open_recent", "file_import_config", "file_import_zip", "file_open_gcode",
+        "load_model_from_path",
+    )
+
     /** Undo and redo, the history's own. */
     val HISTORY = listOf("edit_undo", "edit_redo")
 
@@ -26,7 +33,7 @@ object AppActions {
 
     /** The model toolbar's tools: each takes the Workspace's touch until it is chosen again or ended. */
     val TOOLS = listOf(
-        "tool_lay_on_face", "tool_paint", "tool_support_paint", "tool_seam_paint", "tool_fuzzy_skin", "tool_measure", "tool_assembly",
+        "tool_lay_on_face", "tool_face_detector", "tool_cut", "tool_paint", "tool_support_paint", "tool_seam_paint", "tool_fuzzy_skin", "tool_measure", "tool_assembly",
         "tool_brim_ears", "add_emboss", "tool_svg", "variable_layer_height",
         "tool_smart_paint", "tool_smart_paint_image",
     )
@@ -37,12 +44,26 @@ object AppActions {
      * Clear all; the Emboss and SVG part panels' Load (their tool opens with
      * its picker) and Add; the Measure panel's Align picked faces and Explode
      * the assembly, which open the Assembly tool, where the faces are picked
-     * and the factor is chosen.
+     * and the factor is chosen; plus the inspector's Objects, Plates, Paint,
+     * Preview, Filaments and Settings mutations.
      */
     val PANELS = listOf(
-        "brim_ears_auto", "brim_ears_clear", "emboss_load_font", "emboss_apply", "svg_load_drawing", "svg_apply",
-        "assembly_align", "assembly_explode",
+        "brim_ears_auto", "brim_ears_clear", "brim_ears_configure", "brim_ears_remove",
+        "emboss_load_font", "emboss_configure", "emboss_apply",
+        "svg_load_drawing", "svg_configure", "svg_apply",
+        "measure_clear", "assembly_align", "assembly_explode",
+        "simplify_preview", "simplify_apply", "simplify_cancel",
+        "paint_select_filament_1", "paint_select_filament_2", "paint_select_filament_3",
+        "paint_select_filament_4", "paint_select_filament_5", "paint_select_filament_6",
+        "paint_select_filament_7", "paint_select_filament_8", "paint_select_filament_9",
+        "paint_configure", "paint_erase_all",
         "paint_smart_configure", "paint_smart_request", "paint_smart_apply", "paint_smart_cancel",
+        "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament",
+        "filament_remap", "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range",
+        "add_height_range",
+        "activate_plate", "rename_plate", "reorder_plates", "set_plate_printable",
+        "toggle_preview", "view_open_gcode", "preview_configure",
+        "filament_virtual_mutate", "settings_apply_project", "settings_apply_scoped",
     )
 
     /** Panel actions that open their tool on the Workspace: automatic brim ears, choosing a font or a drawing, and the assembly's. */
@@ -76,7 +97,17 @@ object AppActions {
     val HELP = listOf(
         "help_shortcuts", "help_docs", "help_report_bug", "help_about", "help_language",
         "help_tutorial", "help_tip_of_day", "help_check_updates", "help_setup_wizard", "help_search",
-        "help_mcp_settings", "help_ai_assistant",
+        "help_startup_recovery", "help_mcp_settings", "help_ai_assistant",
+    )
+
+    /** Printer and Moonraker device operations. */
+    val PRINTER = listOf(
+        "scan_network", "printer_test_connection", "printer_pause_print", "printer_resume_print",
+        "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart",
+        "printer_browse_storage", "printer_print_stored_file", "printer_rename_stored_file",
+        "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send",
+        "printer_run_macro", "printer_list_macros", "printer_show_status", "printer_view_history",
+        "view_webcam",
     )
 
     /** Preset management: installing printers, custom presets, and preset bundles. */
@@ -110,7 +141,7 @@ object AppActions {
     val ADVANCED = listOf("printer_inspect_filaments", "recreate_model_colors_fullspectrum")
 
     /** Every catalogue action the app performs. */
-    val PERFORMED: Set<String> = (DOCUMENT + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + EXPORT + VIEW + HELP + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
+    val PERFORMED: Set<String> = (DOCUMENT + RECOVERY_AND_IMPORT + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + EXPORT + VIEW + HELP + PRINTER + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
 
     /**
      * Whether running [id] needs the Workspace's 3D view on screen: a camera

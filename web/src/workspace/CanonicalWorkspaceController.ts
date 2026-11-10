@@ -212,6 +212,7 @@ import { DEFAULT_ZIP_LIMITS } from '../project/serialization/deterministicZip';
 import { type InstanceTransformChange } from '../project/objects/transformCommands';
 import { cloneAndValidateTransform } from '../project/objects/transformValidation';
 import {
+  autoOrientInstances,
   centerInstancesOnPlate,
   dropInstancesToBed,
   layInstanceOnFace,
@@ -3600,6 +3601,19 @@ export class CanonicalWorkspaceController {
   }
 
   /**
+   * Automatically orient each selected instance (`tool_face_detector`) to maximize
+   * flat bed contact and minimize overhang area, then settle onto Z=0 in one
+   * reversible history boundary.
+   */
+  async autoOrientInstances(instanceIds: readonly InstanceId[]): Promise<readonly InstanceTransformChange[]> {
+    this.assertActive();
+    if (instanceIds.length === 0) throw new Error('Auto-orient requires at least one instance');
+    const changes = autoOrientInstances(this.session.project.getSnapshot().state, this.assets, instanceIds);
+    await this.setInstanceTransforms(changes);
+    return Object.freeze(changes.map((change) => Object.freeze({ ...change })));
+  }
+
+  /**
    * Arrange one plate's printable instances as a single reversible command.
    * Placement comes from canonical bounds, so locked instances, exclusion
    * zones, and the printable area are honoured without reading the scene.
@@ -3868,6 +3882,227 @@ export class CanonicalWorkspaceController {
     await this.executeStagedEdit(captureReplaceVolumeMeshCommand(guard, encoded, MESH_INPUT_LIMITS), sessionGuard);
     const afterTriangles = Math.floor(indices.length / 3);
     return { beforeTriangles, afterTriangles };
+  }
+
+  /**
+   * Cut the selected model volume across a horizontal plane (defaulting to its
+   * local Z midpoint) and commit both capped halves atomically as one undoable
+   * transaction (`tool_cut`, P5.2).
+   */
+  async cutSelectedByPlane(zMm?: number): Promise<{
+    readonly lowerTriangles: number;
+    readonly upperTriangles: number;
+    readonly zMm: number;
+  }> {
+    this.assertActive();
+    const sessionGuard = this.asyncSession.captureGuard();
+    const state = this.session.project.getSnapshot().state;
+    const primary = this.session.selection.getSnapshot().primary;
+    if (!primary) throw new Error('Planar cut requires a selected model instance or volume');
+    let targetObject: ProjectObject | undefined;
+    let targetVolume: ProjectVolume | undefined;
+    if (primary.kind === 'volume') {
+      const found = findVolume(state, primary.id);
+      if (found) {
+        targetObject = found.object;
+        targetVolume = found.volume;
+      }
+    } else if (primary.kind === 'instance') {
+      const found = findInstance(state, primary.id);
+      if (found) {
+        targetObject = found.object;
+        targetVolume = found.object.volumes.find((v) => v.role === 'model') ?? found.object.volumes[0];
+      }
+    } else if (primary.kind === 'object') {
+      const found = findObject(state, primary.id);
+      if (found) {
+        targetObject = found.object;
+        targetVolume = found.object.volumes.find((v) => v.role === 'model') ?? found.object.volumes[0];
+      }
+    }
+    if (!targetObject || !targetVolume) throw new Error('Select a model with a mesh volume to cut.');
+    const payload = this.assets.get(targetVolume.source.assetId);
+    if (!payload) throw new Error(`Volume ${targetVolume.id} has no stored mesh asset`);
+    const decoded = decodeIndexedMeshAsset(payload);
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+    for (const v of decoded.vertices) {
+      if (v[2] < minZ) minZ = v[2];
+      if (v[2] > maxZ) maxZ = v[2];
+    }
+    const cutZ = zMm ?? (minZ + maxZ) * 0.5;
+    if (!(cutZ > minZ && cutZ < maxZ)) {
+      throw new Error('The cut plane does not intersect the selected model.');
+    }
+
+    const lowerPositions: number[] = [];
+    const lowerIndices: number[] = [];
+    const upperPositions: number[] = [];
+    const upperIndices: number[] = [];
+    const capSegments: [Vec3, Vec3][] = [];
+
+    const pushLowerTri = (a: Vec3, b: Vec3, c: Vec3) => {
+      const base = lowerPositions.length / 3;
+      lowerPositions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      lowerIndices.push(base, base + 1, base + 2);
+    };
+    const pushUpperTri = (a: Vec3, b: Vec3, c: Vec3) => {
+      const base = upperPositions.length / 3;
+      upperPositions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      upperIndices.push(base, base + 1, base + 2);
+    };
+    const lerpPlane = (p0: Vec3, d0: number, p1: Vec3, d1: number): Vec3 => {
+      const denom = d0 - d1;
+      const t = Math.abs(denom) <= 1e-12 ? 0.5 : Math.min(1, Math.max(0, d0 / denom));
+      return [
+        Math.fround(p0[0] + (p1[0] - p0[0]) * t),
+        Math.fround(p0[1] + (p1[1] - p0[1]) * t),
+        Math.fround(cutZ),
+      ];
+    };
+
+    const eps = 1e-6;
+    for (const [i0, i1, i2] of decoded.triangles) {
+      const v0 = decoded.vertices[i0]!;
+      const v1 = decoded.vertices[i1]!;
+      const v2 = decoded.vertices[i2]!;
+      const d0 = v0[2] - cutZ;
+      const d1 = v1[2] - cutZ;
+      const d2 = v2[2] - cutZ;
+      const s0 = d0 > eps ? 1 : d0 < -eps ? -1 : 0;
+      const s1 = d1 > eps ? 1 : d1 < -eps ? -1 : 0;
+      const s2 = d2 > eps ? 1 : d2 < -eps ? -1 : 0;
+      if (s0 >= 0 && s1 >= 0 && s2 >= 0) {
+        pushUpperTri(v0, v1, v2);
+        continue;
+      }
+      if (s0 <= 0 && s1 <= 0 && s2 <= 0) {
+        pushLowerTri(v0, v1, v2);
+        continue;
+      }
+      const verts: [Vec3, Vec3, Vec3] = [v0, v1, v2];
+      const dists: [number, number, number] = [d0, d1, d2];
+      const signs: [number, number, number] = [s0, s1, s2];
+      const posCount = (s0 > 0 ? 1 : 0) + (s1 > 0 ? 1 : 0) + (s2 > 0 ? 1 : 0);
+      const negCount = (s0 < 0 ? 1 : 0) + (s1 < 0 ? 1 : 0) + (s2 < 0 ? 1 : 0);
+      if (posCount === 1 && negCount === 2) {
+        const apex = signs.findIndex((s) => s > 0);
+        const n1 = (apex + 1) % 3;
+        const n2 = (apex + 2) % 3;
+        const pA = verts[apex]!;
+        const p1 = verts[n1]!;
+        const p2 = verts[n2]!;
+        const iA1 = lerpPlane(pA, dists[apex]!, p1, dists[n1]!);
+        const iA2 = lerpPlane(pA, dists[apex]!, p2, dists[n2]!);
+        pushUpperTri(pA, iA1, iA2);
+        pushLowerTri(p1, p2, iA2);
+        pushLowerTri(p1, iA2, iA1);
+        capSegments.push([iA1, iA2]);
+      } else if (negCount === 1 && posCount === 2) {
+        const apex = signs.findIndex((s) => s < 0);
+        const p1i = (apex + 1) % 3;
+        const p2i = (apex + 2) % 3;
+        const pA = verts[apex]!;
+        const p1 = verts[p1i]!;
+        const p2 = verts[p2i]!;
+        const iA1 = lerpPlane(pA, dists[apex]!, p1, dists[p1i]!);
+        const iA2 = lerpPlane(pA, dists[apex]!, p2, dists[p2i]!);
+        pushLowerTri(pA, iA1, iA2);
+        pushUpperTri(p1, p2, iA2);
+        pushUpperTri(p1, iA2, iA1);
+        capSegments.push([iA2, iA1]);
+      } else {
+        const zero = signs.findIndex((s) => s === 0);
+        const next = (zero + 1) % 3;
+        const prev = (zero + 2) % 3;
+        const pZ = verts[zero]!;
+        const pN = verts[next]!;
+        const pP = verts[prev]!;
+        const inter = lerpPlane(pN, dists[next]!, pP, dists[prev]!);
+        if (signs[next]! > 0) {
+          pushUpperTri(pZ, pN, inter);
+          pushLowerTri(pZ, inter, pP);
+          capSegments.push([pZ, inter]);
+        } else {
+          pushLowerTri(pZ, pN, inter);
+          pushUpperTri(pZ, inter, pP);
+          capSegments.push([inter, pZ]);
+        }
+      }
+    }
+
+    if (capSegments.length > 0) {
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      const count = capSegments.length * 2;
+      for (const [a, b] of capSegments) {
+        cx += a[0] + b[0];
+        cy += a[1] + b[1];
+        cz += a[2] + b[2];
+      }
+      const center: Vec3 = [
+        Math.fround(cx / count),
+        Math.fround(cy / count),
+        Math.fround(cz / count),
+      ];
+      for (const [a, b] of capSegments) {
+        pushLowerTri(center, b, a);
+        pushUpperTri(center, a, b);
+      }
+    }
+
+    const lowerWelded = weldTriangleMesh(Float32Array.from(lowerPositions), Uint32Array.from(lowerIndices));
+    const upperWelded = weldTriangleMesh(Float32Array.from(upperPositions), Uint32Array.from(upperIndices));
+    if (lowerWelded.indices.length === 0 || upperWelded.indices.length === 0) {
+      throw new Error('Planar cut did not produce two non-empty parts.');
+    }
+
+    const guard: MeshTopologyReplacementGuard = {
+      volumeId: targetVolume.id,
+      assetId: targetVolume.source.assetId,
+      assetDigest: payload.descriptor.digest,
+      topologyRevision: targetVolume.source.topologyRevision,
+      triangleCount: targetVolume.source.triangleCount,
+    };
+    const lowerAsset = encodeIndexedMeshAsset({
+      id: this.options.idSource.next('asset'),
+      positions: lowerWelded.positions,
+      indices: lowerWelded.indices,
+      ...(payload.descriptor.sourceFilename ? { sourceFilename: payload.descriptor.sourceFilename } : {}),
+    });
+    const upperAsset = encodeIndexedMeshAsset({
+      id: this.options.idSource.next('asset'),
+      positions: upperWelded.positions,
+      indices: upperWelded.indices,
+      ...(payload.descriptor.sourceFilename ? { sourceFilename: payload.descriptor.sourceFilename } : {}),
+    });
+    const upperTriangleCount = upperAsset.descriptor.mesh?.triangleCount ?? Math.floor(upperWelded.indices.length / 3);
+    const upperVolume: ProjectVolume = {
+      id: this.options.idSource.next('volume'),
+      name: `${targetVolume.name} (Upper)`,
+      role: targetVolume.role,
+      source: {
+        assetId: upperAsset.descriptor.id,
+        topologyRevision: 0,
+        triangleCount: upperTriangleCount,
+      },
+      transform: cloneAndValidateTransform(targetVolume.transform),
+      config: cloneJson(targetVolume.config),
+      annotations: emptyFacetAnnotations(),
+    };
+
+    const replaceCmd = captureReplaceVolumeMeshCommand(guard, lowerAsset, MESH_INPUT_LIMITS);
+    const addVolCmd = captureAddVolumeCommand(targetObject.id, upperVolume, upperAsset, MESH_INPUT_LIMITS);
+    await this.sessionTransport.executeStaged(
+      transactionStagedWork('Cut model by plane', [replaceCmd, addVolCmd], MESH_INPUT_LIMITS.maxUnits),
+      { guard: sessionGuard },
+    );
+    return {
+      lowerTriangles: Math.floor(lowerWelded.indices.length / 3),
+      upperTriangles: upperTriangleCount,
+      zMm: cutZ,
+    };
   }
 
   /**

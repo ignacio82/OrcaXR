@@ -99,4 +99,9 @@
     <string name="xr_rail_group_paint">Färglägga</string>
     <string name="xr_rail_group_plate">Platta</string>
     <string name="dialog_recreate_model_colors_cancel">Avbryt</string>
+    <string name="action_paint_erase_all">Radera all färgläggning</string>
+    <string name="action_tool_hollow">Ihålig</string>
+    <string name="action_toggle_preview">Förhandsvisning</string>
+    <string name="action_view_open_gcode">Öppna G-kod…</string>
+    <string name="action_help_config_folder">Visa Konfigurations Mapp</string>
 </resources>

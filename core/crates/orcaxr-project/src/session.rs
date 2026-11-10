@@ -289,6 +289,53 @@ impl<P: TimestampPolicy> ProjectSession<P> {
             })?;
         self.stage(guard, work)
     }
+    /// Prepare a planar cut on the state `guard` captured, which must still
+    /// be current ([`crate::cut::PlanarCut::reply`]). The cut stages under the
+    /// same guard ([`Self::stage_planar_cut`]).
+    pub fn planar_cut(
+        &self,
+        guard: &LocalGuard,
+        request: &wire::PlanarCutRequest,
+    ) -> Result<crate::cut::PlanarCut, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        if !self.is_current(guard) {
+            return Err(wire::SessionError::Stale);
+        }
+        let mut cut = crate::cut::prepare(guard.project.state(), self.bus.assets(), request);
+        cut.session_guard = Some(guard.clone());
+        Ok(cut)
+    }
+    /// Stage a session-prepared planar cut under the host's IDs (`PlanarCutStage`).
+    pub fn stage_planar_cut(
+        &mut self,
+        cut: &crate::cut::PlanarCut,
+        request: &wire::PlanarCutStage,
+    ) -> Result<u64, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let guard = cut
+            .session_guard
+            .as_ref()
+            .ok_or(wire::SessionError::InvalidRequest)?;
+        if !self.is_current(guard) {
+            return Err(wire::SessionError::Stale);
+        }
+        let work = cut
+            .work(
+                self.bus.snapshot().state(),
+                self.bus.assets(),
+                request,
+                self.staging.max_units(),
+            )
+            .map_err(|error| match error {
+                crate::cut::StageError::Limit => wire::SessionError::ResourceLimit,
+                crate::cut::StageError::Invalid => wire::SessionError::InvalidRequest,
+            })?;
+        self.stage(guard, work)
+    }
     /// Decimate one volume's mesh on the state `guard` captured, which must
     /// still be current: its summary, unchanged, or the workspace's refusal
     /// ([`crate::simplify::VolumeSimplify::reply`]), with the result's bytes

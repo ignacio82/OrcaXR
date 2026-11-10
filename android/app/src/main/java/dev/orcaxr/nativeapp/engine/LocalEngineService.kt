@@ -266,6 +266,16 @@ class LocalEngineService : Service() {
                 )
             }
 
+        override fun startStepImport(id: String, inputBytes: Long, inputSha256: String, linearDeflection: Double, angleDeflection: Double, owner: IBinder): Boolean =
+            enqueue(id, owner, "orcaxr-engine-step") { _, directory ->
+                NativeEngine.nativeStepImport(
+                    directory.absolutePath,
+                    File(directory, "input.step").absolutePath, inputBytes, inputSha256,
+                    File(directory, "output.stl").absolutePath,
+                    linearDeflection, angleDeflection,
+                )
+            }
+
         override fun poll(id: String): String {
             owned()
             val job = synchronized(lock) { running?.takeIf { it.id == id } ?: finished?.takeIf { it.id == id } } ?: return LocalSlicing.UNKNOWN

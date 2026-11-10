@@ -919,6 +919,19 @@ export class ProjectPickScene {
 }
 
 /**
+ * One volume's planar cut, prepared on a session guard.
+ */
+export class ProjectPlanarCut {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The `PlanarCutReply`: the parts and geometries, or the refusal.
+     */
+    reply(): string;
+}
+
+/**
  * One live preflight result, read item by item as contract JSON.
  */
 export class ProjectPreflight {
@@ -1105,6 +1118,11 @@ export class ProjectSession {
      * `WipeTowerReply`.
      */
     plan_wipe_tower(request: string): string;
+    /**
+     * Prepare one volume's planar cut on the state `guard` captured: a
+     * `PlanarCutRequest`. Its `reply` gives the parts or the refusal.
+     */
+    planar_cut(guard: ProjectGuard, request: string): ProjectPlanarCut;
     release_staged(id: number): boolean;
     /**
      * A `RenderRequest`: a page of the renderer deltas from the snapshot the
@@ -1127,6 +1145,11 @@ export class ProjectSession {
      * when it touched no facet. A stroke whose state changed refuses `stale`.
      */
     stage_paint_stroke(stroke: ProjectPaintStroke, label?: Uint16Array | null): number;
+    /**
+     * Stage a prepared planar cut under the host's names (a `PlanarCutStage`)
+     * for `executeStaged`. A cut whose state changed refuses `stale`.
+     */
+    stage_planar_cut(cut: ProjectPlanarCut, request: string): number;
     /**
      * Stage the slicing configuration a live catalog choice describes
      * (`{"autoPairs","live"}`) as one "Update slicing configuration"
@@ -2122,6 +2145,7 @@ export interface InitOutput {
     readonly __wbg_projectpaintoverlay_free: (a: number, b: number) => void;
     readonly __wbg_projectpaintstroke_free: (a: number, b: number) => void;
     readonly __wbg_projectpickscene_free: (a: number, b: number) => void;
+    readonly __wbg_projectplanarcut_free: (a: number, b: number) => void;
     readonly __wbg_projectpreflight_free: (a: number, b: number) => void;
     readonly __wbg_projectquerylist_free: (a: number, b: number) => void;
     readonly __wbg_projectquerynode_free: (a: number, b: number) => void;
@@ -2439,6 +2463,7 @@ export interface InitOutput {
     readonly projectpaintstroke_sample: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectpaintstroke_sample_with: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectpickscene_pick: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectplanarcut_reply: (a: number) => [number, number, number, number];
     readonly projectpreflight_issue: (a: number, b: number) => [number, number, number, number];
     readonly projectpreflight_omission: (a: number, b: number) => [number, number, number, number];
     readonly projectpreflight_printable_instance: (a: number, b: number) => [number, number, number, number];
@@ -2497,6 +2522,7 @@ export interface InitOutput {
     readonly projectsession_plan_primitive_object: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_plan_transform_proxy: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_plan_wipe_tower: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectsession_planar_cut: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_release_staged: (a: number, b: number) => [number, number, number];
     readonly projectsession_render: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_reset_document: (a: number, b: number, c: number) => [number, number, number];
@@ -2507,6 +2533,7 @@ export interface InitOutput {
     readonly projectsession_stage_commands: (a: number, b: number) => [number, number, number];
     readonly projectsession_stage_emboss: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_stage_paint_stroke: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly projectsession_stage_planar_cut: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_stage_slicing_configuration: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly projectsession_stage_svg_part: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_stage_volume_simplify: (a: number, b: number, c: number, d: number) => [number, number, number];

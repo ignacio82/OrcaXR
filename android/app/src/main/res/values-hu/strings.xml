@@ -99,4 +99,9 @@
     <string name="xr_rail_group_paint">Festés</string>
     <string name="xr_rail_group_plate">Tálca</string>
     <string name="dialog_recreate_model_colors_cancel">Mégse</string>
+    <string name="action_paint_erase_all">Minden festés törlése</string>
+    <string name="action_tool_hollow">Üreges</string>
+    <string name="action_toggle_preview">Előnézet</string>
+    <string name="action_view_open_gcode">G-kód megnyitása…</string>
+    <string name="action_help_config_folder">Konfigurációs mappa megjelenítése</string>
 </resources>

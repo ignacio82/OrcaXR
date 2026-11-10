@@ -6618,11 +6618,16 @@ The Workspace and Preview areas provide variable layer height, magnet cavity
 creation, and layer event authoring matching the browser's tools.
 
 Variable layer height (`variable_layer_height`). Enabled when an object or
-instance is selected, the tool joins the model toolbar and the Tools menu. Its
-overlay card (`VariableLayerHeightCard`) provides an adaptive quality slider
-(0.0–1.0), "Adaptive" calculation (`applyAdaptiveLayerHeight`), "Smooth"
-adjustment (`applySmoothLayerHeight` with radius 1–10 mm), and "Reset"
-(`applyResetLayerHeight`). Edits dispatch through
+instance is selected, the tool joins the model toolbar, the Tools menu, and
+the Android XR `SpatialToolRail`. Its overlay card (`VariableLayerHeightCard`)
+provides an adaptive quality slider (0.0–1.0), "Adaptive" calculation
+(`applyAdaptiveLayerHeight`), "Smooth" adjustment (`applySmoothLayerHeight`
+with radius 1–10 mm), and "Reset" (`applyResetLayerHeight`), plus upstream
+conflict diagnostics (`check_layer_height_conflicts` in
+`orcaxr_project::layer_heights`, exposed via JNI `checkLayerHeightConflicts`
+and `ProjectWorkspace.checkLayerHeightConflicts`) warning when organic/tree
+support is enabled on an object with an edited profile or when prime-tower
+objects on the plate have unequal profiles. Edits dispatch through
 `ProjectWorkspace.adaptiveLayerHeight`, `smoothLayerHeight`, and
 `resetLayerHeight` to the core's layer height engine.
 
@@ -6755,12 +6760,49 @@ transforms since output is in bed space, and removes the second instance and its
 
 UI, actions, and localization. Actions `repair_model`, `mesh_boolean_union`,
 `mesh_boolean_subtract`, and `mesh_boolean_intersection` join `ProjectEditing.TOOLS_MENU`,
-`MODEL_TOOL_MENU_ACTIONS`, and `ProjectModel.perform()`, raising `AppActions.PERFORMED` to 120 actions.
+`MODEL_TOOL_MENU_ACTIONS`, and `ProjectModel.perform()`.
 Icons map to Material symbols `healing`, `merge`, and `join_inner`. All 4 actions and their
 status/error strings are localized into 19 languages in `contracts/android-strings.json` and
 generated `values-*/strings.xml` (0 refused).
 Verified by `cargo test --all`, `./gradlew testDebugUnitTest`, `android-local-slice-smoke`,
 and `android-modeltools-smoke` on an API 34 emulator.
+
+### Android planar cut, auto-orient, STEP import and spatial cockpit parity
+
+Planar Cut (`tool_cut`, `cut_configure`, `cut_apply`, `cut_cancel`). Implemented in
+`orcaxr_project::cut` (`PlanarCut::prepare`, `reply`, `work`) and exposed on
+`ProjectSession` (`planar_cut`, `stage_planar_cut`), WASM (`planar_cut`, `stage_planar_cut`),
+and JNI (`sessionPlanarCut`, `sessionStagePlanarCut`). Clips model volumes against a
+horizontal world-Z plane (`z_mm`), triangulates planar cross-section loops, optionally
+synthesizes cylindrical dowel/plug/snap connectors (`CutConnectorSpec`), supports
+`keep_upper`/`keep_lower`, `cut_to_parts`/`cut_to_objects`, and `place_on_cut`, and
+stages atomic `ReplaceVolumeMesh` + `AddVolume`/`AddObject` transactions. Surfaced in
+`CutToolCard` on Android Flat (`ModelToolOverlays.kt`) and Android XR (`SpatialToolRail.kt`).
+
+Auto-Orient (`tool_face_detector`). Implemented as `PlacementRequest::AutoOrient` in
+`orcaxr_project::placement` (`auto_orient`, evaluating 24 axis-aligned rotation
+candidates by overhang area beyond 45° and bottom contact area on `Z=0` before
+dropping to the bed) and `transformOperations.ts` (`autoOrientInstances`). Exposed via
+`ProjectWorkspace.autoOrientSelected`, `ModelToolOverlays.kt`, `SpatialToolRail.kt`,
+and `XrToolRail.ts`.
+
+STEP/STP CAD Import (`.step`, `.stp`). `liborcaxr_engine.so` exports
+`orcaxr_engine_step_import` in `tools/native-engine/adapter/engine_adapter.{h,cpp}`,
+invoking `libslic3r`'s OpenCASCADE `load_step` (`STEPControl_Reader` +
+`BRepMesh_IncrementalMesh` with linear/angular deflection parameters) and writing
+binary STL output. Bound to JNI via `NativeEngine.nativeStepImport` and routed over
+`ILocalEngine.aidl` (`startStepImport`), `LocalSlicing.stageStepImport`, and
+`LocalEngineClient.runStepImport`. `DropIntake.kt` and `ProjectModel.kt` route
+picked or dropped `.step`/`.stp` files through `:engine` tessellation into
+`ProjectWorkspace.prepareImport`.
+
+Android XR 4-Anchor Spatial Cockpit (`SpatialCockpit.kt`, `SpatialMenuBar.kt`,
+`SpatialToolRail.kt`, `SpatialInspector.kt`, `SpatialPreviewScrubber.kt`). Arranges
+four spatial anchors (`SpatialMenuBar` top, catalog-driven `SpatialToolRail` left
+with inline `CutToolCard` and `VariableLayerHeightCard`, localized 3-tab
+`SpatialInspector` right covering `Objects & Plates`, `Filaments & Full-Spectrum`,
+and `Scoped Settings`, and `SpatialPreviewScrubber` bottom, plus an optional
+`modalSheet`) with `suppressPointerPassThrough()` and a `58.dp` target floor.
 
 ### Android filaments
 
@@ -8639,7 +8681,9 @@ automation adapters, and browser-only platform integrations:
    - Action IDs in Android `AppActions.kt` (`PERFORMED`) match the canonical catalog
      (`contracts/action-catalog.json`) and web `ActionRegistry` byte-for-byte. No private
      or divergent action names are introduced for native platforms.
-   - 153 native performed actions are validated across the catalog, action presentation vectors
+   - 193 native performed actions (plus surface-backed prepare/device/inspector actions,
+     totalling 221 implemented catalog actions on Android Flat and 200 on Android XR) are
+     validated across the catalog, action presentation vectors
      (`testdata/cross-platform/action-presentation-vectors.json`), and parity reports
      (`docs/parity/release-report.json`).
 

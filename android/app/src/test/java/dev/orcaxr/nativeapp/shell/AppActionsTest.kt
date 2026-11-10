@@ -19,7 +19,7 @@ class AppActionsTest {
         assertTrue(AppActions.TOOLBAR.all { it in AppActions.PERFORMED })
         assertTrue(AppActions.QUICK.all { it in AppActions.PERFORMED })
         assertTrue(AppActions.PANELS.all { it in AppActions.PERFORMED })
-        assertEquals(157, AppActions.PERFORMED.size)
+        assertEquals(224, AppActions.PERFORMED.size)
     }
 
     @Test fun everyCatalogueGroupHeadsItsSectionsInTheAppsLanguage() {
@@ -38,9 +38,9 @@ class AppActionsTest {
         assertEquals("Ctrl+⇧+Z", OrcaActionGlyphs.actions.getValue("edit_redo").shortcut)
         assertEquals("Delete", OrcaActionGlyphs.actions.getValue("edit_delete_selected").shortcut)
         assertEquals("Escape", OrcaActionGlyphs.actions.getValue("edit_deselect_all").shortcut)
-        // The gizmo's tools, each its letter.
+        // The gizmo's tools, each its letter, plus the 9 paint filament number shortcuts.
         assertEquals(listOf("G", "R", "S"), AppActions.GIZMO.map { OrcaActionGlyphs.actions.getValue(it).shortcut })
-        assertEquals(7, OrcaActionGlyphs.actions.values.count { it.shortcut != null })
+        assertEquals(16, OrcaActionGlyphs.actions.values.count { it.shortcut != null })
     }
 
     @Test fun anActionRunsWhereItCan() {
@@ -71,10 +71,11 @@ class AppActionsTest {
             ProjectActionState("tool_lay_on_face", "Lay flat", true),
             ProjectActionState("tool_paint", "Paint", true),
             ProjectActionState("drop_to_bed", "Drop to bed", true),
-            ProjectActionState("tool_cut", "Cut (Plane)", false, "Plane cutting is disabled"),
+            ProjectActionState("tool_cut", "Cut (Plane)", true),
+            ProjectActionState("tool_hollow", "Hollow", false, "Model hollowing is SLA-only"),
             ProjectActionState("help_about", "About OrcaXR", true),
         )
-        assertEquals(listOf("tool_move", "tool_lay_on_face", "tool_paint", "drop_to_bed", "help_about"), AppActions.performed(listed).map { it.id })
+        assertEquals(listOf("tool_move", "tool_lay_on_face", "tool_paint", "drop_to_bed", "tool_cut", "help_about"), AppActions.performed(listed).map { it.id })
     }
 
     @Test fun aPickTheCoreRefusesSaysWhyAsTheBrowsersStatus() {

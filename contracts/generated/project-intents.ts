@@ -3348,7 +3348,8 @@ const shapes = {
       "scaleToFit": "PlacementScaleToFit",
       "layOnFace": "PlacementLayOnFace",
       "layOnFacet": "PlacementLayOnFacet",
-      "dropToBed": "PlacementSelection"
+      "dropToBed": "PlacementSelection",
+      "autoOrient": "PlacementSelection"
     }
   },
   "PlacementDrop": {
@@ -3743,6 +3744,108 @@ const shapes = {
     }
   },
   "VolumeSplitStage": {
+    "kind": "object",
+    "fields": {
+      "volumeIds": "Ids",
+      "assetIds": "Ids",
+      "objects": "OptionalSeparatedObjects"
+    }
+  },
+  "CutConnectorKind": {
+    "kind": "enum",
+    "values": [
+      "plug",
+      "dowel",
+      "snap"
+    ]
+  },
+  "CutConnectorShape": {
+    "kind": "enum",
+    "values": [
+      "circle",
+      "triangle",
+      "square",
+      "hexagon"
+    ]
+  },
+  "CutConnectorSpec": {
+    "kind": "object",
+    "fields": {
+      "kind": "CutConnectorKind",
+      "shape": "CutConnectorShape",
+      "depthMm": "Finite",
+      "sizeMm": "Finite",
+      "toleranceMm": "Finite",
+      "offsetXMm": "Finite",
+      "offsetYMm": "Finite"
+    }
+  },
+  "CutConnectorSpecs": {
+    "kind": "array",
+    "items": "CutConnectorSpec",
+    "min": 0,
+    "max": 32
+  },
+  "PlanarCutRequest": {
+    "kind": "object",
+    "fields": {
+      "volumeId": "Id",
+      "zMm": "Finite",
+      "normal": "Vector",
+      "keepUpper": "Flag",
+      "keepLower": "Flag",
+      "placeUpperOnCut": "Flag",
+      "placeLowerOnCut": "Flag",
+      "confirmClearPaint": "Flag",
+      "connectors": "CutConnectorSpecs"
+    }
+  },
+  "PlanarCutParts": {
+    "kind": "array",
+    "items": "VolumeSplitPart",
+    "min": 1,
+    "max": 131072
+  },
+  "PlanarCutPreview": {
+    "kind": "object",
+    "fields": {
+      "parts": "PlanarCutParts",
+      "geometries": "VolumeSplitGeometries",
+      "contourLoopCount": "Counter",
+      "clearsPaint": "Flag"
+    }
+  },
+  "PlanarCutRefusalCode": {
+    "kind": "enum",
+    "values": [
+      "unknownVolume",
+      "assetMetadata",
+      "missingAsset",
+      "invalidMesh",
+      "invalidTransform",
+      "invalidPlane",
+      "planeMissesVolume",
+      "emptyResult",
+      "invalidConnector",
+      "connectorOutOfBounds",
+      "paintConfirmationRequired"
+    ]
+  },
+  "PlanarCutRefusal": {
+    "kind": "object",
+    "fields": {
+      "code": "PlanarCutRefusalCode",
+      "message": "EditText"
+    }
+  },
+  "PlanarCutReply": {
+    "kind": "union",
+    "variants": {
+      "prepared": "PlanarCutPreview",
+      "refused": "PlanarCutRefusal"
+    }
+  },
+  "PlanarCutStage": {
     "kind": "object",
     "fields": {
       "volumeIds": "Ids",
@@ -7900,7 +8003,7 @@ export interface ProjectPlacementCenterWire {readonly instanceIds: ProjectIdsWir
 export interface ProjectPlacementScaleToFitWire {readonly instanceIds: ProjectIdsWire;readonly volumeMm: ProjectPlacementVolumeWire;}
 export interface ProjectPlacementLayOnFaceWire {readonly instanceId: ProjectIdWire;readonly localNormal: ProjectVectorWire;}
 export interface ProjectPlacementLayOnFacetWire {readonly instanceId: ProjectIdWire;readonly volumeId: ProjectIdWire;readonly triangle: ProjectCounterWire;}
-export type ProjectPlacementRequestWire = {readonly mirror:ProjectPlacementMirrorWire} | {readonly resetRotation:ProjectPlacementSelectionWire} | {readonly resetScale:ProjectPlacementSelectionWire} | {readonly resetTransform:ProjectPlacementSelectionWire} | {readonly centerOnPlate:ProjectPlacementCenterWire} | {readonly scaleToFit:ProjectPlacementScaleToFitWire} | {readonly layOnFace:ProjectPlacementLayOnFaceWire} | {readonly layOnFacet:ProjectPlacementLayOnFacetWire} | {readonly dropToBed:ProjectPlacementSelectionWire};
+export type ProjectPlacementRequestWire = {readonly mirror:ProjectPlacementMirrorWire} | {readonly resetRotation:ProjectPlacementSelectionWire} | {readonly resetScale:ProjectPlacementSelectionWire} | {readonly resetTransform:ProjectPlacementSelectionWire} | {readonly centerOnPlate:ProjectPlacementCenterWire} | {readonly scaleToFit:ProjectPlacementScaleToFitWire} | {readonly layOnFace:ProjectPlacementLayOnFaceWire} | {readonly layOnFacet:ProjectPlacementLayOnFacetWire} | {readonly dropToBed:ProjectPlacementSelectionWire} | {readonly autoOrient:ProjectPlacementSelectionWire};
 export interface ProjectPlacementDropWire {readonly instanceId: ProjectIdWire;readonly minZBeforeMm: ProjectFiniteWire;readonly deltaZMm: ProjectFiniteWire;}
 export type ProjectPlacementDropsWire = readonly ProjectPlacementDropWire[];
 export interface ProjectPlacementPlanWire {readonly changes: ProjectInstanceTransformsWire;readonly drops: ProjectPlacementDropsWire;}
@@ -7951,6 +8054,17 @@ export interface ProjectVolumeSplitRefusalWire {readonly code: ProjectVolumeSpli
 export type ProjectVolumeSplitReplyWire = {readonly prepared:ProjectVolumeSplitPreviewWire} | {readonly refused:ProjectVolumeSplitRefusalWire};
 export type ProjectOptionalSeparatedObjectsWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectSeparatedObjectsWire};
 export interface ProjectVolumeSplitStageWire {readonly volumeIds: ProjectIdsWire;readonly assetIds: ProjectIdsWire;readonly objects: ProjectOptionalSeparatedObjectsWire;}
+export type ProjectCutConnectorKindWire = "plug" | "dowel" | "snap";
+export type ProjectCutConnectorShapeWire = "circle" | "triangle" | "square" | "hexagon";
+export interface ProjectCutConnectorSpecWire {readonly kind: ProjectCutConnectorKindWire;readonly shape: ProjectCutConnectorShapeWire;readonly depthMm: ProjectFiniteWire;readonly sizeMm: ProjectFiniteWire;readonly toleranceMm: ProjectFiniteWire;readonly offsetXMm: ProjectFiniteWire;readonly offsetYMm: ProjectFiniteWire;}
+export type ProjectCutConnectorSpecsWire = readonly ProjectCutConnectorSpecWire[];
+export interface ProjectPlanarCutRequestWire {readonly volumeId: ProjectIdWire;readonly zMm: ProjectFiniteWire;readonly normal: ProjectVectorWire;readonly keepUpper: ProjectFlagWire;readonly keepLower: ProjectFlagWire;readonly placeUpperOnCut: ProjectFlagWire;readonly placeLowerOnCut: ProjectFlagWire;readonly confirmClearPaint: ProjectFlagWire;readonly connectors: ProjectCutConnectorSpecsWire;}
+export type ProjectPlanarCutPartsWire = readonly ProjectVolumeSplitPartWire[];
+export interface ProjectPlanarCutPreviewWire {readonly parts: ProjectPlanarCutPartsWire;readonly geometries: ProjectVolumeSplitGeometriesWire;readonly contourLoopCount: ProjectCounterWire;readonly clearsPaint: ProjectFlagWire;}
+export type ProjectPlanarCutRefusalCodeWire = "unknownVolume" | "assetMetadata" | "missingAsset" | "invalidMesh" | "invalidTransform" | "invalidPlane" | "planeMissesVolume" | "emptyResult" | "invalidConnector" | "connectorOutOfBounds" | "paintConfirmationRequired";
+export interface ProjectPlanarCutRefusalWire {readonly code: ProjectPlanarCutRefusalCodeWire;readonly message: ProjectEditTextWire;}
+export type ProjectPlanarCutReplyWire = {readonly prepared:ProjectPlanarCutPreviewWire} | {readonly refused:ProjectPlanarCutRefusalWire};
+export interface ProjectPlanarCutStageWire {readonly volumeIds: ProjectIdsWire;readonly assetIds: ProjectIdsWire;readonly objects: ProjectOptionalSeparatedObjectsWire;}
 export interface ProjectVolumeSimplifyRequestWire {readonly volumeId: ProjectIdWire;readonly useCount: ProjectFlagWire;readonly decimateRatio: ProjectFiniteWire;readonly maxError: ProjectFiniteWire;}
 export interface ProjectVolumeSimplifyPreviewWire {readonly beforeTriangles: ProjectCounterWire;readonly afterTriangles: ProjectCounterWire;readonly vertexCount: ProjectCounterWire;readonly maxError: ProjectOptionalFiniteWire;readonly stoppedOnError: ProjectFlagWire;readonly digest: ProjectEditTextWire;readonly byteLength: ProjectCounterWire;}
 export interface ProjectVolumeSimplifyUnchangedWire {readonly triangleCount: ProjectCounterWire;}
@@ -8662,6 +8776,15 @@ export function encodeProjectVolumeSplitReply(value:ProjectVolumeSplitReplyWire)
 export function captureProjectVolumeSplitStage(value:unknown):ProjectVolumeSplitStageWire { return captureIntent("VolumeSplitStage",value,shapes,limits) as ProjectVolumeSplitStageWire; }
 export function decodeProjectVolumeSplitStage(text:string):ProjectVolumeSplitStageWire { return captureProjectVolumeSplitStage(parseIntentJson(text,limits)); }
 export function encodeProjectVolumeSplitStage(value:ProjectVolumeSplitStageWire):string { return JSON.stringify(captureProjectVolumeSplitStage(value)); }
+export function captureProjectPlanarCutRequest(value:unknown):ProjectPlanarCutRequestWire { return captureIntent("PlanarCutRequest",value,shapes,limits) as ProjectPlanarCutRequestWire; }
+export function decodeProjectPlanarCutRequest(text:string):ProjectPlanarCutRequestWire { return captureProjectPlanarCutRequest(parseIntentJson(text,limits)); }
+export function encodeProjectPlanarCutRequest(value:ProjectPlanarCutRequestWire):string { return JSON.stringify(captureProjectPlanarCutRequest(value)); }
+export function captureProjectPlanarCutReply(value:unknown):ProjectPlanarCutReplyWire { return captureIntent("PlanarCutReply",value,shapes,limits) as ProjectPlanarCutReplyWire; }
+export function decodeProjectPlanarCutReply(text:string):ProjectPlanarCutReplyWire { return captureProjectPlanarCutReply(parseIntentJson(text,limits)); }
+export function encodeProjectPlanarCutReply(value:ProjectPlanarCutReplyWire):string { return JSON.stringify(captureProjectPlanarCutReply(value)); }
+export function captureProjectPlanarCutStage(value:unknown):ProjectPlanarCutStageWire { return captureIntent("PlanarCutStage",value,shapes,limits) as ProjectPlanarCutStageWire; }
+export function decodeProjectPlanarCutStage(text:string):ProjectPlanarCutStageWire { return captureProjectPlanarCutStage(parseIntentJson(text,limits)); }
+export function encodeProjectPlanarCutStage(value:ProjectPlanarCutStageWire):string { return JSON.stringify(captureProjectPlanarCutStage(value)); }
 export function captureProjectVolumeSimplifyRequest(value:unknown):ProjectVolumeSimplifyRequestWire { return captureIntent("VolumeSimplifyRequest",value,shapes,limits) as ProjectVolumeSimplifyRequestWire; }
 export function decodeProjectVolumeSimplifyRequest(text:string):ProjectVolumeSimplifyRequestWire { return captureProjectVolumeSimplifyRequest(parseIntentJson(text,limits)); }
 export function encodeProjectVolumeSimplifyRequest(value:ProjectVolumeSimplifyRequestWire):string { return JSON.stringify(captureProjectVolumeSimplifyRequest(value)); }

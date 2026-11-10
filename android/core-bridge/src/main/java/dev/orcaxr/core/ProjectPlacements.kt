@@ -20,6 +20,7 @@ internal object PlacementGestures {
     const val CENTER = "center"
     const val SCALE_TO_FIT = "scale-to-fit"
     const val LAY_ON_FACE = "lay-on-face"
+    const val AUTO_ORIENT = "auto-orient"
     fun arrange(plateId: String) = "arrange:$plateId"
     fun batch(sequence: Long) = "batch:$sequence"
     /** A one-instance transform without a gesture of its own (an inspector field edit): `single:<n>` from the same sequence. */

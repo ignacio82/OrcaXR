@@ -23,14 +23,14 @@ class DropIntakeTest {
 
     @Test
     fun modelsImportProjectsOpenAndGcodeIsPreviewedByTheBrowsersExtensions() {
-        for (name in listOf("a.stl", "a.obj", "a.amf", "a.amfz", "a.zip", "A.STL")) {
+        for (name in listOf("a.stl", "a.obj", "a.amf", "a.amfz", "a.zip", "a.step", "a.stp", "A.STL", "A.STEP")) {
             assertEquals(name, DropIntake.Kind.Model, DropIntake.kind(name, "application/octet-stream"))
         }
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate.3mf", null))
         for (name in listOf("a.gcode", "a.gco", "a.g")) assertEquals(name, DropIntake.Kind.Gcode, DropIntake.kind(name, "text/plain"))
         // A known extension decides over what a provider reports.
         assertEquals(DropIntake.Kind.Model, DropIntake.kind("cube.stl", "model/3mf"))
-        for (name in listOf("a.step", "a.stp", "a.svg", "A.SVG")) assertNull(name, DropIntake.kind(name, "model/3mf"))
+        for (name in listOf("a.svg", "A.SVG")) assertNull(name, DropIntake.kind(name, "model/3mf"))
         for (name in listOf("photo.png", "notes.txt", "a.3mf.bak", "plate")) assertNull(name, DropIntake.kind(name, "text/plain"))
     }
 

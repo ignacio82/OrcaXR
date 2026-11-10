@@ -61,6 +61,19 @@ const ANDROID_ACTIONS_PATH = resolve(
   "shell",
   "ActionTexts.kt",
 );
+const ANDROID_XR_UI_DIR = resolve(
+  REPOSITORY_ROOT,
+  "android",
+  "app",
+  "src",
+  "main",
+  "java",
+  "dev",
+  "orcaxr",
+  "nativeapp",
+  "xr",
+  "ui",
+);
 export const REPORT_PATH = resolve(
   REPOSITORY_ROOT,
   "docs",
@@ -72,14 +85,16 @@ export function readCatalog(capabilitiesPath = CAPABILITIES_PATH) {
   if (!existsSync(capabilitiesPath)) return null;
   const gen = readFileSync(capabilitiesPath, "utf8");
   const actionRegex =
-    /Action\s*\{\s*id:\s*"([^"]+)",[\s\S]*?status:\s*Status::(\w+),[\s\S]*?xr_unsupported_reason:\s*(None|Some\([^)]+\)),/g;
+    /Action\s*\{\s*id:\s*"([^"]+)",[\s\S]*?surfaces:\s*&\[([^\]]*)\],[\s\S]*?status:\s*Status::(\w+),[\s\S]*?xr_unsupported_reason:\s*(None|Some\([^)]+\)),/g;
   const catalog = new Map();
   let match;
   while ((match = actionRegex.exec(gen)) !== null) {
+    const surfaces = [...match[2].matchAll(/Surface::(\w+)/g)].map((m) => m[1]);
     catalog.set(match[1], {
       id: match[1],
-      status: match[2].toLowerCase(),
-      xrExcluded: match[3] !== "None",
+      surfaces,
+      status: match[3].toLowerCase(),
+      xrExcluded: match[4] !== "None",
     });
   }
   return catalog;
@@ -95,6 +110,67 @@ export function readAndroidActions(androidActionsPath = ANDROID_ACTIONS_PATH) {
   return new Set(
     [...match[1].matchAll(/"([a-z0-9_]+)"\s*to/g)].map((m) => m[1]),
   );
+}
+
+export function readAndroidXrActions({
+  capabilitiesPath = CAPABILITIES_PATH,
+  androidActionsPath = ANDROID_ACTIONS_PATH,
+  androidXrUiDir = ANDROID_XR_UI_DIR,
+} = {}) {
+  const catalog = readCatalog(capabilitiesPath);
+  const androidActions = readAndroidActions(androidActionsPath);
+  if (!catalog || androidActions.size === 0) return new Set();
+
+  const cockpitPath = resolve(androidXrUiDir, "SpatialCockpit.kt");
+  const menuBarPath = resolve(androidXrUiDir, "SpatialMenuBar.kt");
+  const toolRailPath = resolve(androidXrUiDir, "SpatialToolRail.kt");
+  const inspectorPath = resolve(androidXrUiDir, "SpatialInspector.kt");
+  if (
+    !existsSync(cockpitPath) ||
+    !existsSync(menuBarPath) ||
+    !existsSync(toolRailPath) ||
+    !existsSync(inspectorPath)
+  ) {
+    return new Set();
+  }
+
+  const cockpit = readFileSync(cockpitPath, "utf8");
+  const menuBar = readFileSync(menuBarPath, "utf8");
+  const toolRail = readFileSync(toolRailPath, "utf8");
+  const inspector = readFileSync(inspectorPath, "utf8");
+
+  const surfaceReachable = {
+    XrToolbar:
+      cockpit.includes("SpatialToolRail") &&
+      toolRail.includes("LocalActionRunner"),
+    XrMenu:
+      cockpit.includes("SpatialMenuBar") &&
+      menuBar.includes("LocalActionRunner"),
+    XrPrimary:
+      cockpit.includes("SpatialMenuBar") &&
+      menuBar.includes("LocalActionRunner"),
+    XrInspector:
+      cockpit.includes("SpatialInspector") &&
+      inspector.includes("LocalActionRunner"),
+    XrContext:
+      cockpit.includes("SpatialInspector") &&
+      inspector.includes("LocalActionRunner"),
+    XrScene: cockpit.includes("content("),
+    CommandPalette:
+      cockpit.includes("SpatialMenuBar") &&
+      menuBar.includes("LocalCommandPalette"),
+  };
+
+  const xrActions = new Set();
+  for (const [id, act] of catalog) {
+    if (!androidActions.has(id)) continue;
+    if (act.xrExcluded) continue;
+    if (act.status !== "implemented" && act.status !== "partial") continue;
+    if (act.surfaces.some((s) => surfaceReachable[s])) {
+      xrActions.add(id);
+    }
+  }
+  return xrActions;
 }
 
 
@@ -248,6 +324,10 @@ export function targetClassification({
   const map = JSON.parse(readFileSync(surfaceMapPath, "utf8"));
   const catalog = readCatalog(capabilitiesPath);
   const androidActions = readAndroidActions(androidActionsPath);
+  const androidXrActions = readAndroidXrActions({
+    capabilitiesPath,
+    androidActionsPath,
+  });
 
   const menuEntries = Object.entries(map.mappings);
   const actionEntries = menuEntries.filter(([, entry]) => entry.kind === "action");
@@ -289,9 +369,14 @@ export function targetClassification({
       : false;
   });
 
-  const androidFlat = evaluateTarget((id) => androidActions.has(id));
+  const androidFlat = evaluateTarget((id) => {
+    const act = catalog?.get(id);
+    return act
+      ? (act.status === "implemented" || act.status === "partial") && androidActions.has(id)
+      : false;
+  });
 
-  const androidXr = evaluateTarget(() => false);
+  const androidXr = evaluateTarget((id) => androidXrActions.has(id));
 
   let catWebDomImpl = 0, catWebDomUnavail = 0;
   let catWebXrImpl = 0, catWebXrUnavail = 0;
@@ -303,8 +388,8 @@ export function targetClassification({
       const isWeb = act.status === "implemented" || act.status === "partial";
       if (isWeb) catWebDomImpl++; else catWebDomUnavail++;
       if (isWeb && !act.xrExcluded) catWebXrImpl++; else catWebXrUnavail++;
-      if (androidActions.has(id)) catAndroidFlatImpl++; else catAndroidFlatUnavail++;
-      catAndroidXrUnavail++;
+      if (isWeb && androidActions.has(id)) catAndroidFlatImpl++; else catAndroidFlatUnavail++;
+      if (androidXrActions.has(id)) catAndroidXrImpl++; else catAndroidXrUnavail++;
     }
   }
 

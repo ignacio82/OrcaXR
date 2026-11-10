@@ -107,4 +107,13 @@
     <string name="xr_rail_group_paint">Boyama</string>
     <string name="xr_rail_group_plate">Plaka</string>
     <string name="dialog_recreate_model_colors_cancel">İptal</string>
+    <string name="action_file_import_zip">Zip Arşivini İçe Aktar…</string>
+    <string name="action_view_auto_perspective">Otomatik Perspektif</string>
+    <string name="action_view_show_gcode_window">G-code Penceresini Göster</string>
+    <string name="action_load_model_from_path">Yükle</string>
+    <string name="action_paint_erase_all">Tüm boyamayı sil</string>
+    <string name="action_tool_hollow">Oyuk</string>
+    <string name="action_toggle_preview">Ön İzleme</string>
+    <string name="action_view_open_gcode">G kodunu aç…</string>
+    <string name="action_help_config_folder">Yapılandırma Klasörünü Göster</string>
 </resources>

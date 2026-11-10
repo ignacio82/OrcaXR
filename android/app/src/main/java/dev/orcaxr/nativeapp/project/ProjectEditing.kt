@@ -33,19 +33,19 @@ object ProjectEditing {
      * bed and the plate's Auto-arrange.
      */
     val PLACEMENT_MENU = listOf(
-        "tool_lay_on_face", "mirror_x", "mirror_y", "mirror_z", "reset_rotation", "reset_scale", "center_on_plate",
+        "tool_lay_on_face", "tool_face_detector", "mirror_x", "mirror_y", "mirror_z", "reset_rotation", "reset_scale", "center_on_plate",
         "scale_to_fit_volume", "drop_to_bed", "arrange_all",
     )
 
     /**
-     * The model tools, after the placement actions: the browser's split and
+     * The model tools, after the placement actions: the browser's split, planar cut and
      * simplify (its Tools menu, also an object's context actions), its
      * toolbar's Measure, Assembly and Brim Ears, Workspace tap tools as Lay flat is,
      * its Emboss Text and SVG Part, Workspace tools with a panel, and its
      * Tools menu's Auto-place Wipe Tower, on the active plate.
      */
     val TOOLS_MENU = listOf(
-        "split_to_objects", "split_to_parts", "simplify_model", "repair_model", "mesh_boolean_union", "mesh_boolean_subtract", "mesh_boolean_intersection",
+        "split_to_objects", "split_to_parts", "tool_cut", "simplify_model", "repair_model", "mesh_boolean_union", "mesh_boolean_subtract", "mesh_boolean_intersection",
         "variable_layer_height", "tool_measure", "tool_assembly", "tool_brim_ears", "add_emboss", "tool_svg",
         "auto_place_wipe",
     )
@@ -57,7 +57,7 @@ object ProjectEditing {
 
     val HELP_MENU = listOf(
         "help_shortcuts", "help_tutorial", "help_tip_of_day", "help_check_updates", "help_setup_wizard", "help_search",
-        "help_docs", "help_report_bug", "help_about", "help_language", "help_mcp_settings", "help_ai_assistant",
+        "help_startup_recovery", "help_docs", "help_report_bug", "help_about", "help_language", "help_mcp_settings", "help_ai_assistant",
     )
 
     /** The catalogue actions the app performs, by ID. */

@@ -523,7 +523,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (cause != null) {
                     android.util.Log.e("OrcaXRSend", "DeviceModel send failed: $errorMsg", cause)
-                    dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Send failed: $errorMsg")
+                    dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "DeviceModel send failed: $errorMsg")
                 }
                 val finishStatus = when {
                     cause != null -> SendWords.failed(errorMsg ?: "Unknown error")

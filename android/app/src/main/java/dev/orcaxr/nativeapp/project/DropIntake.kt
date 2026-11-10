@@ -54,7 +54,7 @@ object DropIntake {
     /** Where a file named [name], of the provider's [mimeType], goes; none when it cannot be loaded. */
     fun kind(name: String, mimeType: String?): Kind? = when (extension(name)) {
         // The pinned Snapmaker v2.3.4 file dialogs' model extensions (detect.ts `EXTENSION_FORMATS`).
-        "stl", "obj", "amf", "amfz", "zip" -> Kind.Model
+        "stl", "obj", "amf", "amfz", "zip", "step", "stp" -> Kind.Model
         "3mf" -> Kind.Project
         "gcode", "gco", "g" -> Kind.Gcode
         in REFUSED -> null
@@ -63,7 +63,9 @@ object DropIntake {
 
     /** The browser's status line for a file it could not load (`Failed to load …`, with `unsupportedMessage`'s reason). */
     fun refusal(name: String, mimeType: String? = null): String {
-        val format = extension(name).takeIf { it in REFUSED } ?: type(mimeType)?.let(MIME_REFUSED::get).orEmpty()
+        val ext = extension(name)
+        val format = ext.takeIf { it in REFUSED || it == "step" || it == "stp" }
+            ?: type(mimeType)?.let { MIME_REFUSED[it] ?: if (it == "model/step" || it == "application/step") "step" else null }.orEmpty()
         return "Failed to load $name: " + when (format) {
             "step", "stp" -> "$name is a STEP file, which this build cannot convert to a mesh"
             "svg" -> "$name is an SVG; import it through the SVG/emboss workflow"
@@ -94,10 +96,10 @@ object DropIntake {
     private fun type(mimeType: String?) = mimeType?.substringBefore(';')?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
     /** Files the browser recognises but cannot load (detect.ts `UNSUPPORTED_REASONS`), by extension. */
-    private val REFUSED = setOf("step", "stp", "svg")
+    private val REFUSED = setOf("svg")
 
     /** Their types, for an extension the browser does not know. */
-    private val MIME_REFUSED = mapOf("model/step" to "step", "application/step" to "step", "image/svg+xml" to "svg")
+    private val MIME_REFUSED = mapOf("image/svg+xml" to "svg")
 
     /** Types providers report, for an extension the browser does not know. */
     private val MIME_KINDS = mapOf(
@@ -116,6 +118,8 @@ object DropIntake {
         "model/amf" to Kind.Model,
         "application/x-amf" to Kind.Model,
         "application/zip" to Kind.Model,
+        "model/step" to Kind.Model,
+        "application/step" to Kind.Model,
         "text/x-gcode" to Kind.Gcode,
         "text/gcode" to Kind.Gcode,
         "application/x-gcode" to Kind.Gcode,

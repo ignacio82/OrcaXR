@@ -370,3 +370,98 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
         }
     }
 }
+
+/**
+ * The Planar Cut panel (`tool_cut`, P5.2) while the tool is active: Z-height
+ * slider, cut mode (Objects vs Parts), Keep Upper / Keep Lower toggles, Place
+ * on Cut toggle, Cut button, status message, and Done.
+ */
+@Composable
+internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
+    val cfg = model.cutConfiguration
+    Card(modifier.padding(16.dp)) {
+        Column(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.cut_title),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                TextButton(onClick = { model.cutTool(false) }) {
+                    Text(stringResource(R.string.workspace_lay_flat_done))
+                }
+            }
+            model.cutStatus?.let {
+                Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.cut_plane_z), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(String.format(Locale.US, "%.1f mm", cfg.zMm), style = MaterialTheme.typography.bodySmall)
+            }
+            Slider(
+                value = cfg.zMm.toFloat(),
+                onValueChange = { model.cutConfiguration = cfg.copy(zMm = it.toDouble()) },
+                valueRange = 0.1f..250f,
+                modifier = Modifier.fillMaxWidth().focusRing(MaterialTheme.colorScheme.primary),
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = { model.cutConfiguration = cfg.copy(toObjects = !cfg.toObjects) },
+                    enabled = !model.busy,
+                ) {
+                    Text(
+                        if (cfg.toObjects) {
+                            stringResource(R.string.cut_mode_objects)
+                        } else {
+                            stringResource(R.string.cut_mode_parts)
+                        },
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        val next = !cfg.placeUpperOnCut
+                        model.cutConfiguration = cfg.copy(placeUpperOnCut = next, placeLowerOnCut = next)
+                    },
+                    enabled = !model.busy,
+                ) {
+                    Text(stringResource(R.string.cut_place_upper_on_cut) + if (cfg.placeUpperOnCut) " ✓" else "")
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        if (cfg.keepLower || !cfg.keepUpper) {
+                            model.cutConfiguration = cfg.copy(keepUpper = !cfg.keepUpper)
+                        }
+                    },
+                    enabled = !model.busy,
+                ) {
+                    Text(stringResource(R.string.cut_keep_upper) + if (cfg.keepUpper) " ✓" else "")
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (cfg.keepUpper || !cfg.keepLower) {
+                            model.cutConfiguration = cfg.copy(keepLower = !cfg.keepLower)
+                        }
+                    },
+                    enabled = !model.busy,
+                ) {
+                    Text(stringResource(R.string.cut_keep_lower) + if (cfg.keepLower) " ✓" else "")
+                }
+                OutlinedButton(
+                    onClick = model::applyCut,
+                    enabled = !model.busy,
+                    modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary),
+                ) {
+                    Text(stringResource(R.string.cut_apply))
+                }
+            }
+        }
+    }
+}

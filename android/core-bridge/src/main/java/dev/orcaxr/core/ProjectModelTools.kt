@@ -36,6 +36,27 @@ data class SplitToObjectsResult(val objectIds: List<String>, val instanceIds: Li
 /** A Split to Parts that committed: how many parts the object now has, and its name. */
 data class SplitToPartsResult(val partCount: Int, val objectName: String)
 
+/** The Planar Cut tool's configuration (`PlanarCutConfiguration`). */
+data class PlanarCutConfiguration(
+    val zMm: Double = 10.0,
+    val normal: List<Double> = listOf(0.0, 0.0, 1.0),
+    val keepUpper: Boolean = true,
+    val keepLower: Boolean = true,
+    val placeUpperOnCut: Boolean = false,
+    val placeLowerOnCut: Boolean = false,
+    val confirmClearPaint: Boolean = false,
+    val connectors: List<ProjectIntents.CutConnectorSpec> = emptyList(),
+    val toObjects: Boolean = true,
+)
+
+/** A Planar Cut that committed: how many parts were produced, the contour loops capped, and whether it cut to objects. */
+data class PlanarCutResult(
+    val partCount: Int,
+    val contourLoopCount: Long,
+    val toObjects: Boolean,
+    val objectName: String,
+)
+
 // ---- Simplify ----------------------------------------------------------------------------
 
 /**
@@ -147,6 +168,9 @@ object ModelToolStatus {
     fun repairFailed(message: String?) = "Repair failed: ${reason(message)}"
     const val BOOLEAN_COMPLETED = "Boolean operation completed. Painting was reset; undo restores both."
     fun booleanFailed(message: String?) = "Boolean operation failed: ${reason(message)}"
+    fun cutDone(objectName: String, parts: Int, toObjects: Boolean) =
+        "Cut $objectName into $parts ${if (toObjects) "object(s)" else "part(s)"} in one undoable edit."
+    fun cutFailed(message: String?) = "Cut failed: ${reason(message)}"
 
     /** `Math.round`: the nearest integer, a half toward +∞. */
     fun jsRound(value: Double): Double {

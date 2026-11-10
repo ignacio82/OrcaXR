@@ -100,4 +100,9 @@
     <string name="xr_rail_group_paint">Tekenen</string>
     <string name="xr_rail_group_plate">Printbed</string>
     <string name="dialog_recreate_model_colors_cancel">Annuleren</string>
+    <string name="action_paint_erase_all">Alle getekende delen wissen</string>
+    <string name="action_tool_hollow">Hol</string>
+    <string name="action_toggle_preview">Voorvertoning</string>
+    <string name="action_view_open_gcode">Open G-code…</string>
+    <string name="action_help_config_folder">Toon de configuratie map</string>
 </resources>

@@ -100,4 +100,10 @@
     <string name="xr_rail_group_paint">Malovat</string>
     <string name="xr_rail_group_plate">Podložka</string>
     <string name="dialog_recreate_model_colors_cancel">Zrušit</string>
+    <string name="action_load_model_from_path">Načíst</string>
+    <string name="action_paint_erase_all">Vymazat všechny malby</string>
+    <string name="action_tool_hollow">Dutá</string>
+    <string name="action_toggle_preview">Náhled</string>
+    <string name="action_view_open_gcode">Otevřít G-kód…</string>
+    <string name="action_help_config_folder">Zobrazit konfigurační složku</string>
 </resources>
