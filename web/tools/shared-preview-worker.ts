@@ -11,6 +11,7 @@ export function sharedPreviewWorker(): Plugin {
   let root: string;
   let entry: string | undefined;
   let archiveEntry: string | undefined;
+  let projectSessionEntry: string | undefined;
   return {
     name: 'orcaxr-shared-preview-worker',
     apply: 'build',
@@ -36,6 +37,18 @@ export function sharedPreviewWorker(): Plugin {
         });
         return { code: code.replace(anchor, `import.meta.ROLLUP_FILE_URL_${archiveEntry}`), map: null };
       }
+      if (id === resolve(root, 'src/project/ProjectCoreBrowserWorker.ts')) {
+        const anchor = "new URL('./projectSession.worker.ts', import.meta.url)";
+        if (code.split(anchor).length !== 2)
+          this.error('Project session worker entry binding changed; update its shared build contract.');
+        projectSessionEntry ??= this.emitFile({
+          type: 'chunk',
+          id: resolve(root, 'src/project/projectSession.worker.ts'),
+          name: 'projectSession.worker',
+          preserveSignature: 'strict',
+        });
+        return { code: code.replace(anchor, `import.meta.ROLLUP_FILE_URL_${projectSessionEntry}`), map: null };
+      }
       if (id !== resolve(root, 'src/slicer/WorkerGcodePreviewSession.ts')) return;
       const anchor = "new URL('./gcodePreview.worker.ts', import.meta.url)";
       if (code.split(anchor).length !== 2)
@@ -51,6 +64,7 @@ export function sharedPreviewWorker(): Plugin {
     generateBundle(_options, bundle) {
       if (!entry) this.error('Preview worker entry was not emitted');
       if (!archiveEntry) this.error('Archive worker entry was not emitted');
+      if (!projectSessionEntry) this.error('Project session worker entry was not emitted');
       const assets = new Set<string>();
       const visit = (name: string) => {
         if (assets.has(name)) return;

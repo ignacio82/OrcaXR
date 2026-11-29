@@ -64,6 +64,10 @@ const cssTotal = css.reduce((sum, file) => sum + file.bytes, 0);
 // the artifact summary from the shared core: its decoder and generated validators
 // add 3.1 KB to the on-demand worker chunk (the main chunk did not grow), which
 // left the total 551 bytes over.
-assert.ok(jsTotal <= 10_750_000, `JavaScript total is ${jsTotal} bytes (budget 10,750,000).`);
+// Raised again from 10,750,000 on 2026-11-29 when the shared project core
+// worker became the default browser session authority: its on-demand worker
+// chunk (projectSession.worker, ~67 KB) and ProjectSessionBridge add ~134 KB
+// to total JS while main stays under its 2.35 MB ceiling.
+assert.ok(jsTotal <= 10_950_000, `JavaScript total is ${jsTotal} bytes (budget 10,950,000).`);
 assert.ok(cssTotal <= 200_000, `CSS total is ${cssTotal} bytes (budget 200,000).`);
 console.log(`Bundle budgets passed: main=${main.bytes}, JS total=${jsTotal}, CSS total=${cssTotal}.`);

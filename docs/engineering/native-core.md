@@ -1323,12 +1323,14 @@ The computation package remains **556,646 WASM bytes** in set `33a2d46728dc`,
 with a byte-identical executable. The rebuilt project-only executable retains its size and unchanged glue. Its package includes
 captured queries and nineteen wire commands; it is **1,446,376 bytes**, set `98ea88963183`, SHA-256
 `098026fad2910da3677acfeb3e6ffa8d42bba00496be1284a548b494ae5b9d49`.
-The project-only package also exposes guarded Open/reset, clipboard/full-record
-command upload and one-use staged submission. Production worker scheduling and editing UI are separate.
+The project-only package (`11,504,595` WASM bytes, set `b4130ce1ac51`) also exposes guarded Open/reset, clipboard/full-record
+command upload and one-use staged submission, and now runs by default as the off-thread browser
+session authority via `projectSession.worker.ts` and `ProjectSessionBridge` (`CanonicalWorkspaceController`,
+with `?project-core=typescript` opt-out and automatic degraded fallback to `LocalProjectSessionTransport`).
 Both manifests bind **222 source inputs**, exact output hashes and explicit feature
-selection. `build-wasm.py --project`, `package-browser-core.mjs --project` and
-`verify-artifacts.py --project-wasm` operate on the separate package. Workbox
-excludes `core-project/**`; neither preview nor static-shell inventory adds it.
+selection. `build-wasm.py --project`, `package-browser-core.mjs --project` (also in `web` `core:verify`) and
+`verify-artifacts.py --project-wasm` operate on the project package. Workbox
+excludes `core-project/**` from precache (using `NetworkFirst` runtime caching in `orcaxr-project-core` / `PROJECT_CORE_CACHE`), and neither preview nor static-shell inventory adds it.
 The production web build, offline inventory checks and unchanged bundle budgets
 pass: main JavaScript is **2,127,027 bytes**, total JavaScript **10,477,565 bytes**.
 The generated Kotlin options pass two directly compiled JVM/JUnit tests.
@@ -9670,9 +9672,10 @@ keep application startup out of the worker. The generated preview inventory
 contains its host, worker and complete dependency graph plus the exact asset pair.
 Both service workers cache these bytes without instantiation. Workbox excludes
 `core/**` from its glob because explicit SHA-256 entries already own those URLs.
-The experimental project package uses `core/browser/project` and
-`web/public/core-project/<manifest-sha256>`. It is excluded from precache and
-preview inventory, keeping editor code out of the existing preview download.
+The shared project session worker uses `core/browser/project` and `web/public/core-project/<manifest-sha256>`.
+It is excluded from Workbox precache and preview inventory (`core-preview-assets.json`), keeping standalone preview
+downloads lean while Workbox (`orcaxr-project-core`) and `coi-serviceworker.js` (`PROJECT_CORE_CACHE`) cache fetched
+`core-project/` assets `NetworkFirst` (max `4` entries) after online load; `?project-core=typescript` skips loading it.
 The printer package (`core/browser/printer`, `web/public/core-printer/`) is a
 production asset: both workers precache it and its host chunk, listed in the
 offline inventory beside the preview's. The default WASM feature is `gcode`;

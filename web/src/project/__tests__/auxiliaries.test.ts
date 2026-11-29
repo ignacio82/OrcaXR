@@ -44,7 +44,7 @@ function makeBus() {
   return { bus, project, selection, assets };
 }
 
-test('normalizes valid Auxiliaries/ paths and rejects traversal/illegal forms', () => {
+void test('normalizes valid Auxiliaries/ paths and rejects traversal/illegal forms', () => {
   assert.equal(normalizeAuxiliaryPath('  Auxiliaries/Docs/guide.pdf  '), 'Auxiliaries/Docs/guide.pdf');
   for (const bad of [
     '',
@@ -64,14 +64,11 @@ test('normalizes valid Auxiliaries/ paths and rejects traversal/illegal forms', 
   }
 });
 
-test('enforces OPC case-insensitive collisions, folder-into-self move rejection, and undo/redo lifecycle', () => {
+void test('enforces OPC case-insensitive collisions, folder-into-self move rejection, and undo/redo lifecycle', () => {
   const { bus, project, assets } = makeBus();
 
   bus.execute(new CreateAuxiliaryFolderCommand('Auxiliaries/Docs'));
-  assert.throws(
-    () => bus.execute(new CreateAuxiliaryFolderCommand('Auxiliaries/docs')),
-    /already exists/i,
-  );
+  assert.throws(() => bus.execute(new CreateAuxiliaryFolderCommand('Auxiliaries/docs')), /already exists/i);
   assert.throws(() => bus.execute(new CreateAuxiliaryFolderCommand('Auxiliaries/Docs/sub/..')));
 
   const readmeBytes = new TextEncoder().encode('# Fixture Notes\n');
@@ -86,21 +83,12 @@ test('enforces OPC case-insensitive collisions, folder-into-self move rejection,
   // Case-insensitive OPC file conflict
   const conflictBytes = new TextEncoder().encode('duplicate');
   assert.throws(
-    () =>
-      buildStagedAuxiliaryPayload(
-        project.getSnapshot().state,
-        assets,
-        'Auxiliaries/docs/README.MD',
-        conflictBytes,
-      ),
+    () => buildStagedAuxiliaryPayload(project.getSnapshot().state, assets, 'Auxiliaries/docs/README.MD', conflictBytes),
     /OPC conflict/i,
   );
 
   // Move folder under itself must reject
-  assert.throws(
-    () => new RenameAuxiliaryCommand('Auxiliaries/Docs', 'Auxiliaries/Docs/Nested'),
-    /into itself/i,
-  );
+  assert.throws(() => new RenameAuxiliaryCommand('Auxiliaries/Docs', 'Auxiliaries/Docs/Nested'), /into itself/i);
 
   // Folder rename cascades child blobs + folders
   bus.execute(new RenameAuxiliaryCommand('Auxiliaries/Docs', 'Auxiliaries/Manuals'));
@@ -142,8 +130,8 @@ test('enforces OPC case-insensitive collisions, folder-into-self move rejection,
   );
 });
 
-test('enforces 256 auxiliary entry cap and deduplicates identical content digests', () => {
-  const { bus, project, assets } = makeBus();
+void test('enforces 256 auxiliary entry cap and deduplicates identical content digests', () => {
+  const { bus } = makeBus();
   for (let index = 0; index < MAX_AUXILIARY_ENTRIES; index += 1) {
     bus.execute(new CreateAuxiliaryFolderCommand(`Auxiliaries/F${String(index).padStart(3, '0')}`));
   }
@@ -154,9 +142,19 @@ test('enforces 256 auxiliary entry cap and deduplicates identical content digest
 
   const bus2 = makeBus();
   const payloadBytes = new Uint8Array([1, 2, 3, 4, 5]);
-  const stagedA = buildStagedAuxiliaryPayload(bus2.project.getSnapshot().state, bus2.assets, 'Auxiliaries/a.bin', payloadBytes);
+  const stagedA = buildStagedAuxiliaryPayload(
+    bus2.project.getSnapshot().state,
+    bus2.assets,
+    'Auxiliaries/a.bin',
+    payloadBytes,
+  );
   bus2.bus.execute(new ImportAuxiliaryCommand(stagedA.path, stagedA.payload, { blobId: stagedA.blobId }));
-  const stagedB = buildStagedAuxiliaryPayload(bus2.project.getSnapshot().state, bus2.assets, 'Auxiliaries/b.bin', payloadBytes);
+  const stagedB = buildStagedAuxiliaryPayload(
+    bus2.project.getSnapshot().state,
+    bus2.assets,
+    'Auxiliaries/b.bin',
+    payloadBytes,
+  );
   assert.equal(stagedB.payload.descriptor.id, stagedA.payload.descriptor.id);
   assert.equal(stagedB.payload.descriptor.digest, contentDigest(payloadBytes));
 });
@@ -195,10 +193,7 @@ await test('round-trips Auxiliaries files and empty folders through BBS .3mf exp
     listed.entries.map((entry) => `${entry.kind}:${entry.path}`),
     ['folder:Auxiliaries/Docs', 'file:Auxiliaries/Docs/spec.txt', 'folder:Auxiliaries/EmptyFolder'],
   );
-  assert.deepEqual(
-    exportAuxiliaryBytes(imported.state, reopenedAssets, 'Auxiliaries/Docs/spec.txt'),
-    docBytes,
-  );
+  assert.deepEqual(exportAuxiliaryBytes(imported.state, reopenedAssets, 'Auxiliaries/Docs/spec.txt'), docBytes);
 });
 
 console.log(`auxiliaries.test.ts: ${passed} passed`);

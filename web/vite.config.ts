@@ -78,8 +78,8 @@ export default defineConfig({
                 // entry would register each WASM URL again with another hash.
                 '**/core/**',
                 '**/core-printer/**',
-                // Project editing has its own optional WASM package. Preview
-                // startup must not download an unused editor implementation.
+                // Project editing has its own WASM package cached NetworkFirst once fetched,
+                // keeping cold first paint and standalone preview free of precaching it.
                 '**/core-project/**',
                 // Optional features use normal network-on-demand requests. Keeping
                 // them out of precache protects first launch on headset Wi-Fi.
@@ -116,6 +116,15 @@ export default defineConfig({
                   handler: 'NetworkFirst',
                   options: {
                     cacheName: 'orcaxr-slicer',
+                    expiration: { maxEntries: 4 },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+                {
+                  urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/core-project/'),
+                  handler: 'NetworkFirst',
+                  options: {
+                    cacheName: 'orcaxr-project-core',
                     expiration: { maxEntries: 4 },
                     cacheableResponse: { statuses: [0, 200] },
                   },

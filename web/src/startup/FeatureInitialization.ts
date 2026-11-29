@@ -173,6 +173,17 @@ export class FeatureInitializationRegistry {
     this.emit();
     return entry.running as Promise<InitializationResult<T>>;
   }
+  degrade(id: string, reason: string): void {
+    if (this.disposed) return;
+    const entry = this.entries.get(id);
+    if (!entry || entry.status.phase === 'loading') return;
+    entry.status = Object.freeze({
+      ...entry.status,
+      phase: 'failed',
+      reason,
+    });
+    this.emit();
+  }
   retry(id: string): Promise<InitializationResult<unknown>> {
     const entry = this.entries.get(id);
     if (!entry?.initialize) return Promise.resolve({ ready: false, reason: 'This feature has not been requested.' });

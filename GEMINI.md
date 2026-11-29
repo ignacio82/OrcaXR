@@ -145,8 +145,10 @@ baseline. Native PCVR remains out of scope unless the user changes the target.
 - Production Undo/Redo and plate add/duplicate/delete/activate/rename/reorder/
   printability await the local asynchronous session facade through ActionRegistry.
   Queued mutations bind both project/asset identity and a monotonic history revision; equal-looking history replacement can still invalidate them.
-  Plate payloads are generated, bounded serializable intents; the TypeScript bus
-  remains the executor. Generated string messages now carry session generations,
+  Plate payloads are generated, bounded serializable intents routed by `ProjectSessionBridge`
+  through `projectSession.worker.ts` (`ProjectSessionSupervisor` + `core/browser/project/` WASM) by default,
+  mirroring into `LocalProjectSessionTransport` for Three projection and hash parity, with `?project-core=typescript`
+  and degraded startup/crash fallback (`FeatureInitializationRegistry.degrade`) keeping the TypeScript bus intact. Generated string messages now carry session generations,
   guards, handshake, acknowledgements, cancellation and close through a local
   transport adapter. The host-generated connection nonce never consumes the
   injected project ID source. Lost/malformed replies fail the client closed without
@@ -180,9 +182,9 @@ baseline. Native PCVR remains out of scope unless the user changes the target.
 - A pending `EditorSession.open` owns its source revision/asset guard and operation identity.
   Newer opens, reset and disposal invalidate it; a failed newer open cannot revive an older
   read. Cooperative cancellation never replaces the final owner/identity check before commit.
-  Worker-hosted sessions (`ProjectSessionSupervisor`): a generation per incarnation, in-flight
-  work fails as unknown outcome, recovery only from acknowledged checkpoints; wasm-bindgen
-  `open`/`effects` consume their objects (never `free` them after).
+  Worker-hosted sessions (`ProjectSessionSupervisor`, live default in `projectSession.worker.ts`): a generation per incarnation, in-flight
+  work fails as unknown outcome, recovery only from acknowledged checkpoints; `sync` (`reset_document`) resyncs after staged edits; wasm-bindgen
+  `open`/`prepare`/`effects` consume their objects (never `free` them after).
 - `ActionRegistry` is the sole invocation/availability gateway for DOM, XR,
   menus, shortcuts, command palette and contextual Objects actions. A capability
   marked implemented needs a real handler and evidence. DOM-only dialogs declare

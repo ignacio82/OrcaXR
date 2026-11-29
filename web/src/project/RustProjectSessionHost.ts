@@ -31,9 +31,12 @@ interface RustProjectUpload extends RustFreed {
   begin_asset(position: number): number;
   append_asset(offset: number, bytes: Uint8Array): void;
   finish_asset(): void;
+  prepare(): RustFreed;
   open(generation: Float64Array): RustProjectSession;
 }
 interface RustProjectSession extends RustFreed {
+  capture_guard(): RustFreed;
+  reset_document(guard: RustFreed, document: RustFreed): RustFreed;
   submit(request: string): RustProjectReply | undefined;
   run_next(): RustProjectReply | undefined;
   snapshot(): RustCapturedProject;
@@ -96,6 +99,11 @@ export function hostRustProjectSession(
         return;
       }
       if (!session || request.incarnation !== incarnation) return fail('a request for another session');
+      if (request.kind === 'reset') {
+        resetSession(session, core, layout, request.limits, request.checkpoint);
+        post({ kind: 'reset', incarnation, id: request.id }, []);
+        return;
+      }
       if (request.kind === 'exchange') {
         const reply = session.submit(request.text) ?? session.run_next();
         if (!reply) return fail('the session did not answer');
@@ -123,13 +131,12 @@ export function hostRustProjectSession(
   };
 }
 
-function open(
+function buildUpload(
   core: RustProjectCore,
   layout: RustHostLayout,
-  generation: readonly number[],
   limits: SessionOpenLimits,
   checkpoint: SessionCheckpoint,
-): RustProjectSession {
+): RustProjectUpload {
   const document = new TextEncoder().encode(checkpoint.stateJson);
   const options: Record<string, number> = {
     ...limits,
@@ -153,12 +160,45 @@ function open(
         upload.append_asset(offset, bytes.subarray(offset, offset + layout.maxChunkBytes));
       upload.finish_asset();
     }
+    return upload;
   } catch (error) {
     upload.free();
     throw error;
   }
+}
+
+function open(
+  core: RustProjectCore,
+  layout: RustHostLayout,
+  generation: readonly number[],
+  limits: SessionOpenLimits,
+  checkpoint: SessionCheckpoint,
+): RustProjectSession {
+  const upload = buildUpload(core, layout, limits, checkpoint);
   // Opening consumes the upload, whether or not it succeeds.
   return upload.open(Float64Array.from(generation));
+}
+
+function resetSession(
+  session: RustProjectSession,
+  core: RustProjectCore,
+  layout: RustHostLayout,
+  limits: SessionOpenLimits,
+  checkpoint: SessionCheckpoint,
+): void {
+  const upload = buildUpload(core, layout, limits, checkpoint);
+  // prepare() consumes the upload, whether or not it succeeds.
+  const document = upload.prepare();
+  let guard: RustFreed | undefined;
+  let effects: RustFreed | undefined;
+  try {
+    guard = session.capture_guard();
+    effects = session.reset_document(guard, document);
+  } finally {
+    effects?.free();
+    guard?.free();
+    document.free();
+  }
 }
 
 function capture(session: RustProjectSession, layout: RustHostLayout): SessionCheckpoint {

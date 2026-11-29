@@ -28,6 +28,7 @@ const LABELS: Readonly<Record<string, () => string>> = {
   ai: () => t('startup.feature.ai', 'AI integration'),
   printer: () => t('startup.feature.printer', 'Printer connection'),
   xr: () => t('startup.feature.xr', 'Immersive XR'),
+  'project-core': () => t('startup.feature.projectCore', 'Shared project core'),
 };
 /** Resolve the current locale on both surfaces without changing health identities. */
 export function initializationFeatureLabel(feature: FeatureDefinition): string {

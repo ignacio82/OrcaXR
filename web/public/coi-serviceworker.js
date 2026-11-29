@@ -47,6 +47,7 @@ if (typeof module !== 'undefined' && module.exports) {
   const CACHE_PREFIX = 'orcaxr-coi-';
   const SHELL_CACHE = `${CACHE_PREFIX}shell-v4`;
   const SLICER_CACHE = `${CACHE_PREFIX}slicer-v1`;
+  const PROJECT_CORE_CACHE = `${CACHE_PREFIX}project-core-v1`;
 
   const withIsolationHeaders = (res) => {
     if (res.status === 0) return res;
@@ -118,7 +119,7 @@ if (typeof module !== 'undefined' && module.exports) {
   self.addEventListener('activate', (event) => {
     event.waitUntil((async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith(CACHE_PREFIX) && ![SHELL_CACHE, SLICER_CACHE].includes(name)) {
+        if (name.startsWith(CACHE_PREFIX) && ![SHELL_CACHE, SLICER_CACHE, PROJECT_CORE_CACHE].includes(name)) {
           await caches.delete(name);
         }
       }
@@ -147,9 +148,13 @@ if (typeof module !== 'undefined' && module.exports) {
     // back to the versioned shell/runtime cache when offline.
     const scope = new URL(self.registration.scope);
     const slicerPath = new URL('slicer/', scope).pathname;
-    const cacheName = new URL(req.url).pathname.startsWith(slicerPath)
+    const projectCorePath = new URL('core-project/', scope).pathname;
+    const reqPath = new URL(req.url).pathname;
+    const cacheName = reqPath.startsWith(slicerPath)
       ? SLICER_CACHE
-      : SHELL_CACHE;
+      : reqPath.startsWith(projectCorePath)
+        ? PROJECT_CORE_CACHE
+        : SHELL_CACHE;
     event.respondWith((async () => {
       const request = req.mode === 'no-cors'
         ? new Request(req, { credentials: 'omit' })
@@ -159,7 +164,7 @@ if (typeof module !== 'undefined' && module.exports) {
         const response = await fetch(request);
         if (response.ok) {
           await cache.put(req, response.clone());
-          if (cacheName === SLICER_CACHE) {
+          if (cacheName === SLICER_CACHE || cacheName === PROJECT_CORE_CACHE) {
             const keys = await cache.keys();
             for (const stale of keys.slice(0, Math.max(0, keys.length - 4))) {
               await cache.delete(stale);

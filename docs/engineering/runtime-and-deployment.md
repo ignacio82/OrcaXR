@@ -41,10 +41,7 @@ pair once, using explicit SHA-256 revisions and excluding `core/**` from glob
 discovery. This byte caching never instantiates WASM. Both deployments support
 the first preview offline without an earlier online preview. The core loader
 verifies the paired bytes and handshake even when a service worker supplies them.
-The experimental project executor has a separate `core-project/**` package;
-Workbox excludes it from glob discovery and the preview/static-shell inventory
-does not include it. Its presence in public assets must not increase preview
-startup or offline-install downloads before a project host is integrated.
+Default browser workspaces run canonical wire mutations and undo/redo on the off-thread Rust project worker (`projectSession.worker.ts` + `core-project/**`, set `b4130ce1ac51`), mounted under the optional `'project-core'` startup feature. Workbox excludes `**/core-project/**` from precache and caches it `NetworkFirst` (`orcaxr-project-core`, max `4` entries; `PROJECT_CORE_CACHE` in `coi-serviceworker.js`) so repeat offline sessions keep running on the Rust core while standalone preview startup never fetches it. `?project-core=typescript` (or `orcaxr.projectCore`) skips fetching `core-project/**` and stays on TypeScript (`typescript-forced`), and worker/WASM startup or command-execution failures fall back automatically to `LocalProjectSessionTransport` (`typescript-fallback`) with a degraded startup banner and Retry recovery.
 Printer connections run on the printer core (`core-printer/**`, about 1.5 MB),
 which both workers precache with its on-demand host chunk so a LAN printer
 stays reachable offline; `?printer-transport=typescript` selects the browser

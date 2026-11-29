@@ -18,10 +18,11 @@ export interface CoreAsset {
 export interface CoreAssetLoad {
   /** The largest file this component may be. */
   readonly maxBytes: number;
-  readonly component: 'preview' | 'printer';
+  readonly component: 'preview' | 'printer' | 'project';
 }
 
 const PREVIEW: CoreAssetLoad = { maxBytes: 8 * 1024 * 1024, component: 'preview' };
+export const PROJECT_CORE_LOAD: CoreAssetLoad = { maxBytes: 12 * 1024 * 1024, component: 'project' };
 
 const SENTENCES = {
   preview: {
@@ -35,6 +36,12 @@ const SENTENCES = {
     length: 'The shared printer component has an incompatible length.',
     limit: 'The shared printer component exceeds its size limit.',
     identity: 'The shared printer component does not match this application. Reload to update it.',
+  },
+  project: {
+    unavailable: 'The shared project component could not be loaded. Reload or retry to restore full Rust core support.',
+    length: 'The shared project component has an incompatible length.',
+    limit: 'The shared project component exceeds its size limit.',
+    identity: 'The shared project component does not match this application. Reload to update it.',
   },
 } as const;
 

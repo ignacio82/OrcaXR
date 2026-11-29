@@ -13,17 +13,23 @@ const iconFiles = (await readdir(join(root, 'public', 'icons', 'material'))).fil
 assert.match(generated, /SKIP_WAITING/, 'application updates must wait for an explicit message');
 assert.doesNotMatch(generated, /clientsClaim\(/, 'updates must not automatically replace controlled clients');
 assert.match(generated, /orcaxr-slicer/, 'PWA must keep a separate slicer cache');
+assert.match(generated, /orcaxr-project-core/, 'PWA must keep a separate project-core cache');
 assert.match(generated, /orcaxr-settings-schema/, 'PWA must keep a bounded runtime settings-schema cache');
 assert.doesNotMatch(
   generated,
   /url:["'][^"']*slicer\/(?:slic3r\.mjs|slic3r\.wasm)/,
   'slicer artifacts must not be precached',
 );
-assert.doesNotMatch(generated, /core-project\//, 'experimental project WASM must not enter the preview precache');
+assert.doesNotMatch(
+  generated,
+  /url:["'][^"']*core-project\//,
+  'shared project WASM artifacts must not enter the preview precache',
+);
 for (const file of iconFiles) {
   assert(generated.includes(`icons/material/${file}`), `${file} must be available offline`);
 }
 assert.match(staticWorker, /SLICER_CACHE/);
+assert.match(staticWorker, /PROJECT_CORE_CACHE/);
 assert.match(
   staticWorker,
   /shell-v4/,

@@ -22,6 +22,7 @@ import {
 } from './workspace/TransformFields';
 import { SlicerClient } from './slicer/SlicerClient';
 import { PRINTER_TRANSPORT_PREFERENCE, PrinterConnections, printerTransportChoice } from './printer/PrinterConnections';
+import { PROJECT_CORE_PREFERENCE, projectCoreChoice } from './project/ProjectCoreAuthority';
 import type { MoonrakerConnection } from './printer/MoonrakerTransport';
 import type { PrinterSelection } from './printer/PrinterSessionController';
 import { PrinterSessionSwitch } from './printer/PrinterSessionSwitch';
@@ -4159,11 +4160,9 @@ function setupDomUI(
       },
       subscribe: (listener) => workspace.subscribeCanonicalState(listener),
       importAuxiliary: () => {
-        void registry
-          .invoke('auxiliaries_import', 'dom-inspector', actionCtx, uiState.get())
-          .catch((e) => {
-            statusText.textContent = `Auxiliary import failed: ${(e as Error).message}`;
-          });
+        void registry.invoke('auxiliaries_import', 'dom-inspector', actionCtx, uiState.get()).catch((e) => {
+          statusText.textContent = `Auxiliary import failed: ${(e as Error).message}`;
+        });
       },
       createAuxiliaryFolder: () => {
         const raw = window.prompt('Create folder under Auxiliaries/ (e.g. Auxiliaries/Docs):', 'Auxiliaries/Docs');
@@ -5078,6 +5077,61 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       report: (message) => workspace.setStatus(message),
     });
+    const coreChoice = projectCoreChoice(
+      window.location.search,
+      safeLocalStorage()?.getItem(PROJECT_CORE_PREFERENCE) ?? null,
+    );
+    if (coreChoice === 'typescript') {
+      workspace.setProjectCoreForcedTypescript();
+    } else {
+      void initialization.mount(
+        'project-core',
+        'Shared project core',
+        async (scope) => {
+          let settled = false;
+          scope.defer(() => {
+            if (settled) return;
+            const reason =
+              scope.signal.reason instanceof Error && scope.signal.reason.message
+                ? scope.signal.reason.message
+                : t(
+                    'startup.projectCoreFallback',
+                    'The shared project core failed to start; running TypeScript fallback.',
+                  );
+            workspace.markProjectCoreFallback(reason);
+            workspace.setStatus(reason);
+          });
+          const { spawnBrowserProjectWorker } = await scope.load(import('./project/ProjectCoreBrowserWorker'));
+          try {
+            await scope.load(
+              workspace.adoptRustProjectCore(
+                spawnBrowserProjectWorker,
+                (reason) => {
+                  initialization.registry.degrade('project-core', reason);
+                  workspace.setStatus(reason);
+                },
+                scope.signal,
+              ),
+            );
+            scope.assertActive();
+            settled = true;
+          } catch (error) {
+            settled = true;
+            const reason =
+              error instanceof Error && error.message
+                ? error.message
+                : t(
+                    'startup.projectCoreFallback',
+                    'The shared project core failed to start; running TypeScript fallback.',
+                  );
+            workspace.markProjectCoreFallback(reason);
+            workspace.setStatus(reason);
+            throw error;
+          }
+        },
+        'retry',
+      );
+    }
     await initialization.registry.run('shell', async (scope) => {
       const surfaces = scope.own(new SurfaceLifecycle());
       setupDomUI(workspace, uiState, actionCtx, registry, () => l10n, initialization, surfaces);

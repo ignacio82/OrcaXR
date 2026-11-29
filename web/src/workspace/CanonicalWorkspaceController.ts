@@ -21,6 +21,18 @@ import {
   type TransportAcknowledgement,
 } from '../project/LocalProjectSessionTransport';
 import {
+  DEFAULT_BROWSER_SESSION_LIMITS,
+  ProjectSessionBridge,
+  randomGenerationWord,
+  type ProjectCoreStatus,
+} from '../project/ProjectCoreAuthority';
+import {
+  ProjectSessionSupervisor,
+  type SessionCheckpoint,
+  type SessionOpenLimits,
+  type SessionWorkerPort,
+} from '../project/ProjectSessionWorker';
+import {
   PROJECT_INTENT_VERSION,
   type ProjectCommandWire,
   type ProjectLayerEventTypeWire,
@@ -855,7 +867,7 @@ export class CanonicalWorkspaceController {
   private readonly assets: InMemoryAssetRepository;
   private readonly session: EditorSession;
   private readonly asyncSession: AsyncEditorSession;
-  private readonly sessionTransport: LocalProjectSessionTransport;
+  private readonly sessionTransport: ProjectSessionBridge;
   private readonly subscribers = new Set<CanonicalWorkspaceSubscriber>();
   private readonly sourceUnsubscribers: Array<() => void> = [];
   private readonly importCoordinator: ProjectImportCoordinator;
@@ -909,10 +921,8 @@ export class CanonicalWorkspaceController {
       history: options.history,
     });
     this.asyncSession = new AsyncEditorSession(this.session);
-    this.sessionTransport = new LocalProjectSessionTransport(
-      this.asyncSession,
-      sessionGeneration,
-      reconciledInitialState.schemaVersion,
+    this.sessionTransport = new ProjectSessionBridge(
+      new LocalProjectSessionTransport(this.asyncSession, sessionGeneration, reconciledInitialState.schemaVersion),
     );
     this.sessionTransport.configureStaging(INSTANCE_STAGING_LIMITS);
     const parser = options.projectImportParser ?? new BbsProjectImportWorkerClient();
@@ -935,7 +945,10 @@ export class CanonicalWorkspaceController {
       this.session.attachSurface(this.surface);
       this.lastPublishedSummary = this.buildSummary();
       this.sourceUnsubscribers.push(
-        this.session.project.subscribe(() => this.scheduleChange('project')),
+        this.session.project.subscribe(() => {
+          this.sessionTransport.notifyExternalMutation();
+          this.scheduleChange('project');
+        }),
         this.session.selection.subscribe(() => {
           const previous = this.transformSelectionLifetime;
           this.transformSelectionLifetime = new AbortController();
@@ -3968,11 +3981,7 @@ export class CanonicalWorkspaceController {
     const lerpPlane = (p0: Vec3, d0: number, p1: Vec3, d1: number): Vec3 => {
       const denom = d0 - d1;
       const t = Math.abs(denom) <= 1e-12 ? 0.5 : Math.min(1, Math.max(0, d0 / denom));
-      return [
-        Math.fround(p0[0] + (p1[0] - p0[0]) * t),
-        Math.fround(p0[1] + (p1[1] - p0[1]) * t),
-        Math.fround(cutZ),
-      ];
+      return [Math.fround(p0[0] + (p1[0] - p0[0]) * t), Math.fround(p0[1] + (p1[1] - p0[1]) * t), Math.fround(cutZ)];
     };
 
     const eps = 1e-6;
@@ -4055,11 +4064,7 @@ export class CanonicalWorkspaceController {
         cy += a[1] + b[1];
         cz += a[2] + b[2];
       }
-      const center: Vec3 = [
-        Math.fround(cx / count),
-        Math.fround(cy / count),
-        Math.fround(cz / count),
-      ];
+      const center: Vec3 = [Math.fround(cx / count), Math.fround(cy / count), Math.fround(cz / count)];
       for (const [a, b] of capSegments) {
         pushLowerTri(center, b, a);
         pushUpperTri(center, a, b);
@@ -4914,6 +4919,71 @@ export class CanonicalWorkspaceController {
   setPrinterSpaceMapping(mapping: ThreePrinterSpaceMapping): void {
     this.assertActive();
     this.surface.setPrinterSpaceMapping(mapping);
+  }
+
+  getProjectCoreStatus(): ProjectCoreStatus {
+    return this.sessionTransport.status;
+  }
+
+  subscribeProjectCoreStatus(listener: (status: ProjectCoreStatus) => void): () => void {
+    return this.sessionTransport.subscribeStatus(listener);
+  }
+
+  setProjectCoreForcedTypescript(): void {
+    this.sessionTransport.setForcedTypescript();
+  }
+
+  markProjectCoreFallback(reason: string): void {
+    this.sessionTransport.markFallback(reason);
+  }
+
+  async enableRustProjectCore(
+    spawn: () => SessionWorkerPort,
+    options: {
+      readonly limits?: SessionOpenLimits;
+      readonly generation?: () => ReturnType<typeof randomGenerationWord>;
+      readonly onFallback?: (reason: string) => void;
+      readonly signal?: AbortSignal;
+    } = {},
+  ): Promise<void> {
+    this.assertActive();
+    const schemaVersion = this.session.project.getSnapshot().state.schemaVersion;
+    const supervisor = new ProjectSessionSupervisor({
+      spawn,
+      schemaVersion,
+      limits: options.limits ?? DEFAULT_BROWSER_SESSION_LIMITS,
+      generation: options.generation ?? randomGenerationWord,
+    });
+    try {
+      await this.sessionTransport.adoptWorker(
+        supervisor,
+        {
+          captureCheckpoint: () => this.captureWorkerCheckpoint(),
+          isLocalGuardCurrent: (guard) => this.asyncSession.isCurrent(guard),
+        },
+        options.onFallback,
+        options.signal,
+      );
+    } catch (error) {
+      supervisor.dispose();
+      throw error;
+    }
+  }
+
+  private captureWorkerCheckpoint(): SessionCheckpoint {
+    const snapshot = this.session.project.getSnapshot();
+    const assets = snapshot.state.sourceAssets.map((descriptor) => {
+      const payload = this.assets.peek(descriptor.id);
+      if (!payload) throw new Error(`Missing canonical asset ${descriptor.id}.`);
+      return payload.bytes.slice();
+    });
+    return {
+      revision: snapshot.revision,
+      semanticHash: snapshot.hash,
+      assetFingerprint: this.assets.bundleFingerprint(),
+      stateJson: canonicalStringify(snapshot.state),
+      assets,
+    };
   }
 
   dispose(): void {

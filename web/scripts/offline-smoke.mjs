@@ -18,6 +18,11 @@ try {
     true,
     'production page must be controlled by its service worker',
   );
+  assert.equal(
+    await page.evaluate(() => globalThis.window.workspace.getProjectCoreStatus().authority),
+    'rust-wasm',
+    'default online workspace must boot on the shared Rust project core',
+  );
 
   await page.waitForFunction(
     () =>
@@ -45,6 +50,21 @@ try {
   await page.setOfflineMode(true);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
   await page.waitForSelector('#app-boot.ready', { timeout: 60_000 });
+  assert.equal(
+    await page.evaluate(() => globalThis.window.workspace.getProjectCoreStatus().authority),
+    'rust-wasm',
+    'cached core-project runtime assets must keep Rust project core active offline',
+  );
+  const offlineEdit = await page.evaluate(async () => {
+    const ws = globalThis.window.workspace;
+    const before = ws.getCanonicalSummary().plates.length;
+    await ws.addPlate('Offline Plate');
+    const added = ws.getCanonicalSummary().plates.length;
+    await ws.undo();
+    return { before, added, afterUndo: ws.getCanonicalSummary().plates.length };
+  });
+  assert.equal(offlineEdit.added, offlineEdit.before + 1);
+  assert.equal(offlineEdit.afterUndo, offlineEdit.before);
   const offline = await page.evaluate(async (schemaUrl) => {
     const [icon, engine, schema] = await Promise.all([
       globalThis.fetch('icons/material/open_with.svg'),

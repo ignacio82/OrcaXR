@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 
-import type { ProjectGenerationWire } from '../../../../contracts/generated/project-intents';
+import { PROJECT_INTENT_VERSION, type ProjectGenerationWire } from '../../../../contracts/generated/project-intents';
 import { AsyncEditorSession } from '../AsyncEditorSession';
 import { InMemoryAssetRepository } from '../assets';
 import { canonicalStringify } from '../domain/canonical';
@@ -42,6 +42,8 @@ class FakeWorker {
   private listener?: Parameters<SessionWorkerPort['listen']>[0];
   private session?: EditorSession;
   private endpoint?: ProjectSessionEndpoint;
+  private generation?: ProjectGenerationWire;
+  private lastClientRequestId = 0;
   private incarnation = -1;
   private queue = Promise.resolve();
   private stopped = false;
@@ -82,9 +84,13 @@ class FakeWorker {
 
   private async handle(request: SessionWorkerRequest): Promise<void> {
     if (this.stopped || this.mode === 'hang') return;
-    if (request.kind === 'open') {
+    if (request.kind === 'open' || request.kind === 'reset') {
       if (this.mode === 'refuse-open') {
         this.post({ kind: 'failed', incarnation: request.incarnation, message: 'cannot open' });
+        return;
+      }
+      if (request.kind === 'reset' && request.incarnation !== this.incarnation) {
+        this.post({ kind: 'failed', incarnation: request.incarnation, message: 'stale reset incarnation' });
         return;
       }
       const state = JSON.parse(request.checkpoint.stateJson) as ProjectState;
@@ -99,12 +105,36 @@ class FakeWorker {
           deserialize: () => Promise.reject(new Error('unused')),
         },
       });
-      this.endpoint = new ProjectSessionEndpoint(new AsyncEditorSession(this.session), request.generation, 1);
+      if (request.kind === 'open') {
+        this.generation = request.generation;
+      }
+      this.endpoint = new ProjectSessionEndpoint(new AsyncEditorSession(this.session), this.generation!, 1);
+      if (request.kind === 'reset') {
+        await this.endpoint.handle(
+          JSON.stringify({
+            protocolVersion: 1,
+            generation: this.generation!,
+            requestId: Math.max(1, this.lastClientRequestId),
+            operation: {
+              hello: {
+                minProtocolVersion: 1,
+                maxProtocolVersion: 1,
+                projectSchemaVersion: 1,
+                intentVersion: PROJECT_INTENT_VERSION,
+              },
+            },
+          }),
+        );
+      }
       this.incarnation = request.incarnation;
-      this.post({ kind: 'opened', incarnation: this.incarnation, id: request.id });
+      this.post({ kind: request.kind === 'open' ? 'opened' : 'reset', incarnation: this.incarnation, id: request.id });
       return;
     }
     if (request.kind === 'exchange') {
+      this.lastClientRequestId = Math.max(
+        this.lastClientRequestId,
+        (JSON.parse(request.text) as { requestId?: number }).requestId ?? 0,
+      );
       let text = await this.endpoint!.handle(request.text);
       if (this.mode === 'foreign-generation') {
         // A reply that claims another session's generation.
@@ -304,6 +334,38 @@ await test('a worker that cannot open fails the start', async () => {
   const error = await refusal(started);
   assert.ok(error instanceof SessionWorkerFailure);
   assert.ok(supervisor.failed);
+});
+
+await test('sync resets the live session without replacing its worker or losing asset ownership', async () => {
+  const { supervisor, workers } = supervise();
+  const startCheckpoint = initial();
+  const expectedAssetLength = startCheckpoint.assets[0].byteLength;
+  await supervisor.start(startCheckpoint, { takeOwnership: true });
+  const initialGeneration = supervisor.generation;
+
+  const { supervisor: sourceSupervisor } = supervise();
+  await sourceSupervisor.start(initial());
+  await rename(sourceSupervisor, 'Synced');
+  await sourceSupervisor.checkpoint();
+  const syncedCheckpoint = sourceSupervisor.acknowledgedCheckpoint()!;
+  sourceSupervisor.dispose();
+
+  await supervisor.sync(syncedCheckpoint, { takeOwnership: true });
+  assert.equal(workers.length, 1);
+  assert.deepEqual(supervisor.generation, initialGeneration);
+  assert.equal(JSON.parse(supervisor.acknowledgedCheckpoint()!.stateJson).name, 'Synced');
+  assert.equal(supervisor.acknowledgedCheckpoint()!.assets[0].byteLength, expectedAssetLength);
+
+  await rename(supervisor, 'After Sync');
+  workers[0].mode = 'hang';
+  const pending = supervisor.submit({ query: {} }).result;
+  workers[0].crash('worker crashed after sync');
+  await refusal(pending);
+  const recovery = await supervisor.recover();
+  assert.equal(recovery.checkpoint.semanticHash, syncedCheckpoint.semanticHash);
+  assert.equal(JSON.parse(supervisor.acknowledgedCheckpoint()!.stateJson).name, 'Synced');
+  assert.equal(supervisor.acknowledgedCheckpoint()!.assets[0].byteLength, expectedAssetLength);
+  supervisor.dispose();
 });
 
 console.log(`session supervisor tests passed: ${passed}`);

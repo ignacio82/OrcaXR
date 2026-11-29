@@ -2,6 +2,8 @@ import type { AsyncTransformGesture } from './AsyncTransformGesture';
 import { selectionEqual } from '../project/selection';
 import type { FeatureInitializationRegistry } from '../startup/FeatureInitialization';
 import type { ProjectSerializerPort, ProjectRecoveryProof } from '../project/ports';
+import type { ProjectCoreStatus } from '../project/ProjectCoreAuthority';
+import type { SessionWorkerPort } from '../project/ProjectSessionWorker';
 import type { UnsavedProjectDecision } from '../ui/UnsavedProjectDecision';
 import type {
   ProjectPersistenceController,
@@ -1040,6 +1042,30 @@ export class OrcaWorkspace extends xb.Script {
       serialize: (purpose, cancellation) => this.canonicalProject.serializeProjectSnapshot(cancellation, { purpose }),
       acknowledge: (guard) => this.canonicalProject.acknowledgeProjectExport(guard),
     };
+  }
+
+  public getProjectCoreStatus(): ProjectCoreStatus {
+    return this.canonicalProject.getProjectCoreStatus();
+  }
+
+  public subscribeProjectCoreStatus(listener: (status: ProjectCoreStatus) => void): () => void {
+    return this.canonicalProject.subscribeProjectCoreStatus(listener);
+  }
+
+  public setProjectCoreForcedTypescript(): void {
+    this.canonicalProject.setProjectCoreForcedTypescript();
+  }
+
+  public markProjectCoreFallback(reason: string): void {
+    this.canonicalProject.markProjectCoreFallback(reason);
+  }
+
+  public adoptRustProjectCore(
+    spawn: () => SessionWorkerPort,
+    onFallback?: (reason: string) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.canonicalProject.enableRustProjectCore(spawn, { onFallback, signal });
   }
 
   public connectProjectPersistence(controller: ProjectPersistenceController): void {

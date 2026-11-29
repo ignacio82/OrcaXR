@@ -49,11 +49,19 @@ export type SessionWorkerRequest =
       readonly limits: SessionOpenLimits;
       readonly checkpoint: SessionCheckpoint;
     }
+  | {
+      readonly kind: 'reset';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly limits: SessionOpenLimits;
+      readonly checkpoint: SessionCheckpoint;
+    }
   | { readonly kind: 'exchange'; readonly incarnation: number; readonly id: number; readonly text: string }
   | { readonly kind: 'checkpoint'; readonly incarnation: number; readonly id: number };
 
 export type SessionWorkerReply =
   | { readonly kind: 'opened'; readonly incarnation: number; readonly id: number }
+  | { readonly kind: 'reset'; readonly incarnation: number; readonly id: number }
   | { readonly kind: 'exchange'; readonly incarnation: number; readonly id: number; readonly text: string }
   | {
       readonly kind: 'checkpoint';
@@ -109,9 +117,13 @@ export class SessionWorkerChannel {
     return this.failure;
   }
 
-  open(generation: ProjectGenerationWire, limits: SessionOpenLimits, checkpoint: SessionCheckpoint): Promise<void> {
-    // Copies, so the caller's retained checkpoint survives the transfer.
-    const assets = checkpoint.assets.map((bytes) => bytes.slice());
+  open(
+    generation: ProjectGenerationWire,
+    limits: SessionOpenLimits,
+    checkpoint: SessionCheckpoint,
+    options: { readonly transferAssets?: boolean } = {},
+  ): Promise<void> {
+    const wire = transferCheckpoint(checkpoint, options.transferAssets === true);
     return this.call(
       (id) => ({
         kind: 'open',
@@ -119,9 +131,28 @@ export class SessionWorkerChannel {
         id,
         generation,
         limits,
-        checkpoint: { ...checkpoint, assets },
+        checkpoint: wire,
       }),
-      assets.map((bytes) => bytes.buffer),
+      wire.assets.map((bytes) => bytes.buffer),
+    ).then(() => undefined);
+  }
+
+  /** Replace the active document in-place on the live worker without respawning. */
+  reset(
+    limits: SessionOpenLimits,
+    checkpoint: SessionCheckpoint,
+    options: { readonly transferAssets?: boolean } = {},
+  ): Promise<void> {
+    const wire = transferCheckpoint(checkpoint, options.transferAssets === true);
+    return this.call(
+      (id) => ({
+        kind: 'reset',
+        incarnation: this.incarnation,
+        id,
+        limits,
+        checkpoint: wire,
+      }),
+      wire.assets.map((bytes) => bytes.buffer),
     ).then(() => undefined);
   }
 
@@ -232,11 +263,23 @@ export class ProjectSessionSupervisor {
 
   /** Open the first incarnation from a state the host already owns as
    * acknowledged — an opened document or a recovery record. */
-  async start(checkpoint: SessionCheckpoint): Promise<void> {
+  async start(checkpoint: SessionCheckpoint, options: { readonly takeOwnership?: boolean } = {}): Promise<void> {
     if (this.disposed) throw new ProjectSessionSupervisorError('disposed');
     this.current?.channel.fail('replaced');
-    this.acknowledged = cloneCheckpoint(checkpoint);
+    this.acknowledged = options.takeOwnership ? checkpoint : cloneCheckpoint(checkpoint);
     await this.incarnate();
+  }
+
+  /** Synchronize the live worker to a newly opened, reset, or staged state in-place. */
+  async sync(checkpoint: SessionCheckpoint, options: { readonly takeOwnership?: boolean } = {}): Promise<void> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    const owned = options.takeOwnership ? checkpoint : cloneCheckpoint(checkpoint);
+    await current.channel.reset(this.options.limits, owned);
+    if (current !== this.current || current.channel.failed || this.disposed) {
+      throw new ProjectSessionSupervisorError('unacknowledged');
+    }
+    this.acknowledged = owned;
   }
 
   get generation(): ProjectGenerationWire | undefined {
@@ -382,6 +425,11 @@ function sameIdentity(
 
 function refused(error: unknown): ProjectSessionTicket {
   return { result: Promise.reject(error), cancel: () => Promise.resolve('notPending') };
+}
+
+function transferCheckpoint(checkpoint: SessionCheckpoint, transferAssets: boolean): SessionCheckpoint {
+  if (transferAssets) return checkpoint;
+  return { ...checkpoint, assets: checkpoint.assets.map((bytes) => bytes.slice()) };
 }
 
 function cloneCheckpoint(value: SessionCheckpoint): SessionCheckpoint {
