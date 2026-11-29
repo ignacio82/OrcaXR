@@ -19,7 +19,7 @@ import type { SelectionRef } from '../selection';
 import type { CanonicalProjectSliceSnapshot } from './types';
 
 export const PINNED_SLICE_PREFLIGHT_SOURCE = Object.freeze({
-  commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
+  commit: '761718a5eaf6f52b818af236653f3807d091a613',
   modelValidation: 'src/libslic3r/Model.cpp',
   gcodeValidation: 'src/libslic3r/GCode/GCodeProcessor.hpp',
   engineLimits: 'src/libslic3r/libslic3r.h',

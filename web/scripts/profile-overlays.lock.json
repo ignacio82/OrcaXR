@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "upstream": {
     "repository": "Snapmaker/SnapmakerOrca",
-    "commit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
     "profileRoot": "resources/profiles"
   },
   "policy": {
@@ -416,7 +416,7 @@
     },
     {
       "path": "Snapmaker/filament/Snapmaker PETG HF @U1 0.2 nozzle.json",
-      "sha256": "00ff4c4aa1cb32fe757f42c7e938e781e5434c6d7359a2cdf7eb7dc590a0fcd1"
+      "sha256": "2d3383c283bf83ead4c7a7704c44c88119baeaae914dd78f610dc067061a1c49"
     },
     {
       "path": "Snapmaker/filament/Snapmaker PETG HF @U1 0.6 nozzle.json",
@@ -612,15 +612,15 @@
     },
     {
       "path": "Snapmaker/filament/Snapmaker PLA-CF @U1 0.4 nozzle.json",
-      "sha256": "ec808898187b4f408bd215e8b9689816104f1c66ffa89510c404d705706aaf45"
+      "sha256": "2d01df9e33950d8be67a18cd0cdf8fa21bee4e1ae00fc4d970bdd5027cdaf1cc"
     },
     {
       "path": "Snapmaker/filament/Snapmaker PLA-CF @U1 0.6 nozzle.json",
-      "sha256": "a5ed123077ed671569c201833a0919d2462ce0306e12734a716941d539dbb6d6"
+      "sha256": "35ef98cb076c93c45ea12e340245b4097a3abb08502b03b46ed95554d2e1abca"
     },
     {
       "path": "Snapmaker/filament/Snapmaker PLA-CF @U1 0.8 nozzle.json",
-      "sha256": "9f2c9fcbb4ff8840a827f78f24763c7fd91d8a808f8b024a7f3e318cc90d12d3"
+      "sha256": "5a1b8bc0856c8ea88cdfd176de773270bf26aefc99b7c856bd138583e0548991"
     },
     {
       "path": "Snapmaker/filament/Snapmaker PLA-CF @U1 base.json",
@@ -660,7 +660,7 @@
     },
     {
       "path": "Snapmaker/filament/Snapmaker TPU 90A @U1.json",
-      "sha256": "49169dec11d56d6514752c7e4b457833e577f6df448b587ef7842c465e58570f"
+      "sha256": "f6aa05652973902ba05396bf14b41379228f49f1867df7b11e6bd7970a629399"
     },
     {
       "path": "Snapmaker/filament/Snapmaker TPU 95A HF @U1 0.6 nozzle.json",
@@ -768,19 +768,19 @@
     },
     {
       "path": "Snapmaker/machine/Snapmaker U1 (0.2 nozzle).json",
-      "sha256": "564aeea0956ee539e54984b8d690b8911ea63edb98961b4291b2e0293ee0b8d6"
+      "sha256": "197483de2b7545df81623e512b1ac0e523cdfc859064aea1d28799218b961600"
     },
     {
       "path": "Snapmaker/machine/Snapmaker U1 (0.4 nozzle).json",
-      "sha256": "9ff7c6f7f6cd8e9e5b2ad96885d86d1faa54aff3d536f9817477fa5dc26101ab"
+      "sha256": "67047c9fd6d2e935c1e0b84afaf6a674698e326a7785d7c6febd47f3d7d3e765"
     },
     {
       "path": "Snapmaker/machine/Snapmaker U1 (0.6 nozzle).json",
-      "sha256": "e6bc5db5902fab179e38a4ab6fbad53fdf2368e00857e962bc4db8b8fc2d74be"
+      "sha256": "034080d5e3ae959e83e631350a31b59738e47557392d046d93c8fb4eebe8801a"
     },
     {
       "path": "Snapmaker/machine/Snapmaker U1 (0.8 nozzle).json",
-      "sha256": "6877584a830aacbf6793c23387665847fb1d438d1cacc99952ad5f05c5e75edb"
+      "sha256": "7d629147e47dc7f05dd337a3e9503da15d3b492e2d72315d4d747a9404f2d78d"
     },
     {
       "path": "Snapmaker/machine/fdm_U1.json",

@@ -34,8 +34,8 @@ function rejectMutation(name: string, mutate: (draft: any) => void) {
 }
 
 test('catalog is pinned to the exact upstream commit, tree, enum blob, and parity task', () => {
-  assert.equal(calibrationInventory.upstream.commit, '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626');
-  assert.equal(calibrationInventory.upstream.tree, '612a77a60f923a2b117de7fd695512e5451a179f');
+  assert.equal(calibrationInventory.upstream.commit, '761718a5eaf6f52b818af236653f3807d091a613');
+  assert.equal(calibrationInventory.upstream.tree, '91bebbc398122d4bd7a0fd7777899c4200f58bb2');
   assert.equal(calibrationInventory.modeSource.blob, 'd7db10fd81bad818de9e76aee9408709b4815c85');
   assert.equal(calibrationInventory.modeSource.parityTask, 'P8.1');
   assert.equal(calibrationInventory.modeSource.count, 11);

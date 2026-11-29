@@ -102,7 +102,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 )
                 HorizontalDivider()
                 Text(
-                    "Snapmaker OrcaSlicer commit 9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+                    "Snapmaker OrcaSlicer commit 761718a5eaf6f52b818af236653f3807d091a613",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -299,7 +299,7 @@ fun CheckUpdatesDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "Computational core commit: 9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+                    "Computational core commit: 761718a5eaf6f52b818af236653f3807d091a613",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

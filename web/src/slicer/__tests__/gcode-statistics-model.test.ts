@@ -91,7 +91,7 @@ function binding(plateId = 'plate-a', overrides: Partial<GcodeStatisticsBinding>
     projectInputHash: hash('3'),
     gcodeOutputHash: SOURCE_OUTPUT_HASH,
     effectiveConfigHash: hash('5'),
-    engineCommit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
+    engineCommit: '761718a5eaf6f52b818af236653f3807d091a613',
     engineArtifactHash: hash('6'),
     ...overrides,
   };

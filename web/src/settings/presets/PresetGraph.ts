@@ -1,12 +1,12 @@
 /**
  * Headless preset inheritance, compatibility, and selection semantics.
  *
- * The behavior anchors are exact Git blobs from Snapmaker OrcaSlicer v2.3.4:
- * - Preset.cpp:639-717 evaluates print/printer compatibility.
- * - Preset.cpp:1253-1288 applies visibility and parent configuration.
- * - Preset.cpp:2777-2805 updates compatibility without mutating preset data.
+ * The behavior anchors are exact Git blobs from Snapmaker OrcaSlicer v2.3.5:
+ * - Preset.cpp:661-739 evaluates print/printer compatibility.
+ * - Preset.cpp:1275-1312 applies visibility and parent configuration.
+ * - Preset.cpp:2801-2829 updates compatibility without mutating preset data.
  * - Preset.hpp:630-680 chooses the first visible compatible preset.
- * - PresetBundle.cpp:3793-3940 preserves compatible selections and ranks
+ * - PresetBundle.cpp:3949+ preserves compatible selections and ranks
  *   replacements by alias, printer defaults, layer height, and filament type.
  *
  * This module deliberately has no DOM, storage, network, or slicer dependency.
@@ -14,7 +14,7 @@
 
 export const PINNED_PRESET_SEMANTICS = Object.freeze({
   repository: 'https://github.com/Snapmaker/OrcaSlicer.git',
-  commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
+  commit: '761718a5eaf6f52b818af236653f3807d091a613',
   files: Object.freeze({
     presetHeader: Object.freeze({
       path: 'src/libslic3r/Preset.hpp',
@@ -22,11 +22,11 @@ export const PINNED_PRESET_SEMANTICS = Object.freeze({
     }),
     preset: Object.freeze({
       path: 'src/libslic3r/Preset.cpp',
-      blob: '3646369750323d80880bc65ab4fa6be7eb3d4cdc',
+      blob: '8882ce9a3af5017f2f7638ff0517be63b9a623f1',
     }),
     bundle: Object.freeze({
       path: 'src/libslic3r/PresetBundle.cpp',
-      blob: 'e93dfa024c5a8e9e872025576adb933c39b77bc0',
+      blob: 'f97f468fe479e64b93aacf8bc4e1ab698295f436',
     }),
   }),
 });

@@ -19,12 +19,12 @@
  * fails when they drift.
  */
 export const PINNED_ENGINE_PROVENANCE = Object.freeze({
-  commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
+  commit: '761718a5eaf6f52b818af236653f3807d091a613',
   /** Pinned Snapmaker Orca release the CLI engine is built from. */
-  cliVersion: '2.3.4',
+  cliVersion: '2.3.5',
   artifacts: Object.freeze({
     'slic3r.mjs': 'b90d06ccfeb526a4d0d7e08a56ebb5401175f7337f7d9b35c039bd738448f03e',
-    'slic3r.wasm': '8e9b05f710dd5c6621eaff315477cbe8520a3778f2d31a27e6275b051e0d5cdc',
+    'slic3r.wasm': '9312e372cceaaf2da722857c703aa03c904ff01854a8dbc9e512dae11d132d46',
   }),
   /** `server/patches/`, by name and digest, in the order they are applied. */
   cliPatches: Object.freeze({

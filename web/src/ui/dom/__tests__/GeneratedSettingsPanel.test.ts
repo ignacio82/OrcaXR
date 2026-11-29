@@ -52,7 +52,7 @@ await test('loads asynchronously and exposes accessible modes, search, origin ba
   assert.equal(form.querySelector<HTMLInputElement>('[data-settings-mode="simple"]')?.checked, true);
   assert.ok(form.querySelector('[data-settings-search]')?.getAttribute('aria-controls'));
   assert.match(form.querySelector('[data-settings-schema-status]')?.textContent ?? '', /foundation-partial/);
-  assert.match(form.querySelector('[data-settings-schema-status]')?.textContent ?? '', /21 tabs, 93 groups, and 424/);
+  assert.match(form.querySelector('[data-settings-schema-status]')?.textContent ?? '', /21 tabs, 93 groups, and 425/);
   assert.match(form.querySelector('[data-settings-schema-status]')?.textContent ?? '', /dependency.*not enforced/);
   assert.equal(origin(form, 'layer_height'), 'inherited');
   const layerRow = field(form, 'layer_height');

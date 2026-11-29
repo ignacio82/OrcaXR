@@ -137,7 +137,7 @@ test('every translated message actually renders in its own language', () => {
 test('the catalogues are seeded from upstream, not invented', () => {
   // Nothing here is machine-translated. Each catalogue names the pinned `.po`
   // blob it came from, and a Git blob id could only have come from that tree.
-  assert.equal(manifest.upstream.commit, '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626');
+  assert.equal(manifest.upstream.commit, '761718a5eaf6f52b818af236653f3807d091a613');
   const expected = LOCALES.filter((locale) => locale.upstreamDirectory && locale.id !== REFERENCE_LOCALE);
   assert.equal(manifest.catalogs.length, expected.length);
   for (const entry of manifest.catalogs) {

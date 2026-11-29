@@ -7,7 +7,7 @@
   },
   {
    "path": "web/src/actions/ActionRegistry.ts",
-   "sha256": "50d29bd85bd53651cb42e2d91f84b768a50491aac1d5898716920dd114d0c53b"
+   "sha256": "be5aaf796e5b6db7d0391383f9257b1fcf4900edc1a44e7eadda16dc84d4f202"
   },
   {
    "path": "web/src/actions/UiState.ts",
@@ -1319,7 +1319,7 @@
   },
   {
    "code": "capability",
-   "text": "Model hollowing (GLGizmoHollow) is SLA-only in pinned Snapmaker OrcaSlicer v2.3.4 and is not applicable to FFF printers (P5.3)."
+   "text": "Model hollowing (GLGizmoHollow) is SLA-only in pinned Snapmaker OrcaSlicer v2.3.5 and is not applicable to FFF printers (P5.3)."
   },
   {
    "code": "not-offered",

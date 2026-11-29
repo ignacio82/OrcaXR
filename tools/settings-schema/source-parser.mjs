@@ -1934,7 +1934,7 @@ export function extractEngineOptionSchema({
   if (manifest?.upstream?.commit === undefined) {
     throw new Error("Parity manifest has no pinned upstream commit");
   }
-  if (manifest.upstream.commit !== "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626") {
+  if (manifest.upstream.commit !== "761718a5eaf6f52b818af236653f3807d091a613") {
     throw new Error(`Unexpected settings baseline ${manifest.upstream.commit}`);
   }
   if (!/^[0-9a-f]{64}$/.test(manifestSha256 ?? ""))
@@ -2210,7 +2210,7 @@ export function extractEngineOptionSchema({
         { path: PRINT_CONFIG_PATH, blob: snapshot.blob(PRINT_CONFIG_PATH) },
         { path: CONFIG_HEADER_PATH, blob: snapshot.blob(CONFIG_HEADER_PATH) },
         { path: TAB_SOURCE_PATH, blob: snapshot.blob(TAB_SOURCE_PATH) },
-        { path: "docs/parity/snapmaker-v2.3.4.json", sha256: manifestSha256 },
+        { path: "docs/parity/snapmaker-v2.3.5.json", sha256: manifestSha256 },
       ],
     },
     coverage: schemaCoverage,

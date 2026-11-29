@@ -58,15 +58,15 @@ and six deliberate corruptions using temporary copies. The separate native CI
 fixture job runs the same commands and retains generated evidence for seven days.
 Its declaration does not establish a completed hosted CI run.
 
-Local evidence on 2026-10-05: all eleven real archive slices and their semantic
+Local evidence on 2026-11-29 (`v2.3.5`, `761718a5eaf6f52b818af236653f3807d091a613`): all eleven real archive slices and their semantic
 checks pass, including 44 extruding wave blocks, and all seven input guard cases
 pass. The captured fixture manifest SHA-256 is
-`59c11bd1fa2829e10e079cc47e7fe541e27a6c720b6b0e4daee9818dc163679e`;
+`855c58afdfdddc04af1b07193741879afee1dead0aa5be1643dd18cd1dc587ce`;
 the reference report SHA-256 is
-`9b7fdf46ef7374ed06af47403e0b4916b9e8b04ab8d8567630cdbf5f86d3119f`.
-Its eleven G-code outputs total 5,707,502 bytes. Manual enforcement adds 27
-support-path markers and increases reported filament use from 848.28 to
-1,114.65 mm; a blocker removes the same automatic support and returns material
+`c22d3071fb71eb178bac35085fe78380eb75d008eba9083712809ccb5098def9`.
+Its eleven G-code outputs total 5,703,316 bytes. Manual enforcement adds 39
+support-path markers (36 Support + 3 Support interface) and increases reported filament use from 848.28 to
+1,111.37 mm; a blocker removes the same automatic support and returns material
 use to 848.28 mm. Repeated generation can record a
 new host commit or engine timestamp; compare the captured identities and print
 semantics, not an assumed byte-identical output across separate runs.

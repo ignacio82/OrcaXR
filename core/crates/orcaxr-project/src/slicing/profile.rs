@@ -645,6 +645,7 @@ pub const STRING_VECTOR_KEYS: &[&str] = &[
     "filament_colour",
     "filament_end_gcode",
     "filament_ids",
+    "filament_multi_colors",
     "filament_notes",
     "filament_ramming_parameters",
     "filament_settings_id",

@@ -53,7 +53,7 @@ function test(name: string, run: () => void): void {
 
 test('pins the GUI semantics to the same reviewed source revision and serialized definition metadata', () => {
   assert.equal(FULL_SPECTRUM_SEMANTICS_SOURCE_COMMIT, ENGINE_OPTION_SOURCE_COMMIT);
-  assert.equal(FULL_SPECTRUM_PROJECT_UI_SOURCE_BLOB, '94ad6c3b2357c2f0bd2476265e83ea68babd6a9b');
+  assert.equal(FULL_SPECTRUM_PROJECT_UI_SOURCE_BLOB, 'cc0e8ecef117995ccc8191c8f30062e8ca581d3a');
   const definitions = catalog.get(FULL_SPECTRUM_KEYS.definitions);
   assert.equal(definitions.storage.optionType, 'coString');
   assert.equal(definitions.presentation.guiFlags.value, 'serialized');

@@ -374,7 +374,7 @@ export class RemapFilamentsCommand extends SnapshotFilamentCommand {
     );
     if (!destinationIsPhysical && remapsRecipeComponent) {
       throw new Error(
-        'Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.4',
+        'Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.5',
       );
     }
     const replacements = new Map<FilamentId, FilamentId>(

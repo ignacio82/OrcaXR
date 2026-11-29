@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/slicing/preflight.ts",
-      "sha256": "90cd39bc5b3d1e7e472c4488398e9985ee76817a277c0f9598e3238f5213110d"
+      "sha256": "2c48e75664768ed4feedb0d389e156b65ae74198339d7c6d1eb4d10311ff7aeb"
     },
     {
       "path": "web/src/project/filaments/fullSpectrumCompatibility.ts",
@@ -27,7 +27,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "4b9efafe6c58e752814722ceacb710fdc79f0896f00c1f9215b5991c41df6fae"
+      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
     },
     {
       "path": "web/src/project/domain/selectors.ts",

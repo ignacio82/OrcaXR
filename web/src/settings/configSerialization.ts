@@ -20,6 +20,7 @@ export const STRING_VECTOR_KEYS: ReadonlySet<string> = new Set<string>([
   'filament_colour',
   'filament_end_gcode',
   'filament_ids',
+  'filament_multi_colors',
   'filament_notes',
   'filament_ramming_parameters',
   'filament_settings_id',

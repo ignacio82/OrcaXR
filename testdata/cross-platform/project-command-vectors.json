@@ -67,7 +67,7 @@
     },
     {
       "path": "web/src/project/objects/semanticVolumeCommands.ts",
-      "sha256": "5ecc195087b462669b42799af3830798fd95c4fb60292e2d321a5c010a586962"
+      "sha256": "c248edcec2660e4d289ded706280d33787df4327dcec4df1f5cb4e1e1c2318ac"
     },
     {
       "path": "web/src/project/settingsOverrides.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "web/src/project/filaments/commands.ts",
-      "sha256": "cd0a12e656f930c5972da9b998db59b549185bc2013a24a95b5c81f1b079978c"
+      "sha256": "c2ece910978ff23476ddbafef3bcaa7ab91bf43d3a96711933cdd98d7eb6a91b"
     },
     {
       "path": "web/src/project/filaments/mixedCommands.ts",
@@ -139,7 +139,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "4b9efafe6c58e752814722ceacb710fdc79f0896f00c1f9215b5991c41df6fae"
+      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
     },
     {
       "path": "web/src/project/__tests__/fixtures.ts",
@@ -292878,7 +292878,7 @@
             46,
             51,
             46,
-            52
+            53
           ],
           "effects": [
             {

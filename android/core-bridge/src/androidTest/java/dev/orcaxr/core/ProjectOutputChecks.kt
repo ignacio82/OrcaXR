@@ -256,7 +256,7 @@ object ProjectOutputChecks {
                         val profiles = checkNotNull(job.profiles) { "the job carries its plate's profiles" }
                         check(profiles.json == checkNotNull(cubePlate.profiles).json, "the job's profiles are its plate's")
                         check(profiles.effectiveConfigHash != checkNotNull(cylinderPlate.profiles).effectiveConfigHash, "each plate its own configuration")
-                        val route = SliceSidecars.nativeRoute(SliceEngine("9fd12ffb2b1b80c9fb4c14564754d2ec1573a626", "sha256:" + "ab".repeat(32)))
+                        val route = SliceSidecars.nativeRoute(SliceEngine("761718a5eaf6f52b818af236653f3807d091a613", "sha256:" + "ab".repeat(32)))
                         val binding = SliceBinding.of("slice-journey", first, checkNotNull(job.revision), job.archive.sha256, published.sha256, profiles, route)
                         val sidecar = CanonicalJson.read(SliceSidecars.sidecar(binding, profiles, route, published.bytes, tally.summaryJson(), emptyList())) as ProjectJsonObject
                         val bound = sidecar.get("binding") as ProjectJsonObject

@@ -936,7 +936,7 @@ try {
   assert.deepEqual(result.archives.plateArchiveRefusals, []);
   assert.deepEqual(
     [result.hostile.hostileArchives, result.hostile.hostileAccepted, result.hostile.hostileRefused, result.hostile.hostileUntouched],
-    [469, 55, 414, 414],
+    [469, 54, 415, 415],
   );
   assert.deepEqual([result.models.cases, result.models.committed], [23, 17]);
   assert.deepEqual(
@@ -953,7 +953,7 @@ try {
   );
   assert.deepEqual(
     [result.editorReplies, result.editorRefusals],
-    [14938, 78],
+    [15019, 78],
   );
   assert.deepEqual(
     [result.projectionReplies, result.projectionRefusals],

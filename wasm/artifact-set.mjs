@@ -5,8 +5,8 @@ import path from "node:path";
 export const MANIFEST_NAME = "artifact-provenance.json";
 export const PINNED_SOURCE = Object.freeze({
   repository: "https://github.com/Snapmaker/OrcaSlicer.git",
-  tag: "v2.3.4",
-  commit: "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+  tag: "v2.3.5",
+  commit: "761718a5eaf6f52b818af236653f3807d091a613",
 });
 export const ARTIFACT_NAMES = Object.freeze(["slic3r.mjs", "slic3r.wasm"]);
 const INPUT_PATHS = [

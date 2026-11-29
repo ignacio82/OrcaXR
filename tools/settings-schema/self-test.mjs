@@ -66,8 +66,8 @@ assert.equal(
 );
 assert.equal(first.schemaVersion, 2);
 assert.equal(first.status, "foundation-partial");
-assert.equal(first.coverage.definitions, 816);
-assert.equal(first.coverage.uniqueKeys, 809);
+assert.equal(first.coverage.definitions, 821);
+assert.equal(first.coverage.uniqueKeys, 814);
 assert.equal(first.coverage.derivedAxisDefinitions, 12);
 assert.equal(first.coverage.derivedNullableDefinitions, 18);
 assert.equal(first.coverage.missingDefaults, 91);
@@ -82,15 +82,15 @@ assert.deepEqual(first.guiLayout.coverage, {
     "retract_lift_above",
     "retract_lift_below",
   ],
-  definitionsWithoutLiteralPlacement: 395,
+  definitionsWithoutLiteralPlacement: 399,
   dynamicPlacements: 26,
-  exactDefinitionBindings: 420,
+  exactDefinitionBindings: 421,
   groups: 93,
-  literalPlacements: 424,
+  literalPlacements: 425,
   projectConfigWrites: 3,
   specialWidgets: 4,
   tabs: 21,
-  uniqueLiteralPlacementKeys: 417,
+  uniqueLiteralPlacementKeys: 418,
 });
 assert.equal(
   new Set(first.definitions.map((definition) => definition.id)).size,
@@ -102,7 +102,7 @@ for (const definition of first.definitions) {
   assert.equal(definition.provenance.tree, manifest.upstream.tree);
   assert.equal(
     definition.provenance.blob,
-    "c0a2676191497a3f22733801939c4879c92f4dd3",
+    "c4881c23c9a6756d614038abb2e56177b365f459",
   );
 }
 
@@ -307,5 +307,5 @@ expectFailure(
 );
 
 process.stdout.write(
-  "settings-schema self-test passed (816 definitions, 809 unique keys, 21 tabs, 93 groups, 424 literal placements, 10 fail-closed mutations)\n",
+  "settings-schema self-test passed (821 definitions, 814 unique keys, 21 tabs, 93 groups, 425 literal placements, 10 fail-closed mutations)\n",
 );

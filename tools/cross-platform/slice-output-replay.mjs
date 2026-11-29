@@ -23,7 +23,7 @@ export const THUMBNAIL_DIGESTS = [
 export const SLICE_SIDECAR_ANSWERS = [57, 73, 66, 21, 2, 3];
 
 /** The pinned engine commit, and an artifact identity standing in for a packaged build's. */
-const COMMIT = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
+const COMMIT = "761718a5eaf6f52b818af236653f3807d091a613";
 const ARTIFACT = `sha256:${"ab".repeat(32)}`;
 
 export async function replaySliceOutputs(core, fixture, sidecarFixture, placement, layout, sha256, b64) {

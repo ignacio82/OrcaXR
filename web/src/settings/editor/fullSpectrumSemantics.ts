@@ -7,8 +7,8 @@ import type { SettingsValidationIssue, SettingsValueMap } from './types';
  * Keep this pin independent from the generated PrintConfig pin so a future
  * engine-pin update fails focused tests until the GUI-source rules are reviewed.
  */
-export const FULL_SPECTRUM_SEMANTICS_SOURCE_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626' as const;
-export const FULL_SPECTRUM_PROJECT_UI_SOURCE_BLOB = '94ad6c3b2357c2f0bd2476265e83ea68babd6a9b' as const;
+export const FULL_SPECTRUM_SEMANTICS_SOURCE_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613' as const;
+export const FULL_SPECTRUM_PROJECT_UI_SOURCE_BLOB = 'cc0e8ecef117995ccc8191c8f30062e8ca581d3a' as const;
 
 export const FULL_SPECTRUM_KEYS = Object.freeze({
   localZMode: 'dithering_local_z_mode',

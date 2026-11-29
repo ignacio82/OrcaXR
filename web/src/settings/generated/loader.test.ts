@@ -10,8 +10,8 @@ import {
 const schemaUrl = new URL('./engine-options.schema.json', import.meta.url);
 const json = readFileSync(schemaUrl, 'utf8');
 const schema = parseEngineOptionSchema(json);
-assert.equal(schema.coverage.definitions, 816);
-assert.equal(schema.coverage.uniqueKeys, 809);
+assert.equal(schema.coverage.definitions, 821);
+assert.equal(schema.coverage.uniqueKeys, 814);
 assert.equal(schema.coverage.derivedAxisDefinitions, 12);
 assert.equal(schema.coverage.derivedNullableDefinitions, 18);
 assert.deepEqual(schema.guiLayout.coverage, {
@@ -21,15 +21,15 @@ assert.deepEqual(schema.guiLayout.coverage, {
     'retract_lift_above',
     'retract_lift_below',
   ],
-  definitionsWithoutLiteralPlacement: 395,
+  definitionsWithoutLiteralPlacement: 399,
   dynamicPlacements: 26,
-  exactDefinitionBindings: 420,
+  exactDefinitionBindings: 421,
   groups: 93,
-  literalPlacements: 424,
+  literalPlacements: 425,
   projectConfigWrites: 3,
   specialWidgets: 4,
   tabs: 21,
-  uniqueLiteralPlacementKeys: 417,
+  uniqueLiteralPlacementKeys: 418,
 });
 assert.deepEqual(
   Object.fromEntries(

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-export const UPSTREAM_COMMIT = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
+export const UPSTREAM_COMMIT = "761718a5eaf6f52b818af236653f3807d091a613";
 export const UPSTREAM_REPOSITORY =
   "https://github.com/Snapmaker/OrcaSlicer.git";
 export const EXTRACTOR_VERSION = "1.0.0";

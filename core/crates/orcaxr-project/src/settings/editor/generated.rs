@@ -2063,7 +2063,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[364],
+        placements: &[365],
     },
     Presentation {
         label: Some("Bed custom model"),
@@ -2190,7 +2190,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[360],
+        placements: &[361],
     },
     Presentation {
         label: None,
@@ -2313,7 +2313,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("100"),
-        placements: &[355],
+        placements: &[356],
     },
     Presentation {
         label: Some("Printer technology"),
@@ -2506,7 +2506,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[340],
+        placements: &[341],
     },
     Presentation {
         label: Some("Activate temperature control"),
@@ -2525,7 +2525,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[325],
+        placements: &[326],
     },
     Presentation {
         label: Some("Mesh margin"),
@@ -2544,7 +2544,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[376],
+        placements: &[377],
     },
     Presentation {
         label: Some("Pressure advance for bridges"),
@@ -2563,7 +2563,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[323],
+        placements: &[324],
     },
     Presentation {
         label: Some("Adaptive pressure advance measurements (beta)"),
@@ -2601,7 +2601,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[322],
+        placements: &[323],
     },
     Presentation {
         label: Some("Enable adaptive pressure advance (beta)"),
@@ -2620,7 +2620,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[321],
+        placements: &[322],
     },
     Presentation {
         label: Some("Fan speed"),
@@ -2639,7 +2639,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[339],
+        placements: &[340],
     },
     Presentation {
         label: Some("Align infill direction to model"),
@@ -2696,7 +2696,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[379],
+        placements: &[380],
     },
     Presentation {
         label: Some("Show auto-calibration marks"),
@@ -2732,7 +2732,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[99999,99999]"),
-        placements: &[374],
+        placements: &[375],
     },
     Presentation {
         label: Some("Bed mesh min"),
@@ -2751,7 +2751,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[-99999,-99999]"),
-        placements: &[373],
+        placements: &[374],
     },
     Presentation {
         label: Some("Probe point distance"),
@@ -2770,7 +2770,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[50,50]"),
-        placements: &[375],
+        placements: &[376],
     },
     Presentation {
         label: Some("Before layer change G-code"),
@@ -2804,7 +2804,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.5,0.5]"),
-        placements: &[358],
+        placements: &[359],
     },
     Presentation {
         label: Some("Bottom shell layers"),
@@ -3157,7 +3157,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[324],
+        placements: &[325],
     },
     Presentation {
         label: Some("Change extrusion role G-code"),
@@ -3212,7 +3212,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[1]"),
-        placements: &[327],
+        placements: &[328],
     },
     Presentation {
         label: None,
@@ -3390,7 +3390,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("5"),
-        placements: &[392],
+        placements: &[393],
     },
     Presentation {
         label: Some("Cooling tube position"),
@@ -3407,7 +3407,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("91.5"),
-        placements: &[391],
+        placements: &[392],
     },
     Presentation {
         label: Some("Bridge counterbore holes"),
@@ -3606,7 +3606,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[407],
+        placements: &[408],
     },
     Presentation {
         label: Some("Detect narrow internal solid infill"),
@@ -3699,7 +3699,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[365],
+        placements: &[366],
     },
     Presentation {
         label: Some("Use direct multicolor Local-Z solver"),
@@ -3851,7 +3851,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[331],
+        placements: &[332],
     },
     Presentation {
         label: Some("Draft shield"),
@@ -3908,7 +3908,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[382],
+        placements: &[383],
     },
     Presentation {
         label: Some("Arc fitting"),
@@ -3944,7 +3944,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[389],
+        placements: &[390],
     },
     Presentation {
         label: Some("Extra bridge layers (beta)"),
@@ -3980,7 +3980,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[387],
+        placements: &[388],
     },
     Presentation {
         label: None,
@@ -4016,7 +4016,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[true]"),
-        placements: &[333],
+        placements: &[334],
     },
     Presentation {
         label: Some("Slow down for overhang"),
@@ -4052,7 +4052,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[319],
+        placements: &[320],
     },
     Presentation {
         label: Some("Enable"),
@@ -4198,7 +4198,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("-2"),
-        placements: &[394],
+        placements: &[395],
     },
     Presentation {
         label: Some("Extra perimeters on overhangs"),
@@ -4255,7 +4255,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("120"),
-        placements: &[372],
+        placements: &[373],
     },
     Presentation {
         label: Some("Height to rod"),
@@ -4274,7 +4274,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("40"),
-        placements: &[371],
+        placements: &[372],
     },
     Presentation {
         label: Some("Radius"),
@@ -4293,7 +4293,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("40"),
-        placements: &[370],
+        placements: &[371],
     },
     Presentation {
         label: Some("Extruder Color"),
@@ -4327,7 +4327,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[[0,0]]"),
-        placements: &[403],
+        placements: &[404],
     },
     Presentation {
         label: Some("Extruder"),
@@ -4401,7 +4401,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[369],
+        placements: &[370],
     },
     Presentation {
         label: Some("Fan speed"),
@@ -4476,6 +4476,23 @@ pub static PRESENTATION: &[Presentation] = &[
         placements: &[],
     },
     Presentation {
+        label: Some("Filament color display mode"),
+        full_label: None,
+        category: None,
+        tooltip: Some("Filament color display mode: 0 for split colors, 1 for gradient."),
+        unit: None,
+        mode: Mode::Advanced,
+        technology: Technology::Fff,
+        readonly: false,
+        gui_type: "undefined",
+        multiline: false,
+        height: None,
+        aliases: &[],
+        conditional_enum: false,
+        default: Some("[0]"),
+        placements: &[],
+    },
+    Presentation {
         label: Some("Color"),
         full_label: None,
         category: None,
@@ -4507,7 +4524,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[3.4]"),
-        placements: &[349],
+        placements: &[350],
     },
     Presentation {
         label: Some("Speed of the first cooling move"),
@@ -4524,7 +4541,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[2.2]"),
-        placements: &[348],
+        placements: &[349],
     },
     Presentation {
         label: Some("Number of cooling moves"),
@@ -4543,7 +4560,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[4]"),
-        placements: &[347],
+        placements: &[348],
     },
     Presentation {
         label: Some("Price"),
@@ -4651,7 +4668,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[1]"),
-        placements: &[318],
+        placements: &[319],
     },
     Presentation {
         label: None,
@@ -4668,6 +4685,25 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[]"),
+        placements: &[],
+    },
+    Presentation {
+        label: Some("Is high-temperature filament"),
+        full_label: None,
+        category: None,
+        tooltip: Some(
+            "Indicates whether this is a high-temperature filament that requires elevated printing temperatures.",
+        ),
+        unit: None,
+        mode: Mode::Simple,
+        technology: Technology::Fff,
+        readonly: false,
+        gui_type: "undefined",
+        multiline: false,
+        height: None,
+        aliases: &[],
+        conditional_enum: false,
+        default: Some("[false]"),
         placements: &[],
     },
     Presentation {
@@ -4704,7 +4740,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[3]"),
-        placements: &[342],
+        placements: &[343],
     },
     Presentation {
         label: Some("Loading speed"),
@@ -4721,7 +4757,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[28]"),
-        placements: &[343],
+        placements: &[344],
     },
     Presentation {
         label: Some("Long retraction when cut (beta)"),
@@ -4759,7 +4795,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[2]"),
-        placements: &[326],
+        placements: &[327],
     },
     Presentation {
         label: Some("Minimal purge on wipe tower"),
@@ -4778,7 +4814,24 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[15]"),
-        placements: &[341],
+        placements: &[342],
+    },
+    Presentation {
+        label: Some("Filament multi colors"),
+        full_label: None,
+        category: None,
+        tooltip: Some("Serialized filament color sequence. Multiple colors are separated by '|'."),
+        unit: None,
+        mode: Mode::Advanced,
+        technology: Technology::Fff,
+        readonly: false,
+        gui_type: "undefined",
+        multiline: false,
+        height: None,
+        aliases: &[],
+        conditional_enum: false,
+        default: Some("[\"\"]"),
+        placements: &[],
     },
     Presentation {
         label: Some("Multi-tool ramming flow"),
@@ -4795,7 +4848,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[10]"),
-        placements: &[354],
+        placements: &[355],
     },
     Presentation {
         label: Some("Multi-tool ramming volume"),
@@ -4812,7 +4865,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[10]"),
-        placements: &[353],
+        placements: &[354],
     },
     Presentation {
         label: Some("Enable ramming for multi-tool setups"),
@@ -4831,7 +4884,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[352],
+        placements: &[353],
     },
     Presentation {
         label: Some("Filament notes"),
@@ -5182,7 +5235,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[351],
+        placements: &[352],
     },
     Presentation {
         label: Some("Stamping loading speed"),
@@ -5199,7 +5252,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[350],
+        placements: &[351],
     },
     Presentation {
         label: Some("Start G-code"),
@@ -5235,7 +5288,26 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[346],
+        placements: &[347],
+    },
+    Presentation {
+        label: Some("Tower ironing area"),
+        full_label: None,
+        category: None,
+        tooltip: Some(
+            "Ironing area for prime tower interface layer (where different materials meet).",
+        ),
+        unit: Some("mm²"),
+        mode: Mode::Develop,
+        technology: Technology::Fff,
+        readonly: false,
+        gui_type: "undefined",
+        multiline: false,
+        height: None,
+        aliases: &[],
+        conditional_enum: false,
+        default: Some("[4]"),
+        placements: &[317],
     },
     Presentation {
         label: Some("Type"),
@@ -5271,7 +5343,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[100]"),
-        placements: &[344],
+        placements: &[345],
     },
     Presentation {
         label: Some("Unloading speed"),
@@ -5290,7 +5362,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[90]"),
-        placements: &[345],
+        placements: &[346],
     },
     Presentation {
         label: Some("Vendor"),
@@ -5599,7 +5671,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[328],
+        placements: &[329],
     },
     Presentation {
         label: Some("Apply fuzzy skin to first layer"),
@@ -5859,7 +5931,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("\"marlin\""),
-        placements: &[362],
+        placements: &[363],
     },
     Presentation {
         label: Some("Label objects"),
@@ -5969,7 +6041,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[395],
+        placements: &[396],
     },
     Presentation {
         label: Some("Polyhole detection margin"),
@@ -6118,7 +6190,7 @@ pub static PRESENTATION: &[Presentation] = &[
         height: None,
         aliases: &[],
         conditional_enum: false,
-        default: Some("true"),
+        default: Some("false"),
         placements: &[202],
     },
     Presentation {
@@ -6737,7 +6809,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[-1]"),
-        placements: &[336],
+        placements: &[337],
     },
     Presentation {
         label: Some("Internal bridge flow ratio"),
@@ -6887,7 +6959,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[-1]"),
-        placements: &[338],
+        placements: &[339],
     },
     Presentation {
         label: Some("Ironing flow"),
@@ -7126,7 +7198,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[422],
+        placements: &[423],
     },
     Presentation {
         label: Some("End G-code"),
@@ -7164,7 +7236,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[396],
+        placements: &[397],
     },
     Presentation {
         label: None,
@@ -7527,7 +7599,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[398],
+        placements: &[399],
     },
     Presentation {
         label: Some("Filament unload time"),
@@ -7546,7 +7618,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[397],
+        placements: &[398],
     },
     Presentation {
         label: Some("Make overhangs printable - Maximum angle"),
@@ -7620,7 +7692,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[385],
+        placements: &[386],
     },
     Presentation {
         label: Some("Max bridge length"),
@@ -7658,7 +7730,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[402],
+        placements: &[403],
     },
     Presentation {
         label: Some("Max"),
@@ -7789,7 +7861,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.07]"),
-        placements: &[401],
+        placements: &[402],
     },
     Presentation {
         label: Some("Minimum wall length"),
@@ -8182,7 +8254,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.4]"),
-        placements: &[400],
+        placements: &[401],
     },
     Presentation {
         label: Some("Nozzle height"),
@@ -8218,7 +8290,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[378],
+        placements: &[379],
     },
     Presentation {
         label: Some("Initial layer"),
@@ -8305,7 +8377,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("\"undefine\""),
-        placements: &[377],
+        placements: &[378],
     },
     Presentation {
         label: Some("Nozzle volume"),
@@ -8322,7 +8394,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[357],
+        placements: &[358],
     },
     Presentation {
         label: Some("Only one wall on first layer"),
@@ -8606,7 +8678,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[100]"),
-        placements: &[335],
+        placements: &[336],
     },
     Presentation {
         label: Some("Overhang cooling activation threshold"),
@@ -8625,7 +8697,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[\"95%\"]"),
-        placements: &[334],
+        placements: &[335],
     },
     Presentation {
         label: Some("Reverse only internal perimeters"),
@@ -8701,7 +8773,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("92"),
-        placements: &[393],
+        placements: &[394],
     },
     Presentation {
         label: Some("Pellet flow coefficient"),
@@ -8720,7 +8792,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.4157]"),
-        placements: &[317],
+        placements: &[318],
     },
     Presentation {
         label: Some("Pellet Modded Printer"),
@@ -8737,7 +8809,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[363],
+        placements: &[364],
     },
     Presentation {
         label: Some("Post-processing Scripts"),
@@ -8849,7 +8921,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.02]"),
-        placements: &[320],
+        placements: &[321],
     },
     Presentation {
         label: Some("Max chamfer width"),
@@ -9093,7 +9165,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("\"undefine\""),
-        placements: &[361],
+        placements: &[362],
     },
     Presentation {
         label: Some("Printer variant"),
@@ -9146,7 +9218,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[386],
+        placements: &[387],
     },
     Presentation {
         label: Some("Raft contact Z distance"),
@@ -9252,7 +9324,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("2"),
-        placements: &[388],
+        placements: &[389],
     },
     Presentation {
         label: Some("Pressure advance value when ramming"),
@@ -9269,7 +9341,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[390],
+        placements: &[391],
     },
     Presentation {
         label: Some("Avoid crossing walls"),
@@ -9305,7 +9377,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[329],
+        placements: &[330],
     },
     Presentation {
         label: Some("Reduce infill retraction"),
@@ -9381,7 +9453,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[383],
+        placements: &[384],
     },
     Presentation {
         label: Some("Retract amount before wipe"),
@@ -9398,7 +9470,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[100]"),
-        placements: &[412],
+        placements: &[413],
     },
     Presentation {
         label: Some("Retraction Length (Toolchange)"),
@@ -9415,7 +9487,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[10]"),
-        placements: &[420],
+        placements: &[421],
     },
     Presentation {
         label: Some("Z-hop lower boundary"),
@@ -9434,7 +9506,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[418],
+        placements: &[419],
     },
     Presentation {
         label: Some("Only lift Z above"),
@@ -9453,7 +9525,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[418],
+        placements: &[419],
     },
     Presentation {
         label: Some("Z-hop upper boundary"),
@@ -9472,7 +9544,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[419],
+        placements: &[420],
     },
     Presentation {
         label: Some("Only lift Z below"),
@@ -9491,7 +9563,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[419],
+        placements: &[420],
     },
     Presentation {
         label: Some("On surfaces"),
@@ -9510,7 +9582,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[\"All Surfaces\"]"),
-        placements: &[413],
+        placements: &[414],
     },
     Presentation {
         label: Some("Extra length on restart"),
@@ -9529,7 +9601,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[421],
+        placements: &[422],
     },
     Presentation {
         label: Some("Extra length on restart"),
@@ -9548,7 +9620,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0]"),
-        placements: &[405],
+        placements: &[406],
     },
     Presentation {
         label: Some("Retract when change layer"),
@@ -9565,7 +9637,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[409],
+        placements: &[410],
     },
     Presentation {
         label: Some("Retraction distance when cut"),
@@ -9584,7 +9656,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[18]"),
-        placements: &[423],
+        placements: &[424],
     },
     Presentation {
         label: Some("Length"),
@@ -9603,7 +9675,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.8]"),
-        placements: &[404],
+        placements: &[405],
     },
     Presentation {
         label: Some("Travel distance threshold"),
@@ -9622,7 +9694,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[2]"),
-        placements: &[408],
+        placements: &[409],
     },
     Presentation {
         label: Some("Retraction Speed"),
@@ -9639,7 +9711,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[30]"),
-        placements: &[406],
+        placements: &[407],
     },
     Presentation {
         label: Some("Role base wipe speed"),
@@ -9967,7 +10039,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[384],
+        placements: &[385],
     },
     Presentation {
         label: Some("Single loop after first layer"),
@@ -10238,7 +10310,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[true]"),
-        placements: &[330],
+        placements: &[331],
     },
     Presentation {
         label: Some("Layer time"),
@@ -10295,7 +10367,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[10]"),
-        placements: &[332],
+        placements: &[333],
     },
     Presentation {
         label: Some("Slow down for curled perimeters"),
@@ -10779,7 +10851,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[381],
+        placements: &[382],
     },
     Presentation {
         label: Some("Pattern angle"),
@@ -10883,7 +10955,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[380],
+        placements: &[381],
     },
     Presentation {
         label: Some("Support critical regions only"),
@@ -11192,7 +11264,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[-1]"),
-        placements: &[337],
+        placements: &[338],
     },
     Presentation {
         label: Some("Support multi bed types"),
@@ -11209,7 +11281,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[356],
+        placements: &[357],
     },
     Presentation {
         label: Some("Support/object first layer gap"),
@@ -11645,7 +11717,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[368],
+        placements: &[369],
     },
     Presentation {
         label: Some("Timelapse G-code"),
@@ -11700,7 +11772,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[399],
+        placements: &[400],
     },
     Presentation {
         label: Some("Top/Bottom solid infill/wall overlap"),
@@ -11937,7 +12009,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[3]"),
-        placements: &[417],
+        placements: &[418],
     },
     Presentation {
         label: None,
@@ -12284,7 +12356,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[367],
+        placements: &[368],
     },
     Presentation {
         label: Some("Use relative E distances"),
@@ -12303,7 +12375,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[366],
+        placements: &[367],
     },
     Presentation {
         label: Some("Wall loop direction"),
@@ -12508,7 +12580,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[1]"),
-        placements: &[411],
+        placements: &[412],
     },
     Presentation {
         label: Some("Wipe on loops"),
@@ -12563,7 +12635,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("10"),
-        placements: &[223],
+        placements: &[222],
     },
     Presentation {
         label: Some("Stabilization cone apex angle"),
@@ -12582,7 +12654,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("30"),
-        placements: &[228],
+        placements: &[227],
     },
     Presentation {
         label: Some("Extra flow for purging"),
@@ -12601,7 +12673,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("100"),
-        placements: &[225],
+        placements: &[224],
     },
     Presentation {
         label: Some("Extra rib length"),
@@ -12620,7 +12692,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[229],
+        placements: &[228],
     },
     Presentation {
         label: Some("Wipe tower purge lines spacing"),
@@ -12637,7 +12709,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("100"),
-        placements: &[224],
+        placements: &[223],
     },
     Presentation {
         label: Some("Wipe tower"),
@@ -12673,15 +12745,13 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("true"),
-        placements: &[231],
+        placements: &[230],
     },
     Presentation {
-        label: Some("Maximum wipe tower print speed"),
+        label: Some("Maximum wipe tower print speed of out wall"),
         full_label: None,
         category: None,
-        tooltip: Some(
-            "The maximum print speed when purging in the wipe tower and printing the wipe tower sparse layers. When purging, if the sparse infill speed or calculated speed from the filament max volumetric speed is lower, the lowest will be used instead.\n\nWhen printing the sparse layers, if the internal perimeter speed or calculated speed from the filament max volumetric speed is lower, the lowest will be used instead.\n\nIncreasing this speed may affect the tower's stability as well as increase the force with which the nozzle collides with any blobs that may have formed on the wipe tower.\n\nBefore increasing this parameter beyond the default of 90 mm/s, make sure your printer can reliably bridge at the increased speeds and that ooze when tool changing is well controlled.\n\nFor the wipe tower external perimeters the internal perimeter speed is used regardless of this setting.",
-        ),
+        tooltip: Some("Maximum wipe tower print speed of out wall."),
         unit: Some("mm/s"),
         mode: Mode::Advanced,
         technology: Technology::Fff,
@@ -12692,7 +12762,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("90"),
-        placements: &[226],
+        placements: &[225],
     },
     Presentation {
         label: Some("No sparse layers (beta)"),
@@ -12711,7 +12781,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("false"),
-        placements: &[232],
+        placements: &[231],
     },
     Presentation {
         label: Some("Rib width"),
@@ -12728,7 +12798,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("8"),
-        placements: &[230],
+        placements: &[229],
     },
     Presentation {
         label: Some("Wipe tower rotation angle"),
@@ -12745,7 +12815,26 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[222],
+        placements: &[],
+    },
+    Presentation {
+        label: Some("Wall gap"),
+        full_label: None,
+        category: None,
+        tooltip: Some(
+            "Create small gaps in the wipe tower outer wall at tool change entry points. The first extrusion path after a filament change will enter through the gap, leaving the filament blob on the gap edge instead of on the outer wall surface.",
+        ),
+        unit: None,
+        mode: Mode::Advanced,
+        technology: Technology::Fff,
+        readonly: false,
+        gui_type: "undefined",
+        multiline: false,
+        height: None,
+        aliases: &[],
+        conditional_enum: false,
+        default: Some("true"),
+        placements: &[232],
     },
     Presentation {
         label: Some("Wall type"),
@@ -12764,7 +12853,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("\"rectangle\""),
-        placements: &[227],
+        placements: &[226],
     },
     Presentation {
         label: None,
@@ -12817,7 +12906,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[false]"),
-        placements: &[410],
+        placements: &[411],
     },
     Presentation {
         label: Some("Purging volumes - load/unload volumes"),
@@ -12891,7 +12980,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[\"Slope Lift\"]"),
-        placements: &[414],
+        placements: &[415],
     },
     Presentation {
         label: Some("Z hop when moving to tower"),
@@ -12908,7 +12997,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[true]"),
-        placements: &[416],
+        placements: &[417],
     },
     Presentation {
         label: Some("Z-hop height"),
@@ -12927,7 +13016,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("[0.4]"),
-        placements: &[415],
+        placements: &[416],
     },
     Presentation {
         label: Some("Z offset"),
@@ -12946,7 +13035,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: Some("0"),
-        placements: &[359],
+        placements: &[360],
     },
     Presentation {
         label: None,
@@ -14507,7 +14596,7 @@ pub static PRESENTATION: &[Presentation] = &[
         aliases: &[],
         conditional_enum: false,
         default: None,
-        placements: &[324],
+        placements: &[325],
     },
     Presentation {
         label: Some("First layer bed temperature"),
@@ -17021,77 +17110,77 @@ pub static PLACEMENTS: &[Placement] = &[
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_rotation_angle:1:725651da7e76",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_bridging:1:e5920ea6b400",
         order: 6,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_bridging:1:e5920ea6b400",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_spacing:1:e8120cd84cbe",
         order: 7,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_spacing:1:e8120cd84cbe",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_flow:1:15ddd39e7a4a",
         order: 8,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_flow:1:15ddd39e7a4a",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_max_purge_speed:1:ba9c829e40b7",
         order: 9,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_max_purge_speed:1:ba9c829e40b7",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_wall_type:1:c21994fa5ac7",
         order: 10,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_wall_type:1:c21994fa5ac7",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_cone_angle:1:bdc557fdb60e",
         order: 11,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_cone_angle:1:bdc557fdb60e",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_rib_length:1:11976c2d56b4",
         order: 12,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_extra_rib_length:1:11976c2d56b4",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_rib_width:1:d7c0b9b06bf8",
         order: 13,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_rib_width:1:d7c0b9b06bf8",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_fillet_wall:1:612c8942c4f2",
         order: 14,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_fillet_wall:1:612c8942c4f2",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_no_sparse_layers:1:6350b1b24497",
         order: 15,
         surface: Surface::Process,
         tab: 4,
         group: 26,
     },
     Placement {
-        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_no_sparse_layers:1:6350b1b24497",
+        id: "setting-placement:TabPrint::build:Multimaterial:Prime-tower:wipe_tower_wall_gap:1:6b964b1135cb",
         order: 16,
         surface: Surface::Process,
         tab: 4,
@@ -17681,6 +17770,13 @@ pub static PLACEMENTS: &[Placement] = &[
     Placement {
         id: "setting-placement:TabFilament::build:Filament:Basic-information:idle_temperature:1:141169bee1ff",
         order: 12,
+        surface: Surface::Filament,
+        tab: 9,
+        group: 42,
+    },
+    Placement {
+        id: "setting-placement:TabFilament::build:Filament:Basic-information:filament_tower_ironing_area:1:2cfe1e210b3c",
+        order: 13,
         surface: Surface::Filament,
         tab: 9,
         group: 42,

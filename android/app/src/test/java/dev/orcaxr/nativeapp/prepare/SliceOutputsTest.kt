@@ -13,7 +13,7 @@ import java.util.UUID
 
 /** What both routes publish beside a sliced plate's G-code, and the identities its sidecar binds. */
 class SliceOutputsTest {
-    private val commit = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626"
+    private val commit = "761718a5eaf6f52b818af236653f3807d091a613"
     private val digest = "ab".repeat(32)
 
     @Test

@@ -940,7 +940,7 @@
     <string name="shortcuts_close">Close</string>
     <string name="about_title">About OrcaXR</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_engine">Computational core: Snapmaker OrcaSlicer v2.3.4</string>
+    <string name="about_engine">Computational core: Snapmaker OrcaSlicer v2.3.5</string>
     <string name="about_close">Close</string>
     <string name="motion_reduce">Reduce motion</string>
     <string name="motion_reduce_hint">Suppress animations across the app</string>
@@ -976,7 +976,7 @@
     <string name="tutorial_step_5">5. Export G-code or send directly to your Klipper / Moonraker printer.</string>
     <string name="tip_next">Next Tip</string>
     <string name="check_updates_status">OrcaXR is up to date.</string>
-    <string name="check_updates_details">You are running OrcaXR %1$s with Snapmaker OrcaSlicer v2.3.4.</string>
+    <string name="check_updates_details">You are running OrcaXR %1$s with Snapmaker OrcaSlicer v2.3.5.</string>
     <string name="setup_wizard_printers">Printers: Select Snapmaker U1 or Elegoo Centauri Carbon in Prepare, or discover printers via Moonraker in Devices.</string>
     <string name="setup_wizard_filaments">Filaments: Assign materials, nozzle temperatures, and cooling speeds for each toolhead.</string>
     <string name="setup_wizard_slicer">Slicing: Choose between the local on-device :engine service or an external attested slicer.</string>

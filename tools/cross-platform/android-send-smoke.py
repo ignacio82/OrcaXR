@@ -243,7 +243,7 @@ try:
     # The upload-only send and the cancelled one (stored before its reply was held), then the print.
     assert len(uniques) == 2 and exact in received["stored"] and len(received["stored"]) == 3, received["stored"]
     assert received["started"] == exact, received["started"]
-    assert received["commands"] == ["gcode:BED_MESH_CALIBRATE", "start"], received["commands"]
+    assert received["commands"] == ["gcode:G28", "gcode:BED_MESH_CALIBRATE", "start"], received["commands"]
     assert [key for key in received["apiKeys"] if key] == [KEY], received["apiKeys"]
     sliced = json.loads(ask(slicer, "summary"))
     assert [job["outcome"] for job in sliced["jobs"]] == ["done"], sliced["jobs"]

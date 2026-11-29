@@ -9,7 +9,7 @@ FROM ubuntu:24.04 AS orca-build
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Superset of scripts/linux.d/debian REQUIRED_DEV_PACKAGES for v2.3.4.
+# Superset of scripts/linux.d/debian REQUIRED_DEV_PACKAGES for v2.3.5.
 # libwebkit2gtk-4.1-dev is load-bearing: without it wxWidgets configures
 # WITHOUT webview and the slicer link fails on libwx_gtk3u_webview-3.1.a.
 RUN apt-get update && apt-get install -y \
@@ -22,8 +22,8 @@ RUN apt-get update && apt-get install -y \
 
 # Bump ORCA_VERSION to pick up new Snapmaker releases; keep it pinned (CLI
 # flags and profile schemas shift between releases — never track "latest").
-ARG ORCA_VERSION=2.3.4
-ARG ORCA_COMMIT=9fd12ffb2b1b80c9fb4c14564754d2ec1573a626
+ARG ORCA_VERSION=2.3.5
+ARG ORCA_COMMIT=761718a5eaf6f52b818af236653f3807d091a613
 ARG ORCA_BUILD_JOBS=2
 RUN for i in 1 2 3 4 5; do \
       git clone --filter=blob:none --no-checkout https://github.com/Snapmaker/OrcaSlicer.git /orca && break || { echo "git clone retry $i"; rm -rf /orca; sleep 5; }; \

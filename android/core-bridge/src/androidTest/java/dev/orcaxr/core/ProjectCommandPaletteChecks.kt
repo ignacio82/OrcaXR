@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 object ProjectCommandPaletteChecks {
     private const val WAIT_S = 60L
     /** The browser catalogue's size (`buildRegistry`), every action on `command-palette`. */
-    private const val CATALOGUE = 226
+    private const val CATALOGUE = 231
     private const val NEEDS_INSTANCE = "Select a model instance for this action."
 
     private fun <T> done(future: CompletableFuture<T>): T = future.get(WAIT_S, TimeUnit.SECONDS)
@@ -112,7 +112,7 @@ object ProjectCommandPaletteChecks {
             check(palette.first().id == "file_recover_project" && palette.last().id == "help_about", "catalogue order")
             check(palette.map { it.id }.toSet().size == CATALOGUE, "each action once")
             palette.single { it.id == "delete_models" }.let { check(!it.enabled && it.reason == NEEDS_INSTANCE, "delete without a model $it") }
-            palette.single { it.id == "tool_cut" }.let { check(!it.enabled && it.reason!!.startsWith("Plane cutting is disabled"), "unavailable $it") }
+            palette.single { it.id == "tool_hollow" }.let { check(!it.enabled && it.reason!!.startsWith("Model hollowing"), "unavailable $it") }
             check(palette.single { it.id == "add_primitive_cube" }.let { it.enabled && it.label == "Cube" }, "cube offered")
 
             // A search, trimmed and without case, in catalogue order; the cube is the Add menu's.

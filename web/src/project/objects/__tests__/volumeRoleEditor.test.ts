@@ -106,7 +106,7 @@ test('hosts read the same answers as canonical JSON, and malformed requests are 
   withVolume(state, modifierId, 'parameter-modifier', 'Brim helper');
   assert.equal(
     volumeRoleDecisionExchange(state, JSON.stringify({ volumeId: modifierId, role: 'auxiliary-volume' })),
-    '{"allowed":false,"code":"unsupported-role","reason":"Volume role \\"auxiliary-volume\\" is not supported by Snapmaker Orca v2.3.4"}',
+    '{"allowed":false,"code":"unsupported-role","reason":"Volume role \\"auxiliary-volume\\" is not supported by Snapmaker Orca v2.3.5"}',
   );
   assert.equal(
     volumeRoleDecisionExchange(state, JSON.stringify({ volumeId: modifierId, role: 'model' })),

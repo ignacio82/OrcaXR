@@ -225,7 +225,7 @@ the CLI slices on silently after a few retries). Two engines, chosen by
 `SLICER_ENGINE`:
 
 - **`cli` (default)** — Snapmaker OrcaSlicer **built from source** in the
-  Dockerfile (stage 1; `ARG ORCA_VERSION=2.3.4` — bump deliberately, never
+  Dockerfile (stage 1; `ARG ORCA_VERSION=2.3.5` — bump deliberately, never
   track "latest") with `server/patches/` applied: 0001 guards the headless
   null-preset segfault in `expand_plate_extruders` (the released 2.3.3/2.3.4
   AppImages crash on every multi-filament project-3MF `--slice`), 0002 fixes

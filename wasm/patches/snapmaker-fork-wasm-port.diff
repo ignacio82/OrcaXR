@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 47ed438..5f5598d 100644
+index c509e8d..90599c1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -556,8 +556,19 @@ find_package(TBB REQUIRED)
@@ -427,7 +427,7 @@ index 2d2cf98..ac29e83 100644
          if (switching_radius > left.toolpath_locations[next_inset_idx])
          {
 diff --git a/src/libslic3r/CMakeLists.txt b/src/libslic3r/CMakeLists.txt
-index d830c5e..d548bd3 100644
+index 3288c3f..93854cc 100644
 --- a/src/libslic3r/CMakeLists.txt
 +++ b/src/libslic3r/CMakeLists.txt
 @@ -121,6 +121,11 @@ set(lisbslic3r_sources
@@ -442,7 +442,7 @@ index d830c5e..d548bd3 100644
      ExtrusionSimulator.cpp
      ExtrusionSimulator.hpp
      FaceDetector.cpp
-@@ -466,6 +471,18 @@ if (APPLE)
+@@ -468,6 +473,18 @@ if (APPLE)
          )
  endif ()
  
@@ -461,7 +461,7 @@ index d830c5e..d548bd3 100644
  add_library(libslic3r STATIC ${lisbslic3r_sources} 
      ${OpenVDBUtils_SOURCES})
  source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${lisbslic3r_sources})
-@@ -478,7 +495,11 @@ set(CGAL_DO_NOT_WARN_ABOUT_CMAKE_BUILD_TYPE ON CACHE BOOL "" FORCE)
+@@ -480,7 +497,11 @@ set(CGAL_DO_NOT_WARN_ABOUT_CMAKE_BUILD_TYPE ON CACHE BOOL "" FORCE)
  cmake_policy(PUSH)
  cmake_policy(SET CMP0011 NEW)
  find_package(CGAL REQUIRED)
@@ -474,7 +474,7 @@ index d830c5e..d548bd3 100644
  cmake_policy(POP)
  
  add_library(libslic3r_cgal STATIC 
-@@ -519,10 +540,14 @@ target_compile_definitions(libslic3r PUBLIC -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTI
+@@ -521,10 +542,14 @@ target_compile_definitions(libslic3r PUBLIC -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTI
  target_include_directories(libslic3r PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
  target_include_directories(libslic3r SYSTEM PUBLIC ${EXPAT_INCLUDE_DIRS})
  
@@ -493,7 +493,7 @@ index d830c5e..d548bd3 100644
  
  find_package(JPEG REQUIRED)
  
-@@ -556,13 +581,19 @@ set(OCCT_LIBS
+@@ -558,13 +583,19 @@ set(OCCT_LIBS
  )
  
  find_package(libnoise REQUIRED)
@@ -514,7 +514,7 @@ index d830c5e..d548bd3 100644
      PRIVATE
          ${CMAKE_DL_LIBS}
          ${EXPAT_LIBRARIES}
-@@ -588,7 +619,9 @@ target_link_libraries(libslic3r
+@@ -590,7 +621,9 @@ target_link_libraries(libslic3r
  if(NOT WIN32)
      # Link freetype for OCCT dependency (CAD operations need font rendering)
      target_link_libraries(libslic3r PRIVATE ${FREETYPE_LIBRARIES})
@@ -841,7 +841,7 @@ index 85c8f65..78109df 100644
  }; // namespace Slic3r
  
 diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
-index 946a89e..fb18afc 100644
+index adfcc0d..68ef347 100644
 --- a/src/libslic3r/GCode.cpp
 +++ b/src/libslic3r/GCode.cpp
 @@ -2238,6 +2238,114 @@ void GCode::_do_export(Print& print, GCodeOutputStream& file, ThumbnailsGenerato
@@ -969,7 +969,7 @@ index 946a89e..fb18afc 100644
      }
  
      // BBS: write global config at the beginning of gcode file because printer
-@@ -3055,6 +3166,14 @@ void GCode::_do_export(Print& print, GCodeOutputStream& file, ThumbnailsGenerato
+@@ -3078,6 +3189,14 @@ void GCode::_do_export(Print& print, GCodeOutputStream& file, ThumbnailsGenerato
          file.write("\n");
          file.write("; CONFIG_BLOCK_START\n");
          std::string full_config;
@@ -984,7 +984,7 @@ index 946a89e..fb18afc 100644
          append_full_config(print, full_config);
          if (!full_config.empty())
              file.write(full_config);
-@@ -5815,6 +5934,7 @@ LayerResult GCode::process_layer(const Print& print,
+@@ -5838,6 +5957,7 @@ LayerResult GCode::process_layer(const Print& print,
                                  << " path_passes=" << local_z_pass_refs.size();
          gcode += "; local-z phase-b path passes begin\n";
          auto emit_local_z_toolchange = [&](unsigned int extruder_id, double toolchange_print_z) {
@@ -992,7 +992,7 @@ index 946a89e..fb18afc 100644
              if (has_wipe_tower && m_wipe_tower) {
                  gcode += m_wipe_tower->tool_change(*this, int(extruder_id), false, true, print_z + m_config.z_offset.value);
                  // Local-Z phase-b uses the wipe tower outside the normal per-layer
-@@ -6195,6 +6315,10 @@ LayerResult GCode::process_layer(const Print& print,
+@@ -6218,6 +6338,10 @@ LayerResult GCode::process_layer(const Print& print,
              gcode += generate_skirt(print, print.skirt(), Point(0, 0), layer.object()->config().skirt_start_angle, layer_tools, layer,
                                      extruder_id);
  
@@ -1003,7 +1003,7 @@ index 946a89e..fb18afc 100644
          std::string gcode_toolchange;
          if (has_wipe_tower) {
              if (!m_wipe_tower->is_empty_wipe_tower_gcode(*this, extruder_id, extruder_id == layer_extruders.back())) {
-@@ -6559,7 +6683,34 @@ LayerResult GCode::process_layer(const Print& print,
+@@ -6582,7 +6706,34 @@ LayerResult GCode::process_layer(const Print& print,
                                     << " split_fallbacks=" << pointillism_path_split_fallbacks;
      }
  
@@ -1039,7 +1039,7 @@ index 946a89e..fb18afc 100644
      result.cooling_buffer_flush = object_layer || raft_layer || last_layer;
      return result;
  }
-@@ -7257,6 +7408,22 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
+@@ -7280,6 +7431,22 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
  {
      std::string gcode;
  
@@ -1062,7 +1062,7 @@ index 946a89e..fb18afc 100644
      if (is_bridge(path.role()))
          description += " (bridge)";
  
-@@ -7543,6 +7710,57 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
+@@ -7566,6 +7733,57 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
          }); // Ignore small speed variations (under 1mm/sec)
      }
  
@@ -1120,7 +1120,7 @@ index 946a89e..fb18afc 100644
      double F = speed * 60; // convert mm/sec to mm/min
  
      // Orca: Dynamic PA
-@@ -7997,6 +8215,48 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
+@@ -8020,6 +8238,48 @@ std::string GCode::_extrude(const ExtrusionPath& path, std::string description,
      }
  
      this->set_last_pos(path.last_point());
@@ -1169,7 +1169,7 @@ index 946a89e..fb18afc 100644
      return gcode;
  }
  
-@@ -8061,6 +8321,70 @@ std::string GCode::_encode_label_ids_to_base64(std::vector<size_t> ids)
+@@ -8084,6 +8344,70 @@ std::string GCode::_encode_label_ids_to_base64(std::vector<size_t> ids)
  }
  
  // This method accepts &point in print coordinates.
@@ -1240,7 +1240,7 @@ index 946a89e..fb18afc 100644
  std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string comment, double z /* = DBL_MAX*/)
  {
      /*  Define the travel move as a line between current position and the taget point.
-@@ -8153,20 +8477,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -8176,20 +8500,25 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
      // if needed, write the gcode_label_objects_end then gcode_label_objects_start
      m_writer.add_object_change_labels(gcode);
  
@@ -1268,7 +1268,7 @@ index 946a89e..fb18afc 100644
                  m_need_change_layer_lift_z = false;
              } else {
                  // Extra movements emitted by avoid_crossing_perimeters, lift the z to normal height at the beginning, then apply the z
-@@ -8176,16 +8505,16 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
+@@ -8199,16 +8528,16 @@ std::string GCode::travel_to(const Point& point, ExtrusionRole role, std::string
                          // Lift to normal z at beginning
                          Vec2d dest2d = this->point_to_gcode(travel.points[i]);
                          Vec3d dest3d(dest2d(0), dest2d(1), m_nominal_z);
@@ -1623,7 +1623,7 @@ index 0cb8b68..57d14aa 100644
  
  #if 1
 diff --git a/src/libslic3r/Model.cpp b/src/libslic3r/Model.cpp
-index fbbb673..77c94d2 100644
+index 2ad2daa..a3ebec6 100644
 --- a/src/libslic3r/Model.cpp
 +++ b/src/libslic3r/Model.cpp
 @@ -186,6 +186,13 @@ Model Model::read_from_step(const std::string&
@@ -2158,10 +2158,10 @@ index 3387521..2d242e9 100644
  	// This should not happen.
      BOOST_LOG_TRIVIAL(info) << "Platform: Unknown";
 diff --git a/src/libslic3r/Preset.cpp b/src/libslic3r/Preset.cpp
-index 3646369..5d7f270 100644
+index 8882ce9..7993e7f 100644
 --- a/src/libslic3r/Preset.cpp
 +++ b/src/libslic3r/Preset.cpp
-@@ -850,6 +850,24 @@ static std::vector<std::string> s_Preset_print_options {
+@@ -872,6 +872,24 @@ static std::vector<std::string> s_Preset_print_options {
      "layer_height", "initial_layer_print_height", "wall_loops", "alternate_extra_wall", "slice_closing_radius", "spiral_mode", "spiral_mode_smooth", "spiral_mode_max_xy_smoothing", "spiral_starting_flow_ratio", "spiral_finishing_flow_ratio", "slicing_mode",
      "top_shell_layers", "top_shell_thickness", "top_surface_density", "bottom_surface_density", "bottom_shell_layers", "bottom_shell_thickness",
      "extra_perimeters_on_overhangs", "ensure_vertical_shell_thickness", "reduce_crossing_wall", "detect_thin_wall", "detect_overhang_wall", "overhang_reverse", "overhang_reverse_threshold","overhang_reverse_internal_only", "wall_direction",
@@ -2187,10 +2187,10 @@ index 3646369..5d7f270 100644
      "infill_direction", "solid_infill_direction", "counterbore_hole_bridging","infill_shift_step", "sparse_infill_rotate_template", "solid_infill_rotate_template", "symmetric_infill_y_axis","skeleton_infill_density", "infill_lock_depth", "skin_infill_depth", "skin_infill_density",
      "align_infill_direction_to_model", "extra_solid_infills",
 diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
-index db5e674..802388d 100644
+index b618641..29eeadc 100644
 --- a/src/libslic3r/Print.hpp
 +++ b/src/libslic3r/Print.hpp
-@@ -564,6 +564,19 @@ private:
+@@ -565,6 +565,19 @@ private:
      void bridge_over_infill();
      void clip_fill_surfaces();
      void discover_horizontal_shells();
@@ -2211,7 +2211,7 @@ index db5e674..802388d 100644
      void _generate_support_material();
      std::pair<FillAdaptive::OctreePtr, FillAdaptive::OctreePtr> prepare_adaptive_infill_data(
 diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
-index c0a2676..1dbb073 100644
+index c4881c2..bd46338 100644
 --- a/src/libslic3r/PrintConfig.cpp
 +++ b/src/libslic3r/PrintConfig.cpp
 @@ -118,6 +118,29 @@ static t_config_enum_values s_keys_map_GCodeFlavor {
@@ -2255,7 +2255,7 @@ index c0a2676..1dbb073 100644
      assign_printer_technology_to_unknown(this->options, ptFFF);
      this->init_sla_params();
      assign_printer_technology_to_unknown(this->options, ptSLA);
-@@ -4117,6 +4144,487 @@ void PrintConfigDef::init_fff_params()
+@@ -4139,6 +4166,487 @@ void PrintConfigDef::init_fff_params()
      def->mode = comAdvanced;
      def->set_default_value(new ConfigOptionBool(true));
  
@@ -2743,7 +2743,7 @@ index c0a2676..1dbb073 100644
      def = this->add("wall_filament", coInt);
      def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
      def->label = L("Walls");
-@@ -7379,8 +7887,15 @@ void DynamicPrintConfig::normalize_fdm(int used_filaments)
+@@ -7412,8 +7920,15 @@ void DynamicPrintConfig::normalize_fdm(int used_filaments)
          }
      }
  
@@ -2761,7 +2761,7 @@ index c0a2676..1dbb073 100644
          int num_extruders = this->opt<ConfigOptionFloats>("nozzle_diameter")->size();
          if (extruder < 0 || extruder > num_extruders)
 diff --git a/src/libslic3r/PrintConfig.hpp b/src/libslic3r/PrintConfig.hpp
-index ca0e226..a73491d 100644
+index 68d18bc..218408a 100644
 --- a/src/libslic3r/PrintConfig.hpp
 +++ b/src/libslic3r/PrintConfig.hpp
 @@ -60,6 +60,26 @@ enum PrintHostType {

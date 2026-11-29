@@ -13,7 +13,7 @@
     },
     {
       "path": "testdata/cross-platform/project-command-vectors.json",
-      "sha256": "78b8b4d093383746bc5ed706af621305e3420f191e0d35a1040ff22e4c7141ea"
+      "sha256": "42f9ea2a053882655d9983f5cc2efd00ff0d49cc2322d40381177755d5726399"
     },
     {
       "path": "web/src/project/session.ts",

@@ -335,7 +335,7 @@ try {
   );
   assert.deepEqual(
     [hostile.hostileArchives, hostile.hostileAccepted, hostile.hostileRefused, hostile.hostileUntouched],
-    [469, 55, 414, 414],
+    [469, 54, 415, 415],
   );
   // The browser's model import transactions through the real JNI exports.
   const json = async (path) => JSON.parse(await readFile(new URL(path, root)));
@@ -927,7 +927,7 @@ try {
   ]);
   assert.deepEqual(
     [editors.editorReplies, editors.editorRefusals],
-    [14938, 78],
+    [15019, 78],
   );
   const queryAt = editorFixture.queryCases.findIndex((q) => {
     const query = JSON.parse(q.queryJson);

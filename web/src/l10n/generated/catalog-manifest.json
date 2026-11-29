@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "upstream": {
     "repository": "https://github.com/Snapmaker/OrcaSlicer.git",
-    "commit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
     "catalogRoot": "localization/i18n"
   },
   "policy": {
@@ -220,8 +220,8 @@
     {
       "locale": "zh-Hans",
       "upstreamPath": "localization/i18n/zh_CN/Snapmaker_Orca_zh_CN.po",
-      "blob": "6cc731d73aff7a1da2890a0ad508695919c699fa",
-      "upstreamMessages": 4431,
+      "blob": "abef0c298168afb9ca157c4708b70d65b275e5e9",
+      "upstreamMessages": 4469,
       "translated": 133,
       "seededBy": {
         "exact": 125,

@@ -280,7 +280,7 @@ fn history_operations_match_cross_platform_vectors() {
     let method: CalibrationMethodDescriptor = serde_json::from_value(serde_json::json!({
         "definitionId": "temperature-tower",
         "definitionVersion": 1,
-        "fingerprint": "fnv1a64:c5778c21a78202a0",
+        "fingerprint": "fnv1a64:88db411477018d9e",
         "label": "Temperature",
         "parameters": {
             "filamentType": "PLA",

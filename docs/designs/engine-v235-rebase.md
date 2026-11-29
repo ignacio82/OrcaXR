@@ -1,7 +1,7 @@
 # Track 2: Snapmaker OrcaSlicer `v2.3.5` Engine Rebase
 
 *   **Author:** ignacio
-*   **Status:** Proposed
+*   **Status:** Implemented (automated Web/WASM, Rust, server CLI container, and dual-ABI Android engine/emulator gates verified; physical hardware gates remain open)
 *   **Date:** 2026-11-29
 *   **Parent Roadmap:** [`roadmap.md`](roadmap.md)
 
@@ -115,6 +115,13 @@ All occurrences of commit `9fd12ffb2b1b80c9fb4c14564754d2ec1573a626` and version
     *   `python3 tools/native-engine/emulator-slices.py <generated-manifest-path> <reference-manifest-path> --adapter` (all `11` canonical fixtures)
     *   `(cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest --dependency-verification strict)`
     *   `python3 tools/cross-platform/verify-artifacts.py --wasm --project-wasm --printer-wasm --apk android/app/build/outputs/apk/debug/app-debug.apk` (confirming `manifest["slicingQualified"]` policy aligns with qualified state)
+*   **Verified Automated Gates (`2026-11-29`, Snapmaker OrcaSlicer `v2.3.5` / `761718a5eaf6f52b818af236653f3807d091a613`)**:
+    *   Emscripten `6.0.2` WASM build (`slic3r.mjs` `b90d06cc...`, `slic3r.wasm` `9312e372...`), published to `wasm/dist/`, `web/public/slicer/`, `server/wasm-artifacts/`, and `server/wasm-dist/`; `verify:artifacts`, `test:artifacts` (7/7), `test:cube`, `test:profile`, `test:project`, `test:painted`, `test:painted-prime-tower`, and `test:wave` (17/17) passed.
+    *   Parity manifest `docs/parity/snapmaker-v2.3.5.json` (`1,628` leaves, `17` exact blobs), settings schema (`821` defs, `814` unique keys, `425` tab placements, `27` `coStrings` / `178` PrintConfig vector defs, `100` `FILAMENT_VECTOR_KEYS`), pinned profiles (`248` mirrors + `106` locked local adaptations, `354` catalog profiles), calibration inventory, l10n (`1,493` messages / `19` locales), parity oracles (`11` artifacts), and all cross-platform vectors passed.
+    *   Rust workspace (`cargo test --workspace --all-features --locked`), all 3 browser WASM bundles (`8318e9e840f0`, `5292203f9e06`, `94288bc60cf2`), dual-ABI Rust JNI (`arm64-v8a` + `x86_64`), JVM JNI debug/release (`project-jni-test.mjs`), `moonraker-client-test.mjs`, `external-slicer-client-test.mjs`, `differential-replay.mjs` (`24,000` steps), `project-wasm-browser.mjs`, and `wasm-smoke.mjs` passed.
+    *   Web `quality` gates (`core:verify`, `security:check`, `icons:verify`, `architecture:check`, `direction:check`, `settings:verify`, `calibration:verify`, `l10n:verify`, `l10n:sweep`, `parity:oracles`, `parity:verify`, `typecheck`, `lint`, `test:unit` 319/319, `test:project`, `test:integration`, `test:settings`, `test:l10n`, `test:xr`, `test:slice` 14/14, `bench:preview`, `build`, `offline:check`, `size:check`, Chrome E2E, `test:a11y`, `test:pseudo`) passed.
+    *   Server `npm --prefix server test` (58/58), `test:deployment`, `server/Dockerfile` clean build (`orcaxr-slicer:v235-verify`), `test:native:container`, and `test:deployment:container` (`http` + `https`) passed.
+    *   Dual-ABI Android native dependency probes (`5a7212a68ca1`, `emulator-probe.py` 3/3), geometry superbuild (`71f70a0d0e25`), `libslic3r` (`2aab37152c5a`), JNI adapter (`945d406597a3`), 11 canonical `v2.3.5` WASM reference fixtures (`5,703,316` bytes, `855c58af...` / `c22d3071...`) and `emulator-slices.py --adapter` (`11/11` passed), full Gradle debug/release/test/lint (`--dependency-verification strict`), and `verify-artifacts.py --apk` (`26` native libraries, 16 KB aligned, local engine verified) passed.
 *   **Physical Hardware Qualification Gates (Remain Unchecked Until Executed)**:
     *   - [ ] **Samsung Galaxy XR (`SM-I610`) & Google Pixel 11 Pro Fold (`yogi`)**: Slice canonical `11` fixtures locally with the `v2.3.5` dual-ABI APK and confirm matching G-code semantics against server CLI / Web WASM.
     *   - [ ] **Live Snapmaker U1 & Elegoo Centauri Carbon**: Run verification print sliced by `v2.3.5` WASM/native engine.

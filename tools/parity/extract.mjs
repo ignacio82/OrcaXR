@@ -30,7 +30,7 @@ export const MANIFEST_PATH = join(
   REPOSITORY_ROOT,
   "docs",
   "parity",
-  "snapmaker-v2.3.4.json",
+  "snapmaker-v2.3.5.json",
 );
 
 const PATHS = Object.freeze({
@@ -161,9 +161,9 @@ function extractSettings(snapshot) {
   const registrations = [...directCalls, ...macroCalls].sort(
     (a, b) => a.call.start - b.call.start,
   );
-  if (directCalls.length !== 744 || macroCalls.length !== 45) {
+  if (directCalls.length !== 749 || macroCalls.length !== 45) {
     throw new Error(
-      `PrintConfig registration sanity check failed: expected 744 active literal add calls + ` +
+      `PrintConfig registration sanity check failed: expected 749 active literal add calls + ` +
         `45 new_def expansions, found ${directCalls.length} + ${macroCalls.length}`,
     );
   }
@@ -242,7 +242,7 @@ function extractSettings(snapshot) {
         .sort((a, b) => a.key.localeCompare(b.key)),
       registrationCount: definitions.length,
       registrationCountExplanation:
-        "789 active literal registrations are extracted: 744 direct this->add calls plus 45 new_def macro invocations. " +
+        "794 active literal registrations are extracted: 749 direct this->add calls plus 45 new_def macro invocations. " +
         "The plan audit's approximate 783 count is the number of literal this->add spellings before comment/macro handling, not the runtime registry size.",
       uniqueKeyCount: keyCounts.size,
     },
@@ -282,9 +282,9 @@ function extractTabs(snapshot) {
       `Tab group sanity check failed: expected 93 active calls, found ${rawGroups.length}`,
     );
   }
-  if (explicitOptions.length !== 424) {
+  if (explicitOptions.length !== 425) {
     throw new Error(
-      `Tab placement sanity check failed: expected 424 active literal calls, found ${explicitOptions.length}`,
+      `Tab placement sanity check failed: expected 425 active literal calls, found ${explicitOptions.length}`,
     );
   }
 
@@ -776,8 +776,8 @@ export function buildManifest({
     summaries: {
       settings: settings.summary,
       syntaxSanity: {
-        activeExplicitTabOptionPlacements: 424,
-        activeDirectPrintConfigRegistrations: 744,
+        activeExplicitTabOptionPlacements: 425,
+        activeDirectPrintConfigRegistrations: 749,
         activeMacroPrintConfigRegistrations: 45,
         activeTabGroups: 93,
         lexicalExplicitTabOptionPlacementsIncludingComments: 493,

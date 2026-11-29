@@ -93,7 +93,7 @@ pub fn inspect_volume_role_conversion(
                 reason: text_parts(
                     "Volume role ",
                     &quoted,
-                    " is not supported by Snapmaker Orca v2.3.4",
+                    " is not supported by Snapmaker Orca v2.3.5",
                 ),
             }
         }

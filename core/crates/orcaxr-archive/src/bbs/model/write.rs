@@ -53,7 +53,7 @@ impl Authoring<'_> {
         }
         w.literal(">\n <metadata name=\"Title\">")?;
         w.text(self.state.name.units())?;
-        w.literal("</metadata>\n <metadata name=\"Application\">BambuStudio-2.3.4</metadata>\n <metadata name=\"BambuStudio:3mfVersion\">1</metadata>\n <metadata name=\"OrcaXR:Generator\">OrcaXR canonical project serializer</metadata>\n")?;
+        w.literal("</metadata>\n <metadata name=\"Application\">BambuStudio-2.3.5</metadata>\n <metadata name=\"BambuStudio:3mfVersion\">1</metadata>\n <metadata name=\"OrcaXR:Generator\">OrcaXR canonical project serializer</metadata>\n")?;
         for (has, line) in self.flags.into_iter().zip([
             " <metadata name=\"BambuStudio:FdmSupportsPaintingVersion\">0</metadata>\n",
             " <metadata name=\"BambuStudio:SeamPaintingVersion\">0</metadata>\n",

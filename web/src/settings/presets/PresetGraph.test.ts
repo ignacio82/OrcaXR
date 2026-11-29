@@ -110,8 +110,8 @@ function fixture(): PresetCatalogInput {
 }
 
 test('pins the exact compatibility source and builds immutable inherited payloads', () => {
-  assert.equal(PINNED_PRESET_SEMANTICS.commit, '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626');
-  assert.equal(PINNED_PRESET_SEMANTICS.files.preset.blob, '3646369750323d80880bc65ab4fa6be7eb3d4cdc');
+  assert.equal(PINNED_PRESET_SEMANTICS.commit, '761718a5eaf6f52b818af236653f3807d091a613');
+  assert.equal(PINNED_PRESET_SEMANTICS.files.preset.blob, '8882ce9a3af5017f2f7638ff0517be63b9a623f1');
   const input = fixture() as Record<string, any>;
   const graph = PresetGraph.build(input);
   const process = graph.find('Vendor', 'process', 'Standard 0.4')!;

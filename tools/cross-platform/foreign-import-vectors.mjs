@@ -121,7 +121,7 @@ const plates = (extra = "") =>
   `<model_instance><metadata key="object_id" value="1"/><metadata key="instance_id" value="0"/></model_instance></plate>\n` +
   ` <plate id="2" name="Right" locked="true"><metadata key="plater_id" value="2"/>` +
   `<model_instance object_id="2" instance_id="0"/></plate>\n${extra}</config>`;
-const project = (config) => JSON.stringify({ type: "project", name: "x", version: "2.3.4", ...config });
+const project = (config) => JSON.stringify({ type: "project", name: "x", version: "2.3.5", ...config });
 const bed = { printable_area: ["0x0", "220x0", "220x220", "0x220"], filament_colour: ["#FF0000", "#00ff00cc"] };
 const authored = [
   ["two-plates-on-the-virtual-grid", { "3D/3dmodel.model": model(twoItems), "Metadata/model_settings.config": plates(), "Metadata/project_settings.config": project(bed) }],

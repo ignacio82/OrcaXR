@@ -528,7 +528,7 @@ function buildCoreModel(
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:ox="${ORCAXR_CORE_NAMESPACE}"${namespaceDeclarations}>`,
     ` <metadata name="Title">${xmlText(state.name)}</metadata>`,
-    ' <metadata name="Application">BambuStudio-2.3.4</metadata>',
+    ' <metadata name="Application">BambuStudio-2.3.5</metadata>',
     ' <metadata name="BambuStudio:3mfVersion">1</metadata>',
     ' <metadata name="OrcaXR:Generator">OrcaXR canonical project serializer</metadata>',
   ];
@@ -762,7 +762,7 @@ function buildProjectSettings(
     type: 'project_settings',
     name: 'project_settings',
     from: 'project',
-    version: '2.3.4',
+    version: '2.3.5',
     filament_colour: state.filaments.physical.map((filament) => normalizeColor(filament.color).slice(0, 7)),
     filament_settings_id: state.filaments.physical.map((filament) => filament.presetId ?? filament.name),
     filament_ids: state.filaments.physical.map((filament) => filament.presetHash ?? filament.presetId ?? ''),
@@ -816,7 +816,7 @@ function buildProjectSettings(
 
 /**
  * Per-filament option keys, ported verbatim from the pinned engine's
- * `s_Preset_filament_options` (Snapmaker Orca v2.3.4,
+ * `s_Preset_filament_options` (Snapmaker Orca v2.3.5,
  * `src/libslic3r/Preset.cpp`), minus the compatibility and inheritance entries
  * the engine itself skips when it resizes a filament vector.
  *
@@ -857,6 +857,7 @@ const FILAMENT_VECTOR_KEYS: readonly string[] = [
   'filament_diameter',
   'filament_end_gcode',
   'filament_flow_ratio',
+  'filament_is_high_temperature',
   'filament_is_support',
   'filament_loading_speed',
   'filament_loading_speed_start',
@@ -887,6 +888,7 @@ const FILAMENT_VECTOR_KEYS: readonly string[] = [
   'filament_stamping_loading_speed',
   'filament_start_gcode',
   'filament_toolchange_delay',
+  'filament_tower_ironing_area',
   'filament_type',
   'filament_unloading_speed',
   'filament_unloading_speed_start',

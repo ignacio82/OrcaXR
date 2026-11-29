@@ -33,7 +33,7 @@ import {
 } from "./slice_worker.mjs";
 
 /** The Snapmaker Orca commit both engines are pinned to. */
-const PINNED_ENGINE_COMMIT = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
+const PINNED_ENGINE_COMMIT = "761718a5eaf6f52b818af236653f3807d091a613";
 
 const archiveLimits = {
   ...loadServerConfig({}),
@@ -663,7 +663,7 @@ test("a CLI engine attests its upstream commit, patch set, and the binary it wil
   const manifestPath = path.join(dir, "engine-provenance.json");
   const manifest = {
     schemaVersion: 1,
-    engine: { name: "snapmaker-orca", version: "2.3.4", commit: PINNED_ENGINE_COMMIT },
+    engine: { name: "snapmaker-orca", version: "2.3.5", commit: PINNED_ENGINE_COMMIT },
     patches,
     binary: { path: binaryPath, sha256: digest },
   };

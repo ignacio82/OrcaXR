@@ -23,7 +23,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
-PIN = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626"
+PIN = "761718a5eaf6f52b818af236653f3807d091a613"
 NDK_VERSION = "29.0.14206865"
 TBB_ARCHIVE_SHA = "83ea786c964a384dd72534f9854b419716f412f9d43c0be88d41874763e7bb47"
 ABIS = {"arm64-v8a": (183, "aarch64-linux-android"), "x86_64": (62, "x86_64-linux-android")}

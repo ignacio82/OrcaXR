@@ -1,12 +1,12 @@
-# WASM-port snapshot of third_party/SnapmakerOrca (fork v2.3.4)
+# WASM-port snapshot of third_party/SnapmakerOrca (fork v2.3.5)
 
 The web slicer engine is built from the Snapmaker/OrcaSlicer fork
-(v2.3.4, FullSpectrum-native since 2.3.3) — the SAME source the external
+(v2.3.5, FullSpectrum-native since 2.3.3) — the SAME source the external
 slicer container's CLI builds from, so web and CLI G-code match at the
 source level. The fork checkout is a plain gitignored clone; this
 directory makes the build reproducible:
 
-- `snapmaker-fork-wasm-port.diff` — `git diff 9fd12ff <port commit>` of the
+- `snapmaker-fork-wasm-port.diff` — `git diff 761718a <port commit>` of the
   fork tree: the
   Emscripten gates (deps recipes, CMakeLists, Thread/Platform/STEP/Model),
   the wasm32 Arachne underflow fix, the never-called
@@ -89,7 +89,7 @@ replaces 6.0.2 — reinstall before building. The deps superbuild also needs
 
 ## Rebuild from a clean fork clone
 
-    git clone --depth 1 --branch v2.3.4 https://github.com/Snapmaker/OrcaSlicer.git third_party/SnapmakerOrca
+    git clone --depth 1 --branch v2.3.5 https://github.com/Snapmaker/OrcaSlicer.git third_party/SnapmakerOrca
     cd third_party/SnapmakerOrca && git apply ../../wasm/patches/snapmaker-fork-wasm-port.diff
     cp -r ../../wasm/patches/untracked/src/libslic3r/{tbb,oneapi} src/libslic3r/
     cp ../../wasm/patches/untracked/src/libslic3r/orcaxr_wasm_stubs_snapmaker.cpp \
@@ -120,10 +120,10 @@ the same tags; MPFR's `.tar.xz` is Ubuntu's `mpfr4_4.2.2.orig.tar.xz`).
 Commit engine edits in the fork tree and regenerate the diff commit-to-commit,
 never from the working tree (which may hold local recipe rewrites or shims):
 
-    git -C third_party/SnapmakerOrca diff 9fd12ff HEAD > wasm/patches/snapmaker-fork-wasm-port.diff
+    git -C third_party/SnapmakerOrca diff 761718a HEAD > wasm/patches/snapmaker-fork-wasm-port.diff
 
 Before publishing, prove the diff reproduces the tree that was built: add a
-worktree at `9fd12ff`, `git apply` the diff, and check `git diff HEAD` there is
+worktree at `761718a`, `git apply` the diff, and check `git diff HEAD` there is
 empty. Then relink, copy `wasm/dist/{slic3r.mjs,slic3r.wasm}` to
 `web/public/slicer/`, update `wasm/artifact-provenance.json`, its adjacent copies
 in `wasm/dist/` and `web/public/slicer/`, and the hash literal in

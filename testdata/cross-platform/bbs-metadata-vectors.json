@@ -5,8 +5,8 @@
     "web/src/project/__tests__/fixtures.ts": "ed0ced7a9c80be9e872988f5d2352176d814d59eae9ee94263f2fc8984a143ba",
     "web/src/project/domain/model.ts": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7",
     "web/src/project/assets.ts": "a3fa56557a1447e70cf2121828915360b7d93a2a575433a9d15889561beacbdc",
-    "testdata/cross-platform/bbs-model-vectors.json": "2280930694afd61efcd1fc6096fbbf86244a396124ad19f2490921aaf3274b03",
-    "web/src/project/serialization/bbsCore.ts": "0b196f73de9d14ef38fb80e6da1bd88794184be3c0d17428177f107d5b329b07",
+    "testdata/cross-platform/bbs-model-vectors.json": "8ce18fd1e60d4ed00322bf0bc788ad4f28649a0c65f8c553fab1de4f1bd7263c",
+    "web/src/project/serialization/bbsCore.ts": "a52a5e5a1dcbacc0c138e27a310526179396dee1238cc02b415d30d2576271ee",
     "web/src/project/serialization/embossTextConfig.ts": "daadc9748cc9dc7e852af3f1d6079ae9fa5b110173398ceb18dedc538833df71",
     "web/src/project/objects/emboss.ts": "76b45e7924542bbffb0ede80e0b5379c4ecaaef56a3f3fa92aac5d026b05840e",
     "web/src/project/serialization/brimEarPoints.ts": "9642500b47bb54546161e41d6eb7d6f245384ba795fc29d1995b4c7cda6a88d3",
@@ -14,7 +14,7 @@
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
     "web/src/project/serialization/bbsNumbers.ts": "21673b9e047996636e248c8b5907b42c641a3c1f668299ef2e06d59d0e0f5111",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "web/src/project/domain/validation.ts": "4b9efafe6c58e752814722ceacb710fdc79f0896f00c1f9215b5991c41df6fae"
+    "web/src/project/domain/validation.ts": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
   },
   "cases": [
     {

@@ -27,7 +27,7 @@ import {
 import { ProjectStore } from '../store';
 import { createProjectFixture } from './fixtures';
 
-const ENGINE_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626';
+const ENGINE_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613';
 const ENGINE_ARTIFACT_HASH = 'sha256:fixture-engine-artifact';
 const encoder = new TextEncoder();
 

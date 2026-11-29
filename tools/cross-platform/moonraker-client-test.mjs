@@ -116,7 +116,7 @@ try {
   assert.ok(delivered.stored.includes("Bracket_Plate_2.gcode"));
   assert.equal(delivered.started, "Bracket_Plate_2.gcode");
   // The options the operator chose, timelapse before levelling, then the start: nothing else moved the printer.
-  assert.deepEqual(delivered.commands, ["timelapse:true", "gcode:BED_MESH_CALIBRATE", "start"]);
+  assert.deepEqual(delivered.commands, ["timelapse:true", "gcode:G28", "gcode:BED_MESH_CALIBRATE", "start"]);
   assert.deepEqual([...new Set(delivered.apiKeys.filter(Boolean))], ["send-key"]);
   const shop = await simulator({
     cameras: true,

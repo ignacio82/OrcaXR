@@ -1,9 +1,9 @@
 export const ENGINE_OPTION_SCHEMA_VERSION = 2 as const;
-export const ENGINE_OPTION_SOURCE_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626' as const;
-export const ENGINE_OPTION_SOURCE_TREE = '612a77a60f923a2b117de7fd695512e5451a179f' as const;
-export const ENGINE_OPTION_PRINT_CONFIG_BLOB = 'c0a2676191497a3f22733801939c4879c92f4dd3' as const;
+export const ENGINE_OPTION_SOURCE_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613' as const;
+export const ENGINE_OPTION_SOURCE_TREE = '91bebbc398122d4bd7a0fd7777899c4200f58bb2' as const;
+export const ENGINE_OPTION_PRINT_CONFIG_BLOB = 'c4881c23c9a6756d614038abb2e56177b365f459' as const;
 export const ENGINE_OPTION_CONFIG_HEADER_BLOB = 'cc2d6868e2b2a4f78b63833d6f428ce0077073a5' as const;
-export const ENGINE_OPTION_TAB_SOURCE_BLOB = '32588f85e0f36f8bf931a24654c200748b995d85' as const;
+export const ENGINE_OPTION_TAB_SOURCE_BLOB = '58f5d8d5b1f3e7644a1d5ba7a3d4cea7fe037b24' as const;
 
 export type EngineGuiSurface = 'process' | 'filament' | 'printer' | 'object' | 'plate';
 

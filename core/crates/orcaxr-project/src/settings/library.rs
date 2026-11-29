@@ -36,7 +36,7 @@ pub const RESERVED_KEYS: &[&str] = &[
 /// The default vendor of operator-authored presets.
 pub const CUSTOM_VENDOR: &str = "OrcaXR Custom";
 pub const ENGINE_REPOSITORY: &str = "https://github.com/Snapmaker/OrcaSlicer.git";
-pub const ENGINE_COMMIT: &str = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
+pub const ENGINE_COMMIT: &str = "761718a5eaf6f52b818af236653f3807d091a613";
 const MAX_NAME_UNITS: usize = 120;
 const DEFAULT_LICENSE: &str = "All rights reserved (operator-authored)";
 const DEFAULT_VERSION: &str = "1.0.0";

@@ -19,11 +19,11 @@ const PARSER_VERSION = '0.2.0';
 const PINNED_GUI_COUNTS = Object.freeze({
   dynamicPlacements: 26,
   groups: 93,
-  literalPlacements: 424,
+  literalPlacements: 425,
   projectConfigWrites: 3,
   specialWidgets: 4,
   tabs: 21,
-  uniqueLiteralPlacementKeys: 417,
+  uniqueLiteralPlacementKeys: 418,
 });
 
 type JsonRecord = Record<string, unknown>;
@@ -417,7 +417,7 @@ function validateSource(value: unknown): void {
   const tabSource = byPath.get('src/slic3r/GUI/Tab.cpp') ?? fail('$.source.files', 'missing Tab.cpp');
   keys(tabSource, ['blob', 'path'], ['blob', 'path'], '$.source.files.Tab.cpp');
   literal(tabSource.blob, ENGINE_OPTION_TAB_SOURCE_BLOB, '$.source.files.Tab.cpp.blob');
-  const manifest = byPath.get('docs/parity/snapmaker-v2.3.4.json') ?? fail('$.source.files', 'missing parity manifest');
+  const manifest = byPath.get('docs/parity/snapmaker-v2.3.5.json') ?? fail('$.source.files', 'missing parity manifest');
   keys(manifest, ['path', 'sha256'], ['path', 'sha256'], '$.source.files.manifest');
   if (!/^[0-9a-f]{64}$/.test(string(manifest.sha256, '$.source.files.manifest.sha256'))) {
     fail('$.source.files.manifest.sha256', 'expected a SHA-256 digest');

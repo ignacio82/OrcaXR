@@ -29,7 +29,7 @@
       "count": 4,
       "entries": [
         {
-          "blob": "90f64eb891c3556f1c8fb3ffe144798d13b55d52",
+          "blob": "d5ba8264af93c9dc315d6c4885ceba917c6c9db2",
           "path": "web/public/slicer/artifact-provenance.json"
         },
         {
@@ -41,7 +41,7 @@
           "path": "web/public/slicer/slic3r.mjs"
         },
         {
-          "blob": "8ac07ac636c01640325d6868e434391703f5099e",
+          "blob": "adbaf24990155caf828ace82ba4ab2a3792fadbe",
           "path": "web/public/slicer/slic3r.wasm"
         }
       ]
@@ -358,16 +358,16 @@
     ]
   },
   "upstream": {
-    "commit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
     "drift": {
-      "changedSourceFiles": 7,
+      "changedSourceFiles": 16,
       "deltasDispositioned": true,
-      "latestTag": "v2.3.5",
-      "pinnedTag": "v2.3.4",
-      "releasesBehind": 1
+      "latestTag": "v2.4.2",
+      "pinnedTag": "v2.3.5",
+      "releasesBehind": 4
     },
     "families": 13,
-    "inventoryLeaves": 1622,
+    "inventoryLeaves": 1628,
     "repository": "https://github.com/Snapmaker/OrcaSlicer.git",
     "sourceFiles": 17
   }

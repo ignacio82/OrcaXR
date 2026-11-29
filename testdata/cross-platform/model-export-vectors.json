@@ -35,7 +35,7 @@
     },
     {
       "path": "testdata/cross-platform/volume-role-vectors.json",
-      "sha256": "93a9d757b5512f1769113e31f8e12a7a972aadcdbc6e3ae0510afc6f7b58a081"
+      "sha256": "674c43b75b0487e3c78b2a9853c007cd357a9809375b039f5ec843b5c44da184"
     }
   ],
   "states": [
@@ -918,31 +918,31 @@
     {
       "state": "base",
       "replyJson": "{\"filename\":\"Untitled project.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "fa607ae1944d0f86b1fbf7309026dc37173912c40d7e6acd8970e6dc1e5667a8",
+      "sha256": "a2759e21c660de2d9a5df4429682f780168fe81c2311bb29209bf610afced59c",
       "bytes": 50622
     },
     {
       "state": "posed",
       "replyJson": "{\"filename\":\"Untitled project.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "4494e1b88f4d1df1c31ecce6d3833cf6f92118042bf122b3b33e5bc6a919cd7d",
+      "sha256": "c264eefb25ee317e25bd6706801e52261e9945eaf5bc18aca1f57daec244dbcb",
       "bytes": 52391
     },
     {
       "state": "names",
       "replyJson": "{\"filename\":\"Projet d'été - v2.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "79cad819c2ecdf0b8ca9b637de9021dd2939e43e63be3e6d8700d0fe40149e05",
+      "sha256": "b14788a4f08aa8560a43941eefc899695d39aaa0ecde1aab43645142fb72c60c",
       "bytes": 51695
     },
     {
       "state": "negative",
       "replyJson": "{\"filename\":\"Untitled project.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "9b3e035a10dab83afa59c5b06a452cba0fb29ea684f1309d56db882b6753a10d",
+      "sha256": "dccd074f00d056c10a410942878b5218d96b09ec92171ce2f92183b6ead87575",
       "bytes": 52706
     },
     {
       "state": "second",
       "replyJson": "{\"filename\":\"OrcaXR-project.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "b4382178e3e9fa6955af2b2c0908445d500dc61da8c7ed5093d2cd0a55df6af0",
+      "sha256": "63c4bef547c20c147236e8fccc32242744239a6a548274fa0ffb23a25f981604",
       "bytes": 50612
     },
     {
@@ -952,7 +952,7 @@
     {
       "state": "roles-fixture",
       "replyJson": "{\"filename\":\"Foundation fixture.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\"]}",
-      "sha256": "9699d25dd4ebfc00f16b6da320a5477410d4046484a9b33ec6ea72631202be0b",
+      "sha256": "fcb324ca49c79793fcf9bd681a4e1cebca159dc09c37bb885b2974f842297c01",
       "bytes": 4625
     },
     {
@@ -970,13 +970,13 @@
     {
       "state": "roles-rich-named",
       "replyJson": "{\"filename\":\"Foundation fixture.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\",\"Volume 6612ca96-aded-4d62-afc0-d27c35863801 uses brim facet annotations; BBS has no standard brim-paint attribute, so they remain lossless only in the OrcaXR extension\"]}",
-      "sha256": "da9cc50dd9c644ae2fdca783fc03b394d3a4421b981612d51071b783ac25f4f5",
+      "sha256": "f40f7478a4e98b0a59da762083968187e920f9a03c6677b2dd54ffe8988e1638",
       "bytes": 6878
     },
     {
       "state": "roles-converted-named",
       "replyJson": "{\"filename\":\"Foundation fixture.3mf\",\"mediaType\":\"model/3mf\",\"warnings\":[\"Added \\\"G92 E0\\\" to before_layer_change_gcode: this project uses relative extruder addressing but carries no layer G-code, which the engine refuses to slice.\",\"Volume 6612ca96-aded-4d62-afc0-d27c35863801 uses brim facet annotations; BBS has no standard brim-paint attribute, so they remain lossless only in the OrcaXR extension\"]}",
-      "sha256": "75ec75b67376ff59ce2e81d17a19f92d5afb2def20e227f94b418a3fa0638eb4",
+      "sha256": "53245d335df5035723583761dab376982634e75ca8e5639e17e3addf2cf940c1",
       "bytes": 6876
     }
   ],

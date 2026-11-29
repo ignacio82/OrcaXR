@@ -169,7 +169,7 @@ Phase notes below that say "part of the round-2 suites" refer to that line.
    application, `addMagnetHole` via negative volume and rename, `cutByPlane` via
    `orcaxr_project::cut::PlanarCut`, `autoOrientSelected` via `PlacementRequest::AutoOrient`,
    and `PreviewScreen` layer scrubber event authoring (`LayerEventType.Pause`/`Custom`).
-   `tool_hollow` remains `unavailable` (SLA-only in pinned Snapmaker OrcaSlicer v2.3.4).
+   `tool_hollow` remains `unavailable` (SLA-only in pinned Snapmaker OrcaSlicer v2.3.5).
    Brim ears and wipe-tower auto-placement are done
    ([§](engineering/native-core.md#android-brim-ears),
    [§](engineering/native-core.md#android-wipe-tower-auto-placement)): the
@@ -680,7 +680,7 @@ Implementation changes must update the relevant contracts in the same commit.
 | Other browser and WebXR devices | Continue using the web application; Jetpack XR does not establish native support for every XR operating system |
 | Audio and display glasses | A later, separately qualified companion experience for status and notifications; the full slicer workspace is not assumed appropriate |
 | Shared behavior | One implementation per migrated capability, used through native Android bindings and browser WASM bindings |
-| Slicing | The existing Snapmaker Orca v2.3.4 source pin, configuration semantics, and output provenance on every route |
+| Slicing | The existing Snapmaker Orca v2.3.5 source pin, configuration semantics, and output provenance on every route |
 | Printers | Snapmaker U1 and Elegoo Centauri Carbon through Moonraker, preserving existing command and submission safeguards |
 
 The work does not include rewriting libslic3r in Rust, adopting a new upstream
@@ -932,8 +932,8 @@ the final published artifact.
 
 ### Engine and job contracts
 
-Build Android from Snapmaker Orca v2.3.4 commit
-`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`. Separate common behavior patches from
+Build Android from Snapmaker Orca v2.3.5 commit
+`761718a5eaf6f52b818af236653f3807d091a613`. Separate common behavior patches from
 platform build adaptations in a reviewed build-input manifest. Android patches
 must not be silently added to the exact CLI patch set expected by existing
 clients. Define a new native-Android engine identity and explicit compatibility

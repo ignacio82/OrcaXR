@@ -243,7 +243,7 @@ pub(super) fn references(
                 v.add(
                     "nested-mixed-component",
                     path,
-                    "Snapmaker v2.3.4 mixed-filament components must reference physical filaments",
+                    "Snapmaker v2.3.5 mixed-filament components must reference physical filaments",
                 );
             }
         }

@@ -4,7 +4,7 @@
     "definitionVersion": 1,
     "id": "temperature-tower",
     "label": "Temperature",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -156,14 +156,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:c5778c21a78202a0"
+    "fingerprint": "fnv1a64:88db411477018d9e"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "flow-pass-1",
     "label": "Flow rate — Pass 1",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object"
     ],
@@ -264,14 +264,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:b769cb8dc85d8a1f"
+    "fingerprint": "fnv1a64:ebb9e2ef5609e8a1"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "flow-pass-2",
     "label": "Flow rate — Pass 2",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object"
     ],
@@ -372,14 +372,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:0c2009a3a55daf13"
+    "fingerprint": "fnv1a64:dd6dc017c9aa5505"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "flow-yolo",
     "label": "Flow rate — YOLO (Recommended)",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object"
     ],
@@ -497,14 +497,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:f6fa6136930ee758"
+    "fingerprint": "fnv1a64:8418f1ae3aee3536"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "flow-yolo-perfectionist",
     "label": "Flow rate — YOLO (perfectionist version)",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object"
     ],
@@ -622,14 +622,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:3041034eb5424f26"
+    "fingerprint": "fnv1a64:3dbd61deddb137ac"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "pressure-advance-tower",
     "label": "Pressure advance — PA Tower",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -839,14 +839,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:68df31d754b9742e"
+    "fingerprint": "fnv1a64:abb87d49a1495a54"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "pressure-advance-line",
     "label": "Pressure advance — PA Line",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "generated-gcode"
     ],
@@ -1055,14 +1055,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:6cef53b2ca7840da"
+    "fingerprint": "fnv1a64:9cda8f3b0518bc40"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "pressure-advance-pattern",
     "label": "Pressure advance — PA Pattern",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object",
       "generated-gcode"
@@ -1272,14 +1272,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:4c0dd0b66f3392f9"
+    "fingerprint": "fnv1a64:481c95369e6cddab"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "retraction-tower",
     "label": "Retraction test",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -1404,14 +1404,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:70232b004be86ce9"
+    "fingerprint": "fnv1a64:463c04014e406f5b"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "max-volumetric-speed",
     "label": "Max flowrate",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -1536,14 +1536,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:1c71b0d6b295cf12"
+    "fingerprint": "fnv1a64:72036c7a1fb7a8f8"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "junction-deviation",
     "label": "Junction Deviation",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -1670,14 +1670,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:9fd188a83315f495"
+    "fingerprint": "fnv1a64:15b06134244c48e7"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "input-shaping-frequency",
     "label": "Input Shaping Frequency",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -1868,14 +1868,14 @@
         "application": "manual-transfer"
       }
     ],
-    "fingerprint": "fnv1a64:73cccad7e1d5d5db"
+    "fingerprint": "fnv1a64:79de1e96d423baad"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "input-shaping-damping",
     "label": "Input Shaping Damping/zeta factor",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -2038,14 +2038,14 @@
         "application": "manual-transfer"
       }
     ],
-    "fingerprint": "fnv1a64:482d29d90bfd6fec"
+    "fingerprint": "fnv1a64:62669d8d978f75fa"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "vfa",
     "label": "VFA",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-height",
       "per-object"
@@ -2181,14 +2181,14 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:96bed7aeddf33f25"
+    "fingerprint": "fnv1a64:c104e3d03c303777"
   },
   {
     "schemaVersion": 1,
     "definitionVersion": 1,
     "id": "tolerance-extension",
     "label": "Orca Tolerance Test",
-    "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
     "inventoryEffectCategories": [
       "per-object"
     ],
@@ -2302,6 +2302,6 @@
         "application": "manual"
       }
     ],
-    "fingerprint": "fnv1a64:202033555ccb0536"
+    "fingerprint": "fnv1a64:54220849631e053c"
   }
 ]

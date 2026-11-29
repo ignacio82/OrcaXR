@@ -73,7 +73,7 @@ fn profiles_and_bindings_match_the_browser() {
     }
 }
 
-const COMMIT: &str = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
+const COMMIT: &str = "761718a5eaf6f52b818af236653f3807d091a613";
 
 fn sha(text: &str) -> String {
     format!("sha256:{:x}", Sha256::digest(text.as_bytes()))

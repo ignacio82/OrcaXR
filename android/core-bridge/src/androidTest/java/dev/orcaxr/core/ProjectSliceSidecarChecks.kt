@@ -14,7 +14,7 @@ import java.util.Base64
  * in several chunkings, read as the browser reads the whole file.
  */
 object ProjectSliceSidecarChecks {
-    private const val COMMIT = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626"
+    private const val COMMIT = "761718a5eaf6f52b818af236653f3807d091a613"
     private val ARTIFACT = "sha256:" + "ab".repeat(32)
     private val NUMBERS = setOf(
         "lengthMm", "volumeCm3", "weightG", "totalWeightG", "totalCost", "toolChanges", "layerCount", "estimatedSeconds", "firstLayerSeconds",

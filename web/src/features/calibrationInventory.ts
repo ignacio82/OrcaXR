@@ -1,6 +1,6 @@
 import generatedInventory from './generated/calibration-inventory.json' with { type: 'json' };
 
-export const PINNED_CALIBRATION_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626';
+export const PINNED_CALIBRATION_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613';
 
 export const CALIBRATION_MODES = [
   'Calib_PA_Line',
@@ -151,7 +151,7 @@ export interface CalibrationInventory {
     readonly sourceId: 'calib-mode';
     readonly path: 'src/libslic3r/calib.hpp';
     readonly blob: string;
-    readonly parityPath: 'docs/parity/snapmaker-v2.3.4.json';
+    readonly parityPath: 'docs/parity/snapmaker-v2.3.5.json';
     readonly parityTask: 'P8.1';
     readonly excludedMode: 'Calib_None';
     readonly count: 11;
@@ -666,7 +666,7 @@ export function parseCalibrationInventory(input: unknown): CalibrationInventory 
   literal(modeSource.sourceId, 'calib-mode', '$.modeSource.sourceId');
   literal(modeSource.path, 'src/libslic3r/calib.hpp', '$.modeSource.path');
   const modeBlob = gitBlob(modeSource.blob, '$.modeSource.blob');
-  literal(modeSource.parityPath, 'docs/parity/snapmaker-v2.3.4.json', '$.modeSource.parityPath');
+  literal(modeSource.parityPath, 'docs/parity/snapmaker-v2.3.5.json', '$.modeSource.parityPath');
   literal(modeSource.parityTask, 'P8.1', '$.modeSource.parityTask');
   literal(modeSource.excludedMode, 'Calib_None', '$.modeSource.excludedMode');
   literal(modeSource.count, 11, '$.modeSource.count');

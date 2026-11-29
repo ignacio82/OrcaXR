@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPOSITORY_ROOT = resolve(HERE, "../..");
 export const MANIFEST_PATH = resolve(
   REPOSITORY_ROOT,
-  "docs/parity/snapmaker-v2.3.4.json",
+  "docs/parity/snapmaker-v2.3.5.json",
 );
 export const OUTPUT_PATH = resolve(
   REPOSITORY_ROOT,

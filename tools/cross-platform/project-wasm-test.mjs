@@ -105,7 +105,7 @@ if (isMainThread) {
     // no refusal reaches an edited live session.
     assert.deepEqual(
       [result.hostile.hostileArchives, result.hostile.hostileAccepted, result.hostile.hostileRefused, result.hostile.hostileUntouched],
-      [469, 55, 414, 414],
+      [469, 54, 415, 415],
     );
     assert.deepEqual(
       [result.catalogReplies, result.catalogRefusals],
@@ -117,7 +117,7 @@ if (isMainThread) {
     );
     assert.deepEqual(
       [result.editorReplies, result.editorRefusals],
-      [14938, 78],
+      [15019, 78],
     );
     assert.deepEqual(
       [result.projectionReplies, result.projectionRefusals],

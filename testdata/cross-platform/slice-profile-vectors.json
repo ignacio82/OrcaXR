@@ -15,11 +15,11 @@
     },
     {
       "path": "web/src/settings/configSerialization.ts",
-      "sha256": "db22332cd7f7688fceb925a9578a9ecaf26500bcb3c2fe22c3b2a1202b4f70db"
+      "sha256": "a25f8bdbc60403ea261671d66f36a265077731875a5411d50c7b84af7bbfef56"
     },
     {
       "path": "web/src/project/slicing/preflight.ts",
-      "sha256": "90cd39bc5b3d1e7e472c4488398e9985ee76817a277c0f9598e3238f5213110d"
+      "sha256": "2c48e75664768ed4feedb0d389e156b65ae74198339d7c6d1eb4d10311ff7aeb"
     },
     {
       "path": "web/src/project/__tests__/fixtures.ts",
@@ -43,6 +43,7 @@
     "filament_colour",
     "filament_end_gcode",
     "filament_ids",
+    "filament_multi_colors",
     "filament_notes",
     "filament_ramming_parameters",
     "filament_settings_id",

@@ -19,7 +19,7 @@ function test(name: string, run: () => void): void {
 function input(overrides: Partial<DiagnosticsInput> = {}): DiagnosticsInput {
   return {
     appVersion: '1.2.3',
-    engine: { commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626', route: 'browser-wasm' },
+    engine: { commit: '761718a5eaf6f52b818af236653f3807d091a613', route: 'browser-wasm' },
     browser: { userAgent: 'Chrome/150', language: 'en-GB', hardwareConcurrency: 8, crossOriginIsolated: true },
     capabilities: { actionCount: 152, unavailableCount: 34 },
     log: [],

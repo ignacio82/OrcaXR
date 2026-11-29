@@ -18,7 +18,7 @@ const bundledCatalog = JSON.parse(
 test('compiles only compatible bundled triples and keeps legacy profile IDs stable', () => {
   const catalog = ProfileCatalog.fromRaw(bundledCatalog);
   assert.equal(catalog.profiles.length, 1482);
-  assert.equal(catalog.provenance.profileCorpus, 'pinned-v2.3.4-overlay-with-locked-adaptations');
+  assert.equal(catalog.provenance.profileCorpus, 'pinned-v2.3.5-overlay-with-locked-adaptations');
   assert.ok(catalog.diagnostics.some((diagnostic) => diagnostic.code === 'profile-corpus-pinned-overlay'));
 
   const selected = catalog.find('Snapmaker U1 (0.4 nozzle)', '0.20 Standard', 'Snapmaker PLA');

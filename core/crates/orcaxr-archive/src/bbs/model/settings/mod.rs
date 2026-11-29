@@ -189,7 +189,7 @@ impl<'m, 'a> Authoring<'m, 'a> {
             ("type", "project_settings"),
             ("name", "project_settings"),
             ("from", "project"),
-            ("version", "2.3.4"),
+            ("version", "2.3.5"),
         ] {
             s.set(k, Projection::Scalar(Atom::Literal(v)), &mut budget)?;
         }

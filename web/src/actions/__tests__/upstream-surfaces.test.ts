@@ -30,7 +30,7 @@ function test(name: string, run: () => void): void {
 }
 
 const root = resolve(import.meta.dirname, '../../../..');
-const manifest = JSON.parse(readFileSync(resolve(root, 'docs/parity/snapmaker-v2.3.4.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(resolve(root, 'docs/parity/snapmaker-v2.3.5.json'), 'utf8'));
 const map = JSON.parse(readFileSync(resolve(root, 'tools/parity/surface-map.json'), 'utf8')) as UpstreamSurfaceMap;
 const plan = readFileSync(resolve(root, 'docs/parity.md'), 'utf8');
 const leaves = manifest.inventory.menuActions as { id: string; label: string; symbol?: string }[];

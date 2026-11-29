@@ -3,12 +3,12 @@
 // Which settings each scope may override, and the order the scopes layer in,
 // read from the pinned Snapmaker OrcaSlicer commit rather than transcribed.
 //
-// commit 9fd12ffb2b1b80c9fb4c14564754d2ec1573a626
-// src/libslic3r/PrintConfig.hpp ca0e226f5479aa6e97666856a574866c7db1fca9
-// src/libslic3r/Preset.cpp 3646369750323d80880bc65ab4fa6be7eb3d4cdc
-// src/slic3r/GUI/Tab.cpp 32588f85e0f36f8bf931a24654c200748b995d85
+// commit 761718a5eaf6f52b818af236653f3807d091a613
+// src/libslic3r/PrintConfig.hpp 68d18bccf2c4f4adf36b9606a0a12760ac0aaffb
+// src/libslic3r/Preset.cpp 8882ce9a3af5017f2f7638ff0517be63b9a623f1
+// src/slic3r/GUI/Tab.cpp 58f5d8d5b1f3e7644a1d5ba7a3d4cea7fe037b24
 // src/libslic3r/PrintObject.cpp f649c0e2b1eb53064f8f3a158cc7dd49619e3a90
-// table sha256 2d4892e3734b5d5d7dba36cc55e53e43e98b749f2678ab1d9d85abf62caa6e49
+// table sha256 8eff024a108bf2cf3274906104adda2b94181d099273d7014c62b22c287e4c71
 
 /** Lowest precedence first; a later scope overrides an earlier one. */
 export const SETTING_SCOPE_ORDER = [
@@ -133,6 +133,7 @@ const PROJECT_KEYS = [
   'filament_diameter',
   'filament_end_gcode',
   'filament_flow_ratio',
+  'filament_is_high_temperature',
   'filament_is_support',
   'filament_loading_speed',
   'filament_loading_speed_start',
@@ -163,6 +164,7 @@ const PROJECT_KEYS = [
   'filament_stamping_loading_speed',
   'filament_start_gcode',
   'filament_toolchange_delay',
+  'filament_tower_ironing_area',
   'filament_type',
   'filament_unloading_speed',
   'filament_unloading_speed_start',
@@ -542,6 +544,7 @@ const PROJECT_KEYS = [
   'wipe_tower_no_sparse_layers',
   'wipe_tower_rib_width',
   'wipe_tower_rotation_angle',
+  'wipe_tower_wall_gap',
   'wipe_tower_wall_type',
   'wiping_volumes_extruders',
   'xy_contour_compensation',
@@ -1069,12 +1072,12 @@ export const SETTING_SCOPE_KEYS: Readonly<Record<SettingScope, readonly string[]
 });
 
 export const SETTING_SCOPE_SOURCE = Object.freeze({
-  commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
-  digest: '2d4892e3734b5d5d7dba36cc55e53e43e98b749f2678ab1d9d85abf62caa6e49',
+  commit: '761718a5eaf6f52b818af236653f3807d091a613',
+  digest: '8eff024a108bf2cf3274906104adda2b94181d099273d7014c62b22c287e4c71',
   files: Object.freeze([
-    Object.freeze({ path: 'src/libslic3r/PrintConfig.hpp', blob: 'ca0e226f5479aa6e97666856a574866c7db1fca9' }),
-    Object.freeze({ path: 'src/libslic3r/Preset.cpp', blob: '3646369750323d80880bc65ab4fa6be7eb3d4cdc' }),
-    Object.freeze({ path: 'src/slic3r/GUI/Tab.cpp', blob: '32588f85e0f36f8bf931a24654c200748b995d85' }),
+    Object.freeze({ path: 'src/libslic3r/PrintConfig.hpp', blob: '68d18bccf2c4f4adf36b9606a0a12760ac0aaffb' }),
+    Object.freeze({ path: 'src/libslic3r/Preset.cpp', blob: '8882ce9a3af5017f2f7638ff0517be63b9a623f1' }),
+    Object.freeze({ path: 'src/slic3r/GUI/Tab.cpp', blob: '58f5d8d5b1f3e7644a1d5ba7a3d4cea7fe037b24' }),
     Object.freeze({ path: 'src/libslic3r/PrintObject.cpp', blob: 'f649c0e2b1eb53064f8f3a158cc7dd49619e3a90' }),
   ]),
 });

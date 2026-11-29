@@ -61,7 +61,7 @@ export interface ProfileCatalogProvenance {
    * profiles absent upstream are separately SHA-256 locked by the profile
    * overlay gate.
    */
-  readonly profileCorpus: 'pinned-v2.3.4-overlay-with-locked-adaptations';
+  readonly profileCorpus: 'pinned-v2.3.5-overlay-with-locked-adaptations';
 }
 
 export interface ProfileCatalogSelectionResolution {
@@ -105,7 +105,7 @@ export class ProfileCatalog {
   diagnostics: readonly ProfileCatalogDiagnostic[] = Object.freeze([]);
   readonly provenance: ProfileCatalogProvenance = Object.freeze({
     compatibilitySemanticsCommit: PINNED_PRESET_SEMANTICS.commit,
-    profileCorpus: 'pinned-v2.3.4-overlay-with-locked-adaptations',
+    profileCorpus: 'pinned-v2.3.5-overlay-with-locked-adaptations',
   });
   private graph?: PresetGraph;
   private raw?: unknown;

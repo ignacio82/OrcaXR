@@ -2,11 +2,11 @@
 
 This directory generates the source-backed settings contract consumed by
 `web/src/settings/generated/loader.ts`. It reads Git objects at the exact
-Snapmaker OrcaSlicer v2.3.4 parity pin; it never reads the dirty submodule
+Snapmaker OrcaSlicer v2.3.5 parity pin; it never reads the dirty submodule
 worktree.
 
-The generated schema currently contains 816 definitions and 809 unique runtime
-keys. That is the 789 parity-manifest registration templates with three dynamic
+The generated schema currently contains 821 definitions and 814 unique runtime
+keys. That is the 794 parity-manifest registration templates with three dynamic
 axis prefixes expanded to 12 canonical XYZE keys, plus 18 dynamically generated
 nullable `filament_*` keys. All source-provided defaults and metadata expressions
 are resolved, while retaining their C++ expressions and commit/blob provenance.
@@ -14,10 +14,10 @@ Unknown fields, registration forms, value expressions, enum maps, serialization
 authority, missing manifest keys, type drift, and source-blob drift fail closed.
 
 Schema v2 also reads the exact pinned `src/slic3r/GUI/Tab.cpp` Git blob and
-cross-checks the parity manifest's 21 tabs, 93 groups, and 424 literal
-`append_single_option_line` placements (417 unique keys) call-by-call, including
+cross-checks the parity manifest's 21 tabs, 93 groups, and 425 literal
+`append_single_option_line` placements (418 unique keys) call-by-call, including
 source line, symbol, anchor, and blob. It emits stable tab/group relationships
-and source order. Of those placements, 420 bind one generated definition and
+and source order. Of those placements, 421 bind one generated definition and
 four retain all duplicate-owner definition IDs with an `ambiguous` disposition.
 The loader pins these inventory counts and validates every relationship rather
 than accepting self-consistent truncation.

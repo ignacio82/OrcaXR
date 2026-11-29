@@ -234,7 +234,7 @@ function computeProjectStateIssues(state: ProjectState): ValidationIssue[] {
           add(
             'unsupported-volume-role',
             `${volumePath}.role`,
-            `Volume role ${JSON.stringify(volume.role)} is not supported by Snapmaker Orca v2.3.4`,
+            `Volume role ${JSON.stringify(volume.role)} is not supported by Snapmaker Orca v2.3.5`,
           );
         }
         validateTransform(volume.transform, `${volumePath}.transform`, add);
@@ -665,7 +665,7 @@ function validateMixedReferencesAndCycles(
         add(
           'nested-mixed-component',
           `filaments.mixed[${index}].components[${componentIndex}].filamentId`,
-          'Snapmaker v2.3.4 mixed-filament components must reference physical filaments',
+          'Snapmaker v2.3.5 mixed-filament components must reference physical filaments',
         );
       }
     });

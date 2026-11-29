@@ -5,8 +5,8 @@ use super::draft::ValueMap;
 use super::units;
 use crate::{js_math::convert::number_to_string, settings::options::OptionValue};
 
-pub const SOURCE_COMMIT: &str = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626";
-pub const PROJECT_UI_SOURCE_BLOB: &str = "94ad6c3b2357c2f0bd2476265e83ea68babd6a9b";
+pub const SOURCE_COMMIT: &str = "761718a5eaf6f52b818af236653f3807d091a613";
+pub const PROJECT_UI_SOURCE_BLOB: &str = "cc0e8ecef117995ccc8191c8f30062e8ca581d3a";
 
 pub const LOCAL_Z_MODE: &str = "dithering_local_z_mode";
 pub const LOCAL_Z_WHOLE_OBJECTS: &str = "dithering_local_z_whole_objects";

@@ -14,7 +14,7 @@ export const ABOUT_HTML = `
   <p><strong>OrcaXR</strong> — an XR-first 3D-print slicer with DOM and experimental
   spatial (XR) shells driven by one shared action registry.</p>
   <p>Slicing is powered by a WebAssembly build of the Snapmaker Orca engine and runs
-  in your browser by default. Snapmaker Orca v2.3.4 workflow parity and XR input
+  in your browser by default. Snapmaker Orca v2.3.5 workflow parity and XR input
   qualification are still in progress.</p>
   <p style="color:var(--oxr-color-text-muted)">
     <a href="${SITE}" target="_blank" rel="noopener">orcaxr.martinez.fyi</a> ·

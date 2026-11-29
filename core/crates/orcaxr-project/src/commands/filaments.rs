@@ -635,7 +635,7 @@ fn remap<E>(
     });
     if !destination_is_physical && remaps_recipe_component {
         return Err(CommandError::domain(
-            "Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.4",
+            "Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.5",
         ));
     }
     let replace = |id: &Option<FilamentId>| match id {

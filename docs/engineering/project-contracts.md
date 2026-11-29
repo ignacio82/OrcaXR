@@ -683,7 +683,7 @@ are fixture-specific evidence, not device-independent performance guarantees.
   helper also checks cancellation before copying assets and after its adapter
   returns; production slicing still uses the canonical job coordinator.
 - `docs/parity.md` is the canonical phased plan/evidence policy. The generated
-  `docs/parity/snapmaker-v2.3.4.json` currently maps 1,622 upstream leaves in
+  `docs/parity/snapmaker-v2.3.5.json` currently maps 1,628 upstream leaves in
   13 families to a task/adaptation using 17 exact Git blobs. Generate/check it
   only with `tools/parity/`; never hand-edit it or derive truth from a dirty
   upstream worktree. A mapped leaf is scope coverage, not implemented parity.
@@ -1290,6 +1290,6 @@ are fixture-specific evidence, not device-independent performance guarantees.
   and canonical `Auxiliaries/` attachment CRUD live in the shared Rust project
   core and bind through `contracts/project-intents.json` to WASM and JNI;
   remediation suggestions execute through standard guarded settings intents.
-  Snapmaker OrcaSlicer `v2.3.4` (`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`)
-  remains the pinned engine baseline until a clean-source `v2.3.5` rebuild and
-  cross-target provenance refresh is qualified.
+  Snapmaker OrcaSlicer `v2.3.5` (`761718a5eaf6f52b818af236653f3807d091a613`)
+  is the pinned engine baseline across Web WASM, Node/WASM, server CLI, parity
+  extraction, generated settings schemas, and dual-ABI Android native libraries.

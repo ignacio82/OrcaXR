@@ -205,7 +205,7 @@ for (const statement of ast.statements)
     for (const d of statement.declarationList.declarations)
       if (ts.isIdentifier(d.name) && d.name.text === "FILAMENT_VECTOR_KEYS")
         filamentKeys = d.initializer.elements.map((v) => v.text);
-assert.equal(filamentKeys.length, 98);
+assert.equal(filamentKeys.length, 100);
 add("every-physical-vector-key", (s) => {
   for (const key of filamentKeys) {
     s.config[key] = 7;

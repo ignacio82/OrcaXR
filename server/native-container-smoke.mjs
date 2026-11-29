@@ -78,7 +78,7 @@ try {
   assert.equal(attestation.engine, "cli");
   assert.equal(
     attestation.upstream.commit,
-    "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+    "761718a5eaf6f52b818af236653f3807d091a613",
   );
   const form = new FormData();
   form.append(

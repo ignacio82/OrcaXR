@@ -53,7 +53,7 @@ object DropIntake {
 
     /** Where a file named [name], of the provider's [mimeType], goes; none when it cannot be loaded. */
     fun kind(name: String, mimeType: String?): Kind? = when (extension(name)) {
-        // The pinned Snapmaker v2.3.4 file dialogs' model extensions (detect.ts `EXTENSION_FORMATS`).
+        // The pinned Snapmaker v2.3.5 file dialogs' model extensions (detect.ts `EXTENSION_FORMATS`).
         "stl", "obj", "amf", "amfz", "zip", "step", "stp" -> Kind.Model
         "3mf" -> Kind.Project
         "gcode", "gco", "g" -> Kind.Gcode

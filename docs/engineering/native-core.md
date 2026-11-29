@@ -6704,8 +6704,8 @@ Help menu and dialogs (`HelpMenu`, `HelpDialogs.kt`):
 - "Search Help" (`help_search`): focuses and opens the command palette over whichever area shows.
 - "Documentation" (`help_docs`): dispatches `urlRequest` to `https://orcaxr.martinez.fyi`.
 - "Report a Bug" (`help_report_bug`): dispatches `urlRequest` to `https://github.com/ignacio82/OrcaXR/issues/new`.
-- "About OrcaXR" (`help_about`): opens `AboutDialog` with version ("0.1.0-dev"), engine provenance ("Snapmaker OrcaSlicer v2.3.4"),
-  and pinned commit (`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`).
+- "About OrcaXR" (`help_about`): opens `AboutDialog` with version ("0.1.0-dev"), engine provenance ("Snapmaker OrcaSlicer v2.3.5"),
+  and pinned commit (`761718a5eaf6f52b818af236653f3807d091a613`).
 - "Language…" (`help_language`): opens `LanguageDialog` listing all 19 supported locales (and system default),
   applying selection dynamically via Android 13+ `LocaleManager`.
 
@@ -8945,7 +8945,7 @@ lifetime a worker-hosted core will use when Rust sessions are enabled.
 
 ### Preset graph and profile catalog
 
-`settings::presets` ports `PresetGraph`, the pinned v2.3.4 preset semantics:
+`settings::presets` ports `PresetGraph`, the pinned v2.3.5 preset semantics:
 
 - catalog and group validation with the browser's issue codes, paths and
   messages;
@@ -10100,6 +10100,6 @@ Physical testing on Google Pixel 11 Pro Fold (`yogi`, Android 16 / API 36, conne
 - **Deterministic Printability Audit & `Auxiliaries/` Project Attachments**:
   - `orcaxr_project::printability` computes bed contact area, overhangs (over bed vs. over model), bridge spans, thin-feature count, slenderness ratio, floating parts, and actionable remediation intents in `< 40 ms` for 250k+ facets (release). Exposed via WASM (`audit_printability`), JNI (`sessionAuditPrintability`), `PrepareScreen` `PrintabilityCard` (1-tap remediation chips), `audit_printability` MCP tool, and `OrcaAiAssistant` deterministic TTS routing alongside `layer_height` in `ProcessSettings`/`PrintSettingsTools`.
   - Canonical `Auxiliaries/` attachment CRUD (add, rename, delete, folder creation, 64 MiB limit) is shared across Rust/WASM/JNI and surfaced on Android `ProjectScreen` and Web `ProjectSummaryPanel`.
-  - Engine pin remains Snapmaker OrcaSlicer `v2.3.4` (`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`); clean dual-ABI (`arm64-v8a`, `x86_64`) native engine (`4afd1b587aed`) and JNI adapter (`95535071fdeb`) packages are built, bundled into `app-debug.apk` (26 native libraries, 16 KB alignment verified via `verify-artifacts.py`), and physical hardware/human qualification gates remain open.
+  - Engine pin is Snapmaker OrcaSlicer `v2.3.5` (`761718a5eaf6f52b818af236653f3807d091a613`); clean dual-ABI (`arm64-v8a`, `x86_64`) native engine (`2aab37152c5a`) and JNI adapter (`945d406597a3`) packages are built, verified on all 11 canonical `x86_64` emulator fixtures (`slices-79686baa40ad43f3b73592d85dab9175`) and `emulator-probe.py`, and bundled into `app-debug.apk` (26 native libraries, 16 KB alignment verified via `verify-artifacts.py`); physical hardware/human qualification gates remain open.
 
 

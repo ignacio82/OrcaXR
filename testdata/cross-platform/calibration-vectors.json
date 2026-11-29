@@ -7,11 +7,11 @@
     },
     {
       "path": "web/src/features/calibrationInventory.ts",
-      "sha256": "5b59f6ecc6e9ca08428822abe1ec8368f8c093c72d6cc83f4171646c2b585d59"
+      "sha256": "41f924d9ee4cdfe9486788c460639071e44748a588f0313102dbae0f1914ba25"
     },
     {
       "path": "web/src/features/generated/calibration-inventory.json",
-      "sha256": "8f6e2b46b3c310ed342bc002160bbb6d042f72b07ad13432a01491c182026f09"
+      "sha256": "3d99843644f0adb1f06a18c6d41e80f4311fbddb36f94571254d1aa07f49e79e"
     },
     {
       "path": "web/src/project/calibration/definitions.ts",
@@ -64,7 +64,7 @@
       "definitionVersion": 1,
       "id": "temperature-tower",
       "label": "Temperature",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -216,14 +216,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:c5778c21a78202a0"
+      "fingerprint": "fnv1a64:88db411477018d9e"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "flow-pass-1",
       "label": "Flow rate — Pass 1",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object"
       ],
@@ -324,14 +324,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:b769cb8dc85d8a1f"
+      "fingerprint": "fnv1a64:ebb9e2ef5609e8a1"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "flow-pass-2",
       "label": "Flow rate — Pass 2",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object"
       ],
@@ -432,14 +432,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:0c2009a3a55daf13"
+      "fingerprint": "fnv1a64:dd6dc017c9aa5505"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "flow-yolo",
       "label": "Flow rate — YOLO (Recommended)",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object"
       ],
@@ -557,14 +557,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:f6fa6136930ee758"
+      "fingerprint": "fnv1a64:8418f1ae3aee3536"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "flow-yolo-perfectionist",
       "label": "Flow rate — YOLO (perfectionist version)",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object"
       ],
@@ -682,14 +682,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:3041034eb5424f26"
+      "fingerprint": "fnv1a64:3dbd61deddb137ac"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "pressure-advance-tower",
       "label": "Pressure advance — PA Tower",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -899,14 +899,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:68df31d754b9742e"
+      "fingerprint": "fnv1a64:abb87d49a1495a54"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "pressure-advance-line",
       "label": "Pressure advance — PA Line",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "generated-gcode"
       ],
@@ -1115,14 +1115,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:6cef53b2ca7840da"
+      "fingerprint": "fnv1a64:9cda8f3b0518bc40"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "pressure-advance-pattern",
       "label": "Pressure advance — PA Pattern",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object",
         "generated-gcode"
@@ -1332,14 +1332,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:4c0dd0b66f3392f9"
+      "fingerprint": "fnv1a64:481c95369e6cddab"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "retraction-tower",
       "label": "Retraction test",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -1464,14 +1464,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:70232b004be86ce9"
+      "fingerprint": "fnv1a64:463c04014e406f5b"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "max-volumetric-speed",
       "label": "Max flowrate",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -1596,14 +1596,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:1c71b0d6b295cf12"
+      "fingerprint": "fnv1a64:72036c7a1fb7a8f8"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "junction-deviation",
       "label": "Junction Deviation",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -1730,14 +1730,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:9fd188a83315f495"
+      "fingerprint": "fnv1a64:15b06134244c48e7"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "input-shaping-frequency",
       "label": "Input Shaping Frequency",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -1928,14 +1928,14 @@
           "application": "manual-transfer"
         }
       ],
-      "fingerprint": "fnv1a64:73cccad7e1d5d5db"
+      "fingerprint": "fnv1a64:79de1e96d423baad"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "input-shaping-damping",
       "label": "Input Shaping Damping/zeta factor",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -2098,14 +2098,14 @@
           "application": "manual-transfer"
         }
       ],
-      "fingerprint": "fnv1a64:482d29d90bfd6fec"
+      "fingerprint": "fnv1a64:62669d8d978f75fa"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "vfa",
       "label": "VFA",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-height",
         "per-object"
@@ -2241,14 +2241,14 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:96bed7aeddf33f25"
+      "fingerprint": "fnv1a64:c104e3d03c303777"
     },
     {
       "schemaVersion": 1,
       "definitionVersion": 1,
       "id": "tolerance-extension",
       "label": "Orca Tolerance Test",
-      "sourceCommit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
+      "sourceCommit": "761718a5eaf6f52b818af236653f3807d091a613",
       "inventoryEffectCategories": [
         "per-object"
       ],
@@ -2362,7 +2362,7 @@
           "application": "manual"
         }
       ],
-      "fingerprint": "fnv1a64:202033555ccb0536"
+      "fingerprint": "fnv1a64:54220849631e053c"
     }
   ],
   "defaultPlans": [
@@ -2372,7 +2372,7 @@
         "schemaVersion": 1,
         "definitionId": "temperature-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:c5778c21a78202a0",
+        "definitionFingerprint": "fnv1a64:88db411477018d9e",
         "execution": "manual",
         "parameters": {
           "filamentType": "PLA",
@@ -2432,7 +2432,7 @@
         "jobId": "calibration:default:temperature-tower",
         "definitionId": "temperature-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:c5778c21a78202a0",
+        "definitionFingerprint": "fnv1a64:88db411477018d9e",
         "label": "Temperature",
         "execution": "manual",
         "parameters": {
@@ -2803,7 +2803,7 @@
         "schemaVersion": 1,
         "definitionId": "flow-pass-1",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:b769cb8dc85d8a1f",
+        "definitionFingerprint": "fnv1a64:ebb9e2ef5609e8a1",
         "execution": "manual",
         "parameters": {
           "linearMode": false,
@@ -2861,7 +2861,7 @@
         "jobId": "calibration:default:flow-pass-1",
         "definitionId": "flow-pass-1",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:b769cb8dc85d8a1f",
+        "definitionFingerprint": "fnv1a64:ebb9e2ef5609e8a1",
         "label": "Flow rate — Pass 1",
         "execution": "manual",
         "parameters": {
@@ -3193,7 +3193,7 @@
         "schemaVersion": 1,
         "definitionId": "flow-pass-2",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:0c2009a3a55daf13",
+        "definitionFingerprint": "fnv1a64:dd6dc017c9aa5505",
         "execution": "manual",
         "parameters": {
           "linearMode": false,
@@ -3251,7 +3251,7 @@
         "jobId": "calibration:default:flow-pass-2",
         "definitionId": "flow-pass-2",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:0c2009a3a55daf13",
+        "definitionFingerprint": "fnv1a64:dd6dc017c9aa5505",
         "label": "Flow rate — Pass 2",
         "execution": "manual",
         "parameters": {
@@ -3603,7 +3603,7 @@
         "schemaVersion": 1,
         "definitionId": "flow-yolo",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:f6fa6136930ee758",
+        "definitionFingerprint": "fnv1a64:8418f1ae3aee3536",
         "execution": "manual",
         "parameters": {
           "linearMode": true,
@@ -3662,7 +3662,7 @@
         "jobId": "calibration:default:flow-yolo",
         "definitionId": "flow-yolo",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:f6fa6136930ee758",
+        "definitionFingerprint": "fnv1a64:8418f1ae3aee3536",
         "label": "Flow rate — YOLO (Recommended)",
         "execution": "manual",
         "parameters": {
@@ -4035,7 +4035,7 @@
         "schemaVersion": 1,
         "definitionId": "flow-yolo-perfectionist",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:3041034eb5424f26",
+        "definitionFingerprint": "fnv1a64:3dbd61deddb137ac",
         "execution": "manual",
         "parameters": {
           "linearMode": true,
@@ -4094,7 +4094,7 @@
         "jobId": "calibration:default:flow-yolo-perfectionist",
         "definitionId": "flow-yolo-perfectionist",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:3041034eb5424f26",
+        "definitionFingerprint": "fnv1a64:3dbd61deddb137ac",
         "label": "Flow rate — YOLO (perfectionist version)",
         "execution": "manual",
         "parameters": {
@@ -4567,7 +4567,7 @@
         "schemaVersion": 1,
         "definitionId": "pressure-advance-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:68df31d754b9742e",
+        "definitionFingerprint": "fnv1a64:abb87d49a1495a54",
         "execution": "manual",
         "parameters": {
           "extruderType": "DDE",
@@ -4631,7 +4631,7 @@
         "jobId": "calibration:default:pressure-advance-tower",
         "definitionId": "pressure-advance-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:68df31d754b9742e",
+        "definitionFingerprint": "fnv1a64:abb87d49a1495a54",
         "label": "Pressure advance — PA Tower",
         "execution": "manual",
         "parameters": {
@@ -6242,7 +6242,7 @@
         "schemaVersion": 1,
         "definitionId": "pressure-advance-line",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:6cef53b2ca7840da",
+        "definitionFingerprint": "fnv1a64:9cda8f3b0518bc40",
         "execution": "manual",
         "parameters": {
           "extruderType": "DDE",
@@ -6306,7 +6306,7 @@
         "jobId": "calibration:default:pressure-advance-line",
         "definitionId": "pressure-advance-line",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:6cef53b2ca7840da",
+        "definitionFingerprint": "fnv1a64:9cda8f3b0518bc40",
         "label": "Pressure advance — PA Line",
         "execution": "manual",
         "parameters": {
@@ -8325,7 +8325,7 @@
         "schemaVersion": 1,
         "definitionId": "pressure-advance-pattern",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:4c0dd0b66f3392f9",
+        "definitionFingerprint": "fnv1a64:481c95369e6cddab",
         "execution": "manual",
         "parameters": {
           "extruderType": "DDE",
@@ -8389,7 +8389,7 @@
         "jobId": "calibration:default:pressure-advance-pattern",
         "definitionId": "pressure-advance-pattern",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:4c0dd0b66f3392f9",
+        "definitionFingerprint": "fnv1a64:481c95369e6cddab",
         "label": "Pressure advance — PA Pattern",
         "execution": "manual",
         "parameters": {
@@ -9184,7 +9184,7 @@
         "schemaVersion": 1,
         "definitionId": "retraction-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:70232b004be86ce9",
+        "definitionFingerprint": "fnv1a64:463c04014e406f5b",
         "execution": "manual",
         "parameters": {
           "start": 0,
@@ -9243,7 +9243,7 @@
         "jobId": "calibration:default:retraction-tower",
         "definitionId": "retraction-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:70232b004be86ce9",
+        "definitionFingerprint": "fnv1a64:463c04014e406f5b",
         "label": "Retraction test",
         "execution": "manual",
         "parameters": {
@@ -9877,7 +9877,7 @@
         "schemaVersion": 1,
         "definitionId": "max-volumetric-speed",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:1c71b0d6b295cf12",
+        "definitionFingerprint": "fnv1a64:72036c7a1fb7a8f8",
         "execution": "manual",
         "parameters": {
           "start": 5,
@@ -9936,7 +9936,7 @@
         "jobId": "calibration:default:max-volumetric-speed",
         "definitionId": "max-volumetric-speed",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:1c71b0d6b295cf12",
+        "definitionFingerprint": "fnv1a64:72036c7a1fb7a8f8",
         "label": "Max flowrate",
         "execution": "manual",
         "parameters": {
@@ -10802,7 +10802,7 @@
         "schemaVersion": 1,
         "definitionId": "junction-deviation",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:9fd188a83315f495",
+        "definitionFingerprint": "fnv1a64:15b06134244c48e7",
         "execution": "manual",
         "parameters": {
           "testModel": "Ringing Tower",
@@ -10861,7 +10861,7 @@
         "jobId": "calibration:default:junction-deviation",
         "definitionId": "junction-deviation",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:9fd188a83315f495",
+        "definitionFingerprint": "fnv1a64:15b06134244c48e7",
         "label": "Junction Deviation",
         "execution": "manual",
         "parameters": {
@@ -17931,7 +17931,7 @@
         "schemaVersion": 1,
         "definitionId": "input-shaping-frequency",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:73cccad7e1d5d5db",
+        "definitionFingerprint": "fnv1a64:79de1e96d423baad",
         "execution": "manual",
         "parameters": {
           "testModel": "Ringing Tower",
@@ -17993,7 +17993,7 @@
         "jobId": "calibration:default:input-shaping-frequency",
         "definitionId": "input-shaping-frequency",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:73cccad7e1d5d5db",
+        "definitionFingerprint": "fnv1a64:79de1e96d423baad",
         "label": "Input Shaping Frequency",
         "execution": "manual",
         "parameters": {
@@ -23270,7 +23270,7 @@
         "schemaVersion": 1,
         "definitionId": "input-shaping-damping",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:482d29d90bfd6fec",
+        "definitionFingerprint": "fnv1a64:62669d8d978f75fa",
         "execution": "manual",
         "parameters": {
           "testModel": "Ringing Tower",
@@ -23331,7 +23331,7 @@
         "jobId": "calibration:default:input-shaping-damping",
         "definitionId": "input-shaping-damping",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:482d29d90bfd6fec",
+        "definitionFingerprint": "fnv1a64:62669d8d978f75fa",
         "label": "Input Shaping Damping/zeta factor",
         "execution": "manual",
         "parameters": {
@@ -28596,7 +28596,7 @@
         "schemaVersion": 1,
         "definitionId": "vfa",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:96bed7aeddf33f25",
+        "definitionFingerprint": "fnv1a64:c104e3d03c303777",
         "execution": "manual",
         "parameters": {
           "start": 40,
@@ -28655,7 +28655,7 @@
         "jobId": "calibration:default:vfa",
         "definitionId": "vfa",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:96bed7aeddf33f25",
+        "definitionFingerprint": "fnv1a64:c104e3d03c303777",
         "label": "VFA",
         "execution": "manual",
         "parameters": {
@@ -29208,7 +29208,7 @@
         "schemaVersion": 1,
         "definitionId": "tolerance-extension",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:202033555ccb0536",
+        "definitionFingerprint": "fnv1a64:54220849631e053c",
         "execution": "manual",
         "parameters": {
           "testClearances": [
@@ -29272,7 +29272,7 @@
         "jobId": "calibration:default:tolerance-extension",
         "definitionId": "tolerance-extension",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:202033555ccb0536",
+        "definitionFingerprint": "fnv1a64:54220849631e053c",
         "label": "Orca Tolerance Test",
         "execution": "manual",
         "parameters": {
@@ -29554,7 +29554,7 @@
         "jobId": "calibration:custom:temperature-tower",
         "definitionId": "temperature-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:c5778c21a78202a0",
+        "definitionFingerprint": "fnv1a64:88db411477018d9e",
         "label": "Temperature",
         "execution": "manual",
         "parameters": {
@@ -29885,7 +29885,7 @@
         "jobId": "calibration:custom:retraction-tower",
         "definitionId": "retraction-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:70232b004be86ce9",
+        "definitionFingerprint": "fnv1a64:463c04014e406f5b",
         "label": "Retraction test",
         "execution": "manual",
         "parameters": {
@@ -30203,7 +30203,7 @@
         "jobId": "calibration:custom:max-volumetric-speed",
         "definitionId": "max-volumetric-speed",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:1c71b0d6b295cf12",
+        "definitionFingerprint": "fnv1a64:72036c7a1fb7a8f8",
         "label": "Max flowrate",
         "execution": "manual",
         "parameters": {
@@ -30523,7 +30523,7 @@
         "jobId": "calibration:custom:vfa",
         "definitionId": "vfa",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:96bed7aeddf33f25",
+        "definitionFingerprint": "fnv1a64:c104e3d03c303777",
         "label": "VFA",
         "execution": "manual",
         "parameters": {
@@ -30852,7 +30852,7 @@
         "jobId": "calibration:custom:pressure-advance-tower",
         "definitionId": "pressure-advance-tower",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:68df31d754b9742e",
+        "definitionFingerprint": "fnv1a64:abb87d49a1495a54",
         "label": "Pressure advance — PA Tower",
         "execution": "manual",
         "parameters": {
@@ -31209,7 +31209,7 @@
         "jobId": "calibration:custom:pressure-advance-line",
         "definitionId": "pressure-advance-line",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:6cef53b2ca7840da",
+        "definitionFingerprint": "fnv1a64:9cda8f3b0518bc40",
         "label": "Pressure advance — PA Line",
         "execution": "manual",
         "parameters": {
@@ -31578,7 +31578,7 @@
         "jobId": "calibration:custom:pressure-advance-pattern",
         "definitionId": "pressure-advance-pattern",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:4c0dd0b66f3392f9",
+        "definitionFingerprint": "fnv1a64:481c95369e6cddab",
         "label": "Pressure advance — PA Pattern",
         "execution": "manual",
         "parameters": {
@@ -31911,7 +31911,7 @@
         "jobId": "calibration:custom:junction-deviation",
         "definitionId": "junction-deviation",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:9fd188a83315f495",
+        "definitionFingerprint": "fnv1a64:15b06134244c48e7",
         "label": "Junction Deviation",
         "execution": "manual",
         "parameters": {
@@ -38990,7 +38990,7 @@
         "jobId": "calibration:custom:input-shaping-frequency",
         "definitionId": "input-shaping-frequency",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:73cccad7e1d5d5db",
+        "definitionFingerprint": "fnv1a64:79de1e96d423baad",
         "label": "Input Shaping Frequency",
         "execution": "manual",
         "parameters": {
@@ -44275,7 +44275,7 @@
         "jobId": "calibration:custom:input-shaping-damping",
         "definitionId": "input-shaping-damping",
         "definitionVersion": 1,
-        "definitionFingerprint": "fnv1a64:482d29d90bfd6fec",
+        "definitionFingerprint": "fnv1a64:62669d8d978f75fa",
         "label": "Input Shaping Damping/zeta factor",
         "execution": "manual",
         "parameters": {
@@ -49714,7 +49714,7 @@
           "jobId": "calibration:form:temperature-tower",
           "definitionId": "temperature-tower",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:c5778c21a78202a0",
+          "definitionFingerprint": "fnv1a64:88db411477018d9e",
           "label": "Temperature",
           "execution": "manual",
           "parameters": {
@@ -50122,7 +50122,7 @@
           "jobId": "calibration:form:flow-pass-1",
           "definitionId": "flow-pass-1",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:b769cb8dc85d8a1f",
+          "definitionFingerprint": "fnv1a64:ebb9e2ef5609e8a1",
           "label": "Flow rate — Pass 1",
           "execution": "manual",
           "parameters": {
@@ -50491,7 +50491,7 @@
           "jobId": "calibration:form:flow-pass-2",
           "definitionId": "flow-pass-2",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:0c2009a3a55daf13",
+          "definitionFingerprint": "fnv1a64:dd6dc017c9aa5505",
           "label": "Flow rate — Pass 2",
           "execution": "manual",
           "parameters": {
@@ -50898,7 +50898,7 @@
           "jobId": "calibration:form:flow-yolo",
           "definitionId": "flow-yolo",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:f6fa6136930ee758",
+          "definitionFingerprint": "fnv1a64:8418f1ae3aee3536",
           "label": "Flow rate — YOLO (Recommended)",
           "execution": "manual",
           "parameters": {
@@ -51326,7 +51326,7 @@
           "jobId": "calibration:form:flow-yolo-perfectionist",
           "definitionId": "flow-yolo-perfectionist",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:3041034eb5424f26",
+          "definitionFingerprint": "fnv1a64:3dbd61deddb137ac",
           "label": "Flow rate — YOLO (perfectionist version)",
           "execution": "manual",
           "parameters": {
@@ -51937,7 +51937,7 @@
           "jobId": "calibration:form:pressure-advance-tower",
           "definitionId": "pressure-advance-tower",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:68df31d754b9742e",
+          "definitionFingerprint": "fnv1a64:abb87d49a1495a54",
           "label": "Pressure advance — PA Tower",
           "execution": "manual",
           "parameters": {
@@ -53686,7 +53686,7 @@
           "jobId": "calibration:form:pressure-advance-line",
           "definitionId": "pressure-advance-line",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:6cef53b2ca7840da",
+          "definitionFingerprint": "fnv1a64:9cda8f3b0518bc40",
           "label": "Pressure advance — PA Line",
           "execution": "manual",
           "parameters": {
@@ -55843,7 +55843,7 @@
           "jobId": "calibration:form:pressure-advance-pattern",
           "definitionId": "pressure-advance-pattern",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:4c0dd0b66f3392f9",
+          "definitionFingerprint": "fnv1a64:481c95369e6cddab",
           "label": "Pressure advance — PA Pattern",
           "execution": "manual",
           "parameters": {
@@ -56699,7 +56699,7 @@
           "jobId": "calibration:form:retraction-tower",
           "definitionId": "retraction-tower",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:70232b004be86ce9",
+          "definitionFingerprint": "fnv1a64:463c04014e406f5b",
           "label": "Retraction test",
           "execution": "manual",
           "parameters": {
@@ -57394,7 +57394,7 @@
           "jobId": "calibration:form:max-volumetric-speed",
           "definitionId": "max-volumetric-speed",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:1c71b0d6b295cf12",
+          "definitionFingerprint": "fnv1a64:72036c7a1fb7a8f8",
           "label": "Max flowrate",
           "execution": "manual",
           "parameters": {
@@ -58318,7 +58318,7 @@
           "jobId": "calibration:form:junction-deviation",
           "definitionId": "junction-deviation",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:9fd188a83315f495",
+          "definitionFingerprint": "fnv1a64:15b06134244c48e7",
           "label": "Junction Deviation",
           "execution": "manual",
           "parameters": {
@@ -65500,7 +65500,7 @@
           "jobId": "calibration:form:input-shaping-frequency",
           "definitionId": "input-shaping-frequency",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:73cccad7e1d5d5db",
+          "definitionFingerprint": "fnv1a64:79de1e96d423baad",
           "label": "Input Shaping Frequency",
           "execution": "manual",
           "parameters": {
@@ -70871,7 +70871,7 @@
           "jobId": "calibration:form:input-shaping-damping",
           "definitionId": "input-shaping-damping",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:482d29d90bfd6fec",
+          "definitionFingerprint": "fnv1a64:62669d8d978f75fa",
           "label": "Input Shaping Damping/zeta factor",
           "execution": "manual",
           "parameters": {
@@ -76197,7 +76197,7 @@
           "jobId": "calibration:form:vfa",
           "definitionId": "vfa",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:96bed7aeddf33f25",
+          "definitionFingerprint": "fnv1a64:c104e3d03c303777",
           "label": "VFA",
           "execution": "manual",
           "parameters": {
@@ -76775,7 +76775,7 @@
           "jobId": "calibration:form:tolerance-extension",
           "definitionId": "tolerance-extension",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:202033555ccb0536",
+          "definitionFingerprint": "fnv1a64:54220849631e053c",
           "label": "Orca Tolerance Test",
           "execution": "manual",
           "parameters": {
@@ -77131,7 +77131,7 @@
           "jobId": "calibration:form:edited",
           "definitionId": "temperature-tower",
           "definitionVersion": 1,
-          "definitionFingerprint": "fnv1a64:c5778c21a78202a0",
+          "definitionFingerprint": "fnv1a64:88db411477018d9e",
           "label": "Temperature",
           "execution": "manual",
           "parameters": {
@@ -90182,7 +90182,7 @@
       "method": {
         "definitionId": "temperature-tower",
         "definitionVersion": 1,
-        "fingerprint": "fnv1a64:c5778c21a78202a0",
+        "fingerprint": "fnv1a64:88db411477018d9e",
         "label": "Temperature"
       },
       "parameters": {
@@ -90218,7 +90218,7 @@
       },
       "appliedPreset": null,
       "note": "Clean bridging at 215 C",
-      "id": "calib:c84d62a6c083d736"
+      "id": "calib:c5a66bcc591c5e16"
     },
     "secretIssues": [
       {
@@ -90339,7 +90339,7 @@
         ]
       }
     },
-    "exportJson": "{\"exportedAt\":\"2026-10-14T11:05:00Z\",\"format\":\"orcaxr.calibration-history\",\"records\":[{\"appliedPreset\":null,\"artifacts\":{\"gcodeHash\":null,\"projectHash\":\"fnv1a64:9999000011112222\"},\"chosen\":{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":220},\"conditions\":{\"filamentMaterial\":\"PLA\",\"filamentPresetHash\":\"fnv1a64:1111222233334444\",\"firmwareFlavor\":\"klipper\",\"firmwareVersion\":\"v0.12.0\",\"nozzleDiameterMm\":0.4,\"printerModel\":\"U1\",\"processPresetHash\":\"fnv1a64:5555666677778888\"},\"id\":\"calib:f952901ccc9f49cf\",\"measurements\":[{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":220}],\"method\":{\"definitionId\":\"temperature-tower\",\"definitionVersion\":1,\"fingerprint\":\"fnv1a64:c5778c21a78202a0\",\"label\":\"Temperature\"},\"note\":\"Clean bridging at 215 C\",\"operator\":\"Operator\",\"parameters\":{\"end\":190,\"filamentType\":\"PLA\",\"start\":230,\"step\":5},\"recordedAt\":\"2026-10-14T11:00:00Z\",\"schemaVersion\":1},{\"appliedPreset\":null,\"artifacts\":{\"gcodeHash\":null,\"projectHash\":\"fnv1a64:9999000011112222\"},\"chosen\":{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":215},\"conditions\":{\"filamentMaterial\":\"PLA\",\"filamentPresetHash\":\"fnv1a64:1111222233334444\",\"firmwareFlavor\":\"klipper\",\"firmwareVersion\":\"v0.12.0\",\"nozzleDiameterMm\":0.4,\"printerModel\":\"U1\",\"processPresetHash\":\"fnv1a64:5555666677778888\"},\"id\":\"calib:c84d62a6c083d736\",\"measurements\":[{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":215}],\"method\":{\"definitionId\":\"temperature-tower\",\"definitionVersion\":1,\"fingerprint\":\"fnv1a64:c5778c21a78202a0\",\"label\":\"Temperature\"},\"note\":\"Clean bridging at 215 C\",\"operator\":\"Operator\",\"parameters\":{\"end\":190,\"filamentType\":\"PLA\",\"start\":230,\"step\":5},\"recordedAt\":\"2026-10-14T10:00:00Z\",\"schemaVersion\":1}],\"schemaVersion\":1}",
+    "exportJson": "{\"exportedAt\":\"2026-10-14T11:05:00Z\",\"format\":\"orcaxr.calibration-history\",\"records\":[{\"appliedPreset\":null,\"artifacts\":{\"gcodeHash\":null,\"projectHash\":\"fnv1a64:9999000011112222\"},\"chosen\":{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":220},\"conditions\":{\"filamentMaterial\":\"PLA\",\"filamentPresetHash\":\"fnv1a64:1111222233334444\",\"firmwareFlavor\":\"klipper\",\"firmwareVersion\":\"v0.12.0\",\"nozzleDiameterMm\":0.4,\"printerModel\":\"U1\",\"processPresetHash\":\"fnv1a64:5555666677778888\"},\"id\":\"calib:beb07da9f7f526e7\",\"measurements\":[{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":220}],\"method\":{\"definitionId\":\"temperature-tower\",\"definitionVersion\":1,\"fingerprint\":\"fnv1a64:88db411477018d9e\",\"label\":\"Temperature\"},\"note\":\"Clean bridging at 215 C\",\"operator\":\"Operator\",\"parameters\":{\"end\":190,\"filamentType\":\"PLA\",\"start\":230,\"step\":5},\"recordedAt\":\"2026-10-14T11:00:00Z\",\"schemaVersion\":1},{\"appliedPreset\":null,\"artifacts\":{\"gcodeHash\":null,\"projectHash\":\"fnv1a64:9999000011112222\"},\"chosen\":{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":215},\"conditions\":{\"filamentMaterial\":\"PLA\",\"filamentPresetHash\":\"fnv1a64:1111222233334444\",\"firmwareFlavor\":\"klipper\",\"firmwareVersion\":\"v0.12.0\",\"nozzleDiameterMm\":0.4,\"printerModel\":\"U1\",\"processPresetHash\":\"fnv1a64:5555666677778888\"},\"id\":\"calib:c5a66bcc591c5e16\",\"measurements\":[{\"key\":\"bestNozzleTemperatureC\",\"unit\":\"°C\",\"value\":215}],\"method\":{\"definitionId\":\"temperature-tower\",\"definitionVersion\":1,\"fingerprint\":\"fnv1a64:88db411477018d9e\",\"label\":\"Temperature\"},\"note\":\"Clean bridging at 215 C\",\"operator\":\"Operator\",\"parameters\":{\"end\":190,\"filamentType\":\"PLA\",\"start\":230,\"step\":5},\"recordedAt\":\"2026-10-14T10:00:00Z\",\"schemaVersion\":1}],\"schemaVersion\":1}",
     "importRecords": [
       {
         "appliedPreset": null,
@@ -90361,7 +90361,7 @@
           "printerModel": "U1",
           "processPresetHash": "fnv1a64:5555666677778888"
         },
-        "id": "calib:f952901ccc9f49cf",
+        "id": "calib:beb07da9f7f526e7",
         "measurements": [
           {
             "key": "bestNozzleTemperatureC",
@@ -90372,7 +90372,7 @@
         "method": {
           "definitionId": "temperature-tower",
           "definitionVersion": 1,
-          "fingerprint": "fnv1a64:c5778c21a78202a0",
+          "fingerprint": "fnv1a64:88db411477018d9e",
           "label": "Temperature"
         },
         "note": "Clean bridging at 215 C",
@@ -90406,7 +90406,7 @@
           "printerModel": "U1",
           "processPresetHash": "fnv1a64:5555666677778888"
         },
-        "id": "calib:c84d62a6c083d736",
+        "id": "calib:c5a66bcc591c5e16",
         "measurements": [
           {
             "key": "bestNozzleTemperatureC",
@@ -90417,7 +90417,7 @@
         "method": {
           "definitionId": "temperature-tower",
           "definitionVersion": 1,
-          "fingerprint": "fnv1a64:c5778c21a78202a0",
+          "fingerprint": "fnv1a64:88db411477018d9e",
           "label": "Temperature"
         },
         "note": "Clean bridging at 215 C",

@@ -1,67 +1,132 @@
 {
   "dispositions": {
     "extraction": {
-      "decision": "accept the refusal; teach the extractor when the pin moves",
-      "rationale": "The extractor will not run against v2.3.5: its PrintConfig sanity check expects 744 active literal registrations and finds 749. That is the check working, not failing — it exists to refuse a structural change rather than extract through one. The five extra registrations are named settings, not a parse artefact: filament_colour_mode, filament_is_high_temperature, filament_multi_colors, filament_tower_ironing_area, wipe_tower_wall_gap, with none removed. Consequence, recorded plainly: the leaf-level inventory at v2.3.5 is unknown rather than unchanged, and this report says so instead of printing zeroes. Raising the constant is part of a deliberate bump, never a way to make this audit quiet.",
+      "decision": "accept the refusal; defer v2.4.2 extraction to a dedicated v2.4.x rebase track",
+      "rationale": "The pinned v2.3.5 extractor expects 749 active literal PrintConfig registrations + 45 new_def expansions, whereas upstream v2.4.2 (e8f1aa06) has 779 + 45 (+30 registrations across 4 releases). The sanity check is functioning as designed by refusing an unreviewed minor-series structural jump. Leaf-level inventory at v2.4.2 is recorded as unknown rather than unchanged until a deliberate v2.4.x rebase track audits and adopts those definitions alongside rebuilt WASM, server CLI, and dual-ABI Android engine binaries.",
       "tasks": [
         "P12.1",
         "P0.1"
       ]
     },
-    "source:src/libslic3r/PrintConfig.cpp": {
-      "decision": "five new settings; adopt with the pin, not before",
-      "rationale": "+42/-9. Five settings added, none removed or renamed: filament_colour_mode, filament_is_high_temperature, filament_multi_colors (the v2.3.5 filament colour-sync data model, backing a new src/slic3r/GUI/filamentsync/ subsystem of sixteen files), plus filament_tower_ironing_area and wipe_tower_wall_gap (wipe-tower tuning). This is the one delta that would grow the 789-definition inventory. None is required by an existing OrcaXR workflow, and adopting settings ahead of the engine that honours them would put five controls in the UI that the pinned WASM build ignores — a false success, which the plan forbids.",
+    "source:src/libslic3r/Config.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "Config.hpp changed between v2.3.5 (cc2d6868) and v2.4.2 (0c83ceca). Holding at v2.3.5 keeps settingModes and settings-schema parsing bound to the exact compiled v2.3.5 engine.",
       "tasks": [
         "P12.1",
         "P6.1"
       ]
     },
+    "source:src/libslic3r/ExtrusionEntity.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "ExtrusionEntity.hpp changed between v2.3.5 (b668e29e) and v2.4.2 (11d08e7b). Preview filter roles remain matched to the compiled v2.3.5 engine until a future v2.4.x rebase.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/libslic3r/Preset.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "Preset.hpp changed between v2.3.5 (e5fae9bd) and v2.4.2 (ce526fec). Preset types and filament option closure remain matched to the pinned v2.3.5 engine and profile corpus.",
+      "tasks": [
+        "P12.1",
+        "P6.1"
+      ]
+    },
+    "source:src/libslic3r/PrintConfig.cpp": {
+      "decision": "hold at v2.3.5; defer +30 v2.4.2 settings to dedicated v2.4.x rebase",
+      "rationale": "PrintConfig.cpp grew from 749 to 779 active literal add calls between v2.3.5 (c4881c23) and v2.4.2 (1f9de0b2). Adopting v2.4.x settings ahead of rebuilding WASM, server CLI, and dual-ABI Android engine binaries would expose controls the v2.3.5 engine ignores.",
+      "tasks": [
+        "P12.1",
+        "P6.1"
+      ]
+    },
+    "source:src/libslic3r/calib.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "calib.hpp changed between v2.3.5 (d7db10fd) and v2.4.2 (637e3e4a). Calibration flows remain pinned to exact v2.3.5 Git blobs until a future v2.4.x rebase.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/slic3r/GUI/GCodeViewer.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GCodeViewer.hpp changed between v2.3.5 (c5025545) and v2.4.2 (380cb8e0). Preview modes stay bound to the compiled v2.3.5 engine until a dedicated v2.4.x rebase.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
     "source:src/slic3r/GUI/GUI_App.cpp": {
-      "decision": "no parity impact; hold",
-      "rationale": "The file changed, but +256/-89 is desktop-application bootstrap: bundled flutter_web resource copying with deferred failure reporting, version logging, and Win32 device-notification registration. The parity signal this file feeds is untouched: zero file-wildcard or extension lines touched, so all 16 format filters it feeds are unchanged. The added concerns have no web analogue at all — OrcaXR ships no bundled desktop resource tree.",
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GUI_App.cpp changed between v2.3.5 (e9f4cced) and v2.4.2 (a06b256f). Format filter inventory remains pinned to v2.3.5 until a future v2.4.x audit.",
       "tasks": [
         "P12.1"
       ]
     },
     "source:src/slic3r/GUI/GUI_App.hpp": {
-      "decision": "no parity impact; hold",
-      "rationale": "The file changed, but +11/-0 declares only the new flutter_web copy helpers and their status enum. The parity signal this file feeds is untouched: no inventory leaf cites this header — it is read for context and feeds nothing — so the change cannot move a leaf.",
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GUI_App.hpp changed between v2.3.5 (6b27317c) and v2.4.2 (ec036263); no inventory leaf cites this header directly.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/slic3r/GUI/GUI_Factories.cpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GUI_Factories.cpp changed between v2.3.5 (87a6d909) and v2.4.2 (43913554). Menu actions remain pinned to v2.3.5 until a dedicated v2.4.x rebase audits desktop menu changes.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/slic3r/GUI/Gizmos/GLGizmosManager.cpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GLGizmosManager.cpp changed between v2.3.5 (1b2bb4ba) and v2.4.2 (8e01ec1f). Gizmo inventory remains pinned to v2.3.5 until a dedicated v2.4.x rebase.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/slic3r/GUI/Gizmos/GLGizmosManager.hpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "GLGizmosManager.hpp changed between v2.3.5 (f68d4038) and v2.4.2 (73b962b4). Gizmo inventory remains pinned to v2.3.5 until a dedicated v2.4.x rebase.",
       "tasks": [
         "P12.1"
       ]
     },
     "source:src/slic3r/GUI/MainFrame.cpp": {
-      "decision": "no parity impact; hold",
-      "rationale": "The file changed, but +38/-13 touches no menu construction at all. The parity signal this file feeds is untouched: zero append_menu_item, append_menu_check_item, append_submenu, AppendSubMenu, AddDropDownSubMenu, or new wxMenuItem lines were added or removed, so all 118 menu actions and 2 device pages it feeds are byte-identical in meaning.",
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "MainFrame.cpp changed between v2.3.5 (ba317d2b) and v2.4.2 (f773b27e). Menu actions and device pages remain pinned to v2.3.5 until a dedicated v2.4.x rebase.",
+      "tasks": [
+        "P12.1"
+      ]
+    },
+    "source:src/slic3r/GUI/Monitor.cpp": {
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "Monitor.cpp changed between v2.3.5 (c1d04744) and v2.4.2 (d49286b3). Device pages remain pinned to v2.3.5 until a dedicated v2.4.x rebase.",
       "tasks": [
         "P12.1"
       ]
     },
     "source:src/slic3r/GUI/Plater.cpp": {
-      "decision": "no parity impact; hold",
-      "rationale": "The file changed, but +1062/-26 is the largest change in the release and none of it is menu construction. The parity signal this file feeds is untouched: zero menu-signal lines touched, so both menu actions it feeds are unchanged; the bulk is the filament colour-sync surface, which reaches parity only through the five new PrintConfig settings dispositioned above.",
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "Plater.cpp changed between v2.3.5 (cc0e8ece) and v2.4.2 (e8894dfc). Plater menu actions stay pinned to v2.3.5 until a dedicated v2.4.x rebase.",
       "tasks": [
         "P12.1"
       ]
     },
     "source:src/slic3r/GUI/PresetComboBoxes.cpp": {
-      "decision": "no parity impact; hold",
-      "rationale": "The file changed, but +356/-93 is preset-combo internals and colour-sync wiring. The parity signal this file feeds is untouched: zero menu-signal lines touched, so all 4 menu actions it feeds are unchanged.",
+      "decision": "hold at v2.3.5; defer v2.4.2 delta to dedicated v2.4.x rebase",
+      "rationale": "PresetComboBoxes.cpp changed between v2.3.5 (08a29271) and v2.4.2 (73acbb08). Preset menu actions remain pinned to v2.3.5 until a dedicated v2.4.x rebase.",
       "tasks": [
         "P12.1"
       ]
     },
     "source:src/slic3r/GUI/Tab.cpp": {
-      "decision": "two new placements; adopt with the pin, not before",
-      "rationale": "+51/-15. Exactly two new append_single_option_line calls, for wipe_tower_wall_gap and filament_tower_ironing_area. The other three new settings are not tab-placed at v2.3.5 — they are the colour-sync data model. Tab groups and pages are otherwise unchanged, so the 93 groups and 21 pages this file feeds stand; only the 424 placements would become 426.",
+      "decision": "hold at v2.3.5; defer v2.4.2 tab changes to dedicated v2.4.x rebase",
+      "rationale": "Tab.cpp changed between v2.3.5 (58f5d8d5) and v2.4.2 (716ae006). Settings tabs, groups, and 425 literal placements remain pinned to v2.3.5 until a dedicated v2.4.x rebase.",
       "tasks": [
         "P12.1",
         "P6.2"
       ]
     },
     "target": {
-      "decision": "hold at v2.3.4",
-      "rationale": "v2.3.5 is one release ahead. Its parity-visible surface is five new settings and two new tab placements; everything else it touches in the seventeen extracted files is inert for parity (verified per file below). That is not enough to justify re-pinning mid-plan: a bump reopens every hardware-sensitive item, forces a clean re-apply of the WASM patch set, and invalidates the engine artifact all current evidence was produced against. The pin moves when the plan reaches P12.3, or sooner if a later release touches something that is not inert.",
+      "decision": "hold at v2.3.5",
+      "rationale": "Track 2 completed the clean rebase from v2.3.4 to v2.3.5 (761718a5eaf6f52b818af236653f3807d091a613) across WASM, server CLI container, dual-ABI Android engine/adapter, parity manifests, settings schemas, profiles, calibration, and l10n. Upstream has since published v2.4.2 (e8f1aa06, 4 releases ahead, 16 of 17 parity files changed, +30 PrintConfig registrations); adopting the v2.4.x series requires its own dedicated rebase and patch-port track rather than bundling unreviewed minor-series changes into Track 2.",
       "tasks": [
         "P12.1",
         "P12.3"
@@ -83,82 +148,159 @@
       "changed": [
         {
           "feeds": {
-            "settingDefinitions": 789
+            "calibrationFlows": 11
           },
-          "latest": "c4881c23c9a6756d614038abb2e56177b365f459",
+          "latest": "637e3e4a1d340804fe8a4e9b3b25a38122e3db35",
+          "path": "src/libslic3r/calib.hpp",
+          "pinned": "d7db10fd81bad818de9e76aee9408709b4815c85"
+        },
+        {
+          "feeds": {
+            "settingModes": 3
+          },
+          "latest": "0c83ceca157c7d8905e4031f357c9720888e1a53",
+          "path": "src/libslic3r/Config.hpp",
+          "pinned": "cc2d6868e2b2a4f78b63833d6f428ce0077073a5"
+        },
+        {
+          "feeds": {
+            "previewFilters": 18
+          },
+          "latest": "11d08e7b1683aaaad98e33757821f7610836e8e7",
+          "path": "src/libslic3r/ExtrusionEntity.hpp",
+          "pinned": "b668e29e0a4f4aa502c42a21ad29204a71c891fe"
+        },
+        {
+          "feeds": {
+            "presetTypes": 8
+          },
+          "latest": "ce526fec2d0290f670ea4bd9516f86354b3940d0",
+          "path": "src/libslic3r/Preset.hpp",
+          "pinned": "e5fae9bd1fddf597bbc00d4036723f9e24ec8d98"
+        },
+        {
+          "feeds": {
+            "settingDefinitions": 794
+          },
+          "latest": "1f9de0b23fefd80667f976e9022eb98974257492",
           "path": "src/libslic3r/PrintConfig.cpp",
-          "pinned": "c0a2676191497a3f22733801939c4879c92f4dd3"
+          "pinned": "c4881c23c9a6756d614038abb2e56177b365f459"
+        },
+        {
+          "feeds": {
+            "previewModes": 12
+          },
+          "latest": "380cb8e0307efee86a6790884886c28a065596b1",
+          "path": "src/slic3r/GUI/GCodeViewer.hpp",
+          "pinned": "c50255456f0db79a39c3c5475116e32cecec82a6"
+        },
+        {
+          "feeds": {
+            "gizmos": 16
+          },
+          "latest": "8e01ec1fed1e8cecd96abd93167bcdbd9ab1c0a9",
+          "path": "src/slic3r/GUI/Gizmos/GLGizmosManager.cpp",
+          "pinned": "1b2bb4bad74b7ad9c158fdc9786b0ba0c9c71be1"
+        },
+        {
+          "feeds": {
+            "gizmos": 16
+          },
+          "latest": "73b962b411fb20132eaadbb7c8594c6bb2aecb7b",
+          "path": "src/slic3r/GUI/Gizmos/GLGizmosManager.hpp",
+          "pinned": "f68d4038add41412f11cd7d1539295e4855d4e99"
         },
         {
           "feeds": {
             "formatFilters": 16
           },
-          "latest": "e9f4cceddfe6a53bbcf90fe6488b8511b0615e97",
+          "latest": "a06b256f79b507cbc132c17d9169d08ccb3287b8",
           "path": "src/slic3r/GUI/GUI_App.cpp",
-          "pinned": "7c8fa465d05090fa3cc05a2d3b8704706cb5f465"
+          "pinned": "e9f4cceddfe6a53bbcf90fe6488b8511b0615e97"
         },
         {
           "feeds": {},
-          "latest": "6b27317c6b79503ade3b123dfa2bed5ce76a41bb",
+          "latest": "ec0362635868005746c15b5349abc62b8e87312f",
           "path": "src/slic3r/GUI/GUI_App.hpp",
-          "pinned": "6d79ccdd18ea39beb74c8f8de5249d865bfbc341"
+          "pinned": "6b27317c6b79503ade3b123dfa2bed5ce76a41bb"
+        },
+        {
+          "feeds": {
+            "menuActions": 75
+          },
+          "latest": "43913554730d865cdb55e252f3277c155a5640be",
+          "path": "src/slic3r/GUI/GUI_Factories.cpp",
+          "pinned": "87a6d909cb5024cce51b505aa5c5d5c48426a4a1"
         },
         {
           "feeds": {
             "devicePages": 2,
             "menuActions": 118
           },
-          "latest": "ba317d2be972dc499f568651d369fa822ead5714",
+          "latest": "f773b27ec7813aff69b24bb0dc001aac5e8fdfe9",
           "path": "src/slic3r/GUI/MainFrame.cpp",
-          "pinned": "96b1b08a3af019308d157f8339378433f8db0038"
+          "pinned": "ba317d2be972dc499f568651d369fa822ead5714"
+        },
+        {
+          "feeds": {
+            "devicePages": 4
+          },
+          "latest": "d49286b3f3f59b1642c3095fdf6461637e623a26",
+          "path": "src/slic3r/GUI/Monitor.cpp",
+          "pinned": "c1d04744ddf1077dd1f368ac0b0f80e942bada92"
         },
         {
           "feeds": {
             "menuActions": 2
           },
-          "latest": "cc0e8ecef117995ccc8191c8f30062e8ca581d3a",
+          "latest": "e8894dfc73b2aebbf4480c4f30c5afa38b5eb13e",
           "path": "src/slic3r/GUI/Plater.cpp",
-          "pinned": "94ad6c3b2357c2f0bd2476265e83ea68babd6a9b"
+          "pinned": "cc0e8ecef117995ccc8191c8f30062e8ca581d3a"
         },
         {
           "feeds": {
             "menuActions": 4
           },
-          "latest": "08a29271f03565580ec3f08a8f1242636a480086",
+          "latest": "73acbb08ff2b079c9bb07e73f778dd65f6d8c52c",
           "path": "src/slic3r/GUI/PresetComboBoxes.cpp",
-          "pinned": "06fd0cb01310406e83b2b0d97a87db07e288f45f"
+          "pinned": "08a29271f03565580ec3f08a8f1242636a480086"
         },
         {
           "feeds": {
             "settingGroups": 93,
-            "settingPlacements": 424,
+            "settingPlacements": 425,
             "settingTabs": 21
           },
-          "latest": "58f5d8d5b1f3e7644a1d5ba7a3d4cea7fe037b24",
+          "latest": "716ae006036ebe6927a5a56105b6eb289b4c1304",
           "path": "src/slic3r/GUI/Tab.cpp",
-          "pinned": "32588f85e0f36f8bf931a24654c200748b995d85"
+          "pinned": "58f5d8d5b1f3e7644a1d5ba7a3d4cea7fe037b24"
         }
       ],
       "removed": [],
-      "unchanged": 10
+      "unchanged": 1
     }
   },
-  "extractionError": "PrintConfig registration sanity check failed: expected 744 active literal add calls + 45 new_def expansions, found 749 + 45",
+  "extractionError": "PrintConfig registration sanity check failed: expected 749 active literal add calls + 45 new_def expansions, found 779 + 45",
   "latest": {
-    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
-    "tag": "v2.3.5"
+    "commit": "e8f1aa06d6881c87083fcb79c674479dae22b6a7",
+    "tag": "v2.4.2"
   },
   "pinned": {
-    "commit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
-    "releasesBehind": 1,
-    "tag": "v2.3.4",
-    "tree": "612a77a60f923a2b117de7fd695512e5451a179f"
+    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
+    "releasesBehind": 4,
+    "tag": "v2.3.5",
+    "tree": "91bebbc398122d4bd7a0fd7777899c4200f58bb2"
   },
   "provenance": {
     "engine": {
-      "count": 3,
-      "digest": "62b0bbd4fb714555af4dfb648ab4613b3204e1c37640d4a295eb9d5c78f94464",
+      "count": 4,
+      "digest": "a128e06d0a63b8bf71c3d08d622c63c76fb82ca5f8fec9a34c37bfd79a58e538",
       "files": [
+        {
+          "blob": "d5ba8264af93c9dc315d6c4885ceba917c6c9db2",
+          "path": "web/public/slicer/artifact-provenance.json",
+          "sha256": "73703618a3e6a7230aa77182f222abc3aec9a211e0c1c0d1478c3ca2d4a2a88d"
+        },
         {
           "blob": "84f9f1ac0834bc0527102b887a74b1e787cde575",
           "path": "web/public/slicer/slic3r.d.mts",
@@ -170,9 +312,9 @@
           "sha256": "b90d06ccfeb526a4d0d7e08a56ebb5401175f7337f7d9b35c039bd738448f03e"
         },
         {
-          "blob": "67edbb2bc7b9cc12ffff14b8f8f38e2a99310e22",
+          "blob": "adbaf24990155caf828ace82ba4ab2a3792fadbe",
           "path": "web/public/slicer/slic3r.wasm",
-          "sha256": "746503927b36b2d86b63413937f4cef357ac5ab0fe42489bea7cebf41e72a221"
+          "sha256": "9312e372cceaaf2da722857c703aa03c904ff01854a8dbc9e512dae11d132d46"
         }
       ],
       "uncommitted": []
@@ -205,13 +347,13 @@
       "uncommitted": []
     },
     "profiles": {
-      "count": 202,
-      "digest": "e39398c1b38880a9abccc37953f3f746f3e84ac9f656d9c03c86bae9c36339e2",
+      "count": 357,
+      "digest": "25cf271d23f7faee22f8b7d71ff113b963eeb9ad5fbf9158011d3635621a99a0",
       "files": [
         {
-          "blob": "47dcf2dcd6a4edfd25c3dce2d2093b20715bac8c",
+          "blob": "11ad21a0101df6764df10fdae501bbe2da43ddd9",
           "path": "web/public/profiles/catalog.json",
-          "sha256": "5550be0f34902720169ea404ec09dee6de25c8d6d34b014bafd52c13da0743c2"
+          "sha256": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0"
         },
         {
           "blob": "7b287ca1d5853464fead5d03afd6683936a87683",
@@ -794,9 +936,9 @@
           "sha256": "f6147205cc3d43c5646541048c01dba9e5331f2dd05a87dc21d9e3a5db0df9dc"
         },
         {
-          "blob": "c904eecff99fd09be111a9b25b75b3172f5bb8b7",
+          "blob": "05e4eb2080f41c3daac97f738b37062e89148e17",
           "path": "web/public/profiles/manifest.json",
-          "sha256": "d05afaf7df40369d2447724ed4d4ba443edcc1253fb4f5ab02b1de0777a0c739"
+          "sha256": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958"
         },
         {
           "blob": "d3347578fdfa3e7a06bf27950dbaf513e3b17eaf",
@@ -814,9 +956,19 @@
           "sha256": "533d883b69d0eef4c7eab07f41c6a6b4cba475d88ed8a7c7cc57525ca087b586"
         },
         {
+          "blob": "0adff73370d857209578c040dbdaf5f51def44e5",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_bvoh_generic.json",
+          "sha256": "e04352ebb78aa7005cfef5dee51249e3dab45c3894421269f18d67eabcf4ef05"
+        },
+        {
           "blob": "153e224f95b37ad2effc9c18ec412924ac1b2573",
           "path": "web/public/profiles/Snapmaker/filament/fdm_filament_common_generic.json",
           "sha256": "24e4920907489bfdeb250ba749b005c97571d7a547416989af10df502896e99d"
+        },
+        {
+          "blob": "5453445af0acb2d28d46c021f7b36a7907f015fb",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_common_poly.json",
+          "sha256": "ea111ac929ad6d131237c25eba3af23f802a61afee3bea099eea6c93212ecbbc"
         },
         {
           "blob": "4e6b9230ff870b4d1705ccaaa8c69ac9d371b4e7",
@@ -824,9 +976,29 @@
           "sha256": "45c3c99ed3820e3667b908d543162e2da832361da3302a19129ed40f52bbca50"
         },
         {
+          "blob": "60e7d3e169ac0351492d3afacdb0a92595eea6fa",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_common2.json",
+          "sha256": "25ae9bdf8a8c31ae9a7a9e00e60fe7f504e8dc8338173e26da73729da08a3b2a"
+        },
+        {
+          "blob": "4f465818a1c0197850656e4383639fb7f4c91d92",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pa_generic.json",
+          "sha256": "00c04ec8b57b1a8cffdd10626d4fa2e083809bd782aa64409589dd04636f0c9e"
+        },
+        {
+          "blob": "12d1e3c973442df68e0152ad467c7ab117c89ef3",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pctg_generic.json",
+          "sha256": "46cfda63dd97f7fe067c0767bdcb6bacea0ca25eba39b81d66992d8dd2299482"
+        },
+        {
           "blob": "553788156e76b24efe680c87bba2129304b6d5c4",
           "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pet_generic.json",
           "sha256": "33f78fc9a87c83976a635d23c0303797bc9468c8a1c27ab2d1ef769ea66ac2d1"
+        },
+        {
+          "blob": "6565a7f50131464df040fe461c2a320056869cf2",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pet2.json",
+          "sha256": "9723c64a7397a701fb66ae6de25b4c8b23b7a9909097588b3b90344e11f0be85"
         },
         {
           "blob": "926a3f65a8ad166d3b3a3dede3079e17c294ff28",
@@ -844,9 +1016,39 @@
           "sha256": "b815ff418638712ac57f740b5d735e231147128fcd13dc16a16c69011d3bd75a"
         },
         {
+          "blob": "935a011aba52e6a1f1aed89c1b590dd13fcffbf4",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pla_poly.json",
+          "sha256": "b3aa7fda86cec0cb9c6bee3bb600aa44a54f962fc7c8350bfd6e82d1295bc533"
+        },
+        {
           "blob": "c8dd88ef7e791aeccc6be5a86959dc78b8fbc21a",
           "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pla.json",
           "sha256": "b879ee6acc8551559f2f190f37e060ac69e9454badd24adccf762d13b741254c"
+        },
+        {
+          "blob": "353828ddd42c4b58c63cfb923a7afacda9090c10",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pla2.json",
+          "sha256": "8685f447da8a28fe98b584e8ff52eefa72af90fd134f15c0abefa4d1c9635dcb"
+        },
+        {
+          "blob": "b784727f575b464174d854d6df49cbe18c3c7642",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pva_generic.json",
+          "sha256": "32234acb4d976f4c38826b61edbf977e0c475705bc087d8fec677df90018dbe0"
+        },
+        {
+          "blob": "2d0f40969660b7ebf26ddc13b1e775f57bc23202",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_pva.json",
+          "sha256": "4fa0784bd481f6808308875d986832a87fd5e9df1ca420720b6b3e4dce34497b"
+        },
+        {
+          "blob": "377e255550252bd40c46b248d3cffe652c912abc",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_tpu_generic.json",
+          "sha256": "f16341c05aaddfef5920b81d8500f537f696b128d29539c8b39d4df5e7e28ad7"
+        },
+        {
+          "blob": "98bf45714c6a99b94a75d45d98c607e2d37ab40e",
+          "path": "web/public/profiles/Snapmaker/filament/fdm_filament_tpu2.json",
+          "sha256": "6ee8b490a9f4602abcf69340185e0b690c7c1762f51c17247345284fa4c87fee"
         },
         {
           "blob": "17016c45f0c007f0a26f12945b24004170a479e9",
@@ -859,14 +1061,179 @@
           "sha256": "f1d741226f85b4171259b83ee0037fd6443234ce4194e8780190bd9a52df517e"
         },
         {
+          "blob": "2c1f1b5f52b3cfb3dd6e2cbccc93ffb62a306856",
+          "path": "web/public/profiles/Snapmaker/filament/Generic ABS @U1 0.2 nozzle.json",
+          "sha256": "d761af513816567fd851ea1e688443d831a5f3a7d10e975bc741ab33c6cb8ec5"
+        },
+        {
+          "blob": "2258002dfeb849cc80ee1877d0ed1828d0c151fa",
+          "path": "web/public/profiles/Snapmaker/filament/Generic ABS @U1 0.6 nozzle.json",
+          "sha256": "ade9181039d6ade5a88d18852a931c3df7e915f05c3164eea06a3b0b2c4c095a"
+        },
+        {
+          "blob": "851b34de3b013c8050a6fd7a05d71d9cb0758e27",
+          "path": "web/public/profiles/Snapmaker/filament/Generic ABS @U1 0.8 nozzle.json",
+          "sha256": "0719d170ad9060a771b88f8ef4c4e85a197c3bc5f9606d32245604e1836f9fdf"
+        },
+        {
           "blob": "97178a98dad05f693d4965c199bba1e3decac20a",
           "path": "web/public/profiles/Snapmaker/filament/Generic ABS.json",
           "sha256": "4a8664f3409c1aff3b798db19ee354e837f3d11e96c2176f98254f65507b9e4b"
         },
         {
+          "blob": "f2ace6650ca4519716c6ed539f7700c3663efd49",
+          "path": "web/public/profiles/Snapmaker/filament/Generic ASA.json",
+          "sha256": "0731da2b550f30a5c2778258d47ab64d9b26ec5b17481c42180305d9b3d08032"
+        },
+        {
+          "blob": "20d44a0cae45ee1262c665a6bb28b5c2e5e8b2ea",
+          "path": "web/public/profiles/Snapmaker/filament/Generic BVOH @base.json",
+          "sha256": "ca687bbfb4ff487fa1f59f55c07de7487748d7b6189275478dff99736cdb3e9a"
+        },
+        {
+          "blob": "0dff403cc555be3150b4b1d4bc768ca7eb3af216",
+          "path": "web/public/profiles/Snapmaker/filament/Generic BVOH.json",
+          "sha256": "ef3939c2d72c7fd34f53187f6dd6c1f88fad9bc36b6079dd8eed701e8a9f7438"
+        },
+        {
+          "blob": "83268d23042542882576b1c87b8886446605f698",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PA-CF.json",
+          "sha256": "a95764ad4bd4d5e6d9f1c6f53264d0b53d5a10b4a84e910a442b40c7acccd983"
+        },
+        {
+          "blob": "a183f98f98a79ecab3a9269a287d54924c4c79c2",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PA.json",
+          "sha256": "7834caa3483b232c1d7884b2396b59e6af84917fda257955266eb90f72250911"
+        },
+        {
+          "blob": "731ba74a334ee3cc681883cfa9ce84cd8f9198ab",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PC @U1 0.6 nozzle.json",
+          "sha256": "651db899aa95bc91d8efe4b57ee00b104d36270f43f3a762a9a28980eb71c257"
+        },
+        {
+          "blob": "eb33f32c3e1a7a27cfa917b1a3c05a96529ca484",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PC @U1 0.8 nozzle.json",
+          "sha256": "218bc946084faf60455ed598637b712357d351cd5e911ee0a237f4dc9f05ba8d"
+        },
+        {
+          "blob": "5a2b8be9e98072728eac9bbdf7e750e8a8427b9b",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PC.json",
+          "sha256": "d56754e78dd4f45f79852ed12d718050e9dfa6851ac5ac7e5f6b8d3e084d53e9"
+        },
+        {
+          "blob": "7ef5a80de23b834389ba29a833631b986cf94e69",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PCTG @base.json",
+          "sha256": "29fff0567c8dc6c946e2ebbcd8822079c20f04b0fed7af73353c4c0f21c6a061"
+        },
+        {
+          "blob": "5f9cd538ba03dc710d321cb9eb767cde31224775",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PCTG.json",
+          "sha256": "7fae80b07a1ac53372b94705ff03d314245aedd8fdfeb67bc001ddc1f57b5ebd"
+        },
+        {
           "blob": "0c42ab16e269a45f6396f8e463b5f416c18d6fe8",
           "path": "web/public/profiles/Snapmaker/filament/Generic PETG @base.json",
           "sha256": "e46b5aac9d983eff69a18f6f2453fc2e5a28f1d581370195ef01c9d0d7032e57"
+        },
+        {
+          "blob": "91a81077be41cebdba67fce15d56b6385020e7b5",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG @base2.json",
+          "sha256": "8e7a089e558c6843f6730cc7eda67c4ea2cee013a504e6ff2873baa54a6a099c"
+        },
+        {
+          "blob": "fcf8d2711bd3fd92645733c1e650847185189298",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG @U1 0.2 nozzle.json",
+          "sha256": "5dea198379001711f3a034dd306e7e568510167e194fabfc88016a5aa7f8707e"
+        },
+        {
+          "blob": "5cba83fbf2b9c9fe9881284c24c419a5005797da",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG @U1 0.6 nozzle.json",
+          "sha256": "46367ab0c4e1a6150338202180a60387dd39a35aa4b10ada32619f6a9b0a53e7"
+        },
+        {
+          "blob": "bab9b64da1cb63a3ddce94157c9ee8358505d286",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG @U1 0.8 nozzle.json",
+          "sha256": "61eea6455c8f1c6134c4438895abcb69c49d88d02e42128363a1c33c08020e2e"
+        },
+        {
+          "blob": "51fed0524c1648ca76e51ef6b36a08c3a34e0540",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF @base.json",
+          "sha256": "eeaa4a72c29d64b979f452f4da64b18ece2516d48029e0ae6b3bc6fd8369d489"
+        },
+        {
+          "blob": "2fe81df457e37810b5f52c709de220ff4fbc932a",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF @base2.json",
+          "sha256": "a02d1fc6ebe63419a416032c87df2e4faf65fbb928de2388048efe29657733e5"
+        },
+        {
+          "blob": "d6f9fffe9825b25f9718bbe38925ebacff879b54",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF @U1 0.2 nozzle.json",
+          "sha256": "570ec40582397bf82ae97c35aaff5effb88bb68d0be1b619e301460ad98b9735"
+        },
+        {
+          "blob": "7a5e723da5b80567e7bcc3273d4a49c774359c09",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF @U1 0.6 nozzle.json",
+          "sha256": "89723c10eb74e0c621ad852e4c12a78ed216b3567a0658785bce9ccc173c46bd"
+        },
+        {
+          "blob": "18b6d935f920ff65c2b4bb93abc8cec3cf0466cb",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF @U1 0.8 nozzle.json",
+          "sha256": "1565230d558f2201c3542ebb449c69eaad1f7854a911a8d7fa818fc64caf2479"
+        },
+        {
+          "blob": "47e79507b90727100ea869884bb5478ed85d88a1",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG HF.json",
+          "sha256": "14b366835eb24628eb2983f000a1fb4e5db1684203ac388ffb5673caf81e51ce"
+        },
+        {
+          "blob": "cdd51bebabdb851bf677deda6ca7bd3eec30b7f3",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-CF @base.json",
+          "sha256": "4fbb537d50a95deb3040e546def3e723722b1c24597b4183f36f0b94834a01dd"
+        },
+        {
+          "blob": "16cb5e9ff4d20b8021ccfaabb9c73ee670b1ba57",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-CF @base2.json",
+          "sha256": "b2638bbc3f94341b07f1347823d3c19e7da0dfb13aef62421052483fe86fa9c6"
+        },
+        {
+          "blob": "f4f4dcd62f314603a497ef0015f36f91c298a7e0",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-CF @U1 0.6 nozzle.json",
+          "sha256": "82d8babf85bf13f36e538a0129dbb1dbeaa36f2c225f67ca9b50d890dd83904e"
+        },
+        {
+          "blob": "3ecc934ec31e27021c975c8b0e1f2ce823370c6a",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-CF @U1 0.8 nozzle.json",
+          "sha256": "129404d590a3deffacfb22306922ecda3afa1b9068d220f1776d2bf21d33de69"
+        },
+        {
+          "blob": "f3c081af3c244ae7b888e19ae142ecf386fd9c6c",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-CF.json",
+          "sha256": "8df76f25a3f0e576be615446a8343a07e6dd60b12d470e001d92c3765fc7c95e"
+        },
+        {
+          "blob": "e6a94d669b265b80930ace23fec1bd39d88d4996",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-GF @base.json",
+          "sha256": "eeed4f7a3280e372098ce06d42adacb3d7048f866af884af52f1023ab4f1c043"
+        },
+        {
+          "blob": "88df501b89623d984f6ae8de6b198b2356e87233",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-GF @base2.json",
+          "sha256": "873ab79b402cb6d2a6651fa28543e9471cfc26a6e2c5f6530fe4a90c80b450f6"
+        },
+        {
+          "blob": "47bd177c848956786eb29f73178a4830b8cb8c63",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-GF @U1 0.6 nozzle.json",
+          "sha256": "f60386788c61436181006ff7a9a63d12fc1d7309d6c6a33298d8e330c3ba59b2"
+        },
+        {
+          "blob": "7a0d55be400b2e7a4d1f0c3083e28add33344bfe",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-GF @U1 0.8 nozzle.json",
+          "sha256": "5e0426e0ded6580f2cf039abd56ee65717f2e7c8f799ecc3b03fcbc6a4eb56da"
+        },
+        {
+          "blob": "4bc629ce9b93eb413e25a3fc9751ac4f4be42cd6",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PETG-GF.json",
+          "sha256": "773c582da7522bd7ded0ec527c7c16573740a7273cb333ee44a78f6e38c8f92a"
         },
         {
           "blob": "1182917231d9b54d178e80d58201b78ec20152d3",
@@ -879,14 +1246,214 @@
           "sha256": "bfee7e83f1d76c862e36680ae3bccba55d45c88bc84bfdc489272f881fad9564"
         },
         {
+          "blob": "fee6c9616556c8b1ec9923ac352c6ed765c9e811",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA @base2.json",
+          "sha256": "fc29c8bb27f93b9643ac1062014aca470897ddbbb6655dc99bb69c254cd3544c"
+        },
+        {
+          "blob": "c8df91dbb4bede32acd5f0ce25c1d86862f67c78",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA @U1 0.2 nozzle.json",
+          "sha256": "dee7e781c09c788d9a3dc2af33ac97e4886fdf8ae2c3d8f4a7cbe8f4c68db004"
+        },
+        {
+          "blob": "8610e62dc529546fea8c4905ad4dfee6189d4123",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA @U1 0.6 nozzle.json",
+          "sha256": "5698ad1e02fc0b89242d80b0805293689a616206ed1cafc02960606dc64f9ade"
+        },
+        {
+          "blob": "ad2e84b391965ee132e28ad6b60e2737731cddfe",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA @U1 0.8 nozzle.json",
+          "sha256": "b4c8988165080e1f9cabaceb976dea7f7dbfb6bb20fda1f943afd71de81ba0fb"
+        },
+        {
+          "blob": "393bacc09c52870ef0a656c09d736a1c49e0cb27",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed @base.json",
+          "sha256": "777362d49e059f8976824c3346f165cf0ffada6dcfb8fd5ea9e43d820b822c6e"
+        },
+        {
+          "blob": "00fc9d69cdbfd797f054bddd1ae49c146a07593a",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed @base2.json",
+          "sha256": "5a4aa19afcf0c9a27fde0541de0bcfd2fe6af845c9d2c844fe8066d69364e74b"
+        },
+        {
+          "blob": "48b932e95ca76528c8ec0d8075dc786cc18e7102",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed @U1 0.2 nozzle.json",
+          "sha256": "d6e0085fe3665205067bd6b36ff033eb988dc8c3b685f471c72240cb325d7e7f"
+        },
+        {
+          "blob": "5a7bfc864b8050288dc67c41a2361d5685234763",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed @U1 0.6 nozzle.json",
+          "sha256": "1a352ebb1e3747317e58af86175353125d87deb4ae3849be3be17f5e439385d6"
+        },
+        {
+          "blob": "f54ef5a50694409c0dc43f9b203dc437322ac995",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed @U1 0.8 nozzle.json",
+          "sha256": "740123c5443e4cd93a644428e14ae4fdedf376f1031b167a18104a11548f97d0"
+        },
+        {
+          "blob": "78b422662fb124b1525aec4144d1a699c7101c25",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA High Speed.json",
+          "sha256": "04843ec683b680443604bdf7ffdf5635404fcb8366332111bdb56f7637a1b109"
+        },
+        {
+          "blob": "5fe88be8d8c574c35de7d7cca88b9ca92074b87f",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk @base.json",
+          "sha256": "0a1077db89c2d31c8d846188955d2d4b73d3112a9fcfead7654a072f28749ad7"
+        },
+        {
+          "blob": "f3de17a1f2775fad25d1d8396878b68ab15c96a8",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk @base2.json",
+          "sha256": "8796fb50ecc6a535d4b18d2b2212c86b29be9ebc9a1eccd92634a7d8eef766cd"
+        },
+        {
+          "blob": "2e3c6587fbb2f36029dd60953d2973c5787fa2a9",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk @U1 0.2 nozzle.json",
+          "sha256": "97d93874db3632cf45389d0557b4236fc7bfb9e5e13a1eecb2e4bfba8f292f56"
+        },
+        {
+          "blob": "1eada0f27030b236729c602a216609ccde2543cd",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk @U1 0.6 nozzle.json",
+          "sha256": "763f379203c8c1f1410dbb809849304803d120d4c17c6ad93eefdd0bd3c9e39a"
+        },
+        {
+          "blob": "71909d859e7e8828223be93bda82836e305fe12b",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk @U1 0.8 nozzle.json",
+          "sha256": "85b3eefcb09d98ffb330782395d5f63117ec7ee03882664bb0ea8ce0e93527f2"
+        },
+        {
+          "blob": "3194e0bc0ae36c33f63e50458c5aac1cfe74aa7f",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA Silk.json",
+          "sha256": "03fc952d9b2c64e23b40f51250068d9c218296245ef09672694b446934713417"
+        },
+        {
           "blob": "e72233f43dd5906d4cabf1e857d8b239020881ab",
           "path": "web/public/profiles/Snapmaker/filament/Generic PLA-CF @base.json",
           "sha256": "9aadbf9bfddd275f3b26043022895ed9f8a4baafd81982a7c208efe778a5328a"
         },
         {
+          "blob": "bdd70a726ae3e4473faadefb0b7f65fbba2cd534",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA-CF @base2.json",
+          "sha256": "c99806a402538b99b9113cf815fd1317426558be65620cd8bcaa74eb98cc08c0"
+        },
+        {
+          "blob": "2ba88cc9e707e66f20735b3b7571c234dc964521",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA-CF @U1 0.6 nozzle.json",
+          "sha256": "9dcc16de4d5014642e91691d18c5320468013ce62830e87a433d927cefc387b2"
+        },
+        {
+          "blob": "78ee22eb6839a372f1f83ddd7c69763a4b3b5609",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA-CF @U1 0.8 nozzle.json",
+          "sha256": "dbe7aa8b623a27db02a351eb89c82f4d0c859b6cb9dc11717581ed6a896f0765"
+        },
+        {
+          "blob": "8750a77385a1ca0ffef6c0626246e7cf536d9b2e",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PLA-CF.json",
+          "sha256": "3bff242af614340e69482fbcacce800bdab93015e49d1be63f9f79ddd1caa683"
+        },
+        {
           "blob": "f6e134ab056bdc4cf248d8cc80b853fc2e27b311",
           "path": "web/public/profiles/Snapmaker/filament/Generic PLA.json",
           "sha256": "833361e0a42122c99bf4fb7c0ab584f66c1f203946e34be1d52ba2eaadb1df8c"
+        },
+        {
+          "blob": "21291a8f0fbb8d4c97b2830db007cfd3613266da",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PVA @base.json",
+          "sha256": "d179066232ec02765883123778e6d9ea382e06ddcb6607437553a48efe1f353d"
+        },
+        {
+          "blob": "20c3d3d421686891f8271cba1d11bc6c2fb11276",
+          "path": "web/public/profiles/Snapmaker/filament/Generic PVA.json",
+          "sha256": "30e9de3720a3ad91a079d544a5a34c4d206dbe2dbe367e2a3b2fd2519f916d8d"
+        },
+        {
+          "blob": "bdc25559c4b8899edcbf348ad304bf5878fa2a02",
+          "path": "web/public/profiles/Snapmaker/filament/Generic Support For PLA @base.json",
+          "sha256": "e2a4bf0e407cc1c25ca02d59f12c33da022d2b3f5fdb600049fe882e5c065faa"
+        },
+        {
+          "blob": "55adb594665586b8d67139fbdda497d852aa8f02",
+          "path": "web/public/profiles/Snapmaker/filament/Generic Support For PLA @U1 0.2 nozzle.json",
+          "sha256": "55bbb7aa40c01e617a9aa60336128e505142ad7173ba5ed40079b59db9aa62fe"
+        },
+        {
+          "blob": "212d35893816529d93c4bc111362982653eed371",
+          "path": "web/public/profiles/Snapmaker/filament/Generic Support For PLA @U1 0.6 nozzle.json",
+          "sha256": "2d38e4eea45693da4bc2e276c88608eb33d4c2db8eec98d9680ce53ab157f7e5"
+        },
+        {
+          "blob": "c0c13cc1a306f99035dc2af5892c8254decbbf14",
+          "path": "web/public/profiles/Snapmaker/filament/Generic Support For PLA @U1 0.8 nozzle.json",
+          "sha256": "70f433ce05b6c4c3c36a1950083c46b9497fc6bf1ca3170d17c0f2ea41fd4353"
+        },
+        {
+          "blob": "a475e118ea500527537dc899fbb528d61abada72",
+          "path": "web/public/profiles/Snapmaker/filament/Generic Support For PLA.json",
+          "sha256": "6363156f240e2e52cc69e71b55a58dc1cbd7bf217b1cd9da38b73663a43c9217"
+        },
+        {
+          "blob": "0ba40960b8abb0515a1035a82bad3b67afec7ceb",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU @base2.json",
+          "sha256": "767af35c3b999be6124f2ecbe4d88e7a7af7232f441bc8e40c6d612114c5ef80"
+        },
+        {
+          "blob": "b40c5909ef9c121898534887780f40d02cc2c163",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU @U1 0.6 nozzle.json",
+          "sha256": "1bbc1e963eae8ccd244972ac2748cc5f35036dc112541983c7dddaa82ec1a24b"
+        },
+        {
+          "blob": "6ceb3c7e4654746c6ea63cc00d7940e8ffb37c11",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU @U1 0.8 nozzle.json",
+          "sha256": "20698c1a5b720d335746c58d48a99f305b4603be56451f93844ce9a380695a7d"
+        },
+        {
+          "blob": "68909fe8a483f63f20b26a4df528cf9135cc3fe3",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU 95A HF @base.json",
+          "sha256": "5b9146c9a43b02c7bd5f5b933908fce14015b90a4ea2e60ba04961a0cd294fea"
+        },
+        {
+          "blob": "f500a087d9913c0308a1db5d779a97513f72d9a6",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU 95A HF @base2.json",
+          "sha256": "b4af4256d9a10d9f0e2020b5cbb0ef555fe20434309f43237301b6fdeaec6eed"
+        },
+        {
+          "blob": "b84e4f622d556ce64ba22cd05f79e3c6b60121a4",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU 95A HF @U1 0.6 nozzle.json",
+          "sha256": "5b3a61c4b6bd3026321d4d90d5eb85d488e2fdd8b1485594777d7382656238a1"
+        },
+        {
+          "blob": "9d1d755720144efe36910f50f7397709b636c422",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU 95A HF @U1 0.8 nozzle.json",
+          "sha256": "f3604feed4114d499e6a288d82dc61da7df024019674695a6580d01afa6ec385"
+        },
+        {
+          "blob": "b7faad64b5408104e5ef843a1ce5bf9eb818d0d2",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU 95A HF.json",
+          "sha256": "3baa701376be6f68b6bd15cbed73a4ef57cb6025d8d33aa264863813108f9814"
+        },
+        {
+          "blob": "0c2912014b262fa53e0ffb098144f68364a1cbc7",
+          "path": "web/public/profiles/Snapmaker/filament/Generic TPU.json",
+          "sha256": "b84e6130fd25594f2edaa82ad7630f745d4669957daf008b3d9330f33326b0a8"
+        },
+        {
+          "blob": "e93618cc4d5f595eca137a1c4ef2ca824458a0a2",
+          "path": "web/public/profiles/Snapmaker/filament/Polymaker General PLA Family @U1.json",
+          "sha256": "f00f7fafe56e31edf88893909c37af7b9928ee2542cf2ff0d81362d3951037f6"
+        },
+        {
+          "blob": "94008ddd0c3dbfe6b01afb210f31db6e8747424e",
+          "path": "web/public/profiles/Snapmaker/filament/Polymaker PLA @U1 base.json",
+          "sha256": "f9770b13c948e0249c09741babda89f8a6b16a0302f1a9f5e86cc2d3e57e3f96"
+        },
+        {
+          "blob": "8eb48fdc7221833f6f4c45af1bec815613e84f28",
+          "path": "web/public/profiles/Snapmaker/filament/Polymaker Silk PLA Family @U1.json",
+          "sha256": "4070234dbad4af3617e66feb487d6895d4bfcadb1ae0c9296ae774be234b4c47"
+        },
+        {
+          "blob": "8039e2841678be19fa9d78f06c8ca8cbbe1073fb",
+          "path": "web/public/profiles/Snapmaker/filament/Polymaker Tough PLA Family @U1.json",
+          "sha256": "ff14d23704094bfbbc345b8c25de8dfd610c085ca0264b08a91b6a1d03b8898d"
         },
         {
           "blob": "3e91fe6a819c8a885a4625ca5346afb38a78316f",
@@ -909,6 +1476,31 @@
           "sha256": "8a0757aef715bde499abd1314e736df34c994674284ff34203dd432eee96ddac"
         },
         {
+          "blob": "af7bd88327b24929fde982884ceb92e8ade3eab5",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker Breakaway Support @base.json",
+          "sha256": "35194595ef0dae5ac2c1f351f4c69d8fc7696986127e07743d116f37a42160fa"
+        },
+        {
+          "blob": "8daf0154fe39e72992718bead08ea8117b7d697d",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker Breakaway Support For PLA @U1 0.2 nozzle.json",
+          "sha256": "7165bcb1a5560f05a45f586fb0a477d46770ef3b40fc9858fcaf717bcc12495e"
+        },
+        {
+          "blob": "3521de2371be9dc235b82fd7b87951af14fb5f52",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker Breakaway Support For PLA @U1 0.6 nozzle.json",
+          "sha256": "e38df4a21ab8aa67c9569cbfec486918ecebcd1356e3eafb72edb4443ce93d8d"
+        },
+        {
+          "blob": "ef1465873006ce3257accfb985da75af35c99d3f",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker Breakaway Support For PLA @U1 0.8 nozzle.json",
+          "sha256": "9403b9337c4edcceee04faa32df07520282aa1a5ddc3c692f491a1bc787e680d"
+        },
+        {
+          "blob": "79f0d4ae42a2a4aa86d7d4a73da9311dfa1a0350",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker Breakaway Support For PLA @U1.json",
+          "sha256": "0d93c6533203d091b36ef4575387752737ae40241a7941da0b855b30decb9b2c"
+        },
+        {
           "blob": "5e88c82c5197ec738cbd498155999d8aed3cbb65",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG @U1 base.json",
           "sha256": "1bd3c7c49cd881acd699b8de8f025cbf899734bac69abc4d3a76098796f56172"
@@ -917,6 +1509,61 @@
           "blob": "14f636d0887e7fe05a81b62ad0b8c3e8ecb06f22",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG @U1.json",
           "sha256": "98f626b3113b64bf22df8bf842f14b6c166af5f97a151ac9da932b2d334a025d"
+        },
+        {
+          "blob": "179ae8b814d96ec6bea95f56f032c1f274c4783c",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF @base.json",
+          "sha256": "5024773f1ce8638aa773887685859aad2f108f62e8cf2603ad8ab9421befcfde"
+        },
+        {
+          "blob": "24136508f33a093775c70655c78e53de9c261f9c",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF @U1 0.2 nozzle.json",
+          "sha256": "2d3383c283bf83ead4c7a7704c44c88119baeaae914dd78f610dc067061a1c49"
+        },
+        {
+          "blob": "b636c93191e4a7bece57ef92ee5eca168530c06f",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF @U1 0.6 nozzle.json",
+          "sha256": "e96456373dc4f4ad7b2a6c9d0c5948ddcc61540d28fa64a91ef42dc2965f323a"
+        },
+        {
+          "blob": "c98930df657f05d51666b419aa17a2a583e799ee",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF @U1 0.8 nozzle.json",
+          "sha256": "92ff1134cbae377d5fd1756e4caf5baf70af2e41e247af5e04edba6c05cd5ca8"
+        },
+        {
+          "blob": "aae0ba614f447980c881d037e5a4e4b9ec7e9a88",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF @U1 base2.json",
+          "sha256": "3654ab11f69be4b6d6788c471618806627ce673c28b68b5d406362390bc9ed5b"
+        },
+        {
+          "blob": "0cd1d735dfb2797acd9b09ba43e432745d056373",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG HF.json",
+          "sha256": "f8dac2005e62c91d379a245cc4114f531629cde3dd284ecd2915ec69f84d1b04"
+        },
+        {
+          "blob": "a42def479a407af8c1f0cffa01bd4550ffdbfca0",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG Translucent @U1 0.2 nozzle.json",
+          "sha256": "e6d32227e6927b67d4e724c95193b72a5c0fd92c0189bc0923be81b5ecd3ca75"
+        },
+        {
+          "blob": "a9136c74ddcfce1e9dfa1456755017ce0b165a83",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG Translucent @U1 0.4 nozzle.json",
+          "sha256": "7d585576a6ce9046391c542c01b7acbb2cecdaa48ac73d60c83cffc921820ab9"
+        },
+        {
+          "blob": "ced68df750609adb0a80325225fdd1e1be7d0f60",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG Translucent @U1 0.6 nozzle.json",
+          "sha256": "de373ab912ecd22a175abc387337fa6dcadc4bafd6132fe4828feb48dc00e2e8"
+        },
+        {
+          "blob": "2c42f153ca13b5a2ed69488052f9e14f97eca859",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG Translucent @U1 0.8 nozzle.json",
+          "sha256": "cba229a6d07ab179f4715601715520af0dc53df7602eb3c1e7c92ac1405968d1"
+        },
+        {
+          "blob": "c4086ac6982686a241e8a9a9d0f887ddf2d93387",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PETG Translucent @U1 base.json",
+          "sha256": "59bce07e129a6895508afd06eaf3d34cd493f17a38a4a3ef4cd80755c39a290d"
         },
         {
           "blob": "0bd298356aa6a1b7dc3b2e6b6c0b1f4bf3f65387",
@@ -944,6 +1591,11 @@
           "sha256": "2673ec3925d776d2d4228e3d4fd9414a2db40ef36a56d5dd462bf1055a503567"
         },
         {
+          "blob": "c1cab7a58e0ec1383f854345955de9c8ed6dc094",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Basic @U1.json",
+          "sha256": "8a8f4e0aa44405c89a8a0b2888e87e899b4fd8c23e84c42feb0b1373d98eff27"
+        },
+        {
           "blob": "cb9ee0343172fd78ef13a006338dbbc439521e1b",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Eco @U1 base.json",
           "sha256": "c4d2f3054057f08e256fe33c596f77f17d4bffaea8ea03a087391f70c39b6bad"
@@ -954,9 +1606,44 @@
           "sha256": "6c290cc1f31295e7c5e56737cbf654774b2ff6c58e992c1bca9254ad4218fcd4"
         },
         {
+          "blob": "d4b3e81abee8af9ca09eaa429d9c1397adebbb05",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Full Spectrum @U1 0.4 nozzle.json",
+          "sha256": "a69fef730be5386a157ace8e1c50518bb2b308eb5061cdf7f468454e9a4070d6"
+        },
+        {
+          "blob": "3f02db2003f789ccab271ef96c83b8764b8c6087",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Glow @U1 0.4 nozzle.json",
+          "sha256": "d63a8d52a67e0575699567f932953accf0650a4937345b46bf8ffcd70fcc4db3"
+        },
+        {
+          "blob": "c924d80c6926b382d27bd3c65f859fc95e095b22",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Glow @U1 base.json",
+          "sha256": "ebd152067851d25669ba21374dd58e4b7bef9675d6f02ea61cab9db63f1b90f8"
+        },
+        {
+          "blob": "25abeb3dfe8ba32e0f51234a84f2890581ffe750",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Matte @U1 0.2 nozzle.json",
+          "sha256": "d1e0928c70970a3da34d01058b3ab97f656960ce94dffcca110a194b942c8284"
+        },
+        {
+          "blob": "e50f1fe5d41e37a33c3040f43fa0baabdb65c6f3",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Matte @U1 0.6 nozzle.json",
+          "sha256": "1c0063d396883279fa85e5d4a1e929b17ce3d724f2c90b2a5d030108de7e3207"
+        },
+        {
+          "blob": "d7f5dbe8d8bdb94285472485b461d4fba2af91e8",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Matte @U1 0.8 nozzle.json",
+          "sha256": "3f64b780e4c0f21c720b53667b2b0309951db722ddb6ec89340f20ee22ef50c6"
+        },
+        {
           "blob": "be5b458fab5783815dccfc1c524bd5b63c08aa6c",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Matte @U1 base.json",
           "sha256": "ab82fa90cc47d4dcab8d1d2279cc7a80e69469b8d72e7c4d2db6361d001a8680"
+        },
+        {
+          "blob": "e2aabb43ff074eeba83f93473486ca85af57061c",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Matte @U1 base2.json",
+          "sha256": "dba237f9d2693e1643a577bcd047fd50b47244659fe49452b7e9ff34c63b7446"
         },
         {
           "blob": "6f3cee9da32246ebaa920097a5cc5d54a41eb04a",
@@ -974,6 +1661,21 @@
           "sha256": "ecb57538368370d8c0a38c1291329df304fe0980bc9efcc7bfee33e042e4561d"
         },
         {
+          "blob": "45860ce7d37183ab6835bec1291922bf548dc9ee",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Silk @U1 0.2 nozzle.json",
+          "sha256": "cf2ffac8e7d0de34f50578c2a56f0e484c091754a952f88af73c85ff5126def6"
+        },
+        {
+          "blob": "1dbb378edb929c15fa32f3960642dc36bc616521",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Silk @U1 0.6 nozzle.json",
+          "sha256": "5802ae84b44d78a0cb9c8f646ce4deb60a311aa08e1442c649e725402ac56dd6"
+        },
+        {
+          "blob": "dcf75b83b6a4b067f437c2e6e03e844e18b1410e",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Silk @U1 0.8 nozzle.json",
+          "sha256": "9a9dc9dfeb1734b5826beacf31344c6d4355f741e8d054fbe3a655488f4ff04a"
+        },
+        {
           "blob": "720b171b36319cd3da419bf03e8876ed50e3990a",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Silk @U1 base.json",
           "sha256": "c61dfdfa4e4f23f254c9779a8809210dfd8c2749469e3143b302ade652f94f1f"
@@ -984,6 +1686,91 @@
           "sha256": "f6d687a0a45be9fd139f39046db47c0bcff46427b87b916bbacf984976d2b1cb"
         },
         {
+          "blob": "c3e00fe29c8b724dc1867ea07a172bbf0112b2be",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1 0.2 nozzle.json",
+          "sha256": "41ddecca4a2dbd12a04eadd3e2128fca3c0eb39eb564d8356ef2861e0bf29608"
+        },
+        {
+          "blob": "c323f18513351e4d8670638c86def95823a68704",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1 0.6 nozzle.json",
+          "sha256": "c346ac6f4d66aa776392dcbabcae66b555b6ef5a74e39cfcc8ad8f47ed86a49a"
+        },
+        {
+          "blob": "30e0b83cfb3e0b35a5a88bcfa77c94b67b956801",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1 0.8 nozzle.json",
+          "sha256": "a023bed8a661510e7ceca8aab9444142f469668a77fcb2b3d9f8ccca78767e0c"
+        },
+        {
+          "blob": "cd0cd6710b217ec0ac55540f115893e2c6f9ba87",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1 base.json",
+          "sha256": "845752a17a57057505dde1264b6a30795e7388be998e777c993476e49faa9c11"
+        },
+        {
+          "blob": "aa18ad9376e5af6c38f46b192f44840d7963f791",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1 base2.json",
+          "sha256": "6d426d0b5e4c5fbe889526cc5d831949b3d42614db4781a5a0698837df40cd03"
+        },
+        {
+          "blob": "a2f6d410bb908dbfef805f5f70e34b64c5b45fa5",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA SnapSpeed @U1.json",
+          "sha256": "ad15dcea96df17e688ad610798b87592e3345824000c40533b5f88402403ec4e"
+        },
+        {
+          "blob": "7e3c3b89fd5cf8a14b28b925f7564941c773e92b",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Translucent @U1 0.2 nozzle.json",
+          "sha256": "0ba70c6c8ae8c1b6f24b8e051497b5f8738a0caa61bfa061d3f4c7357837a56c"
+        },
+        {
+          "blob": "d6275d163d36ace102fb1522173d87fa5a8c9ecc",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Translucent @U1 0.4 nozzle.json",
+          "sha256": "cf705c862ca29ea2e425faa234331e22ad48313b33c0fb51f50501a7bc0b73b3"
+        },
+        {
+          "blob": "81d93eba07b9b6f14e9cb9ed6d7e700e325ed81a",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Translucent @U1 0.6 nozzle.json",
+          "sha256": "4b4112eb3ae36a7a7950ef942d59134df141b040d83389da716fc6c1f81abf14"
+        },
+        {
+          "blob": "c7b6080c8c87ec0debab21ff35a9f72c90ae3d69",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Translucent @U1 0.8 nozzle.json",
+          "sha256": "821fe30963f7424269b4c9e7ad97e59b003ad87407037ef386b9685194bf9a31"
+        },
+        {
+          "blob": "d0d8432ea0e80bb801a0bc99b78fc1f79460583b",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Translucent @U1 base.json",
+          "sha256": "eea5d5180b42784bc141b12f3ab310c22013ae4f97e75b0f7f238a1d901cc6a6"
+        },
+        {
+          "blob": "847bc906f1c66b004c15b457932755ef053a39cc",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Wood @U1 0.4 nozzle.json",
+          "sha256": "754e54e6b796166c8bd8608a1f6c19aec81406b5ce716250762f99453700fa96"
+        },
+        {
+          "blob": "b86386283967fe641cfe870ec1f1eb7eea37f828",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Wood @U1 0.6 nozzle.json",
+          "sha256": "ba82238e1dc2a2d79fba20146066860aea5670945037d284de808b008228239f"
+        },
+        {
+          "blob": "45b465f54208d2c4b7be0ba29afbc85152871207",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA Wood @U1 0.8 nozzle.json",
+          "sha256": "9d96f2c41cc89d0763cb1faffcd2cb4b00b45a6c952076620f2382a1a5d97aad"
+        },
+        {
+          "blob": "52b95cdf27cf1899eba629affb4b2299c31c2917",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA-CF @U1 0.4 nozzle.json",
+          "sha256": "2d01df9e33950d8be67a18cd0cdf8fa21bee4e1ae00fc4d970bdd5027cdaf1cc"
+        },
+        {
+          "blob": "fb032632f72a63521d512d514f8eb777c021ed05",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA-CF @U1 0.6 nozzle.json",
+          "sha256": "35ef98cb076c93c45ea12e340245b4097a3abb08502b03b46ed95554d2e1abca"
+        },
+        {
+          "blob": "4d05be122d189fed472560e948a1ddecf5cdbc67",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA-CF @U1 0.8 nozzle.json",
+          "sha256": "5a1b8bc0856c8ea88cdfd176de773270bf26aefc99b7c856bd138583e0548991"
+        },
+        {
           "blob": "2e91cd39cd2410b4f7fa3b5401d9d980667e0e4c",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA-CF @U1 base.json",
           "sha256": "6cf39e273304e59e03bf5d2a192afd383d56dcc31b91f72bdc6abbe0e16f6960"
@@ -992,6 +1779,61 @@
           "blob": "c3271a48a6d831167dd889a63ba60ac499150cd9",
           "path": "web/public/profiles/Snapmaker/filament/Snapmaker PLA-CF @U1.json",
           "sha256": "0997a3e887b2e24419f1cf5ce4574fcf9202577cb019e5bfb9de888cdb80954f"
+        },
+        {
+          "blob": "2031a2d2a8a8bc5ed5d1687a59d86a22f0e4de7b",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PVA @J1 base.json",
+          "sha256": "8c8315942660607cfd25d3a3e9ffbb2a8b7c4956d48ec05a8dfb8d9f992b7539"
+        },
+        {
+          "blob": "cce7f749241c3e00ffb0ca07790ce51a5d9430a1",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PVA @J1.json",
+          "sha256": "a8b3dacce12a3dff9a64f071777706bcee63cb25f20af85e70b00499d33cf4ab"
+        },
+        {
+          "blob": "ec503de00626c72278be4d44a3f3b896142cc44d",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PVA @U1 0.6 nozzle.json",
+          "sha256": "d3e6e97047e1f76c8cf6c33743c46c6aa2790b784d4d784e84f505d87fbee04f"
+        },
+        {
+          "blob": "167b3add3db7ec4f85e40140345be547c8c8c210",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PVA @U1 0.8 nozzle.json",
+          "sha256": "dfba680bee4c257d27bd095427a84e3e6b307ae9a05f53cddf27899cd0a99f0e"
+        },
+        {
+          "blob": "3b4da2a815eb866534db5f38d72c231e0abc0726",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker PVA @U1 base.json",
+          "sha256": "ebd6d58be25dea18c43ac99a1fa7b0fd909cd642639dd2de07153fd5b5f4efe1"
+        },
+        {
+          "blob": "60656716d277e83fb6fff1aeba2eb35d9b9a2f0a",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 90A @U1 0.6 nozzle.json",
+          "sha256": "5d1cc27f55615627e066077d33902e47db8882016d9b160c4e89e24260b8f1e3"
+        },
+        {
+          "blob": "d439becf3df8683f0b7fe6afc58439191d98739a",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 90A @U1 0.8 nozzle.json",
+          "sha256": "e9a191c4c172bf9dc2c59287dbcd6d6e1f1fa0cf33b7b5fbc35cf327713c8089"
+        },
+        {
+          "blob": "f06690136063f32d4b9f78c246eef57149c120bb",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 90A @U1.json",
+          "sha256": "f6aa05652973902ba05396bf14b41379228f49f1867df7b11e6bd7970a629399"
+        },
+        {
+          "blob": "22d0489c9cd61e6383b3c7a6f6e927e1f6c1eee7",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 95A HF @U1 0.6 nozzle.json",
+          "sha256": "5bacdf7c9b7b1b0a85f1aa827f11049ee46fb75e6f514fe269ec44ce3a44daeb"
+        },
+        {
+          "blob": "f5a1db54994fef0bb999b315cb76b5c81a599a60",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 95A HF @U1 0.8 nozzle.json",
+          "sha256": "4bb0ee788bef60e4a691cc880fc748f79439cb0f478c2e0f694dd83cabd6cd87"
+        },
+        {
+          "blob": "c2c785300d538fb5ae5ae4d815db900a801196e0",
+          "path": "web/public/profiles/Snapmaker/filament/Snapmaker TPU 95A HF @U1.json",
+          "sha256": "79e20f1534aaef5c8ed6739a2943300c8dc969606910c870a765d8bbaea9129b"
         },
         {
           "blob": "dba13ed2ddf783ee8118c6a581dbf75305f816a3",
@@ -1014,24 +1856,24 @@
           "sha256": "ff0724000b1436fcc3d77ffa74bb623a9b322474fc20c8a8d5a26ee164077046"
         },
         {
-          "blob": "98a2586871eb5a25b4336738a2d6bf129519debb",
+          "blob": "405abfc99f02d3fe4916d4654f86bc2d1bd61e00",
           "path": "web/public/profiles/Snapmaker/machine/Snapmaker U1 (0.2 nozzle).json",
-          "sha256": "564aeea0956ee539e54984b8d690b8911ea63edb98961b4291b2e0293ee0b8d6"
+          "sha256": "197483de2b7545df81623e512b1ac0e523cdfc859064aea1d28799218b961600"
         },
         {
-          "blob": "06b63eb9af4a3aa547f2de2dc6ef3db005e52cfe",
+          "blob": "0c274bf28fcacbff099524cdf56dc6727368d43f",
           "path": "web/public/profiles/Snapmaker/machine/Snapmaker U1 (0.4 nozzle).json",
-          "sha256": "9ff7c6f7f6cd8e9e5b2ad96885d86d1faa54aff3d536f9817477fa5dc26101ab"
+          "sha256": "67047c9fd6d2e935c1e0b84afaf6a674698e326a7785d7c6febd47f3d7d3e765"
         },
         {
-          "blob": "9c54ab2e190f7c6936e3712fbf1f5ac436bf4b01",
+          "blob": "94d7802c9b85613104a5f3540cdf889a661179dd",
           "path": "web/public/profiles/Snapmaker/machine/Snapmaker U1 (0.6 nozzle).json",
-          "sha256": "e6bc5db5902fab179e38a4ab6fbad53fdf2368e00857e962bc4db8b8fc2d74be"
+          "sha256": "034080d5e3ae959e83e631350a31b59738e47557392d046d93c8fb4eebe8801a"
         },
         {
-          "blob": "82d0b26ac24afd2cc5f08cfabfc01814f6fa0326",
+          "blob": "f20cc107ebfe467ddbf1a17f37d1b040af88a0a7",
           "path": "web/public/profiles/Snapmaker/machine/Snapmaker U1 (0.8 nozzle).json",
-          "sha256": "6877584a830aacbf6793c23387665847fb1d438d1cacc99952ad5f05c5e75edb"
+          "sha256": "7d629147e47dc7f05dd337a3e9503da15d3b492e2d72315d4d747a9404f2d78d"
         },
         {
           "blob": "70a2a493267ac21910ef8544cd3ceb69980e7cc1",
@@ -1044,9 +1886,19 @@
           "sha256": "277db21702748efcedae239bc78203b9afd22c6ec40901fc337108ff83b22ffe"
         },
         {
+          "blob": "28851c195a2c9877e0f5b9832dfab959b1d8263f",
+          "path": "web/public/profiles/Snapmaker/process/0.08 Extra Fine @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "dfb5bf5ce28e4d0b26f98dbb6b9bd8de72c705e84419ea6166851135ff0181c9"
+        },
+        {
           "blob": "c925573ac2052fc708e66daef4b4422aec3c8415",
           "path": "web/public/profiles/Snapmaker/process/0.08 High Quality @Snapmaker U1 (0.2 nozzle).json",
           "sha256": "f3bfa2ad46c76dc3e417be3f5bd7d567425ac9259381ca3396518ef6367ab62a"
+        },
+        {
+          "blob": "11d637fdc8626fbc2e52c9000934a242e44485ee",
+          "path": "web/public/profiles/Snapmaker/process/0.08 High Quality @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "abdeb125e0ff3b038127e945f901da4d106420c2ef130b3e32ab7614582cebf0"
         },
         {
           "blob": "63d72d1ed15ff9e9f5ff14cc277af7bb1e01bed7",
@@ -1069,6 +1921,11 @@
           "sha256": "a73aadc16f41ce827b5f20f324b563286faeabd00bf7aaafd0ad4f28c992f9a9"
         },
         {
+          "blob": "2b13f97d4171cd20a2b5cffe885395dba5cf8666",
+          "path": "web/public/profiles/Snapmaker/process/0.12 High Quality @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "e45156576d96db7d50b2ad440ef9e0e2ff2f1f2b05a964112a9e6f4bec3c6870"
+        },
+        {
           "blob": "adace1637ab7ff5f7c42c65dbb2bff71381842fd",
           "path": "web/public/profiles/Snapmaker/process/0.12 Standard @Snapmaker U1 (0.2 nozzle).json",
           "sha256": "26932494a967d7cf68db81b83d726bb8d8eb8d7a73d292100a7e288fd7109ccd"
@@ -1079,6 +1936,16 @@
           "sha256": "1d38427b6324f8ed084d1fa9af5d3c0c8ad2f8581a32b69ce0df411ed6334e61"
         },
         {
+          "blob": "ea287484af40ac76ecb091db9219f5a0d15c556c",
+          "path": "web/public/profiles/Snapmaker/process/0.16 High Quality @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "dfd0c5997da4de4f01d08208d804ea362d6cfeaaa292e8a8b8ca097b93b4176a"
+        },
+        {
+          "blob": "cc29d5146d6486c12bf5f5997de1ff553271f430",
+          "path": "web/public/profiles/Snapmaker/process/0.16 Optimal @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "bfb64e68447d3b3503d1b63b0a5ded9f72a8292d294736a21a3edf11072f1e0c"
+        },
+        {
           "blob": "a7e1357013eac24925485bc39eb8fe949f8f7731",
           "path": "web/public/profiles/Snapmaker/process/0.18 Standard @Snapmaker U1 (0.6 nozzle).json",
           "sha256": "42c21ecd0853de8188a64cb7e750fe21302a997ac5ec5352ffbe32b02992cf33"
@@ -1087,6 +1954,21 @@
           "blob": "46f881b9203ede55dc86e852a21621bed000016f",
           "path": "web/public/profiles/Snapmaker/process/0.20 Standard @Snapmaker U1 (0.4 nozzle).json",
           "sha256": "3342dbe3e995b66ab5700245c676f446a88d35f56498b074ab6fe14039d67763"
+        },
+        {
+          "blob": "f62ba2554fc976b09f009eed7275ae715b55fe4a",
+          "path": "web/public/profiles/Snapmaker/process/0.20 Strength @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "3368ba1c346ddfe93c7b9d22442c201a57a9d8a5973c21f28294943cd77df97b"
+        },
+        {
+          "blob": "876e6a4a9642d1c18523cc5c06952151c781a355",
+          "path": "web/public/profiles/Snapmaker/process/0.24 Draft @Snapmaker U1 (0.4 nozzle).json",
+          "sha256": "3574199e77dcf11841ccee20a770a1d7908d5656333db533f40466ec4ff5a457"
+        },
+        {
+          "blob": "3f5d1f0c45b80b9fc116880e865a1f5ac6cd9366",
+          "path": "web/public/profiles/Snapmaker/process/0.24 Standard @Snapmaker U1 (0.6 nozzle).json",
+          "sha256": "a2fca3f05a662788488df4019d1740978637c254bc572ea3f07992fc9e072069"
         },
         {
           "blob": "8ac3a97b79bd3e82c43e0e8b2513bf2ce0022dab",
@@ -1104,9 +1986,19 @@
           "sha256": "93ac4018502e4495c2f28499398017cfbfbca8cf243cdc1a18196501af7e0015"
         },
         {
+          "blob": "16d402c710c44b0f102ca62aa3709c6b709af465",
+          "path": "web/public/profiles/Snapmaker/process/0.30 Strength @Snapmaker U1 (0.6 nozzle).json",
+          "sha256": "75c17879699a61354255055f2ea298de1799b989daf271c85a4ec078099a083a"
+        },
+        {
           "blob": "fcdd3cf1bfa5328ec9b0e7ce296b7ec62b7bcf66",
           "path": "web/public/profiles/Snapmaker/process/0.32 Standard @Snapmaker U1 (0.8 nozzle).json",
           "sha256": "1fee83e472c2a35e10ed825c0f208ae0f465c9e1c068f35e9f94f8ca35fcbe8a"
+        },
+        {
+          "blob": "f188ceec264acbe84da4f658a7f2be88d722b9ec",
+          "path": "web/public/profiles/Snapmaker/process/0.36 Standard @Snapmaker U1 (0.6 nozzle).json",
+          "sha256": "5bc24fce4320448dbbb4d3965f1c5f4c67a6bc5575c0ab2b1f11280d1a4f1f25"
         },
         {
           "blob": "3f6e953f9488c4540a03ced22dcb2d763ffdbef1",
@@ -1139,6 +2031,11 @@
           "sha256": "8a01182e035a8bb484decca48ca5b1a018315f8e07c5cab14be33c6b2be70e30"
         },
         {
+          "blob": "0f89ef94155f9dedccc62a8a76c7b8c7b7048813",
+          "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.08.json",
+          "sha256": "018d613040ac01d46e39914ee5638d2a0a42081de540b7d37a44315a6b187737"
+        },
+        {
           "blob": "3e47d1bf5ae3eb8874840f865810f2739c52a90d",
           "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.10_nozzle_0.2.json",
           "sha256": "75c4de9ff3efb904ddc8b4aac34e80612b0ce106db53c8b698a1b368db1ee787"
@@ -1159,6 +2056,11 @@
           "sha256": "cd4efad68bcc1002a15cafb8b39f278df1dbc10daa16b376f7124ef3b1a6a77e"
         },
         {
+          "blob": "21358ae54eddad84c4742f78511635fbfb05c8b1",
+          "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.16.json",
+          "sha256": "e1479969fe1fdbf7996097be0537b21946cf7c0a1e178995dac53cef6ef6888a"
+        },
+        {
           "blob": "7d10b214291d776daad8472d70628467f421f319",
           "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.18_nozzle_0.6.json",
           "sha256": "c6c93690a03273287c82afdcedc84675a5cd6f686a86c6e84c1ac4a87c97dcd1"
@@ -1169,9 +2071,19 @@
           "sha256": "2df28dc2474b6aeb77d5416043b3a67e54ff7ea1cdf5a5daa9e97db7e5b034a6"
         },
         {
+          "blob": "12104aa0cdf50a59ebc7d1055e1644ad9bf22768",
+          "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.24_nozzle_0.6.json",
+          "sha256": "20a90a10ce8e81666652715a3dbc80360d4dba42ffbc2b42db38ec99ed54ee80"
+        },
+        {
           "blob": "5f0b60b231ab9009aa34d0ad66fdb7faf6bf29fe",
           "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.24_nozzle_0.8.json",
           "sha256": "b5692b7abdecaefcd3961d74cb2a165a3fff77b192af4d17ba0ba44e24083cea"
+        },
+        {
+          "blob": "89224e3a29a33690f38f97565e69161dca8fd044",
+          "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.24.json",
+          "sha256": "9ea0f1b62fc339e99aff26159b9501c296360d81191616cc165b4ea03b15cd65"
         },
         {
           "blob": "189d8d337ce1d6dc9cec3fbf62c9703b7b9a3870",
@@ -1187,6 +2099,11 @@
           "blob": "43b3dc8f9b90951f27c5f52b04f719ea78e190c4",
           "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.32_nozzle_0.8.json",
           "sha256": "3d1f8cce8832f32f07ff866c3c24a477c33fe34466ca1aebe55b46c2b4b719ea"
+        },
+        {
+          "blob": "01c90927b29784265bca0b44d662d770508b4f30",
+          "path": "web/public/profiles/Snapmaker/process/fdm_process_U1_0.36_nozzle_0.6.json",
+          "sha256": "ea1a6ceaef8c5857f4c2e9c5759e65124d699e22c633c4bd3e5d9f95239fcdf4"
         },
         {
           "blob": "45bd45c8a5464274f77228f07dc6ba93d72b0cd8",

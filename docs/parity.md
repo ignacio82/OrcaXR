@@ -7,7 +7,7 @@
 
 | Plan field | Value |
 |---|---|
-| Parity target | Snapmaker OrcaSlicer v2.3.4, commit `9fd12ffb2b1b80c9fb4c14564754d2ec1573a626` |
+| Parity target | Snapmaker OrcaSlicer v2.3.5, commit `761718a5eaf6f52b818af236653f3807d091a613` |
 | Initial repository audit | 2026-07-12 UTC |
 | Overall status | `IN_PROGRESS`; the truth/quality/domain foundation tranche is implemented, while manual P0 qualification and P1–P12 product parity remain open |
 | Broad parity claim | **Not permitted** until P12.6 is `[x]` |
@@ -15,10 +15,10 @@
 
 ## 1. Contract, baseline, and scope
 
-The target is user-outcome parity with Snapmaker's OrcaSlicer **v2.3.4**, tag
-[`v2.3.4`](https://github.com/Snapmaker/OrcaSlicer/releases/tag/v2.3.4), commit
-[`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`](https://github.com/Snapmaker/OrcaSlicer/tree/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626),
-published 2026-06-11. The comparison target is the Snapmaker fork, not upstream
+The target is user-outcome parity with Snapmaker's OrcaSlicer **v2.3.5**, tag
+[`v2.3.5`](https://github.com/Snapmaker/OrcaSlicer/releases/tag/v2.3.5), commit
+[`761718a5eaf6f52b818af236653f3807d091a613`](https://github.com/Snapmaker/OrcaSlicer/tree/761718a5eaf6f52b818af236653f3807d091a613)
+(rebased from `v2.3.4` / `9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`, published 2026-06-11). The comparison target is the Snapmaker fork, not upstream
 SoftFever/OrcaSlicer. The checked-in browser slicer and the external CLI must continue to
 come from that same source revision.
 
@@ -4302,69 +4302,69 @@ P10.9.
 [xrblocks-uiblocks-samples]: https://github.com/google/xrblocks/tree/v0.17.0/src/addons/uiblocks/samples/basic
 [xrblocks-testing-guide]: https://github.com/google/xrblocks/blob/v0.17.0/skills/xb-testing/SKILL.md
 
-[up-root]: https://github.com/Snapmaker/OrcaSlicer/tree/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626
-[up-gui-app]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GUI_App.cpp
-[up-main-frame]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/MainFrame.cpp
-[up-plater]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Plater.cpp
-[up-plater-h]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Plater.hpp
-[up-print-config]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/PrintConfig.cpp
-[up-gizmos]: https://github.com/Snapmaker/OrcaSlicer/tree/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos
-[up-gizmos-manager]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmosManager.cpp
-[up-model]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/Model.hpp
-[up-bbs-3mf]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/Format/bbs_3mf.cpp
-[up-project]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Project.cpp
-[up-dirty]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/ProjectDirtyStateManager.cpp
-[up-triangle-selector]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/TriangleSelector.hpp
-[up-object-list]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GUI_ObjectList.cpp
-[up-object-list-h]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GUI_ObjectList.hpp
-[up-object-model]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/ObjectDataViewModel.cpp
-[up-mixed-dialog]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/MixedFilamentDialog.cpp
-[up-mixed-filament]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/MixedFilament.hpp
-[up-mixed-filament-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/MixedFilament.cpp
-[up-match-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/MixedColorMatchPanel.cpp
-[up-gradient]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/MixedGradientSelector.cpp
-[up-print-apply]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/PrintApply.cpp
-[up-print-slice]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/PrintObjectSlice.cpp
-[up-tool-ordering]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/GCode/ToolOrdering.cpp
-[up-gcode]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/GCode.cpp
-[up-wipe-tower]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/GCode/WipeTower2.cpp
-[up-color-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.cpp
-[up-color-paint-h]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.hpp
-[up-painter]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoPainterBase.hpp
-[up-segmentation]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/MultiMaterialSegmentation.cpp
-[up-support-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoFdmSupports.cpp
-[up-seam-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoSeam.cpp
-[up-fuzzy-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoFuzzySkin.cpp
-[up-brim]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Gizmos/GLGizmoBrimEars.cpp
-[up-factories]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GUI_Factories.cpp
-[up-plates]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/PartPlate.hpp
-[up-plates-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/PartPlate.cpp
-[up-plate-settings]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/PlateSettingsDialog.cpp
-[up-canvas]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GLCanvas3D.cpp
-[up-adaptive-slicing]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/SlicingAdaptive.cpp
-[up-preset]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/Preset.hpp
-[up-preset-bundle]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/PresetBundle.hpp
-[up-tab]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Tab.cpp
-[up-search]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Search.cpp
-[up-profile-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/doc/developer-reference/How-to-create-profiles.md
-[up-preset-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/doc/developer-reference/Preset-and-bundle.md
-[up-slicing-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/doc/developer-reference/slicing-hierarchy.md
-[up-processor]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/GCode/GCodeProcessor.hpp
-[up-preview]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GUI_Preview.hpp
-[up-viewer]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GCodeViewer.hpp
-[up-viewer-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/GCodeViewer.cpp
-[up-slider]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/IMSlider.cpp
-[up-calib]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/libslic3r/calib.hpp
-[up-calib-dialogs]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/calib_dlg.hpp
-[up-calib-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/CalibrationPanel.hpp
-[up-calib-wizard]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/CalibrationWizard.hpp
-[up-calib-docs]: https://github.com/Snapmaker/OrcaSlicer/tree/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/doc/calibration
-[up-device-manager]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/DeviceManager.hpp
-[up-select-machine]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/SelectMachine.hpp
-[up-send-printer]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/SendToPrinter.hpp
-[up-status-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/StatusPanel.hpp
-[up-monitor]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Monitor.cpp
-[up-send-job]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Jobs/SendJob.hpp
-[up-print-job]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Jobs/PrintJob.hpp
-[up-shortcuts]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/KBShortcutsDialog.cpp
-[up-preferences]: https://github.com/Snapmaker/OrcaSlicer/blob/9fd12ffb2b1b80c9fb4c14564754d2ec1573a626/src/slic3r/GUI/Preferences.cpp
+[up-root]: https://github.com/Snapmaker/OrcaSlicer/tree/761718a5eaf6f52b818af236653f3807d091a613
+[up-gui-app]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GUI_App.cpp
+[up-main-frame]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/MainFrame.cpp
+[up-plater]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Plater.cpp
+[up-plater-h]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Plater.hpp
+[up-print-config]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/PrintConfig.cpp
+[up-gizmos]: https://github.com/Snapmaker/OrcaSlicer/tree/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos
+[up-gizmos-manager]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmosManager.cpp
+[up-model]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/Model.hpp
+[up-bbs-3mf]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/Format/bbs_3mf.cpp
+[up-project]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Project.cpp
+[up-dirty]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/ProjectDirtyStateManager.cpp
+[up-triangle-selector]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/TriangleSelector.hpp
+[up-object-list]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GUI_ObjectList.cpp
+[up-object-list-h]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GUI_ObjectList.hpp
+[up-object-model]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/ObjectDataViewModel.cpp
+[up-mixed-dialog]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/MixedFilamentDialog.cpp
+[up-mixed-filament]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/MixedFilament.hpp
+[up-mixed-filament-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/MixedFilament.cpp
+[up-match-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/MixedColorMatchPanel.cpp
+[up-gradient]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/MixedGradientSelector.cpp
+[up-print-apply]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/PrintApply.cpp
+[up-print-slice]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/PrintObjectSlice.cpp
+[up-tool-ordering]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/GCode/ToolOrdering.cpp
+[up-gcode]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/GCode.cpp
+[up-wipe-tower]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/GCode/WipeTower2.cpp
+[up-color-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.cpp
+[up-color-paint-h]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoMmuSegmentation.hpp
+[up-painter]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoPainterBase.hpp
+[up-segmentation]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/MultiMaterialSegmentation.cpp
+[up-support-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoFdmSupports.cpp
+[up-seam-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoSeam.cpp
+[up-fuzzy-paint]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoFuzzySkin.cpp
+[up-brim]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Gizmos/GLGizmoBrimEars.cpp
+[up-factories]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GUI_Factories.cpp
+[up-plates]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/PartPlate.hpp
+[up-plates-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/PartPlate.cpp
+[up-plate-settings]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/PlateSettingsDialog.cpp
+[up-canvas]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GLCanvas3D.cpp
+[up-adaptive-slicing]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/SlicingAdaptive.cpp
+[up-preset]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/Preset.hpp
+[up-preset-bundle]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/PresetBundle.hpp
+[up-tab]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Tab.cpp
+[up-search]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Search.cpp
+[up-profile-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/doc/developer-reference/How-to-create-profiles.md
+[up-preset-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/doc/developer-reference/Preset-and-bundle.md
+[up-slicing-guide]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/doc/developer-reference/slicing-hierarchy.md
+[up-processor]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/GCode/GCodeProcessor.hpp
+[up-preview]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GUI_Preview.hpp
+[up-viewer]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GCodeViewer.hpp
+[up-viewer-cpp]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/GCodeViewer.cpp
+[up-slider]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/IMSlider.cpp
+[up-calib]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/libslic3r/calib.hpp
+[up-calib-dialogs]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/calib_dlg.hpp
+[up-calib-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/CalibrationPanel.hpp
+[up-calib-wizard]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/CalibrationWizard.hpp
+[up-calib-docs]: https://github.com/Snapmaker/OrcaSlicer/tree/761718a5eaf6f52b818af236653f3807d091a613/doc/calibration
+[up-device-manager]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/DeviceManager.hpp
+[up-select-machine]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/SelectMachine.hpp
+[up-send-printer]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/SendToPrinter.hpp
+[up-status-panel]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/StatusPanel.hpp
+[up-monitor]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Monitor.cpp
+[up-send-job]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Jobs/SendJob.hpp
+[up-print-job]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Jobs/PrintJob.hpp
+[up-shortcuts]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/KBShortcutsDialog.cpp
+[up-preferences]: https://github.com/Snapmaker/OrcaSlicer/blob/761718a5eaf6f52b818af236653f3807d091a613/src/slic3r/GUI/Preferences.cpp

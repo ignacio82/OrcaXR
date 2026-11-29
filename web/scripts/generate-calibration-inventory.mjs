@@ -3,12 +3,12 @@ import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 
-const PINNED_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626';
+const PINNED_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613';
 const UPSTREAM_REPOSITORY = 'https://github.com/Snapmaker/OrcaSlicer.git';
 const webRoot = resolve(import.meta.dirname, '..');
 const repositoryRoot = resolve(webRoot, '..');
 const upstreamRoot = resolve(repositoryRoot, 'third_party', 'SnapmakerOrca');
-const parityPath = resolve(repositoryRoot, 'docs', 'parity', 'snapmaker-v2.3.4.json');
+const parityPath = resolve(repositoryRoot, 'docs', 'parity', 'snapmaker-v2.3.5.json');
 const outputPath = resolve(webRoot, 'src', 'features', 'generated', 'calibration-inventory.json');
 const actionSourcePath = resolve(webRoot, 'src', 'actions', 'groups', 'calibration.ts');
 const workspaceSourcePath = resolve(webRoot, 'src', 'workspace', 'OrcaWorkspace.ts');
@@ -1287,7 +1287,7 @@ const catalog = {
     sourceId: 'calib-mode',
     path: 'src/libslic3r/calib.hpp',
     blob: enumBlob,
-    parityPath: 'docs/parity/snapmaker-v2.3.4.json',
+    parityPath: 'docs/parity/snapmaker-v2.3.5.json',
     parityTask: 'P8.1',
     excludedMode: 'Calib_None',
     count: modes.length,

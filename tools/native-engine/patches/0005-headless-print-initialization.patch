@@ -19,9 +19,10 @@ nonzero byte patterns and checks defaults plus explicit setter behavior.
 
 ---
 diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
+index 29eeadc..505b230 100644
 --- a/src/libslic3r/Print.hpp
 +++ b/src/libslic3r/Print.hpp
-@@ -643,16 +643,16 @@
+@@ -644,16 +644,16 @@ private:
  struct FakeWipeTower
  {
      // generate fake extrusion
@@ -44,10 +45,10 @@ diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
 +    float rotation_angle {0.f};
 +    float cone_angle {0.f};
 +    Vec2d plate_origin {Vec2d::Zero()};
+     std::map<float, Polylines> outer_wall;
  
      void set_fake_extrusion_data(Vec2f p, float w, float h, float lh, float d, float bd, Vec2d o)
-     {
-@@ -1110,7 +1110,7 @@
+@@ -1115,7 +1115,7 @@ private:
      PrintRegionPtrs                         m_print_regions;
      
      //SoftFever
@@ -56,7 +57,7 @@ diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
  
      // Ordered collections of extrusion paths to build skirt loops and brim.
      ExtrusionEntityCollection               m_skirt;
-@@ -1134,7 +1134,7 @@
+@@ -1139,7 +1139,7 @@ private:
      bool                                    m_support_used {false};
  
      //BBS: plate's origin

@@ -533,7 +533,7 @@ const UNAVAILABLE_REASONS: Readonly<Record<string, string>> = {
     "Auto-switching needs an orthographic mode, which the XR runtime's camera does not offer. See ADAPT-14.",
   view_show_gcode_window: 'The G-code text inspector is not implemented yet.',
   tool_hollow:
-    'Model hollowing (GLGizmoHollow) is SLA-only in pinned Snapmaker OrcaSlicer v2.3.4 and is not applicable to FFF printers (P5.3).',
+    'Model hollowing (GLGizmoHollow) is SLA-only in pinned Snapmaker OrcaSlicer v2.3.5 and is not applicable to FFF printers (P5.3).',
 };
 
 const INSTANCE_SELECTION_PREREQUISITES = new Set([
@@ -664,7 +664,7 @@ function capabilityFor(action: ActionDefinition): Capability {
     status,
     reason:
       unavailableReason ??
-      `Local behavior exists, but Snapmaker v2.3.4 parity has not passed its full acceptance and evidence gate. Tracked by ${parityTaskId}.`,
+      `Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by ${parityTaskId}.`,
     surfaces: surfacesFor(action),
     prerequisites: prerequisitesFor(action),
     testIds: status === 'unavailable' ? [] : [registryMetadataTestId(action.id, parityTaskId)],

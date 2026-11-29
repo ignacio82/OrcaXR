@@ -144,7 +144,7 @@ fn drafts_values_and_serialization_match_the_browser_codec() {
             values += 1;
         }
     }
-    assert_eq!(drafts + values, 13191);
+    assert_eq!(drafts + values, 13272);
 }
 
 #[test]

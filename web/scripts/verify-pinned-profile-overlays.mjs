@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PINNED_COMMIT = '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626';
+const PINNED_COMMIT = '761718a5eaf6f52b818af236653f3807d091a613';
 const CATEGORIES = ['machine', 'process', 'filament'];
 const VENDORS = ['Elegoo', 'Snapmaker'];
 

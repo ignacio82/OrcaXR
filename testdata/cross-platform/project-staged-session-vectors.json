@@ -20,15 +20,15 @@
     },
     {
       "path": "testdata/cross-platform/project-captured-command-vectors.json",
-      "sha256": "5a4237bdd9ceb7656dc3f0fb4189953d4c4087db8f11486566fa83a92f2b9126"
+      "sha256": "22e515b5077dd21d8c9a0519c79b7c41db9b6093d1b3c33164413f22a5a2be09"
     },
     {
       "path": "testdata/cross-platform/project-asset-command-vectors.json",
-      "sha256": "77c1759181267c9127d8982b1f1f358aedd0f955d081fca03e0f3003148cc72f"
+      "sha256": "23b53e2e29bfc0510cc5a7731e44d9e2b0764e7c80d5e7b645d868ef5469da35"
     },
     {
       "path": "testdata/cross-platform/project-clipboard-vectors.json",
-      "sha256": "d5a177637bfc66dfb1544668980ca74c585a084d950acfaccd52517399bde20a"
+      "sha256": "d92361ce81db666afdee28d91bc3ca13d681068ebf5347a29ba367811c479e06"
     },
     {
       "path": "web/src/project/StagedProjectCommands.ts",
@@ -84,7 +84,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "4b9efafe6c58e752814722ceacb710fdc79f0896f00c1f9215b5991c41df6fae"
+      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
     },
     {
       "path": "contracts/project-intents.json",

@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "upstream": {
     "repository": "https://github.com/Snapmaker/OrcaSlicer.git",
-    "commit": "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626",
-    "tree": "612a77a60f923a2b117de7fd695512e5451a179f"
+    "commit": "761718a5eaf6f52b818af236653f3807d091a613",
+    "tree": "91bebbc398122d4bd7a0fd7777899c4200f58bb2"
   },
   "modeSource": {
     "sourceId": "calib-mode",
     "path": "src/libslic3r/calib.hpp",
     "blob": "d7db10fd81bad818de9e76aee9408709b4815c85",
-    "parityPath": "docs/parity/snapmaker-v2.3.4.json",
+    "parityPath": "docs/parity/snapmaker-v2.3.5.json",
     "parityTask": "P8.1",
     "excludedMode": "Calib_None",
     "count": 11
@@ -70,7 +70,7 @@
     {
       "id": "main-menu",
       "path": "src/slic3r/GUI/MainFrame.cpp",
-      "blob": "96b1b08a3af019308d157f8339378433f8db0038",
+      "blob": "ba317d2be972dc499f568651d369fa822ead5714",
       "role": "menu"
     },
     {
@@ -82,13 +82,13 @@
     {
       "id": "plater-workflows",
       "path": "src/slic3r/GUI/Plater.cpp",
-      "blob": "94ad6c3b2357c2f0bd2476265e83ea68babd6a9b",
+      "blob": "cc0e8ecef117995ccc8191c8f30062e8ca581d3a",
       "role": "workflow"
     },
     {
       "id": "layer-gcode",
       "path": "src/libslic3r/GCode.cpp",
-      "blob": "946a89e0949df043e63ca3ad571392fd7990909d",
+      "blob": "adfcc0dc651451909ff8d90c36d0da64f629fcae",
       "role": "gcode"
     },
     {
@@ -112,7 +112,7 @@
     {
       "id": "device-preset-gates",
       "path": "src/slic3r/GUI/CalibrationWizardPresetPage.cpp",
-      "blob": "581b9153bb263d667884d338c0065dad3332e875",
+      "blob": "c56de4139a26ff0031d4874ae804be27a4548b36",
       "role": "device-gate"
     },
     {

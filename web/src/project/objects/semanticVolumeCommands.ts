@@ -47,7 +47,7 @@ export function inspectVolumeRoleConversion(
     return {
       allowed: false,
       code: 'unsupported-role',
-      reason: `Volume role ${JSON.stringify(nextRole)} is not supported by Snapmaker Orca v2.3.4`,
+      reason: `Volume role ${JSON.stringify(nextRole)} is not supported by Snapmaker Orca v2.3.5`,
     };
   }
   const found = findVolume(state, volumeId);
@@ -103,7 +103,7 @@ export class ConvertVolumeRoleCommand implements ProjectCommand {
     if (!isVolumeRole(nextRole)) {
       throw new VolumeRoleConversionError(
         'unsupported-role',
-        `Volume role ${JSON.stringify(nextRole)} is not supported by Snapmaker Orca v2.3.4`,
+        `Volume role ${JSON.stringify(nextRole)} is not supported by Snapmaker Orca v2.3.5`,
       );
     }
     this.label = `Convert volume to ${roleLabel(nextRole)}`;

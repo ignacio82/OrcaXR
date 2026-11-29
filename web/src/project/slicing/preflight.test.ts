@@ -58,7 +58,7 @@ test('passes a bounded canonical plate and returns deterministic frozen evidence
   assert.deepEqual(first.usedFilamentIds, [fixture.ids.mixed, fixture.ids.physical0, fixture.ids.physical1].sort());
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first.issues), true);
-  assert.equal(PINNED_SLICE_PREFLIGHT_SOURCE.commit, '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626');
+  assert.equal(PINNED_SLICE_PREFLIGHT_SOURCE.commit, '761718a5eaf6f52b818af236653f3807d091a613');
 });
 
 test('blocks unknown, excluded, and empty printable plates with stable codes', () => {

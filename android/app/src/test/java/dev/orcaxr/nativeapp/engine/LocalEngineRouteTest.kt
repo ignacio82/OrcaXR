@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalEngineRouteTest {
-    private val commit = "9fd12ffb2b1b80c9fb4c14564754d2ec1573a626"
+    private val commit = "761718a5eaf6f52b818af236653f3807d091a613"
     private val gib = 1L shl 30
     private val ready = LocalEngineState(commit, "x86_64", totalMemory = 4 * gib, availableMemory = 2 * gib)
     private val endpoint = "http://10.0.2.2:3000"
@@ -64,7 +64,7 @@ class LocalEngineRouteTest {
     @Test
     fun prepareSaysWhichRouteAndWhy() {
         assertEquals(
-            "Slicing route: this device's own engine (Snapmaker Orca at 9fd12ffb2b1b), as external slicing is off. " +
+            "Slicing route: this device's own engine (Snapmaker Orca at 761718a5eaf6), as external slicing is off. " +
                 "Plates of up to 112 MB fit the memory this device has now.",
             PrepareWords.route(SlicerConnection(), ready),
         )

@@ -239,7 +239,7 @@ class PrintWorkflowClient(
                             val unwrapped = unwrap(thrown)
                             val message = unwrapped.message?.trim()?.ifEmpty { null }
                                 ?: (unwrapped.javaClass.simpleName + (unwrapped.cause?.let { " (${it.message?.trim()?.ifEmpty { null } ?: it.javaClass.simpleName})" } ?: ""))
-                            android.util.Log.e("OrcaXRSend", "CaptureSession failed: $message", unwrapped)
+                            runCatching { android.util.Log.e("OrcaXRSend", "CaptureSession failed: $message", unwrapped) }
                             answer(id, ProjectIntents.PrintWorkflowOutcome.SessionFailed(ProjectIntents.PrinterText(units(message))))
                             return@post
                         }
@@ -342,7 +342,7 @@ class PrintWorkflowClient(
             is ProjectIntents.PrintWorkflowState.Failed -> {
                 val rawMsg = text(state.value.message).trim()
                 val errorMsg = rawMsg.ifEmpty { "Workflow failed (${state.value.code.name})" }
-                android.util.Log.e("OrcaXRSend", "PrintWorkflowState.Failed code=${state.value.code}: $errorMsg")
+                runCatching { android.util.Log.e("OrcaXRSend", "PrintWorkflowState.Failed code=${state.value.code}: $errorMsg") }
                 current.future.completeExceptionally(PrintSubmissionException(state.value.code, errorMsg))
             }
             else -> current.future.complete(null)
