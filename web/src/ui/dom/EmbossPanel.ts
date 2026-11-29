@@ -12,8 +12,11 @@ export interface EmbossPanelState {
   readonly depthMm: number;
   readonly charGapMm: number;
   readonly lineGapMm: number;
+  readonly boldnessMm: number;
   readonly horizontal: 'left' | 'center' | 'right';
   readonly vertical: 'top' | 'center' | 'bottom';
+  readonly useSurface: boolean;
+  readonly perGlyph: boolean;
   readonly hint: string;
 }
 
@@ -28,8 +31,11 @@ export interface EmbossPanelAdapter {
     depthMm?: number;
     charGapMm?: number;
     lineGapMm?: number;
+    boldnessMm?: number;
     horizontal?: 'left' | 'center' | 'right';
     vertical?: 'top' | 'center' | 'bottom';
+    useSurface?: boolean;
+    perGlyph?: boolean;
   }): void | Promise<void>;
   onApply(): void | Promise<void>;
   onError?(error: unknown): void;
@@ -153,6 +159,14 @@ export class EmbossPanel {
       this.numberField('line-gap', 'Line gap (mm)', state.lineGapMm, 0.1, (value) =>
         this.adapter.onConfigure({ lineGapMm: value }),
       ),
+      this.numberField(
+        'boldness',
+        'Boldness (mm)',
+        state.boldnessMm,
+        0.1,
+        (value) => this.adapter.onConfigure({ boldnessMm: value }),
+        { min: -2, max: 2 },
+      ),
     );
 
     const alignment = document.createElement('div');
@@ -166,13 +180,24 @@ export class EmbossPanel {
       ),
     );
 
+    const surfaceOptions = document.createElement('div');
+    surfaceOptions.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;';
+    surfaceOptions.append(
+      this.checkboxField('use-surface', 'Follow surface', state.useSurface, (checked) =>
+        this.adapter.onConfigure({ useSurface: checked }),
+      ),
+      this.checkboxField('per-glyph', 'Per-glyph normal', state.perGlyph, (checked) =>
+        this.adapter.onConfigure({ perGlyph: checked }),
+      ),
+    );
+
     const hint = document.createElement('p');
     hint.dataset.embossHint = 'true';
     hint.setAttribute('role', 'status');
     hint.style.cssText = 'margin:0;opacity:0.75;';
     hint.textContent = state.hint;
 
-    root.replaceChildren(heading, controls, fontLabel, textLabel, numbers, alignment, hint);
+    root.replaceChildren(heading, controls, fontLabel, textLabel, numbers, alignment, surfaceOptions, hint);
   }
 
   private field(control: HTMLElement, label: string, htmlFor: string): HTMLLabelElement {
@@ -191,11 +216,13 @@ export class EmbossPanel {
     value: number,
     step: number,
     commit: (value: number) => void | Promise<void>,
+    bounds: { readonly min?: number; readonly max?: number } = { min: 0 },
   ): HTMLLabelElement {
     const input = this.container.ownerDocument.createElement('input');
     input.type = 'number';
     input.step = `${step}`;
-    input.min = '0';
+    if (bounds.min !== undefined) input.min = `${bounds.min}`;
+    if (bounds.max !== undefined) input.max = `${bounds.max}`;
     input.id = `orcaxr-emboss-${key}-${this.instanceId}`;
     input.dataset.embossField = key;
     input.value = `${Number(value.toFixed(3))}`;
@@ -206,6 +233,29 @@ export class EmbossPanel {
       void this.run(() => commit(Number(input.value)));
     });
     return this.field(input, label, input.id);
+  }
+
+  private checkboxField(
+    key: string,
+    label: string,
+    checked: boolean,
+    commit: (checked: boolean) => void | Promise<void>,
+  ): HTMLLabelElement {
+    const input = this.container.ownerDocument.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    input.id = `orcaxr-emboss-${key}-${this.instanceId}`;
+    input.dataset.embossField = key;
+    input.addEventListener('change', () => {
+      void this.run(() => commit(input.checked));
+    });
+    const wrapper = this.container.ownerDocument.createElement('label');
+    wrapper.htmlFor = input.id;
+    wrapper.style.cssText = 'display:flex;align-items:center;gap:6px;min-height:36px;cursor:pointer;opacity:0.9;';
+    const caption = this.container.ownerDocument.createElement('span');
+    caption.textContent = label;
+    wrapper.append(input, caption);
+    return wrapper;
   }
 
   private selectField(

@@ -327,6 +327,12 @@ assert.deepEqual(schema.roots, [
   "CalibrationHistoryReply",
   "CalibrationApplyRequest",
   "CalibrationApplyReply",
+  "AuxiliariesListReply",
+  "AuxiliaryStageRequest",
+  "AuxiliaryExportRequest",
+  "EmbossSessionTextRequest",
+  "PrintabilityAuditRequest",
+  "PrintabilityReport",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

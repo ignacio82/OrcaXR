@@ -66,6 +66,12 @@ class DrawnPartModel(private val host: Host) : AutoCloseable {
     /** The loaded font's file name; none until one is chosen. */
     var fontName by mutableStateOf<String?>(null)
         private set
+    /** Device TrueType (`glyf`) system fonts discovered on Android. */
+    var systemFonts by mutableStateOf<List<SystemFontEntry>>(emptyList())
+        private set
+    /** Selected system font entry when using an installed system font. */
+    var selectedSystemFont by mutableStateOf<SystemFontEntry?>(null)
+        private set
     /** The panel's recipe (`embossRecipe`). */
     var recipe by mutableStateOf(ProjectEmbossing.DEFAULT_CONFIGURATION)
         private set
@@ -111,7 +117,59 @@ class DrawnPartModel(private val host: Host) : AutoCloseable {
         }
         embossing = on
         embossStatus = if (on) ProjectEmbossing.start(fontName != null) else null
-        if (on) refreshTarget()
+        if (on) {
+            refreshTarget()
+            if (systemFonts.isEmpty()) discoverSystemFonts()
+        }
+    }
+
+    private fun discoverSystemFonts() = host.quietly {
+        val entries = SystemFontCatalog.listAvailableFonts()
+        if (entries.isEmpty()) return@quietly
+        main.post { systemFonts = entries }
+        val shouldAutoSelect = synchronized(this) { font == null }
+        val preferred = if (shouldAutoSelect) SystemFontCatalog.defaultFont(entries) else null
+        if (preferred != null) installSystemFont(preferred, autoSelected = true)
+    }
+
+    private fun installSystemFont(entry: SystemFontEntry, autoSelected: Boolean) {
+        val bytes = SystemFontCatalog.readFontBytes(entry, ProjectEmbossFont.MAX_FONT_BYTES)
+        if (bytes == null) {
+            if (!autoSelected) embossSay(ProjectEmbossing.unreadable(ProjectEmbossing.TOO_LARGE))
+            return
+        }
+        val read = ProjectEmbossFont.read(ProjectIntents.EmbossFontRequest(entry.ttcIndex.toDouble()), bytes)
+        when (val reply = read.reply()) {
+            is ProjectIntents.EmbossFontReply.Refused -> {
+                read.close()
+                if (!autoSelected) {
+                    embossSay(ProjectEmbossing.unreadable(String(CharArray(reply.value.message.size) { reply.value.message[it].toChar() })))
+                }
+            }
+            is ProjectIntents.EmbossFontReply.Read -> {
+                val installed = synchronized(this) {
+                    if (autoSelected && font != null) {
+                        false
+                    } else {
+                        font?.second?.close()
+                        font = entry.displayName to read
+                        true
+                    }
+                }
+                if (!installed) {
+                    read.close()
+                    return
+                }
+                main.post {
+                    selectedSystemFont = entry
+                    fontName = entry.displayName
+                    recipe = ProjectEmbossing.named(recipe, entry.displayName).let {
+                        it.copy(font = it.font.copy(collection = entry.ttcIndex.toDouble()))
+                    }
+                }
+                embossSay(ProjectEmbossing.loaded(entry.displayName))
+            }
+        }
     }
 
     /** Turns the SVG part tool on (`svgPartTool`, with its status) or off. */
@@ -169,9 +227,12 @@ class DrawnPartModel(private val host: Host) : AutoCloseable {
                     embossSay(ProjectEmbossing.unreadable(String(CharArray(reply.value.message.size) { reply.value.message[it].toChar() })))
                 }
                 is ProjectIntents.EmbossFontReply.Read -> {
-                    font?.second?.close()
-                    font = name to read
+                    synchronized(this) {
+                        font?.second?.close()
+                        font = name to read
+                    }
                     main.post {
+                        selectedSystemFont = null
                         fontName = name
                         recipe = ProjectEmbossing.named(recipe, name)
                     }
@@ -179,6 +240,11 @@ class DrawnPartModel(private val host: Host) : AutoCloseable {
                 }
             }
         }
+    }
+
+    /** Selects a pre-discovered system font from Android's `SystemFonts` catalog. */
+    fun selectSystemFont(entry: SystemFontEntry) {
+        host.work { installSystemFont(entry, autoSelected = false) }
     }
 
     fun setText(value: String) {
@@ -197,6 +263,14 @@ class DrawnPartModel(private val host: Host) : AutoCloseable {
 
     fun setVertical(value: ProjectIntents.EmbossVerticalAlign) {
         recipe = ProjectEmbossing.withAlign(recipe, value)
+    }
+
+    fun setUseSurface(enabled: Boolean) {
+        recipe = ProjectEmbossing.withUseSurface(recipe, enabled)
+    }
+
+    fun setPerGlyph(enabled: Boolean) {
+        recipe = ProjectEmbossing.withPerGlyph(recipe, enabled)
     }
 
     /**

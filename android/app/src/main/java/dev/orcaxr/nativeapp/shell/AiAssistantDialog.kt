@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.stringResource
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.ai.AICoreStatus
 import dev.orcaxr.nativeapp.ai.AssistantMessage
@@ -478,6 +479,11 @@ fun AiAssistantDialog(onDismiss: () -> Unit) {
                     SuggestionChip(
                         onClick = { submitPrompt("What is the printer status?") },
                         label = { Text("Check printer", fontSize = 11.sp) },
+                    )
+                    val printabilityPrompt = stringResource(R.string.ai_suggest_printability)
+                    SuggestionChip(
+                        onClick = { submitPrompt(printabilityPrompt) },
+                        label = { Text(printabilityPrompt, fontSize = 11.sp) },
                     )
                     SuggestionChip(
                         onClick = { submitPrompt("Center model on plate") },

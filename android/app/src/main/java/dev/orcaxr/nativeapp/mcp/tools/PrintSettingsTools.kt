@@ -1,16 +1,21 @@
 package dev.orcaxr.nativeapp.mcp.tools
 
+import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.mcp.McpContext
 import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.nativeapp.mcp.McpToolRegistry
 import dev.orcaxr.nativeapp.mcp.McpToolResult
 import dev.orcaxr.nativeapp.prepare.ProcessSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * MCP Tools for inspecting and modifying 3D print process settings (Brim, Supports,
- * Infill, Walls). Accessible by AI agents via MCP and the on-device voice assistant.
+ * Layer Height, Infill, Walls) and running deterministic plate printability audits.
+ * Accessible by AI agents via MCP and the on-device voice assistant.
  */
 object PrintSettingsTools {
+    private fun utf16(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
     fun register(registry: McpToolRegistry, context: McpContext) {
         registry.registerTool(
             name = "get_print_settings",
@@ -43,6 +48,7 @@ object PrintSettingsTools {
                 "support_on_build_plate_only" to settings.supportOnBuildPlateOnly,
                 "support_threshold_angle" to settings.supportThresholdAngle,
                 "support_top_z_distance_mm" to settings.supportTopZDistanceMm,
+                "layer_height_mm" to settings.layerHeightMm,
                 "sparse_infill_density" to settings.sparseInfillDensity,
                 "wall_loops" to settings.wallLoops,
                 "has_overrides" to settings.hasOverrides,
@@ -88,6 +94,10 @@ object PrintSettingsTools {
                     "support_threshold_angle" to mapOf(
                         "type" to "number",
                         "description" to "Overhang angle threshold in degrees for generating support (e.g. 30.0).",
+                    ),
+                    "layer_height_mm" to mapOf(
+                        "type" to "number",
+                        "description" to "Primary slicing layer height in mm (0.04 to 1.20).",
                     ),
                     "sparse_infill_density" to mapOf(
                         "type" to "string",
@@ -169,6 +179,12 @@ object PrintSettingsTools {
                 appliedChanges.add("wall_loops = ${walls.toInt()}")
             }
 
+            (args["layer_height_mm"] as? Number)?.let { layerHeight ->
+                val clamped = layerHeight.toDouble().coerceIn(0.04, 1.2)
+                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_LAYER_HEIGHT, clamped)
+                appliedChanges.add("layer_height = $clamped mm")
+            }
+
             if (appliedChanges.isEmpty()) {
                 return@registerTool McpToolResult.error("No valid settings updates were provided.")
             }
@@ -186,6 +202,74 @@ object PrintSettingsTools {
             }
 
             McpToolResult.text("Successfully updated print process settings:\n" + appliedChanges.joinToString("\n• ", prefix = "• "))
+        }
+
+        registry.registerTool(
+            name = "audit_printability",
+            description = "Run deterministic geometry printability analysis on the active or requested build plate (overhangs, bridge spans, bed contact, slenderness, floating parts, and actionable remediations).",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "plate_id" to mapOf(
+                        "type" to "string",
+                        "description" to "Optional plate ID to audit; defaults to the active build plate.",
+                    ),
+                ),
+                "additionalProperties" to false,
+            ),
+        ) { args ->
+            val project = context.project
+                ?: return@registerTool McpToolResult.error("Project workspace is not available.")
+            val workspace = project.workspace
+
+            val plateId = (args["plate_id"] as? String)?.takeIf { it.isNotBlank() }
+            val report = try {
+                withContext(Dispatchers.IO) { workspace.auditPrintability(plateId).get() }
+            } catch (t: Throwable) {
+                return@registerTool McpToolResult.error("Failed to audit printability: ${t.message}")
+            }
+
+            when (report) {
+                is ProjectIntents.PrintabilityReport.Refused ->
+                    McpToolResult.error(utf16(report.value.message))
+                is ProjectIntents.PrintabilityReport.Summary -> {
+                    val s = report.value
+                    val payload = mapOf(
+                        "plate_id" to utf16(s.plateId),
+                        "plate_name" to utf16(s.plateName),
+                        "object_count" to s.objectCount,
+                        "facet_count" to s.facetCount,
+                        "bed_contact_area_mm2" to s.bedContactAreaMm2,
+                        "overhang_over_bed_area_mm2" to s.overhangOverBedAreaMm2,
+                        "overhang_over_model_area_mm2" to s.overhangOverModelAreaMm2,
+                        "overhang_percent" to s.overhangPercent,
+                        "severe_overhang_percent" to s.severeOverhangPercent,
+                        "max_bridge_span_mm" to s.maxBridgeSpanMm,
+                        "min_feature_thickness_mm" to s.minFeatureThicknessMm,
+                        "thin_feature_count" to s.thinFeatureCount,
+                        "slenderness_ratio" to s.slendernessRatio,
+                        "tallest_object_mm" to s.tallestObjectMm,
+                        "floating_part_count" to s.floatingPartCount,
+                        "support_enabled" to s.supportEnabled,
+                        "brim_enabled" to s.brimEnabled,
+                        "support_threshold_deg" to s.supportThresholdDeg,
+                        "layer_height_mm" to s.layerHeightMm,
+                        "initial_layer_height_mm" to s.initialLayerHeightMm,
+                        "ready_to_slice" to s.readyToSlice,
+                        "headline" to utf16(s.headline),
+                        "remediations" to s.remediations.map { r ->
+                            mapOf(
+                                "kind" to r.kind.name,
+                                "setting_key" to utf16(r.settingKey),
+                                "recommended_value" to utf16(r.recommendedValue),
+                                "title" to utf16(r.title),
+                                "reason" to utf16(r.reason),
+                            )
+                        },
+                    )
+                    McpToolResult.text(McpJson.stringify(payload, indent = 2))
+                }
+            }
         }
     }
 }

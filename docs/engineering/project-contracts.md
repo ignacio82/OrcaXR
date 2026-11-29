@@ -1286,3 +1286,10 @@ are fixture-specific evidence, not device-independent performance guarantees.
 - `./scripts/quality.sh` is the clean-clone repository gate. Web-only changes
   must at minimum pass `npm --prefix web run quality`; do not weaken a failing
   check or claim broad parity before P12.6 is independently verified.
+- Deterministic geometry printability analysis (`orcaxr_project::printability`)
+  and canonical `Auxiliaries/` attachment CRUD live in the shared Rust project
+  core and bind through `contracts/project-intents.json` to WASM and JNI;
+  remediation suggestions execute through standard guarded settings intents.
+  Snapmaker OrcaSlicer `v2.3.4` (`9fd12ffb2b1b80c9fb4c14564754d2ec1573a626`)
+  remains the pinned engine baseline until a clean-source `v2.3.5` rebuild and
+  cross-target provenance refresh is qualified.

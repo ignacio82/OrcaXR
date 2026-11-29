@@ -2,6 +2,8 @@ package dev.orcaxr.nativeapp.device
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The printer directory's stored text, in a private preferences file. */
 class PreferencesTextStore(context: Context, file: String, private val key: String) : DeviceTextStore {
@@ -87,6 +90,7 @@ data class CameraView(
     val frame: ByteArray? = null,
     val failure: String? = null,
     val description: String = "",
+    val bitmap: Bitmap? = null,
 )
 
 /** A printer discovery found and verified, as the list shows it; [savedAs] names the saved printer at that machine. */
@@ -169,7 +173,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     private val transcript = ArrayDeque<ProjectIntents.ConsoleLine>()
     private var routes: List<ProjectIntents.CameraMechanism> = emptyList()
     private var route = 0
-    @Volatile private var fetching = false
+    private val frameDecoder = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "OrcaXRCamDecode").apply { isDaemon = true }
+    }
+    private val fetching = AtomicBoolean(false)
     private var searched = false
 
     init {
@@ -702,7 +709,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     fun selectCamera(index: Int) = work {
         val camera = cameras.cameras.getOrNull(index)
         chooseRoutes(camera)
-        main.post { cameras = cameras.copy(selected = index, frame = null, failure = null, description = describe(camera)) }
+        main.post { cameras = cameras.copy(selected = index, frame = null, bitmap = null, failure = null, description = describe(camera)) }
     }
 
     private fun mechanismsRequest(camera: ProjectIntents.PrinterCamera) =
@@ -731,40 +738,86 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     /** The milliseconds between frames of the camera shown. */
     fun pollIntervalMs(): Long = cameras.cameras.getOrNull(cameras.selected)?.let { PrinterCamera.pollIntervalMs(it).toLong() } ?: 1000L
 
+    private fun unwrapFailure(t: Throwable?): Throwable? =
+        if ((t is ExecutionException || t is CompletionException) && t.cause != null) unwrapFailure(t.cause) else t
+
+    private fun computeInSampleSize(width: Int, height: Int, maxDim: Int): Int {
+        var sample = 1
+        while ((width / sample) > maxDim || (height / sample) > maxDim) {
+            sample *= 2
+        }
+        return sample
+    }
+
     /**
-     * Fetches one frame along the current route; a failed route gives way to
-     * the next, and once every route has failed the last failure stands.
+     * Fetches one frame along the current route without blocking [worker];
+     * decodes downsampled bitmaps off the UI thread with [frameDecoder];
+     * a failed route gives way to the next until every route has failed.
      */
     fun fetchFrame() {
-        if (fetching) return
-        fetching = true
+        if (!fetching.compareAndSet(false, true)) return
+        var handedOff = false
         work {
             try {
-                val camera = cameras.cameras.getOrNull(cameras.selected) ?: return@work
+                val selected = cameras.selected
+                val camera = cameras.cameras.getOrNull(selected) ?: return@work
                 val mechanism = routes.getOrNull(route) ?: return@work
-                val frame = exchanges().snapshot(camera, mechanism).get().mapCatching { bytes ->
-                    // Bytes that are not an image (a web server's page in place of a frame)
-                    // fail the route as a browser's image would, and the next is tried.
-                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                    if (bounds.outWidth <= 0) {
-                        val where = if (mechanism == ProjectIntents.CameraMechanism.Transport) camera.snapshotPath else camera.snapshotUrl
-                        val named = (where as? ProjectIntents.OptionalPrinterReplyText.Value)?.let { text(it.value) } ?: string(R.string.device_model_the_camera)
-                        throw IllegalStateException(string(R.string.device_model_camera_frame_error, named))
+                val future = exchanges().snapshot(camera, mechanism)
+                handedOff = true
+                future.whenCompleteAsync({ outcome, error ->
+                    try {
+                        if (error != null) {
+                            val cause = unwrapFailure(error)
+                            work {
+                                route++
+                                val described = describe(camera)
+                                main.post { cameras = cameras.copy(failure = cause?.message, description = described) }
+                            }
+                            return@whenCompleteAsync
+                        }
+                        val frame = outcome.mapCatching { bytes ->
+                            // Bytes that are not an image (a web server's page in place of a frame)
+                            // fail the route as a browser's image would, and the next is tried.
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                                val where = if (mechanism == ProjectIntents.CameraMechanism.Transport) camera.snapshotPath else camera.snapshotUrl
+                                val named = (where as? ProjectIntents.OptionalPrinterReplyText.Value)?.let { text(it.value) } ?: string(R.string.device_model_the_camera)
+                                throw IllegalStateException(string(R.string.device_model_camera_frame_error, named))
+                            }
+                            val sample = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_CAMERA_DIM_PX)
+                            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                                ?: throw IllegalStateException(string(R.string.device_model_camera_frame_error, text(camera.name)))
+                            bytes to decoded
+                        }
+                        frame.onSuccess { (bytes, decoded) ->
+                            main.post {
+                                if (cameras.selected == selected && cameras.cameras.getOrNull(selected)?.uid == camera.uid) {
+                                    cameras = cameras.copy(frame = bytes, bitmap = decoded, failure = null)
+                                }
+                            }
+                        }
+                        frame.onFailure { failed ->
+                            val failureText = (failed as? CameraFrameException)?.message ?: failed.message
+                            work {
+                                route++
+                                val described = describe(camera)
+                                main.post { cameras = cameras.copy(failure = failureText, description = described) }
+                            }
+                        }
+                    } finally {
+                        fetching.set(false)
                     }
-                    bytes
-                }
-                frame.onSuccess { bytes -> main.post { cameras = cameras.copy(frame = bytes, failure = null) } }
-                frame.onFailure { failed ->
-                    route++
-                    val text = (failed as? CameraFrameException)?.message ?: failed.message
-                    val described = describe(camera)
-                    main.post { cameras = cameras.copy(failure = text, description = described) }
-                }
+                }, frameDecoder)
             } finally {
-                fetching = false
+                if (!handedOff) fetching.set(false)
             }
         }
+    }
+
+    private companion object {
+        private const val MAX_CAMERA_DIM_PX = 1280
     }
 
     /** Queries loaded filament slots from the connected printer. */
@@ -796,6 +849,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             if (::finder.isInitialized) finder.close()
             if (::workspace.isInitialized) workspace.close()
         }
+        frameDecoder.shutdown()
         worker.shutdown()
     }
 }

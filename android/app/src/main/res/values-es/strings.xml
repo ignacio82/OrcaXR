@@ -113,4 +113,5 @@
     <string name="action_toggle_preview">Previsualización</string>
     <string name="action_view_open_gcode">Abrir G-Code (O)…</string>
     <string name="action_help_config_folder">Mostrar Carpeta de Configuración</string>
+    <string name="project_aux_open">Abrir</string>
 </resources>

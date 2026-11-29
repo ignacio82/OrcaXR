@@ -19,7 +19,7 @@
 
 import type { Vec3 } from '../domain/model';
 import type { Contour } from './polygonTriangulation';
-import { extrudeContours, extrudedBounds } from './extrude';
+import { extrudeContours, extrudedBounds, extrudeGroupedContours, type SurfaceTriangle } from './extrude';
 
 export const PINNED_EMBOSS_SOURCE = Object.freeze({
   commit: '9fd12ffb2b1b80c9fb4c14564754d2ec1573a626',
@@ -173,6 +173,9 @@ export function assertEmbossConfiguration(configuration: EmbossTextConfiguration
     if (!Number.isFinite(value)) throw new EmbossError(`${field} must be finite`, 'invalid-configuration');
   }
   if (font.lineHeightMm <= 0) throw new EmbossError('Line height must be greater than zero', 'invalid-configuration');
+  if (font.boldnessMm < -2 || font.boldnessMm > 2) {
+    throw new EmbossError('Emboss boldnessMm must be finite and within [-2, 2] mm.', 'invalid-configuration');
+  }
   if (!Number.isSafeInteger(font.collection) || font.collection < 0) {
     throw new EmbossError('Font collection index must be a non-negative integer', 'invalid-configuration');
   }
@@ -183,23 +186,31 @@ export function assertEmbossConfiguration(configuration: EmbossTextConfiguration
 
 /**
  * Lay the text out and extrude it. The result is centred on the origin in X/Y
- * according to the configured alignment and extruded along +Z from 0 to depth.
+ * according to the configured alignment and extruded along +Z from 0 to depth
+ * (or projected onto `surfaceTriangles` when `useSurface` / `perGlyph` is on).
  */
-export function buildEmbossedMesh(configuration: EmbossTextConfiguration, source: GlyphOutlineSource): EmbossedMesh {
+export function buildEmbossedMesh(
+  configuration: EmbossTextConfiguration,
+  source: GlyphOutlineSource,
+  surfaceTriangles?: readonly SurfaceTriangle[],
+): EmbossedMesh {
   assertEmbossConfiguration(configuration);
   if (!Number.isFinite(source.unitsPerEm) || source.unitsPerEm <= 0) {
     throw new EmbossError('The font declares no usable units per em', 'unsupported-font');
   }
   const font = configuration.font;
+  if ((configuration.projection.useSurface || font.perGlyph) && (!surfaceTriangles || surfaceTriangles.length === 0)) {
+    throw new EmbossError('Surface emboss requires a target model mesh', 'invalid-configuration');
+  }
   const scale = font.lineHeightMm / source.unitsPerEm;
   const missing: number[] = [];
   const seenMissing = new Set<number>();
 
   // Lay out lines of glyph contours in millimetres.
   const lines = configuration.text.split('\n');
-  const placed: { contours: GlyphContour[]; widthMm: number }[] = [];
+  const placed: { glyphs: GlyphContour[][]; widthMm: number }[] = [];
   for (const line of lines) {
-    const contours: GlyphContour[] = [];
+    const glyphs: GlyphContour[][] = [];
     let penMm = 0;
     for (const character of [...line]) {
       const codePoint = character.codePointAt(0);
@@ -212,17 +223,19 @@ export function buildEmbossedMesh(configuration: EmbossTextConfiguration, source
         }
         continue;
       }
+      const glyphContours: GlyphContour[] = [];
       for (const contour of glyph.contours) {
         const points = contour.points.map(([x, y]): readonly [number, number] => {
           const scaledY = y * scale;
           // Upstream stores skew as a ratio applied along X by height.
           return [penMm + x * scale + scaledY * font.skew, scaledY];
         });
-        if (points.length >= 3) contours.push({ points });
+        if (points.length >= 3) glyphContours.push({ points });
       }
+      if (glyphContours.length > 0) glyphs.push(glyphContours);
       penMm += glyph.advance * scale + font.charGapMm;
     }
-    placed.push({ contours, widthMm: Math.max(0, penMm - font.charGapMm) });
+    placed.push({ glyphs, widthMm: Math.max(0, penMm - font.charGapMm) });
   }
 
   const lineStepMm = font.lineHeightMm + font.lineGapMm;
@@ -230,6 +243,7 @@ export function buildEmbossedMesh(configuration: EmbossTextConfiguration, source
   const widest = Math.max(0, ...placed.map((line) => line.widthMm));
 
   const placedContours: Contour[] = [];
+  const placedGlyphs: Contour[][] = [];
   const depth = configuration.projection.depthMm;
   for (const [lineIndex, line] of placed.entries()) {
     const dx =
@@ -242,12 +256,34 @@ export function buildEmbossedMesh(configuration: EmbossTextConfiguration, source
     // Lines run downward from the first one.
     const topOfBlock = font.vertical === 'top' ? 0 : font.vertical === 'bottom' ? totalHeightMm : totalHeightMm / 2;
     const baseline = topOfBlock - lineIndex * lineStepMm - font.lineHeightMm;
-    for (const contour of line.contours) {
-      placedContours.push(contour.points.map(([x, y]): readonly [number, number] => [x + originX, y + baseline]));
+    for (const glyph of line.glyphs) {
+      const movedGlyph: Contour[] = [];
+      for (const contour of glyph) {
+        const moved = contour.points.map(([x, y]): readonly [number, number] => [x + originX, y + baseline]);
+        placedContours.push(moved);
+        movedGlyph.push(moved);
+      }
+      placedGlyphs.push(movedGlyph);
     }
   }
 
-  const mesh = extrudeContours(placedContours, depth);
+  let mesh;
+  if (font.boldnessMm === 0 && !font.perGlyph && !configuration.projection.useSurface) {
+    mesh = extrudeContours(placedContours, depth);
+  } else {
+    try {
+      mesh = extrudeGroupedContours(placedGlyphs, {
+        depthMm: depth,
+        boldnessMm: font.boldnessMm,
+        useSurface: configuration.projection.useSurface,
+        perGlyph: font.perGlyph,
+        surfaceTriangles,
+      });
+    } catch (error) {
+      if (error instanceof EmbossError) throw error;
+      throw new EmbossError((error as Error).message, 'invalid-configuration');
+    }
+  }
   if (mesh.triangleCount === 0) {
     throw new EmbossError(
       missing.length > 0

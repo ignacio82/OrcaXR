@@ -2,6 +2,7 @@
 //! stable-ID/constructor validation; execution belongs to the owned command bus.
 //! No UI, callbacks, random IDs or session ownership is inferred here.
 mod asset_commands;
+mod auxiliaries;
 mod brim_ears;
 mod drawn_parts;
 mod duplicate;
@@ -132,6 +133,7 @@ enum Kind {
     SplitParts(Box<split_parts::SplitVolumeToParts>),
     AddDrawn(Box<drawn_parts::AddDrawnPart>),
     Recut(Box<drawn_parts::RecutPart>),
+    Auxiliary(Box<auxiliaries::AuxiliaryCommand>),
     /// `ReplaceProjectCommand`: a whole next state, validated on every apply.
     ReplaceProject {
         next: Arc<ProjectState>,
@@ -511,6 +513,18 @@ pub(crate) fn prepare_decoded(command: wire::Command) -> Result<PreparedCommand,
                 command.label(),
                 Kind::SeparateObjectVolumes(Box::new(command)),
             )
+        }
+        wire::Command::CreateAuxiliaryFolder(v) => {
+            let (label, command) = auxiliaries::AuxiliaryCommand::create_folder(v)?;
+            (label, Kind::Auxiliary(Box::new(command)))
+        }
+        wire::Command::RenameAuxiliary(v) => {
+            let (label, command) = auxiliaries::AuxiliaryCommand::rename(v)?;
+            (label, Kind::Auxiliary(Box::new(command)))
+        }
+        wire::Command::DeleteAuxiliary(v) => {
+            let (label, command) = auxiliaries::AuxiliaryCommand::delete(v)?;
+            (label, Kind::Auxiliary(Box::new(command)))
         }
         wire::Command::ReconcileAutoPairs(v) => {
             let command = project_plate::ReconcileAutoPairs::new(v)?;
@@ -907,6 +921,13 @@ impl PreparedCommand {
             },
         }
     }
+    /// Staged import/replace of one `Auxiliaries/` entry.
+    pub(crate) fn import_auxiliary(label: Text, command: auxiliaries::AuxiliaryCommand) -> Self {
+        Self {
+            label,
+            kind: Kind::Auxiliary(Box::new(command)),
+        }
+    }
     /// `SplitVolumeToPartsCommand`.
     pub fn split_volume_to_parts(
         guard: VolumeSplitGuard,
@@ -969,6 +990,7 @@ impl PreparedCommand {
             Kind::ReplaceProject { .. } => "replace-project",
             Kind::AddDrawn(ref c) => c.reason(),
             Kind::Recut(ref c) => c.reason(),
+            Kind::Auxiliary(ref c) => c.reason(),
         }
     }
 }
@@ -997,6 +1019,7 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
             Kind::LayerEvent(c) => c.is_noop(state)?,
             Kind::VolumeRole(c) => c.is_noop(state)?,
             Kind::WipeTower(c) => c.is_noop(state)?,
+            Kind::Auxiliary(c) => c.is_noop(state)?,
             Kind::ProjectSettings(c) => return c.is_noop(context),
             Kind::FacetStroke(c) => return c.is_noop(context),
             Kind::ReconcileAutoPairs(c) => return c.is_noop(context),
@@ -1048,6 +1071,7 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
                 context.prune_selection();
             }
             Kind::Recut(c) => c.apply(context, reason)?,
+            Kind::Auxiliary(c) => c.apply(context, reason)?,
             Kind::Add {
                 plate,
                 activate,
@@ -1233,6 +1257,7 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
                 return Ok(());
             }
             Kind::Recut(c) => return c.revert(context),
+            Kind::Auxiliary(c) => return c.revert(context, reason),
             Kind::LayerRange(_) => {
                 let Kind::LayerRange(c) = &mut self.kind else {
                     unreachable!()
@@ -1322,6 +1347,7 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
             Kind::ReplaceMesh(c) => c.estimate().map_err(|_| CommandError::Encoding),
             Kind::MeshBoolean(c) => c.estimate().map_err(|_| CommandError::Encoding),
             Kind::SplitParts(c) => c.estimate().map_err(|_| CommandError::Encoding),
+            Kind::Auxiliary(c) => c.estimate().map_err(|_| CommandError::Encoding),
             Kind::ReplaceProject { next, previous } => {
                 let previous = match previous {
                     Some(p) => canonical_length(p.state()).map_err(|_| CommandError::Encoding)?,

@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Ergonomic spatial design system tokens for Android XR, strictly following
- * DESIGN.md and the XRBlocks spatial UI contract (XrLayout.ts).
+ * DESIGN.md and the Jetpack XR spatial UI guidelines.
  *
  * Key constraints:
  * 1. Physical targets: minimum 58 dp (representing 58 mm target at 1 m distance, ~2.5° arc).
@@ -35,6 +35,16 @@ object XrSpatialTokens {
 
     /** Spacing between items inside spatial cards. */
     val ItemSpacing = 8.dp
+
+    // Multi-Panel Subspace Cockpit geometry (Jetpack XR SpatialCurvedRow)
+    val CockpitCurveRadius = 825.dp
+    val CockpitPanelSpacing = 20.dp
+    val CockpitPanelHeight = 640.dp
+    val LeftDockWidth = 360.dp
+    val LeftDockProjectWidth = 440.dp
+    val CenterViewportWidth = 920.dp
+    val RightInspectorWidth = 400.dp
+    val OrbiterEdgeOffset = 16.dp
 
     // Design System Color Palette (DESIGN.md)
     val ColorMint = Color(0xFF79D0C7)

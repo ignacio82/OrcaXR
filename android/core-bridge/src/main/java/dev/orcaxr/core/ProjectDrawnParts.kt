@@ -75,8 +75,8 @@ object ProjectEmbossing {
         ABSENT, ABSENT, ABSENT, ABSENT,
     )
 
-    /** The panel's number fields, in its order: Size, Depth, Letter gap, Line gap. */
-    enum class Field { SIZE, DEPTH, CHAR_GAP, LINE_GAP }
+    /** The panel's number fields, in its order: Size, Depth, Letter gap, Line gap, Boldness. */
+    enum class Field { SIZE, DEPTH, CHAR_GAP, LINE_GAP, BOLDNESS }
 
     /** [configuration] named after font file [name] as `loadEmbossFont` names it: its style keeps an earlier name. */
     fun named(configuration: ProjectIntents.EmbossConfiguration, name: String) = configuration.copy(
@@ -94,6 +94,7 @@ object ProjectEmbossing {
         Field.DEPTH -> configuration.projection.depthMm
         Field.CHAR_GAP -> configuration.font.charGapMm
         Field.LINE_GAP -> configuration.font.lineGapMm
+        Field.BOLDNESS -> configuration.font.boldnessMm
     }
 
     /** `setEmbossRecipe` with one number: taken as handed over, the cut refusing what it cannot use. */
@@ -102,7 +103,14 @@ object ProjectEmbossing {
         Field.DEPTH -> configuration.copy(projection = configuration.projection.copy(depthMm = value))
         Field.CHAR_GAP -> configuration.copy(font = configuration.font.copy(charGapMm = value))
         Field.LINE_GAP -> configuration.copy(font = configuration.font.copy(lineGapMm = value))
+        Field.BOLDNESS -> configuration.copy(font = configuration.font.copy(boldnessMm = value.coerceIn(-2.0, 2.0)))
     }
+
+    fun withUseSurface(configuration: ProjectIntents.EmbossConfiguration, useSurface: Boolean) =
+        configuration.copy(projection = configuration.projection.copy(useSurface = useSurface))
+
+    fun withPerGlyph(configuration: ProjectIntents.EmbossConfiguration, perGlyph: Boolean) =
+        configuration.copy(font = configuration.font.copy(perGlyph = perGlyph))
 
     fun withAlign(configuration: ProjectIntents.EmbossConfiguration, horizontal: ProjectIntents.EmbossHorizontalAlign) =
         configuration.copy(font = configuration.font.copy(horizontal = horizontal))

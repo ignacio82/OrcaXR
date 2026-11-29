@@ -30,14 +30,16 @@ import dev.orcaxr.nativeapp.project.ProjectModel
 import dev.orcaxr.nativeapp.shell.LocalActionRunner
 import dev.orcaxr.nativeapp.shell.LocalCommandPalette
 import dev.orcaxr.nativeapp.theme.OrcaActionGlyphs
+import dev.orcaxr.nativeapp.xr.LocalXrAdapter
+import dev.orcaxr.nativeapp.xr.LocalXrCapabilities
 
 /**
- * Spatial Menu Bar for Android XR Full Space, matching the WebXR XrMenuBar
- * design and physical layout parameters.
+ * Spatial Menu Bar for Android XR Full Space, hosted inside a Top [androidx.xr.compose.spatial.Orbiter]
+ * anchored to the Center Viewport Panel (`SpatialMainPanel`).
  *
- * Placed at eye level (0° azimuth, +18° elevation, 1.05 m radius, 0.88 m wide).
- * Hosts the five navigation destinations, quick actions (Save, Undo, Redo),
- * command palette trigger, space mode toggle, and spatial recenter.
+ * Hosts the five navigation destinations (`Workspace`, `Prepare`, `Preview`, `Device`, `Project`),
+ * quick actions (`Save`, `Undo`, `Redo`), command palette trigger, Inspector toggle, Passthrough
+ * environment toggle, spatial recenter, and return to Home Space.
  */
 @Composable
 fun SpatialMenuBar(
@@ -45,10 +47,16 @@ fun SpatialMenuBar(
     onSelectArea: (Int) -> Unit,
     model: ProjectModel,
     modifier: Modifier = Modifier,
+    showInspector: Boolean = true,
+    onToggleInspector: () -> Unit = {},
+    showPrinterMonitor: Boolean = false,
+    onTogglePrinterMonitor: () -> Unit = {},
     onRecenter: () -> Unit = {}
 ) {
     val run = LocalActionRunner.current
     val openPalette = LocalCommandPalette.current
+    val xrAdapter = LocalXrAdapter.current
+    val xrCapabilities = LocalXrCapabilities.current
     val areas = listOf(
         R.string.nav_workspace,
         R.string.nav_prepare,
@@ -61,7 +69,7 @@ fun SpatialMenuBar(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = XrSpatialTokens.MinTouchTarget)
-            .spatialPanel(),
+            .spatialPanel(strong = true),
         color = Color.Transparent,
         shape = RoundedCornerShape(XrSpatialTokens.CornerRadiusParent)
     ) {
@@ -102,7 +110,7 @@ fun SpatialMenuBar(
             // Quick actions & Spatial controls
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Save
                 IconButton(
@@ -157,6 +165,44 @@ fun SpatialMenuBar(
                     )
                 }
 
+                // Toggle Right Spatial Inspector Panel
+                IconButton(
+                    onClick = onToggleInspector,
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_symbol_layers),
+                        contentDescription = stringResource(R.string.xr_panel_inspector),
+                        tint = if (showInspector) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                    )
+                }
+
+                // Toggle Floating Spatial Printer Monitor Panel
+                IconButton(
+                    onClick = onTogglePrinterMonitor,
+                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_symbol_videocam),
+                        contentDescription = stringResource(R.string.xr_action_printer_monitor),
+                        tint = if (showPrinterMonitor) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                    )
+                }
+
+                // Passthrough toggle (when supported by the XR runtime)
+                if (xrCapabilities.supportsPassthroughControl) {
+                    IconButton(
+                        onClick = { xrAdapter?.setPassthroughEnabled(!xrCapabilities.passthroughEnabled) },
+                        modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_symbol_visibility),
+                            contentDescription = "Toggle Passthrough",
+                            tint = if (xrCapabilities.passthroughEnabled) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                        )
+                    }
+                }
+
                 // Recenter Cockpit
                 IconButton(
                     onClick = onRecenter,
@@ -170,7 +216,6 @@ fun SpatialMenuBar(
                 }
 
                 // Return to Home Space
-                val xrAdapter = dev.orcaxr.nativeapp.xr.LocalXrAdapter.current
                 IconButton(
                     onClick = { xrAdapter?.requestHomeSpace() },
                     modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)

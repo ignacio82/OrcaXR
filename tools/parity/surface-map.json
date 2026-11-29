@@ -9,29 +9,24 @@
       "reason": "A browser tab is the window; the app opens no second one of its own."
     },
     "AuxiliaryList::on_context_menu::Delete": {
-      "kind": "absent",
-      "task": "P1.3",
-      "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+      "kind": "action",
+      "action": "auxiliaries_delete"
     },
     "AuxiliaryList::on_context_menu::Import File": {
-      "kind": "absent",
-      "task": "P1.3",
-      "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+      "kind": "action",
+      "action": "auxiliaries_import"
     },
     "AuxiliaryList::on_context_menu::New Folder": {
-      "kind": "absent",
-      "task": "P1.3",
-      "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+      "kind": "action",
+      "action": "auxiliaries_new_folder"
     },
     "AuxiliaryList::on_context_menu::Open": {
-      "kind": "absent",
-      "task": "P1.3",
-      "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+      "kind": "action",
+      "action": "auxiliaries_open"
     },
     "AuxiliaryList::on_context_menu::Rename": {
-      "kind": "absent",
-      "task": "P1.3",
-      "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+      "kind": "action",
+      "action": "auxiliaries_rename"
     },
     "MainFrame::init_menubar_as_editor::Auto Perspective": {
       "kind": "action",

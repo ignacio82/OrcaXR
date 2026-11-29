@@ -14,6 +14,14 @@
 import type { RecentProjectEntry } from '../../project/persistence/recentProjects';
 import { t } from '../../l10n/t';
 
+export interface AuxiliarySummaryRow {
+  readonly kind: 'folder' | 'file';
+  readonly path: string;
+  readonly name: string;
+  readonly mediaType?: string;
+  readonly byteLength: number;
+}
+
 export interface ProjectSummarySnapshot {
   /** Instances on the active plate. */
   readonly modelCount: number;
@@ -21,6 +29,7 @@ export interface ProjectSummarySnapshot {
   /** Canonical unsaved-change flag, not a guess from the edit count. */
   readonly dirty: boolean;
   readonly recent: readonly RecentProjectEntry[];
+  readonly auxiliaries?: readonly AuxiliarySummaryRow[];
 }
 
 export interface ProjectSummaryPort {
@@ -30,6 +39,16 @@ export interface ProjectSummaryPort {
   openProject(): void;
   /** Registry-routed. */
   saveProject(): void;
+  /** Registry-routed. */
+  importAuxiliary?(): void;
+  /** Registry-routed. */
+  createAuxiliaryFolder?(): void;
+  /** Registry-routed. */
+  openAuxiliary?(path: string): void;
+  /** Registry-routed. */
+  renameAuxiliary?(path: string): void;
+  /** Registry-routed. */
+  deleteAuxiliary?(path: string): void;
 }
 
 const MAX_RECENT_ROWS = 6;
@@ -37,6 +56,7 @@ const MAX_RECENT_ROWS = 6;
 export class ProjectSummaryPanel {
   private root?: HTMLElement;
   private facts?: HTMLElement;
+  private auxiliariesList?: HTMLElement;
   private recentList?: HTMLElement;
   private unsubscribe?: () => void;
 
@@ -83,6 +103,43 @@ export class ProjectSummaryPanel {
     actions.append(open, save);
     root.appendChild(actions);
 
+    const auxHeading = doc.createElement('h3');
+    auxHeading.className = 'insp-kicker';
+    auxHeading.textContent = t('ui.projectSummaryPanel.auxiliaries', 'Auxiliaries');
+    auxHeading.style.cssText = 'margin:6px 0 0;';
+    root.appendChild(auxHeading);
+
+    if (this.port.importAuxiliary || this.port.createAuxiliaryFolder) {
+      const auxToolbar = doc.createElement('div');
+      auxToolbar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+      if (this.port.importAuxiliary) {
+        const importBtn = doc.createElement('button');
+        importBtn.type = 'button';
+        importBtn.className = 'action-btn';
+        importBtn.dataset.projectSummaryAuxImport = 'true';
+        importBtn.style.cssText = 'width:auto;';
+        importBtn.textContent = t('ui.projectSummaryPanel.importAuxiliaryFile', 'Import file…');
+        importBtn.addEventListener('click', () => this.port.importAuxiliary?.());
+        auxToolbar.appendChild(importBtn);
+      }
+      if (this.port.createAuxiliaryFolder) {
+        const folderBtn = doc.createElement('button');
+        folderBtn.type = 'button';
+        folderBtn.className = 'action-btn';
+        folderBtn.dataset.projectSummaryAuxFolder = 'true';
+        folderBtn.style.cssText = 'width:auto;';
+        folderBtn.textContent = t('ui.projectSummaryPanel.newAuxiliaryFolder', 'New folder…');
+        folderBtn.addEventListener('click', () => this.port.createAuxiliaryFolder?.());
+        auxToolbar.appendChild(folderBtn);
+      }
+      root.appendChild(auxToolbar);
+    }
+
+    const auxiliariesList = doc.createElement('ul');
+    auxiliariesList.dataset.projectSummaryAuxiliaries = 'true';
+    auxiliariesList.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;';
+    root.appendChild(auxiliariesList);
+
     const recentHeading = doc.createElement('h3');
     recentHeading.className = 'insp-kicker';
     recentHeading.textContent = t('ui.projectSummaryPanel.recentProjects', 'Recent projects');
@@ -97,6 +154,7 @@ export class ProjectSummaryPanel {
     this.container.replaceChildren(root);
     this.root = root;
     this.facts = facts;
+    this.auxiliariesList = auxiliariesList;
     this.recentList = recentList;
 
     this.unsubscribe = this.port.subscribe(() => this.refresh());
@@ -132,6 +190,77 @@ export class ProjectSummaryPanel {
       dd.textContent = value;
       dd.style.cssText = 'margin:0;font-weight:600;';
       this.facts.append(dt, dd);
+    }
+
+    if (this.auxiliariesList) {
+      this.auxiliariesList.replaceChildren();
+      const entries = snapshot.auxiliaries ?? [];
+      if (entries.length === 0) {
+        const emptyAux = doc.createElement('li');
+        emptyAux.textContent = t(
+          'ui.projectSummaryPanel.noAuxiliaryAttachmentsYet',
+          'No auxiliary attachments yet.',
+        );
+        emptyAux.style.cssText = 'color:var(--oxr-text-muted);font-size:12px;';
+        this.auxiliariesList.appendChild(emptyAux);
+      } else {
+        for (const entry of entries) {
+          const row = doc.createElement('li');
+          row.dataset.auxiliaryPath = entry.path;
+          row.dataset.auxiliaryKind = entry.kind;
+          row.style.cssText =
+            'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px;' +
+            'border:1px solid var(--oxr-stroke);border-radius:var(--radius-md);background:var(--oxr-bg-sunken);';
+          const info = doc.createElement('div');
+          info.style.cssText = 'display:flex;flex-direction:column;min-width:0;flex:1;';
+          const title = doc.createElement('span');
+          title.textContent = entry.kind === 'folder' ? `${entry.path}/` : entry.path;
+          title.style.cssText =
+            'font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+          const meta = doc.createElement('span');
+          meta.textContent =
+            entry.kind === 'folder'
+              ? t('ui.projectSummaryPanel.auxiliaryFolder', 'Folder')
+              : `${entry.byteLength} B${entry.mediaType ? ` · ${entry.mediaType}` : ''}`;
+          meta.style.cssText = 'font-size:11px;color:var(--oxr-text-muted);';
+          info.append(title, meta);
+
+          const btns = doc.createElement('div');
+          btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+          if (entry.kind === 'file' && this.port.openAuxiliary) {
+            const openBtn = doc.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'action-btn';
+            openBtn.dataset.auxiliaryAction = 'open';
+            openBtn.style.cssText = 'width:auto;padding:2px 6px;font-size:11px;';
+            openBtn.textContent = t('ui.projectSummaryPanel.open', 'Open');
+            openBtn.addEventListener('click', () => this.port.openAuxiliary?.(entry.path));
+            btns.appendChild(openBtn);
+          }
+          if (this.port.renameAuxiliary) {
+            const renameBtn = doc.createElement('button');
+            renameBtn.type = 'button';
+            renameBtn.className = 'action-btn';
+            renameBtn.dataset.auxiliaryAction = 'rename';
+            renameBtn.style.cssText = 'width:auto;padding:2px 6px;font-size:11px;';
+            renameBtn.textContent = t('ui.projectSummaryPanel.rename', 'Rename');
+            renameBtn.addEventListener('click', () => this.port.renameAuxiliary?.(entry.path));
+            btns.appendChild(renameBtn);
+          }
+          if (this.port.deleteAuxiliary) {
+            const deleteBtn = doc.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'action-btn';
+            deleteBtn.dataset.auxiliaryAction = 'delete';
+            deleteBtn.style.cssText = 'width:auto;padding:2px 6px;font-size:11px;';
+            deleteBtn.textContent = t('ui.projectSummaryPanel.delete', 'Delete');
+            deleteBtn.addEventListener('click', () => this.port.deleteAuxiliary?.(entry.path));
+            btns.appendChild(deleteBtn);
+          }
+          row.append(info, btns);
+          this.auxiliariesList.appendChild(row);
+        }
+      }
     }
 
     this.recentList.replaceChildren();

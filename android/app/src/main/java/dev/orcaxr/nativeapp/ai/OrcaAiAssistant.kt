@@ -180,6 +180,70 @@ class OrcaAiAssistant(
                 if (!factsStr.isNullOrBlank()) append(factsStr)
             }.ifBlank { "Printer is connected." }
         }
+
+        /**
+         * Returns true when a user query asks whether the active build plate will print cleanly,
+         * or asks about overhangs, bridges, thin walls, floating parts, or needed supports/brim.
+         */
+        fun isPrintabilityQuery(prompt: String): Boolean {
+            val lower = prompt.lowercase()
+            if (lower.contains("printability") || lower.contains("print cleanly") || lower.contains("will this print")) {
+                return true
+            }
+            if (lower.contains("need support") || lower.contains("need supports") || lower.contains("need a brim") || lower.contains("need brim")) {
+                return true
+            }
+            val asksCheck = lower.contains("check") || lower.contains("audit") || lower.contains("analyze") || lower.contains("analyse") || lower.contains("any")
+            val mentionsGeo = lower.contains("overhang") || lower.contains("bridge") || lower.contains("floating") || lower.contains("thin wall") || lower.contains("bed contact")
+            return asksCheck && mentionsGeo
+        }
+
+        internal fun formatPrintabilityForTts(summary: ProjectIntents.PrintabilitySummary): String {
+            fun utf16(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+            if (summary.floatingPartCount > 0) {
+                return "${summary.floatingPartCount} floating part sits above the build plate. Drop it to the bed before slicing."
+            }
+            if (summary.readyToSlice) {
+                return "Ready to slice cleanly with %.0f square millimeters of bed contact and %.1f percent overhangs."
+                    .format(java.util.Locale.US, summary.bedContactAreaMm2, summary.overhangPercent)
+            }
+            val fixes = summary.remediations.joinToString(", ") { utf16(it.title) }
+            return if (fixes.isNotBlank()) {
+                "Found %.1f percent overhangs and %.0f square millimeters of bed contact. Recommended fixes: %s."
+                    .format(java.util.Locale.US, summary.overhangPercent, summary.bedContactAreaMm2, fixes)
+            } else {
+                VoiceInputManager.sanitizeForTts(utf16(summary.headline))
+            }
+        }
+
+        /**
+         * Formats `audit_printability` JSON result text into concise spoken English for TTS.
+         */
+        fun formatPrintabilityReportForTts(resultText: String): String {
+            val obj = McpJson.parseObject(resultText) ?: return "Printability audit completed."
+            val floating = (obj["floating_part_count"] as? Number)?.toLong() ?: 0L
+            val ready = obj["ready_to_slice"] as? Boolean ?: false
+            val bedContact = (obj["bed_contact_area_mm2"] as? Number)?.toDouble() ?: 0.0
+            val overhang = (obj["overhang_percent"] as? Number)?.toDouble() ?: 0.0
+            if (floating > 0L) {
+                return "$floating floating part sits above the build plate. Drop it to the bed before slicing."
+            }
+            if (ready) {
+                return "Ready to slice cleanly with %.0f square millimeters of bed contact and %.1f percent overhangs."
+                    .format(java.util.Locale.US, bedContact, overhang)
+            }
+            val remediations = (obj["remediations"] as? List<*>)
+                ?.mapNotNull { (it as? Map<*, *>)?.get("title") as? String }
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString(", ")
+            return if (!remediations.isNullOrBlank()) {
+                "Found %.1f percent overhangs and %.0f square millimeters of bed contact. Recommended fixes: %s."
+                    .format(java.util.Locale.US, overhang, bedContact, remediations)
+            } else {
+                VoiceInputManager.sanitizeForTts((obj["headline"] as? String).orEmpty())
+                    .ifBlank { "Printability audit completed." }
+            }
+        }
     }
 
     suspend fun query(
@@ -188,6 +252,32 @@ class OrcaAiAssistant(
         onToken: ((String) -> Unit)? = null,
     ): AssistantResponse = withContext(Dispatchers.IO) {
         val normalizedPrompt = normalizeSpeechQuery(userPrompt)
+        if (isPrintabilityQuery(normalizedPrompt) && McpManager.registry?.getTool("audit_printability") != null) {
+            val result = try {
+                McpManager.registry?.callTool("audit_printability", emptyMap())
+            } catch (_: Throwable) {
+                null
+            }
+            if (result != null) {
+                val resultText = result.content.joinToString("\n") {
+                    when (it) {
+                        is McpContent.Text -> it.text
+                        is McpContent.Image -> "[Image]"
+                    }
+                }
+                val text = if (result.isError) {
+                    "Could not check printability: ${VoiceInputManager.sanitizeForTts(resultText)}."
+                } else {
+                    formatPrintabilityReportForTts(resultText)
+                }
+                return@withContext AssistantResponse(
+                    text = text,
+                    toolCall = LlmToolCall(name = "audit_printability", arguments = "{}"),
+                    toolResultText = resultText,
+                    isError = result.isError,
+                )
+            }
+        }
         val engine = modelManager.ensureInitialized()
         if (engine == null) {
             val aicore = modelManager.aiCoreStatus.value
@@ -357,7 +447,12 @@ class OrcaAiAssistant(
         }
 
         // Resilient routing safeguard for printer status and time remaining queries
-        if (isPrinterStatusQuery(normalizedPrompt)) {
+        if (isPrintabilityQuery(normalizedPrompt)) {
+            if (toolCall == null || toolCall.name == "get_slice_summary") {
+                Log.i(TAG, "Routing query to audit_printability (was: ${toolCall?.name})")
+                toolCall = LlmToolCall(name = "audit_printability", arguments = "{}")
+            }
+        } else if (isPrinterStatusQuery(normalizedPrompt)) {
             if (toolCall == null || toolCall.name == "get_slice_summary") {
                 Log.i(TAG, "Routing query to get_printer_status (was: ${toolCall?.name})")
                 toolCall = LlmToolCall(name = "get_printer_status", arguments = "{}")
@@ -409,6 +504,7 @@ class OrcaAiAssistant(
                         }
                     }
                     "get_printer_status" -> formatPrinterStatusForTts(resultText)
+                    "audit_printability" -> formatPrintabilityReportForTts(resultText)
                     else -> VoiceInputManager.sanitizeForTts(resultText.trim())
                 }
             }

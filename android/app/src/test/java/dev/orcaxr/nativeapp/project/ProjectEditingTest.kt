@@ -4,6 +4,7 @@ import dev.orcaxr.core.ProjectActionState
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.core.ProjectRowSelection
 import dev.orcaxr.core.ProjectView
+import dev.orcaxr.renderer.CameraView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -224,5 +225,15 @@ class ProjectEditingTest {
         assertEquals(ProjectEditing.HELP_MENU, ProjectEditing.helpMenu(view).map { it.id })
         assertTrue(ProjectEditing.viewMenu(view.copy(ready = true)).all { it.enabled })
         assertTrue(ProjectEditing.helpMenu(view.copy(ready = true)).all { it.enabled })
+    }
+
+    @Test
+    fun autoPerspectiveSwitchesOrthogonalPresetsToOrthoAndDefaultToPerspective() {
+        for (preset in CameraView.entries) {
+            assertTrue(ProjectEditing.projectionForPreset(preset, autoPerspectiveOn = false, currentPerspective = true))
+            assertFalse(ProjectEditing.projectionForPreset(preset, autoPerspectiveOn = false, currentPerspective = false))
+            val expected = preset == CameraView.DEFAULT
+            assertEquals(expected, ProjectEditing.projectionForPreset(preset, autoPerspectiveOn = true, currentPerspective = !expected))
+        }
     }
 }

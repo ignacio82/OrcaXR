@@ -106,4 +106,5 @@
     <string name="action_toggle_preview">Náhled</string>
     <string name="action_view_open_gcode">Otevřít G-kód…</string>
     <string name="action_help_config_folder">Zobrazit konfigurační složku</string>
+    <string name="project_aux_open">Otevřít</string>
 </resources>

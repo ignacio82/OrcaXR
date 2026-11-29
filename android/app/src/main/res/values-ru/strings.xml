@@ -115,4 +115,5 @@
     <string name="action_toggle_preview">Предпросмотр нарезки</string>
     <string name="action_view_open_gcode">Открыть файл G-кода…</string>
     <string name="action_help_config_folder">Показать конфигурационную папку</string>
+    <string name="project_aux_open">Открыть</string>
 </resources>

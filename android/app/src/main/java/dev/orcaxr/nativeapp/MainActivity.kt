@@ -239,6 +239,9 @@ class MainActivity : ComponentActivity() {
     /** [action] as the app enables it: the Prepare area's four as its buttons are, from its state and the Device area's;
      * the exports as the core's gate judges them with the Prepare area's facts, one at a time. */
     private fun actionState(action: ProjectActionState): ProjectActionState {
+        if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
+            return action.copy(enabled = project.view.ready, reason = null)
+        }
         if (AppActions.needsExport(action.id)) return ExportCommands.state(action, prepare.state.actions, exports.busy)
         if (!AppActions.needsPrepare(action.id)) return action
         val view = project.view
@@ -715,7 +718,12 @@ class MainActivity : ComponentActivity() {
             ) { OrcaMotionScope(reduceMotion) { FocusVisibleTheme {
                 val ready = state == R.string.workspace_development
                 val layout = ShellLayout.of(LocalWindowInfo.current.containerDpSize.width.value.toInt(), shellArea(area))
-                workspaceShown = area == R.string.nav_workspace || layout.viewport == Viewport.Workspace
+                val inFullSpace = xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+                workspaceShown = if (inFullSpace) {
+                    area == R.string.nav_workspace || area == R.string.nav_prepare || area == R.string.nav_project
+                } else {
+                    area == R.string.nav_workspace || layout.viewport == Viewport.Workspace
+                }
                 val snackbar = remember { SnackbarHostState() }
                 // A drop's refusals and an export's outcome: each one's own, so the same words shown again show again.
                 var refused by remember { mutableStateOf<Refusal?>(null) }
@@ -751,16 +759,37 @@ class MainActivity : ComponentActivity() {
                         .onPreviewKeyEvent { event -> windowKey(event.nativeKeyEvent) }
                         .dragAndDropTarget(shouldStartDragAndDrop = { ready }, target = target),
                 ) {
-                    if (xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE) {
+                    if (inFullSpace) {
                         dev.orcaxr.nativeapp.xr.ui.SpatialCockpit(
                             activeArea = area,
                             onSelectArea = { area = it },
                             projectModel = project,
+                            prepareModel = prepare,
                             previewModel = preview,
-                            modifier = Modifier.fillMaxSize()
-                        ) { contentModifier ->
-                            Work(layout, contentModifier)
-                        }
+                            deviceModel = device,
+                            modifier = Modifier.fillMaxSize(),
+                            overlayContent = {
+                                Box(Modifier.fillMaxSize()) {
+                                    if (ready) {
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(16.dp)
+                                        ) {
+                                            FloatingVoiceAssistant(
+                                                onOpenFullAssistant = { project.openAiAssistantDialog() },
+                                            )
+                                        }
+                                    }
+                                    SnackbarHost(
+                                        hostState = snackbar,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(16.dp)
+                                    )
+                                }
+                            }
+                        )
                     } else {
                         Scaffold(
                             bottomBar = {

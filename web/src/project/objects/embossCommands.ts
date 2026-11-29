@@ -6,13 +6,14 @@
  * treating the triangles as the only record of what the text said.
  */
 
-import type { AssetPayload } from '../assets';
+import type { AssetPayload, AssetRepository } from '../assets';
 import { canonicalStringify, cloneJson, cloneProjectState } from '../domain/canonical';
 import { isStableEntityId, type AssetId, type IdSource, type ObjectId, type VolumeId } from '../domain/ids';
-import { emptyFacetAnnotations, type ProjectState, type ProjectVolume, type Transform } from '../domain/model';
+import { emptyFacetAnnotations, type ProjectState, type ProjectVolume, type Transform, type Vec3 } from '../domain/model';
 import { findVolume } from '../domain/selectors';
 import type { CommandContext, ProjectCommand } from '../history/command';
-import { encodeIndexedMeshAsset } from '../meshCodec';
+import { decodeIndexedMeshAsset, encodeIndexedMeshAsset } from '../meshCodec';
+import { applyMatrix, composeTransform, invertMatrix, multiplyMatrices } from '../picking';
 import {
   assertEmbossConfiguration,
   buildEmbossedMesh,
@@ -21,6 +22,7 @@ import {
   type EmbossedMesh,
   type GlyphOutlineSource,
 } from './emboss';
+import type { SurfaceTriangle } from './extrude';
 
 /** Identity of the placement, so an undo can prove nothing moved underneath it. */
 export interface EmbossPlacement {
@@ -28,6 +30,56 @@ export interface EmbossPlacement {
   readonly volumeId: VolumeId;
   readonly assetId: AssetId;
   readonly transform: Transform;
+}
+
+/** Collect model-volume triangles into the embossed volume's local object space. */
+export function collectEmbossSurfaceTriangles(
+  state: ProjectState,
+  assets: Pick<AssetRepository, 'get'>,
+  objectId: ObjectId,
+  transform: Transform,
+  excludeVolumeId?: VolumeId,
+): SurfaceTriangle[] {
+  const object = state.plates.flatMap((plate) => plate.objects).find((candidate) => candidate.id === objectId);
+  if (!object) {
+    throw new EmbossError('Surface emboss requires a target model mesh', 'invalid-configuration');
+  }
+  const tInv = invertMatrix(composeTransform(transform));
+  if (tInv.every((value) => value === 0)) {
+    throw new EmbossError('Emboss transform is singular', 'invalid-configuration');
+  }
+
+  const tris: SurfaceTriangle[] = [];
+  for (const volume of object.volumes) {
+    if (volume.role !== 'model' || volume.id === excludeVolumeId) continue;
+    const payload = assets.get(volume.source.assetId);
+    if (!payload) {
+      throw new EmbossError('Surface emboss target volume has no stored mesh asset', 'invalid-configuration');
+    }
+    const decoded = decodeIndexedMeshAsset(payload);
+    const matrix = multiplyMatrices(tInv, composeTransform(volume.transform));
+    const det =
+      matrix[0] * (matrix[5] * matrix[10] - matrix[9] * matrix[6]) -
+      matrix[4] * (matrix[1] * matrix[10] - matrix[9] * matrix[2]) +
+      matrix[8] * (matrix[1] * matrix[6] - matrix[5] * matrix[2]);
+    const flip = det < 0;
+    const transformed: Vec3[] = [];
+    for (let i = 0; i < decoded.positions.length; i += 3) {
+      transformed.push(
+        applyMatrix([decoded.positions[i], decoded.positions[i + 1], decoded.positions[i + 2]], matrix),
+      );
+    }
+    for (let i = 0; i < decoded.indices.length; i += 3) {
+      const a = transformed[decoded.indices[i]];
+      const b = transformed[decoded.indices[i + 1]];
+      const c = transformed[decoded.indices[i + 2]];
+      tris.push(flip ? [a, c, b] : [a, b, c]);
+    }
+  }
+  if (tris.length === 0) {
+    throw new EmbossError('Surface emboss requires a target model mesh', 'invalid-configuration');
+  }
+  return tris;
 }
 
 /**
@@ -40,10 +92,11 @@ export function prepareEmbossedVolume(
   configuration: EmbossTextConfiguration,
   source: GlyphOutlineSource,
   assetId: AssetId,
+  surfaceTriangles?: readonly SurfaceTriangle[],
 ): { asset: AssetPayload; mesh: EmbossedMesh } {
   assertEmbossConfiguration(configuration);
   if (!isStableEntityId(assetId)) throw new Error(`Asset ID ${assetId} is not stable`);
-  const mesh = buildEmbossedMesh(configuration, source);
+  const mesh = buildEmbossedMesh(configuration, source, surfaceTriangles);
   const asset = encodeIndexedMeshAsset({
     id: assetId,
     positions: mesh.positions,

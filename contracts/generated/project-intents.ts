@@ -1093,6 +1093,25 @@ const shapes = {
       "identities": "SeparatedObjects"
     }
   },
+  "CreateAuxiliaryFolder": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText"
+    }
+  },
+  "RenameAuxiliary": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText",
+      "newPath": "EditText"
+    }
+  },
+  "DeleteAuxiliary": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText"
+    }
+  },
   "Command": {
     "kind": "union",
     "variants": {
@@ -1152,7 +1171,10 @@ const shapes = {
       "setPlateWipeTower": "SetPlateWipeTower",
       "reconcileAutoPairs": "ReconcileAutoPairs",
       "recreateModelColors": "RecreateModelColors",
-      "separateObjectVolumes": "SeparateObjectVolumes"
+      "separateObjectVolumes": "SeparateObjectVolumes",
+      "createAuxiliaryFolder": "CreateAuxiliaryFolder",
+      "renameAuxiliary": "RenameAuxiliary",
+      "deleteAuxiliary": "DeleteAuxiliary"
     }
   },
   "Commands": {
@@ -7602,6 +7624,152 @@ const shapes = {
     "fields": {
       "planJson": "PrinterReplyText"
     }
+  },
+  "AuxiliaryEntryKind": {
+    "kind": "enum",
+    "values": [
+      "file",
+      "folder"
+    ]
+  },
+  "AuxiliaryEntryView": {
+    "kind": "object",
+    "fields": {
+      "kind": "AuxiliaryEntryKind",
+      "path": "EditText",
+      "name": "EditText",
+      "mediaType": "OptionalText",
+      "assetId": "OptionalId",
+      "byteLength": "Counter",
+      "digest": "OptionalText"
+    }
+  },
+  "AuxiliaryEntryViews": {
+    "kind": "array",
+    "items": "AuxiliaryEntryView",
+    "min": 0,
+    "max": 512
+  },
+  "AuxiliariesListReply": {
+    "kind": "object",
+    "fields": {
+      "entries": "AuxiliaryEntryViews",
+      "totalBytes": "Counter",
+      "fileCount": "Counter"
+    }
+  },
+  "AuxiliaryStageRequest": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText",
+      "mediaType": "OptionalText",
+      "assetId": "OptionalId",
+      "label": "OptionalText"
+    }
+  },
+  "AuxiliaryExportRequest": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText"
+    }
+  },
+  "OptionalTransform": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "Transform"
+    }
+  },
+  "EmbossSessionTextRequest": {
+    "kind": "object",
+    "fields": {
+      "objectId": "OptionalId",
+      "excludeVolumeId": "OptionalId",
+      "transform": "OptionalTransform",
+      "configuration": "EmbossConfiguration"
+    }
+  },
+  "PrintabilityAuditRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "OptionalId"
+    }
+  },
+  "PrintabilityRemediationKind": {
+    "kind": "enum",
+    "values": [
+      "enableSupports",
+      "enableBrim",
+      "adjustSupportAngle",
+      "reduceLayerHeight"
+    ]
+  },
+  "PrintabilityRemediation": {
+    "kind": "object",
+    "fields": {
+      "kind": "PrintabilityRemediationKind",
+      "settingKey": "EditText",
+      "recommendedValue": "EditText",
+      "title": "EditText",
+      "reason": "EditText"
+    }
+  },
+  "PrintabilityRemediations": {
+    "kind": "array",
+    "items": "PrintabilityRemediation",
+    "min": 0,
+    "max": 32
+  },
+  "PrintabilitySummary": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "plateName": "EditText",
+      "objectCount": "Counter",
+      "facetCount": "Counter",
+      "overhangOverBedAreaMm2": "Finite",
+      "overhangOverModelAreaMm2": "Finite",
+      "overhangPercent": "Finite",
+      "severeOverhangPercent": "Finite",
+      "maxBridgeSpanMm": "Finite",
+      "minFeatureThicknessMm": "Finite",
+      "bedContactAreaMm2": "Finite",
+      "slendernessRatio": "Finite",
+      "tallestObjectMm": "Finite",
+      "floatingPartCount": "Counter",
+      "thinFeatureCount": "Counter",
+      "supportEnabled": "Flag",
+      "brimEnabled": "Flag",
+      "supportThresholdDeg": "Finite",
+      "layerHeightMm": "Finite",
+      "initialLayerHeightMm": "Finite",
+      "readyToSlice": "Flag",
+      "headline": "EditText",
+      "remediations": "PrintabilityRemediations"
+    }
+  },
+  "PrintabilityRefusalCode": {
+    "kind": "enum",
+    "values": [
+      "emptyPlate",
+      "missingAsset",
+      "invalidGeometry",
+      "budgetExceeded"
+    ]
+  },
+  "PrintabilityAuditRefusal": {
+    "kind": "object",
+    "fields": {
+      "code": "PrintabilityRefusalCode",
+      "message": "EditText"
+    }
+  },
+  "PrintabilityReport": {
+    "kind": "union",
+    "variants": {
+      "summary": "PrintabilitySummary",
+      "refused": "PrintabilityAuditRefusal"
+    }
   }
 } as const satisfies Readonly<Record<string,IntentShape>>;
 export type ProjectUnitWire = number;
@@ -7751,7 +7919,10 @@ export interface ProjectRecreateModelColorsWire {readonly mappings: ProjectColor
 export interface ProjectSeparatedObjectWire {readonly sourceVolumeId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly instanceIds: ProjectIdsWire;}
 export type ProjectSeparatedObjectsWire = readonly ProjectSeparatedObjectWire[];
 export interface ProjectSeparateObjectVolumesWire {readonly guard: ProjectSettingsGuardWire;readonly objectId: ProjectIdWire;readonly identities: ProjectSeparatedObjectsWire;}
-export type ProjectCommandWire = {readonly addPlate:ProjectAddPlateWire} | {readonly duplicatePlate:ProjectDuplicatePlateWire} | {readonly deletePlate:ProjectDeletePlateWire} | {readonly activatePlate:ProjectActivatePlateWire} | {readonly renamePlate:ProjectRenamePlateWire} | {readonly reorderPlates:ProjectReorderPlatesWire} | {readonly setPlatePrintable:ProjectSetPlatePrintableWire} | {readonly renameObject:ProjectRenameObjectWire} | {readonly renameVolume:ProjectRenameVolumeWire} | {readonly renameInstance:ProjectRenameInstanceWire} | {readonly setInstancePrintable:ProjectSetInstancePrintableWire} | {readonly setInstanceTransform:ProjectSetInstanceTransformWire} | {readonly setInstanceTransforms:ProjectSetInstanceTransformsWire} | {readonly deleteObject:ProjectDeleteObjectWire} | {readonly deletePlateObjects:ProjectDeletePlateObjectsWire} | {readonly deleteInstance:ProjectDeleteInstanceWire} | {readonly moveObjectToPlate:ProjectMoveObjectToPlateWire} | {readonly duplicateObject:ProjectDuplicateObjectEditWire} | {readonly convertInstanceToObject:ProjectConvertInstanceToObjectWire} | {readonly addLayerRange:ProjectAddLayerRangeWire} | {readonly editLayerRangeBounds:ProjectEditLayerRangeBoundsWire} | {readonly splitLayerRange:ProjectSplitLayerRangeWire} | {readonly mergeLayerRanges:ProjectMergeLayerRangesWire} | {readonly deleteLayerRange:ProjectDeleteLayerRangeWire} | {readonly addLayerEvent:ProjectAddLayerEventWire} | {readonly editLayerEvent:ProjectEditLayerEventWire} | {readonly deleteLayerEvent:ProjectDeleteLayerEventWire} | {readonly addBrimEar:ProjectAddBrimEarWire} | {readonly addBrimEars:ProjectAddBrimEarsWire} | {readonly removeBrimEar:ProjectRemoveBrimEarWire} | {readonly clearBrimEars:ProjectClearBrimEarsWire} | {readonly adjustLayerHeightProfile:ProjectAdjustLayerHeightProfileWire} | {readonly smoothLayerHeightProfile:ProjectSmoothLayerHeightProfileWire} | {readonly adaptiveLayerHeightProfile:ProjectAdaptiveLayerHeightProfileWire} | {readonly resetLayerHeightProfile:ProjectResetLayerHeightProfileWire} | {readonly setFilamentAssignments:ProjectSetFilamentAssignmentsWire} | {readonly setObjectFilament:ProjectSetObjectFilamentWire} | {readonly setVolumeFilament:ProjectSetVolumeFilamentWire} | {readonly setLayerRangeFilament:ProjectSetLayerRangeFilamentWire} | {readonly remapFilaments:ProjectRemapFilamentsWire} | {readonly setFilamentEnabled:ProjectSetFilamentEnabledWire} | {readonly syncPhysicalFilaments:ProjectSyncPhysicalFilamentsWire} | {readonly addMixedFilament:ProjectAddMixedFilamentWire} | {readonly editMixedFilament:ProjectEditMixedFilamentWire} | {readonly duplicateMixedFilament:ProjectDuplicateMixedFilamentWire} | {readonly setMixedFilamentEnabled:ProjectSetMixedFilamentEnabledWire} | {readonly tombstoneMixedFilament:ProjectTombstoneMixedFilamentWire} | {readonly removeMixedFilament:ProjectRemoveMixedFilamentWire} | {readonly setProjectSettingsOverrides:ProjectSetProjectSettingsOverridesWire} | {readonly setScopedOverrides:ProjectSetScopedOverridesWire} | {readonly convertVolumeRole:ProjectConvertVolumeRoleWire} | {readonly facetStroke:ProjectFacetStrokeWire} | {readonly renameProject:ProjectRenameProjectWire} | {readonly setPlateWipeTower:ProjectSetPlateWipeTowerWire} | {readonly reconcileAutoPairs:ProjectReconcileAutoPairsWire} | {readonly recreateModelColors:ProjectRecreateModelColorsWire} | {readonly separateObjectVolumes:ProjectSeparateObjectVolumesWire};
+export interface ProjectCreateAuxiliaryFolderWire {readonly path: ProjectEditTextWire;}
+export interface ProjectRenameAuxiliaryWire {readonly path: ProjectEditTextWire;readonly newPath: ProjectEditTextWire;}
+export interface ProjectDeleteAuxiliaryWire {readonly path: ProjectEditTextWire;}
+export type ProjectCommandWire = {readonly addPlate:ProjectAddPlateWire} | {readonly duplicatePlate:ProjectDuplicatePlateWire} | {readonly deletePlate:ProjectDeletePlateWire} | {readonly activatePlate:ProjectActivatePlateWire} | {readonly renamePlate:ProjectRenamePlateWire} | {readonly reorderPlates:ProjectReorderPlatesWire} | {readonly setPlatePrintable:ProjectSetPlatePrintableWire} | {readonly renameObject:ProjectRenameObjectWire} | {readonly renameVolume:ProjectRenameVolumeWire} | {readonly renameInstance:ProjectRenameInstanceWire} | {readonly setInstancePrintable:ProjectSetInstancePrintableWire} | {readonly setInstanceTransform:ProjectSetInstanceTransformWire} | {readonly setInstanceTransforms:ProjectSetInstanceTransformsWire} | {readonly deleteObject:ProjectDeleteObjectWire} | {readonly deletePlateObjects:ProjectDeletePlateObjectsWire} | {readonly deleteInstance:ProjectDeleteInstanceWire} | {readonly moveObjectToPlate:ProjectMoveObjectToPlateWire} | {readonly duplicateObject:ProjectDuplicateObjectEditWire} | {readonly convertInstanceToObject:ProjectConvertInstanceToObjectWire} | {readonly addLayerRange:ProjectAddLayerRangeWire} | {readonly editLayerRangeBounds:ProjectEditLayerRangeBoundsWire} | {readonly splitLayerRange:ProjectSplitLayerRangeWire} | {readonly mergeLayerRanges:ProjectMergeLayerRangesWire} | {readonly deleteLayerRange:ProjectDeleteLayerRangeWire} | {readonly addLayerEvent:ProjectAddLayerEventWire} | {readonly editLayerEvent:ProjectEditLayerEventWire} | {readonly deleteLayerEvent:ProjectDeleteLayerEventWire} | {readonly addBrimEar:ProjectAddBrimEarWire} | {readonly addBrimEars:ProjectAddBrimEarsWire} | {readonly removeBrimEar:ProjectRemoveBrimEarWire} | {readonly clearBrimEars:ProjectClearBrimEarsWire} | {readonly adjustLayerHeightProfile:ProjectAdjustLayerHeightProfileWire} | {readonly smoothLayerHeightProfile:ProjectSmoothLayerHeightProfileWire} | {readonly adaptiveLayerHeightProfile:ProjectAdaptiveLayerHeightProfileWire} | {readonly resetLayerHeightProfile:ProjectResetLayerHeightProfileWire} | {readonly setFilamentAssignments:ProjectSetFilamentAssignmentsWire} | {readonly setObjectFilament:ProjectSetObjectFilamentWire} | {readonly setVolumeFilament:ProjectSetVolumeFilamentWire} | {readonly setLayerRangeFilament:ProjectSetLayerRangeFilamentWire} | {readonly remapFilaments:ProjectRemapFilamentsWire} | {readonly setFilamentEnabled:ProjectSetFilamentEnabledWire} | {readonly syncPhysicalFilaments:ProjectSyncPhysicalFilamentsWire} | {readonly addMixedFilament:ProjectAddMixedFilamentWire} | {readonly editMixedFilament:ProjectEditMixedFilamentWire} | {readonly duplicateMixedFilament:ProjectDuplicateMixedFilamentWire} | {readonly setMixedFilamentEnabled:ProjectSetMixedFilamentEnabledWire} | {readonly tombstoneMixedFilament:ProjectTombstoneMixedFilamentWire} | {readonly removeMixedFilament:ProjectRemoveMixedFilamentWire} | {readonly setProjectSettingsOverrides:ProjectSetProjectSettingsOverridesWire} | {readonly setScopedOverrides:ProjectSetScopedOverridesWire} | {readonly convertVolumeRole:ProjectConvertVolumeRoleWire} | {readonly facetStroke:ProjectFacetStrokeWire} | {readonly renameProject:ProjectRenameProjectWire} | {readonly setPlateWipeTower:ProjectSetPlateWipeTowerWire} | {readonly reconcileAutoPairs:ProjectReconcileAutoPairsWire} | {readonly recreateModelColors:ProjectRecreateModelColorsWire} | {readonly separateObjectVolumes:ProjectSeparateObjectVolumesWire} | {readonly createAuxiliaryFolder:ProjectCreateAuxiliaryFolderWire} | {readonly renameAuxiliary:ProjectRenameAuxiliaryWire} | {readonly deleteAuxiliary:ProjectDeleteAuxiliaryWire};
 export type ProjectCommandsWire = readonly ProjectCommandWire[];
 export interface ProjectIntentWire {readonly version: ProjectVersionWire;readonly command: ProjectCommandWire;}
 export interface ProjectBatchWire {readonly version: ProjectVersionWire;readonly label: ProjectLabelWire;readonly commands: ProjectCommandsWire;}
@@ -8527,6 +8698,22 @@ export interface ProjectCalibrationHistoryRequestWire {readonly operation: Proje
 export interface ProjectCalibrationHistoryReplyWire {readonly resultJson: ProjectPrinterReplyTextWire;}
 export interface ProjectCalibrationApplyRequestWire {readonly recordJson: ProjectPrinterReplyTextWire;readonly conditionsJson: ProjectPrinterReplyTextWire;}
 export interface ProjectCalibrationApplyReplyWire {readonly planJson: ProjectPrinterReplyTextWire;}
+export type ProjectAuxiliaryEntryKindWire = "file" | "folder";
+export interface ProjectAuxiliaryEntryViewWire {readonly kind: ProjectAuxiliaryEntryKindWire;readonly path: ProjectEditTextWire;readonly name: ProjectEditTextWire;readonly mediaType: ProjectOptionalTextWire;readonly assetId: ProjectOptionalIdWire;readonly byteLength: ProjectCounterWire;readonly digest: ProjectOptionalTextWire;}
+export type ProjectAuxiliaryEntryViewsWire = readonly ProjectAuxiliaryEntryViewWire[];
+export interface ProjectAuxiliariesListReplyWire {readonly entries: ProjectAuxiliaryEntryViewsWire;readonly totalBytes: ProjectCounterWire;readonly fileCount: ProjectCounterWire;}
+export interface ProjectAuxiliaryStageRequestWire {readonly path: ProjectEditTextWire;readonly mediaType: ProjectOptionalTextWire;readonly assetId: ProjectOptionalIdWire;readonly label: ProjectOptionalTextWire;}
+export interface ProjectAuxiliaryExportRequestWire {readonly path: ProjectEditTextWire;}
+export type ProjectOptionalTransformWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectTransformWire};
+export interface ProjectEmbossSessionTextRequestWire {readonly objectId: ProjectOptionalIdWire;readonly excludeVolumeId: ProjectOptionalIdWire;readonly transform: ProjectOptionalTransformWire;readonly configuration: ProjectEmbossConfigurationWire;}
+export interface ProjectPrintabilityAuditRequestWire {readonly plateId: ProjectOptionalIdWire;}
+export type ProjectPrintabilityRemediationKindWire = "enableSupports" | "enableBrim" | "adjustSupportAngle" | "reduceLayerHeight";
+export interface ProjectPrintabilityRemediationWire {readonly kind: ProjectPrintabilityRemediationKindWire;readonly settingKey: ProjectEditTextWire;readonly recommendedValue: ProjectEditTextWire;readonly title: ProjectEditTextWire;readonly reason: ProjectEditTextWire;}
+export type ProjectPrintabilityRemediationsWire = readonly ProjectPrintabilityRemediationWire[];
+export interface ProjectPrintabilitySummaryWire {readonly plateId: ProjectIdWire;readonly plateName: ProjectEditTextWire;readonly objectCount: ProjectCounterWire;readonly facetCount: ProjectCounterWire;readonly overhangOverBedAreaMm2: ProjectFiniteWire;readonly overhangOverModelAreaMm2: ProjectFiniteWire;readonly overhangPercent: ProjectFiniteWire;readonly severeOverhangPercent: ProjectFiniteWire;readonly maxBridgeSpanMm: ProjectFiniteWire;readonly minFeatureThicknessMm: ProjectFiniteWire;readonly bedContactAreaMm2: ProjectFiniteWire;readonly slendernessRatio: ProjectFiniteWire;readonly tallestObjectMm: ProjectFiniteWire;readonly floatingPartCount: ProjectCounterWire;readonly thinFeatureCount: ProjectCounterWire;readonly supportEnabled: ProjectFlagWire;readonly brimEnabled: ProjectFlagWire;readonly supportThresholdDeg: ProjectFiniteWire;readonly layerHeightMm: ProjectFiniteWire;readonly initialLayerHeightMm: ProjectFiniteWire;readonly readyToSlice: ProjectFlagWire;readonly headline: ProjectEditTextWire;readonly remediations: ProjectPrintabilityRemediationsWire;}
+export type ProjectPrintabilityRefusalCodeWire = "emptyPlate" | "missingAsset" | "invalidGeometry" | "budgetExceeded";
+export interface ProjectPrintabilityAuditRefusalWire {readonly code: ProjectPrintabilityRefusalCodeWire;readonly message: ProjectEditTextWire;}
+export type ProjectPrintabilityReportWire = {readonly summary:ProjectPrintabilitySummaryWire} | {readonly refused:ProjectPrintabilityAuditRefusalWire};
 export function captureProjectIntent(value:unknown):ProjectIntentWire { return captureIntent("Intent",value,shapes,limits) as ProjectIntentWire; }
 export function decodeProjectIntent(text:string):ProjectIntentWire { return captureProjectIntent(parseIntentJson(text,limits)); }
 export function encodeProjectIntent(value:ProjectIntentWire):string { return JSON.stringify(captureProjectIntent(value)); }
@@ -9352,3 +9539,21 @@ export function encodeProjectCalibrationApplyRequest(value:ProjectCalibrationApp
 export function captureProjectCalibrationApplyReply(value:unknown):ProjectCalibrationApplyReplyWire { return captureIntent("CalibrationApplyReply",value,shapes,bulkLimits) as ProjectCalibrationApplyReplyWire; }
 export function decodeProjectCalibrationApplyReply(text:string):ProjectCalibrationApplyReplyWire { return captureProjectCalibrationApplyReply(parseIntentJson(text,bulkLimits)); }
 export function encodeProjectCalibrationApplyReply(value:ProjectCalibrationApplyReplyWire):string { return JSON.stringify(captureProjectCalibrationApplyReply(value)); }
+export function captureProjectAuxiliariesListReply(value:unknown):ProjectAuxiliariesListReplyWire { return captureIntent("AuxiliariesListReply",value,shapes,limits) as ProjectAuxiliariesListReplyWire; }
+export function decodeProjectAuxiliariesListReply(text:string):ProjectAuxiliariesListReplyWire { return captureProjectAuxiliariesListReply(parseIntentJson(text,limits)); }
+export function encodeProjectAuxiliariesListReply(value:ProjectAuxiliariesListReplyWire):string { return JSON.stringify(captureProjectAuxiliariesListReply(value)); }
+export function captureProjectAuxiliaryStageRequest(value:unknown):ProjectAuxiliaryStageRequestWire { return captureIntent("AuxiliaryStageRequest",value,shapes,limits) as ProjectAuxiliaryStageRequestWire; }
+export function decodeProjectAuxiliaryStageRequest(text:string):ProjectAuxiliaryStageRequestWire { return captureProjectAuxiliaryStageRequest(parseIntentJson(text,limits)); }
+export function encodeProjectAuxiliaryStageRequest(value:ProjectAuxiliaryStageRequestWire):string { return JSON.stringify(captureProjectAuxiliaryStageRequest(value)); }
+export function captureProjectAuxiliaryExportRequest(value:unknown):ProjectAuxiliaryExportRequestWire { return captureIntent("AuxiliaryExportRequest",value,shapes,limits) as ProjectAuxiliaryExportRequestWire; }
+export function decodeProjectAuxiliaryExportRequest(text:string):ProjectAuxiliaryExportRequestWire { return captureProjectAuxiliaryExportRequest(parseIntentJson(text,limits)); }
+export function encodeProjectAuxiliaryExportRequest(value:ProjectAuxiliaryExportRequestWire):string { return JSON.stringify(captureProjectAuxiliaryExportRequest(value)); }
+export function captureProjectEmbossSessionTextRequest(value:unknown):ProjectEmbossSessionTextRequestWire { return captureIntent("EmbossSessionTextRequest",value,shapes,limits) as ProjectEmbossSessionTextRequestWire; }
+export function decodeProjectEmbossSessionTextRequest(text:string):ProjectEmbossSessionTextRequestWire { return captureProjectEmbossSessionTextRequest(parseIntentJson(text,limits)); }
+export function encodeProjectEmbossSessionTextRequest(value:ProjectEmbossSessionTextRequestWire):string { return JSON.stringify(captureProjectEmbossSessionTextRequest(value)); }
+export function captureProjectPrintabilityAuditRequest(value:unknown):ProjectPrintabilityAuditRequestWire { return captureIntent("PrintabilityAuditRequest",value,shapes,limits) as ProjectPrintabilityAuditRequestWire; }
+export function decodeProjectPrintabilityAuditRequest(text:string):ProjectPrintabilityAuditRequestWire { return captureProjectPrintabilityAuditRequest(parseIntentJson(text,limits)); }
+export function encodeProjectPrintabilityAuditRequest(value:ProjectPrintabilityAuditRequestWire):string { return JSON.stringify(captureProjectPrintabilityAuditRequest(value)); }
+export function captureProjectPrintabilityReport(value:unknown):ProjectPrintabilityReportWire { return captureIntent("PrintabilityReport",value,shapes,limits) as ProjectPrintabilityReportWire; }
+export function decodeProjectPrintabilityReport(text:string):ProjectPrintabilityReportWire { return captureProjectPrintabilityReport(parseIntentJson(text,limits)); }
+export function encodeProjectPrintabilityReport(value:ProjectPrintabilityReportWire):string { return JSON.stringify(captureProjectPrintabilityReport(value)); }

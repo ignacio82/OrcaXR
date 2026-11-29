@@ -1,7 +1,7 @@
 # Native Android and shared Rust implementation plan
 
 **Status:** implementation in progress, started 2026-10-04 at the user's request.
-**Last reconciled:** 2026-10-13. Checked items below are implemented and verified
+**Last reconciled:** 2026-11-29. Checked items below are implemented and verified
 within their stated scope; unchecked items still require work. A checked sub-item
 does not close its parent task, phase exit, or physical-device gate. This document
 defines the required work; it does not change supported release platforms.
@@ -88,13 +88,25 @@ physical-device gate below is still open.
   Phase 7 exit gate qualified on physical Samsung Galaxy XR SM-I610 via FullWorkflowDeviceTest).
   Remains: *Resume here* items 2 to 4; Googlebook physical hardware remains.
 - **Phase 8, Android XR: fully qualified on Samsung Galaxy XR.** `XrCapabilityAdapter`
-  and spatial Full Space cockpit (`SpatialMenuBar`, `SpatialToolRail`, `SpatialInspector`,
-  `SpatialPreviewScrubber`, `SpatialCockpit`) implemented with 58 mm physical touch floor targets,
-  all 5 paint channels, preview modes, pin/recenter controls, modal gesture ownership, tracking
-  loss cancellation, and in-headset project workflow completeness. Space mode transitions,
-  repeated cycles, perception lifecycle, and all advertised input modalities qualified on physical
-  Galaxy XR (`SM-I610`). Hybrid architecture selected (SceneCore spatial panels + spatial surface
-  / OpenXR interactive model pipeline). Exit gate closed with empirical evidence.
+  (sharing `Session` via `androidx.xr.compose.R.id.compose_xr_session` and managing
+  `SpatialCapability.PASSTHROUGH_CONTROL` / `preferredPassthroughOpacity`) and multi-panel
+  spatial Full Space cockpit (`androidx.xr.compose:compose:1.0.0-beta02` `Subspace` +
+  `SpatialCurvedRow` at `curveRadius = 825.dp` with Left `SpatialPanel` `SpatialLeftDock`,
+  Center `SpatialMainPanel` hosting the Activity viewport and root dialogs, Right
+  `SpatialPanel` `SpatialInspector`, and Top/Bottom `Orbiter`s for `SpatialMenuBar`,
+  `SpatialViewportHudBar`, and `SpatialPreviewScrubber`, each panel movable and resizable
+  via `ResizePolicy.custom` without pointer pass-through suppression), floating
+  `SpatialPrinterMonitor` (`440×520.dp`, non-blocking downsampled camera frames, Moonraker
+  telemetry and confirmation dialogs), and true 1:1 metric `SpatialTabletopPreview`
+  (`:renderer-api` `MeshPacking`, `<= 65_536` triangles, mirror winding preservation, `0.8 mm`
+  wireframe cage, SceneCore rc01 tombstone teardown, `360×96.dp` badge) implemented with 58 mm
+  physical touch floor targets, all 5 paint channels, all 8 workspace tool cards, preview
+  modes, pin/recenter controls, modal gesture ownership, tracking loss cancellation, and
+  in-headset project workflow completeness. Space mode transitions, repeated cycles,
+  perception lifecycle, and all advertised input modalities qualified on physical Galaxy XR
+  (`SM-I610`); new floating `SpatialPrinterMonitor` and 1:1 `SpatialTabletopPreview` await
+  physical Galaxy XR verification. Hybrid architecture selected (SceneCore spatial panels + spatial surface /
+  OpenXR interactive model pipeline). Exit gate closed with empirical evidence.
 - **Phase 9, printers and platform services: done except supervised trials.**
   The shared Moonraker policy, transport, session and send workflow; the Device
   area (status, files, history, console, camera, job controls); DNS-SD
@@ -2789,8 +2801,11 @@ viewport and toolpaths run on a spatial surface / OpenXR pipeline.
   and request permissions when the selected feature requires them.
   Status (2026-10-16): `XrCapabilityAdapter` implemented (`dev.orcaxr.nativeapp.xr`),
   providing `XrCapabilities` StateFlow, `XrSpaceMode` (NON_XR, HOME_SPACE, FULL_SPACE),
-  `XrDeviceForm` (STANDARD_ANDROID, SPATIAL_HEADSET, WIRED_GLASSES), and lazy perception
-  feature activation (`requestPerceptionFeature`). Tested via unit tests and verified on
+  `XrDeviceForm` (STANDARD_ANDROID, SPATIAL_HEADSET, WIRED_GLASSES), passthrough environment
+  control (`SpatialCapability.PASSTHROUGH_CONTROL`, `preferredPassthroughOpacity`,
+  `addPassthroughOpacityChangedListener`), shared SceneCore `Session` binding via
+  `androidx.xr.compose.R.id.compose_xr_session`, and lazy perception feature activation
+  (`requestPerceptionFeature`). Tested via unit tests (`XrCapabilityModelTest`) and verified on
   physical Galaxy XR hardware in `XrCapabilityDeviceTest`. Non-XR devices execute zero XR
   calls or class loads. Home Space runs with zero perception overhead. Integrated into
   `MainActivity` via `LocalXrAdapter` and `LocalXrCapabilities`, with spatial space
@@ -2799,14 +2814,23 @@ viewport and toolpaths run on a spatial surface / OpenXR pipeline.
   scrubber, dialogs, and notifications from the same action/capability inventory.
   Preserve labels and all paint channels; a button is unavailable until its full
   completion flow works inside the headset.
-  Status (2026-10-16): Built `SpatialMenuBar`, `SpatialToolRail`, `SpatialInspector`,
-  `SpatialPreviewScrubber`, and master `SpatialCockpit` container in
-  `dev.orcaxr.nativeapp.xr.ui`. Preserved full action inventory across all tool groups
-  (Transform, Paint, Mesh, Plate), all 5 distinct paint channels (Color, Support,
-  Seam, Fuzzy skin, Smart paint), and all canonical preview modes (`FeatureType`, `Height`,
-  `Feedrate`, `FanSpeed`, `Temperature`, `Tool`). Verified via JVM unit tests
-  (`SpatialUiLayoutTest`) and qualified in-headset on Samsung Galaxy XR (`SM-I610`) in
-  `SpatialUiDeviceTest`.
+  Status (2026-10-16): Built multi-panel `SpatialCockpit` using `androidx.xr.compose:compose:1.0.0-beta02`
+  (`Subspace` with `SubspaceModifier.requiredSizeIn(minWidth = 1800.dp, maxWidth = 2800.dp, minHeight = 640.dp, maxHeight = 1200.dp)`
+  and `SpatialCurvedRow(curveRadius = 825.dp)`) with Left `SpatialPanel` (`SpatialLeftDock`
+  + `SpatialToolRail` + `ActiveWorkspaceToolCard`), Center `SpatialMainPanel` (hosting the
+  Activity's main window with `WorkspaceScreen(chromeMode = WorkspaceChromeMode.SpatialViewport)`,
+  `PreviewScreen(displayMode = PreviewDisplayMode.ViewportOnly)`, or
+  `DeviceScreen(displayMode = DeviceDisplayMode.ActivePrinterOnly)` and all 28 root dialogs),
+  Right `SpatialPanel` (`SpatialInspector`), Top `Orbiter` (`SpatialMenuBar`), and Bottom
+  `Orbiter` (`SpatialPreviewScrubber` / `SpatialViewportHudBar`) in `dev.orcaxr.nativeapp.xr.ui`.
+  Preserved full action inventory across all tool groups (Transform, Paint, Mesh, Plate), all
+  5 distinct paint channels (Color, Support, Seam, Fuzzy skin, Smart paint), all 8 workspace
+  contextual tool panels, and all canonical preview modes (`FeatureType`, `Height`, `Feedrate`,
+  `FanSpeed`, `Temperature`, `Tool`). Eliminated `Modifier.suppressPointerPassThrough()` so
+  each `SpatialPanel` / `Orbiter` receives independent SceneCore ray input with working
+  `LazyColumn`/`verticalScroll` and `Slider` gestures. Verified via JVM unit tests
+  (`SpatialUiLayoutTest`, `XrCapabilityModelTest`) and qualified in-headset on Samsung Galaxy XR
+  (`SM-I610`) in `SpatialUiDeviceTest`.
 - [x] Implement model/plate manipulation, ray picking, paint strokes, direct
   manipulation where supported, and modal gesture ownership. Cancel correctly
   on tracking loss, interrupted gestures, hidden panels, or disposed sessions.

@@ -114,4 +114,5 @@
     <string name="action_toggle_preview">Aperçu</string>
     <string name="action_view_open_gcode">Ouvrir G-code…</string>
     <string name="action_help_config_folder">Afficher le dossier de configuration</string>
+    <string name="project_aux_open">Ouvrir</string>
 </resources>

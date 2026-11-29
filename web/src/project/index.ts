@@ -1,4 +1,6 @@
 export * from './assets';
+export * from './auxiliaries';
+export * from './auxiliaryCommands';
 export * from './AsyncEditorSession';
 export * from './annotations';
 export * from './calibration';

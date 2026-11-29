@@ -58,9 +58,20 @@ import dev.orcaxr.nativeapp.R
 
 private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
 
+/** Controls whether [DeviceScreen] renders the full 2D list, only printer selection/discovery, or only the active printer tabs. */
+enum class DeviceDisplayMode {
+    Adaptive2D,
+    PrintersAndDiscoveryOnly,
+    ActivePrinterOnly,
+}
+
 /** The Device area: saved printers, the active one's key and connection, its status and job commands. */
 @Composable
-fun DeviceScreen(model: DeviceModel, modifier: Modifier = Modifier) {
+fun DeviceScreen(
+    model: DeviceModel,
+    modifier: Modifier = Modifier,
+    displayMode: DeviceDisplayMode = DeviceDisplayMode.Adaptive2D,
+) {
     val state = model.state
     val context = LocalContext.current
     // A permission changed in the system settings is read again on return.
@@ -105,43 +116,58 @@ fun DeviceScreen(model: DeviceModel, modifier: Modifier = Modifier) {
     }
     var removing by rememberSaveable { mutableStateOf(false) }
 
+    val showPrintersSection = displayMode != DeviceDisplayMode.ActivePrinterOnly
+    val showActivePrinterSection = displayMode != DeviceDisplayMode.PrintersAndDiscoveryOnly
+
     LazyColumn(
         modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text(stringResource(R.string.device_printers), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
-        if (state.printers.isEmpty()) {
-            item { Text(stringResource(R.string.device_no_printers)) }
+        if (showPrintersSection) {
+            item { Text(stringResource(R.string.device_printers), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+            if (state.printers.isEmpty()) {
+                item { Text(stringResource(R.string.device_no_printers)) }
+            }
+            items(state.printers, key = { it.id }) { printer ->
+                Row(
+                    Modifier.fillMaxWidth().selectable(
+                        selected = printer.id == state.activeId,
+                        onClick = { model.activate(printer.id) },
+                        role = Role.RadioButton,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = printer.id == state.activeId, onClick = null)
+                    Column(Modifier.padding(start = 8.dp)) {
+                        Text(printer.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(printer.address, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.device_add_printer)) }
+                    OutlinedButton(onClick = find, enabled = !state.discovery.searching) { Text(stringResource(R.string.device_find_printers)) }
+                }
+            }
+            if (state.discovery.searching) {
+                item { Text(stringResource(R.string.device_finding), style = MaterialTheme.typography.bodySmall) }
+            } else if (state.discovery.searched && state.discovery.proposals.isEmpty()) {
+                item { Text(stringResource(R.string.device_found_none), style = MaterialTheme.typography.bodySmall) }
+            }
+            items(state.discovery.proposals, key = { "found:${it.key}" }) { proposal -> Proposal(proposal, model) }
         }
-        items(state.printers, key = { it.id }) { printer ->
-            Row(
-                Modifier.fillMaxWidth().selectable(
-                    selected = printer.id == state.activeId,
-                    onClick = { model.activate(printer.id) },
-                    role = Role.RadioButton,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = printer.id == state.activeId, onClick = null)
-                Column(Modifier.padding(start = 8.dp)) {
-                    Text(printer.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(printer.address, style = MaterialTheme.typography.bodySmall)
+        if (showActivePrinterSection && state.activeId == null && displayMode == DeviceDisplayMode.ActivePrinterOnly) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.device_printers), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.device_no_printers))
+                    }
                 }
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.device_add_printer)) }
-                OutlinedButton(onClick = find, enabled = !state.discovery.searching) { Text(stringResource(R.string.device_find_printers)) }
-            }
-        }
-        if (state.discovery.searching) {
-            item { Text(stringResource(R.string.device_finding), style = MaterialTheme.typography.bodySmall) }
-        } else if (state.discovery.searched && state.discovery.proposals.isEmpty()) {
-            item { Text(stringResource(R.string.device_found_none), style = MaterialTheme.typography.bodySmall) }
-        }
-        items(state.discovery.proposals, key = { "found:${it.key}" }) { proposal -> Proposal(proposal, model) }
-        if (state.activeId != null) {
+        if (showActivePrinterSection && state.activeId != null) {
             if (state.localNetworkBlocked) {
                 item {
                     Card(Modifier.fillMaxWidth()) {
@@ -212,6 +238,11 @@ fun DeviceScreen(model: DeviceModel, modifier: Modifier = Modifier) {
             dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.device_keep)) } },
         )
     }
+    DeviceConfirmationDialogs(model, state)
+}
+
+@Composable
+internal fun DeviceConfirmationDialogs(model: DeviceModel, state: DeviceState) {
     model.ask?.let { pending ->
         AlertDialog(
             onDismissRequest = { model.answerAsk(false) },
@@ -285,7 +316,7 @@ private fun CredentialFields(state: DeviceState, model: DeviceModel) {
 }
 
 @Composable
-private fun Connection(state: DeviceState, model: DeviceModel) {
+internal fun Connection(state: DeviceState, model: DeviceModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(state.connection, style = MaterialTheme.typography.labelLarge)

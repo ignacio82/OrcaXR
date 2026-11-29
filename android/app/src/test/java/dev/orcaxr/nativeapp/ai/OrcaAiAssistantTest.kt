@@ -351,4 +351,63 @@ class OrcaAiAssistantTest {
         val speech = OrcaAiAssistant.formatPrinterStatusForTts(json)
         assertEquals("The print is currently paused at 70 percent with about 20 minutes remaining.", speech)
     }
+
+    @Test
+    fun testIsPrintabilityQueryDetectsCleanPrintPrompts() {
+        assertTrue(OrcaAiAssistant.isPrintabilityQuery("Will this print cleanly?"))
+        assertTrue(OrcaAiAssistant.isPrintabilityQuery("Please run a printability audit"))
+        assertTrue(OrcaAiAssistant.isPrintabilityQuery("Does this model need supports?"))
+        assertTrue(OrcaAiAssistant.isPrintabilityQuery("Check overhangs on the active plate"))
+        assertFalse(OrcaAiAssistant.isPrintabilityQuery("Resize the model to 150%"))
+    }
+
+    @Test
+    fun testFormatPrintabilityForTtsReadyAndRemediation() {
+        val units: (String) -> List<Int> = { text -> text.map { it.code } }
+        val readySummary = dev.orcaxr.core.ProjectIntents.PrintabilitySummary(
+            plateId = units("plate-1"),
+            plateName = units("Plate 1"),
+            objectCount = 1L,
+            facetCount = 12L,
+            overhangOverBedAreaMm2 = 0.0,
+            overhangOverModelAreaMm2 = 0.0,
+            overhangPercent = 0.0,
+            severeOverhangPercent = 0.0,
+            maxBridgeSpanMm = 0.0,
+            minFeatureThicknessMm = 5.0,
+            bedContactAreaMm2 = 400.0,
+            slendernessRatio = 1.0,
+            tallestObjectMm = 20.0,
+            floatingPartCount = 0L,
+            thinFeatureCount = 0L,
+            supportEnabled = false,
+            brimEnabled = false,
+            supportThresholdDeg = 30.0,
+            layerHeightMm = 0.2,
+            initialLayerHeightMm = 0.2,
+            readyToSlice = true,
+            headline = units("Ready to slice"),
+            remediations = emptyList(),
+        )
+        assertEquals(
+            "Ready to slice cleanly with 400 square millimeters of bed contact and 0.0 percent overhangs.",
+            OrcaAiAssistant.formatPrintabilityForTts(readySummary),
+        )
+
+        val needsFix = readySummary.copy(
+            bedContactAreaMm2 = 120.0,
+            overhangPercent = 18.5,
+            readyToSlice = false,
+            remediations = listOf(
+                dev.orcaxr.core.ProjectIntents.PrintabilityRemediation(
+                    kind = dev.orcaxr.core.ProjectIntents.PrintabilityRemediationKind.EnableSupports,
+                    settingKey = units("enable_support"),
+                    recommendedValue = units("1"),
+                    title = units("Enable Tree Supports"),
+                    reason = units("Overhangs exceed threshold"),
+                ),
+            ),
+        )
+        assertTrue(OrcaAiAssistant.formatPrintabilityForTts(needsFix).contains("Enable Tree Supports"))
+    }
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -29,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,14 +41,16 @@ import androidx.compose.ui.unit.dp
 import dev.orcaxr.core.GcodePreviewModes
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.preview.PreviewModel
-import dev.orcaxr.nativeapp.preview.PreviewState
+import dev.orcaxr.nativeapp.project.ProjectModel
+import dev.orcaxr.nativeapp.shell.ActionTexts
+import dev.orcaxr.nativeapp.shell.LocalActionRunner
 
 /**
- * Spatial Preview Scrubber for Android XR Full Space, matching the WebXR
- * XrPreviewScrubber design.
+ * Spatial Preview Scrubber for Android XR Full Space, hosted in the Bottom
+ * [androidx.xr.compose.spatial.Orbiter] when Preview mode is active.
  *
- * Positioned low at the near edge of the build plate (-28° elevation, 0.9 m radius),
- * providing layer scrubbing, view mode selection, single-layer isolation, and move stepping.
+ * Provides layer scrubbing, view mode selection, single-layer isolation, and move stepping
+ * with 58 dp minimum touch targets.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,16 +58,18 @@ fun SpatialPreviewScrubber(
     model: PreviewModel,
     modifier: Modifier = Modifier,
     isPinned: Boolean = false,
-    onTogglePin: () -> Unit = {}
+    onTogglePin: () -> Unit = {},
+    showTabletopPreview: Boolean = false,
+    onToggleTabletopPreview: () -> Unit = {},
 ) {
     val state = model.state
     val bounds = state.layerBounds ?: return
-    val (low, high) = state.layerRange ?: bounds
+    val (_, high) = state.layerRange ?: bounds
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .spatialPanel(),
+            .spatialPanel(strong = true),
         color = Color.Transparent,
         shape = RoundedCornerShape(XrSpatialTokens.CornerRadiusParent)
     ) {
@@ -104,19 +108,42 @@ fun SpatialPreviewScrubber(
                     }
                 }
 
-                IconButton(
-                    onClick = onTogglePin,
-                    modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(
-                            if (isPinned) R.drawable.ic_symbol_commit else R.drawable.ic_symbol_crop_free
-                        ),
-                        contentDescription = stringResource(
-                            if (isPinned) R.string.xr_action_unpin else R.string.xr_action_pin
-                        ),
-                        tint = if (isPinned) XrSpatialTokens.ColorMint else XrSpatialTokens.ColorTextMuted
-                    )
+                    val tabletopLabel = stringResource(R.string.xr_action_tabletop_preview)
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = XrSpatialTokens.MinTouchTarget)
+                            .clip(RoundedCornerShape(XrSpatialTokens.CornerRadiusChild))
+                            .spatialPanel(strong = showTabletopPreview, radius = XrSpatialTokens.CornerRadiusChild)
+                            .clickable(role = Role.Switch) { onToggleTabletopPreview() }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .semantics { contentDescription = tabletopLabel },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tabletopLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (showTabletopPreview) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onTogglePin,
+                        modifier = Modifier.size(XrSpatialTokens.MinTouchTarget)
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isPinned) R.drawable.ic_symbol_commit else R.drawable.ic_symbol_crop_free
+                            ),
+                            contentDescription = stringResource(
+                                if (isPinned) R.string.xr_action_unpin else R.string.xr_action_pin
+                            ),
+                            tint = if (isPinned) XrSpatialTokens.ColorMint else XrSpatialTokens.ColorTextMuted
+                        )
+                    }
                 }
             }
 
@@ -155,6 +182,7 @@ fun SpatialPreviewScrubber(
                     FilterChip(
                         selected = isSelected,
                         onClick = { if (!isSelected) model.setMode(id) },
+                        modifier = Modifier.heightIn(min = XrSpatialTokens.MinTouchTarget),
                         label = { Text(modeInfo.label) },
                         enabled = !state.loading,
                         colors = FilterChipDefaults.filterChipColors(
@@ -176,13 +204,14 @@ fun SpatialPreviewScrubber(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .heightIn(min = XrSpatialTokens.MinTouchTarget)
                         .toggleable(
                             value = state.singleLayer,
                             enabled = !state.loading,
                             role = Role.Checkbox,
                             onValueChange = model::setSingleLayer
                         )
-                        .padding(4.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Checkbox(
                         checked = state.singleLayer,
@@ -205,18 +234,120 @@ fun SpatialPreviewScrubber(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { model.step(-1) },
-                            enabled = !state.loading && state.hasPrevious
+                            enabled = !state.loading && state.hasPrevious,
+                            modifier = Modifier.heightIn(min = XrSpatialTokens.MinTouchTarget)
                         ) {
                             Text(stringResource(R.string.preview_previous_moves))
                         }
                         OutlinedButton(
                             onClick = { model.step(1) },
-                            enabled = !state.loading && state.hasNext
+                            enabled = !state.loading && state.hasNext,
+                            modifier = Modifier.heightIn(min = XrSpatialTokens.MinTouchTarget)
                         ) {
                             Text(stringResource(R.string.preview_next_moves))
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Spatial Viewport HUD Bar hosted in the Bottom [androidx.xr.compose.spatial.Orbiter]
+ * when viewing the 3D Build Plate (`Workspace`, `Prepare`, or `Project`).
+ *
+ * Provides 1-tap camera view presets (`Top`, `Front`, `Right`, `Iso`) and viewport display
+ * toggles (`Perspective`, `Wireframe`, `Printable Box`) with 58 dp minimum touch targets.
+ */
+@Composable
+fun SpatialViewportHudBar(
+    model: ProjectModel,
+    modifier: Modifier = Modifier,
+    showTabletopPreview: Boolean = false,
+    onToggleTabletopPreview: () -> Unit = {},
+) {
+    val run = LocalActionRunner.current
+    val cameraButtons = listOf(
+        "view_camera_iso",
+        "view_camera_top",
+        "view_camera_front",
+        "view_camera_right"
+    )
+    val viewToggles = listOf(
+        Triple("view_perspective_toggle", model.perspectiveOn, ActionTexts.LABELS["view_perspective_toggle"]),
+        Triple("view_show_wireframe", model.wireframeOn, ActionTexts.LABELS["view_show_wireframe"]),
+        Triple("view_show_printable_box", model.printableBoxOn, ActionTexts.LABELS["view_show_printable_box"])
+    )
+
+    Surface(
+        modifier = modifier.spatialPanel(strong = true),
+        color = Color.Transparent,
+        shape = RoundedCornerShape(XrSpatialTokens.CornerRadiusParent)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (actionId in cameraButtons) {
+                val labelRes = ActionTexts.LABELS[actionId] ?: continue
+                val label = stringResource(labelRes)
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = XrSpatialTokens.MinTouchTarget)
+                        .clip(RoundedCornerShape(XrSpatialTokens.CornerRadiusChild))
+                        .spatialPanel(strong = false, radius = XrSpatialTokens.CornerRadiusChild)
+                        .clickable(role = Role.Button) { run(actionId) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = XrSpatialTokens.ColorText
+                    )
+                }
+            }
+
+            for ((actionId, isActive, labelRes) in viewToggles) {
+                val res = labelRes ?: continue
+                val label = stringResource(res)
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = XrSpatialTokens.MinTouchTarget)
+                        .clip(RoundedCornerShape(XrSpatialTokens.CornerRadiusChild))
+                        .spatialPanel(strong = isActive, radius = XrSpatialTokens.CornerRadiusChild)
+                        .clickable(role = Role.Switch) { run(actionId) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isActive) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                    )
+                }
+            }
+
+            val tabletopLabel = stringResource(R.string.xr_action_tabletop_preview)
+            Box(
+                modifier = Modifier
+                    .heightIn(min = XrSpatialTokens.MinTouchTarget)
+                    .clip(RoundedCornerShape(XrSpatialTokens.CornerRadiusChild))
+                    .spatialPanel(strong = showTabletopPreview, radius = XrSpatialTokens.CornerRadiusChild)
+                    .clickable(role = Role.Switch) { onToggleTabletopPreview() }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .semantics { contentDescription = tabletopLabel },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = tabletopLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (showTabletopPreview) XrSpatialTokens.ColorMintBright else XrSpatialTokens.ColorTextMuted
+                )
             }
         }
     }

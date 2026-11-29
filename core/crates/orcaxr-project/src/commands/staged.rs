@@ -394,6 +394,33 @@ impl CapturedCommand {
             units,
         ))
     }
+    /// `["importAuxiliary",path,descriptor]`.
+    pub fn import_auxiliary(
+        state: &ProjectState,
+        assets: &crate::assets::AssetRepository,
+        request: &wire::AuxiliaryStageRequest,
+        bytes: Vec<u8>,
+        max_units: u64,
+    ) -> Result<Self, CaptureError> {
+        let (label, asset, command) =
+            super::auxiliaries::AuxiliaryCommand::import_staged(state, assets, request, bytes)
+                .map_err(|msg| CaptureError::Preparation(PreparationError::Domain(msg)))?;
+        let units = measure(max_units, |out| {
+            out.write_all(b"[\"importAuxiliary\",")?;
+            Value::String(request.path.clone()).write_canonical(&mut &mut *out)?;
+            out.write_all(b",")?;
+            asset
+                .lease()
+                .descriptor()
+                .write_canonical(&mut &mut *out)?;
+            out.write_all(b"]")
+        })?;
+        Ok(Self::with_assets(
+            PreparedCommand::import_auxiliary(label, command),
+            units,
+            vec![asset],
+        ))
+    }
 }
 impl CapturedCommand {
     /// `["importProject",state,descriptors,label]`: a whole next project and

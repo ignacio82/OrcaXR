@@ -78,6 +78,14 @@ class SpatialUiDeviceTest {
             assertEquals(24.dp, XrSpatialTokens.CornerRadiusParent)
             assertEquals(8.dp, XrSpatialTokens.CornerRadiusChild)
             assertEquals(16.dp, XrSpatialTokens.PanelPadding)
+            assertEquals(825.dp, XrSpatialTokens.CockpitCurveRadius)
+            assertEquals(20.dp, XrSpatialTokens.CockpitPanelSpacing)
+            assertEquals(640.dp, XrSpatialTokens.CockpitPanelHeight)
+            assertEquals(360.dp, XrSpatialTokens.LeftDockWidth)
+            assertEquals(440.dp, XrSpatialTokens.LeftDockProjectWidth)
+            assertEquals(920.dp, XrSpatialTokens.CenterViewportWidth)
+            assertEquals(400.dp, XrSpatialTokens.RightInspectorWidth)
+            assertEquals(16.dp, XrSpatialTokens.OrbiterEdgeOffset)
 
             // 4. Verify all 5 paint channels are active and mapped in inventory
             val paintChannels = listOf(

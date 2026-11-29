@@ -198,7 +198,7 @@ fun CameraTab(model: DeviceModel) {
         camera?.let { selected ->
             Text(view.description, style = MaterialTheme.typography.bodySmall)
             (selected.unsupportedReason as? ProjectIntents.OptionalPrinterReplyText.Value)?.let { Text(text(it.value)) }
-            val bitmap = remember(view.frame) { view.frame?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
+            val bitmap = view.bitmap ?: remember(view.frame) { view.frame?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
             if (bitmap != null) {
                 Image(
                     bitmap.asImageBitmap(),

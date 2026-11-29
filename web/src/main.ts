@@ -2184,6 +2184,31 @@ function setupDomUI(
   });
   surfaces.bind(workspace, 'onRequestLoadConfig', () => cfgInput.click());
 
+  // Import Auxiliary file (Project card): any attachment → auxiliaries_import.
+  const auxInput = document.createElement('input');
+  auxInput.type = 'file';
+  auxInput.style.display = 'none';
+  surfaces.defer(() => auxInput.remove());
+  document.body.appendChild(auxInput);
+  surfaces.bind(auxInput, 'onchange', async () => {
+    const f = auxInput.files?.[0];
+    if (!f) return;
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      await registry.invoke('auxiliaries_import', 'dom-inspector', actionCtx, uiState.get(), {
+        auxiliary: {
+          path: `Auxiliaries/${f.name}`,
+          bytes,
+          ...(f.type ? { mediaType: f.type } : {}),
+        },
+      });
+    } catch (e) {
+      statusText.textContent = `Failed to import auxiliary: ${(e as Error).message}`;
+    }
+    auxInput.value = '';
+  });
+  surfaces.bind(workspace, 'onRequestLoadAuxiliary', () => auxInput.click());
+
   // --- Modal framework (Help menu + setup wizard) --------------------------
   let modalReturnFocus: HTMLElement | null = null;
   const closeModal = () => {
@@ -3801,8 +3826,11 @@ function setupDomUI(
             depthMm: snapshot.configuration.projection.depthMm,
             charGapMm: snapshot.configuration.font.charGapMm,
             lineGapMm: snapshot.configuration.font.lineGapMm,
+            boldnessMm: snapshot.configuration.font.boldnessMm,
             horizontal: snapshot.configuration.font.horizontal,
             vertical: snapshot.configuration.font.vertical,
+            useSurface: snapshot.configuration.projection.useSurface,
+            perGlyph: snapshot.configuration.font.perGlyph,
             hint: snapshot.hint,
           };
         },
@@ -3833,16 +3861,23 @@ function setupDomUI(
         onConfigure: async (patch) => {
           // The panel speaks in plain millimetres; the recipe keeps the pinned
           // field names, so the mapping happens here rather than in the panel.
+          const font = {
+            ...(patch.sizeMm === undefined ? {} : { lineHeightMm: patch.sizeMm }),
+            ...(patch.charGapMm === undefined ? {} : { charGapMm: patch.charGapMm }),
+            ...(patch.lineGapMm === undefined ? {} : { lineGapMm: patch.lineGapMm }),
+            ...(patch.boldnessMm === undefined ? {} : { boldnessMm: patch.boldnessMm }),
+            ...(patch.horizontal === undefined ? {} : { horizontal: patch.horizontal }),
+            ...(patch.vertical === undefined ? {} : { vertical: patch.vertical }),
+            ...(patch.perGlyph === undefined ? {} : { perGlyph: patch.perGlyph }),
+          };
+          const projection = {
+            ...(patch.depthMm === undefined ? {} : { depthMm: patch.depthMm }),
+            ...(patch.useSurface === undefined ? {} : { useSurface: patch.useSurface }),
+          };
           const recipe = {
             ...(patch.text === undefined ? {} : { text: patch.text }),
-            font: {
-              ...(patch.sizeMm === undefined ? {} : { lineHeightMm: patch.sizeMm }),
-              ...(patch.charGapMm === undefined ? {} : { charGapMm: patch.charGapMm }),
-              ...(patch.lineGapMm === undefined ? {} : { lineGapMm: patch.lineGapMm }),
-              ...(patch.horizontal === undefined ? {} : { horizontal: patch.horizontal }),
-              ...(patch.vertical === undefined ? {} : { vertical: patch.vertical }),
-            },
-            ...(patch.depthMm === undefined ? {} : { projection: { depthMm: patch.depthMm } }),
+            ...(Object.keys(font).length > 0 ? { font } : {}),
+            ...(Object.keys(projection).length > 0 ? { projection } : {}),
           };
           const invoked = await scope.load(
             registry.invoke('emboss_configure', 'dom-inspector', actionCtx, uiState.get(), {
@@ -4119,9 +4154,55 @@ function setupDomUI(
           plateCount: summary.plates.length,
           dirty: summary.dirty,
           recent: workspace.listRecentProjects(),
+          auxiliaries: workspace.listAuxiliaries().entries,
         };
       },
       subscribe: (listener) => workspace.subscribeCanonicalState(listener),
+      importAuxiliary: () => {
+        void registry
+          .invoke('auxiliaries_import', 'dom-inspector', actionCtx, uiState.get())
+          .catch((e) => {
+            statusText.textContent = `Auxiliary import failed: ${(e as Error).message}`;
+          });
+      },
+      createAuxiliaryFolder: () => {
+        const raw = window.prompt('Create folder under Auxiliaries/ (e.g. Auxiliaries/Docs):', 'Auxiliaries/Docs');
+        if (!raw) return;
+        const normalized = raw.trim().startsWith('Auxiliaries/') ? raw.trim() : `Auxiliaries/${raw.trim()}`;
+        void registry
+          .invoke('auxiliaries_new_folder', 'dom-inspector', actionCtx, uiState.get(), {
+            auxiliary: { path: normalized },
+          })
+          .catch((e) => {
+            statusText.textContent = `Create auxiliary folder failed: ${(e as Error).message}`;
+          });
+      },
+      openAuxiliary: (path) => {
+        void registry
+          .invoke('auxiliaries_open', 'dom-inspector', actionCtx, uiState.get(), { auxiliary: { path } })
+          .catch((e) => {
+            statusText.textContent = `Open auxiliary failed: ${(e as Error).message}`;
+          });
+      },
+      renameAuxiliary: (path) => {
+        const next = window.prompt('Rename auxiliary path (must stay under Auxiliaries/):', path);
+        if (!next || next.trim() === path) return;
+        const normalized = next.trim().startsWith('Auxiliaries/') ? next.trim() : `Auxiliaries/${next.trim()}`;
+        void registry
+          .invoke('auxiliaries_rename', 'dom-inspector', actionCtx, uiState.get(), {
+            auxiliary: { path, newPath: normalized },
+          })
+          .catch((e) => {
+            statusText.textContent = `Rename auxiliary failed: ${(e as Error).message}`;
+          });
+      },
+      deleteAuxiliary: (path) => {
+        void registry
+          .invoke('auxiliaries_delete', 'dom-inspector', actionCtx, uiState.get(), { auxiliary: { path } })
+          .catch((e) => {
+            statusText.textContent = `Delete auxiliary failed: ${(e as Error).message}`;
+          });
+      },
       openProject: () => {
         void registry
           .invoke('file_open_project', 'dom-inspector', actionCtx, uiState.get())

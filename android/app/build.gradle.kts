@@ -98,6 +98,8 @@ android {
 }
 dependencies {
     implementation(project(":core-bridge"))
+    // Shared geometry, transform, and chunk-packing contracts for both Filament and XR tabletop preview.
+    implementation(project(":renderer-api"))
     // The Workspace draws the project with the flat renderer in every build.
     implementation(project(":renderer-filament"))
     implementation(platform(libs.androidx.compose.bom))
@@ -105,6 +107,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.xr.scenecore)
+    implementation(libs.androidx.xr.compose)
     // On-device LLM: LiteRT-LM (Gemma 4 / Gemma 3 / Gemma 2 with OpenAPI tools) and ML Kit GenAI (Google AICore / Gemini Nano on Tensor TPU)
     implementation(libs.litertlm.android)
     implementation(libs.mlkit.genai.prompt)

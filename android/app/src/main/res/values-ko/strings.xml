@@ -114,4 +114,5 @@
     <string name="action_toggle_preview">미리 보기</string>
     <string name="action_view_open_gcode">Gcode 열기 (O)…</string>
     <string name="action_help_config_folder">설정 폴더 열기</string>
+    <string name="project_aux_open">열기</string>
 </resources>

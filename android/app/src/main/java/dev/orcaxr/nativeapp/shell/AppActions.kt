@@ -90,7 +90,7 @@ object AppActions {
     /** The View menu's display toggles and projection controls. */
     val VIEW = listOf(
         "view_show_wireframe", "view_show_printable_box", "view_show_labels", "view_show_overhang",
-        "view_show_navigator", "view_show_outline", "view_perspective_toggle",
+        "view_show_navigator", "view_show_outline", "view_perspective_toggle", "view_auto_perspective",
     )
 
     /** The Help menu's documentation, shortcuts, bug reports, about, tutorial, tip of the day, update check, setup wizard and help search. */
@@ -140,8 +140,17 @@ object AppActions {
     /** Advanced actions: syncing filaments from the printer and full-spectrum color recreation. */
     val ADVANCED = listOf("printer_inspect_filaments", "recreate_model_colors_fullspectrum")
 
+    /** `.3mf` Auxiliaries/ package attachment management actions. */
+    val AUXILIARIES = listOf(
+        "auxiliaries_open",
+        "auxiliaries_import",
+        "auxiliaries_new_folder",
+        "auxiliaries_rename",
+        "auxiliaries_delete",
+    )
+
     /** Every catalogue action the app performs. */
-    val PERFORMED: Set<String> = (DOCUMENT + RECOVERY_AND_IMPORT + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + EXPORT + VIEW + HELP + PRINTER + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
+    val PERFORMED: Set<String> = (DOCUMENT + RECOVERY_AND_IMPORT + AUXILIARIES + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + EXPORT + VIEW + HELP + PRINTER + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
 
     /**
      * Whether running [id] needs the Workspace's 3D view on screen: a camera
@@ -154,7 +163,7 @@ object AppActions {
     fun isTool(id: String): Boolean = id in TOOLS || id in GIZMO
 
     /** Whether running [id] needs the Project area, whose pickers and dialogs carry it out. */
-    fun needsProject(id: String): Boolean = id in DOCUMENT
+    fun needsProject(id: String): Boolean = id in DOCUMENT || id in AUXILIARIES
 
     /** Whether running [id] is an export: written where the operator picks, whichever area shows. */
     fun needsExport(id: String): Boolean = id in EXPORT

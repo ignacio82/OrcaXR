@@ -52,6 +52,8 @@ data class XrCapabilities(
     val spaceMode: XrSpaceMode = XrSpaceMode.NON_XR,
     val canRequestFullSpace: Boolean = false,
     val canRequestHomeSpace: Boolean = false,
+    val supportsPassthroughControl: Boolean = false,
+    val passthroughEnabled: Boolean = false,
     val grantedCapabilities: Set<String> = emptySet(),
     val initializedPerception: Set<XrPerceptionFeature> = emptySet(),
     val supportedInputModalities: Set<XrInputModality> = emptySet(),

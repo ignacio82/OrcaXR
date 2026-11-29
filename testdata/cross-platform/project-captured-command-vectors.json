@@ -11,11 +11,11 @@
     },
     {
       "path": "web/src/project/commands.ts",
-      "sha256": "68aa41e3ebe055bb5b632456518e39cc27eff9aa6be7e5f83db86357db054d8c"
+      "sha256": "773072d2f9e7363fe2889fec86d90f3c633b36dec6f0ae91ab3fbd392ec6c56d"
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "d72940577def8522cce9e1e983ba5600f2dccf19735e97bd7b8988b9c51d0072"
+      "sha256": "f554324bc281ddacf4a4ab43fc663365f747682466371be12c8930ed0718ccaf"
     },
     {
       "path": "web/src/project/history/command.ts",

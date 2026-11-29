@@ -11,7 +11,7 @@ object ProjectNames {
     /** ECMAScript `WhiteSpace` and `LineTerminator`: what `trim` removes. */
     fun isWhitespace(unit: Char): Boolean = when (unit) {
         '\u0009', '\u000a', '\u000b', '\u000c', '\u000d', ' ', ' ', ' ', ' ', ' ',
-        ' ', ' ', '　', '﻿' -> true
+        '\u202F', '\u205F', '\u3000', '\uFEFF' -> true
         in ' '..' ' -> true
         else -> false
     }

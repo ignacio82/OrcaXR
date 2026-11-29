@@ -358,6 +358,42 @@ export class ActionContext {
   importConfig(): void {
     this.workspace.onRequestLoadConfig?.();
   }
+  openAuxiliary(request?: ActionInvocation['auxiliary']): void {
+    const path = request?.path?.trim();
+    if (!path) throw new Error('Specify an Auxiliaries/ file path to open.');
+    this.workspace.openAuxiliary(path);
+  }
+  async importAuxiliary(request?: ActionInvocation['auxiliary']): Promise<void> {
+    const path = request?.path?.trim();
+    if (path && request?.bytes instanceof Uint8Array) {
+      await this.workspace.importAuxiliary(path, request.bytes, {
+        ...(request.mediaType !== undefined ? { mediaType: request.mediaType } : {}),
+        ...(request.label !== undefined ? { label: request.label } : {}),
+      });
+      return;
+    }
+    if (this.workspace.onRequestLoadAuxiliary) {
+      this.workspace.onRequestLoadAuxiliary();
+      return;
+    }
+    throw new Error('Specify an Auxiliaries/ path and file bytes, or use the DOM Project panel picker.');
+  }
+  async createAuxiliaryFolder(request?: ActionInvocation['auxiliary']): Promise<void> {
+    const path = request?.path?.trim();
+    if (!path) throw new Error('Specify an Auxiliaries/ folder path to create.');
+    await this.workspace.createAuxiliaryFolder(path);
+  }
+  async renameAuxiliary(request?: ActionInvocation['auxiliary']): Promise<void> {
+    const path = request?.path?.trim();
+    const newPath = request?.newPath?.trim();
+    if (!path || !newPath) throw new Error('Specify the existing and destination Auxiliaries/ paths.');
+    await this.workspace.renameAuxiliary(path, newPath);
+  }
+  async deleteAuxiliary(request?: ActionInvocation['auxiliary']): Promise<void> {
+    const path = request?.path?.trim();
+    if (!path) throw new Error('Specify an Auxiliaries/ path to delete.');
+    await this.workspace.deleteAuxiliary(path);
+  }
   toggleWireframe(): void {
     this.workspace.toggleWireframe();
   }

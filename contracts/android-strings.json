@@ -2391,9 +2391,62 @@
     },
     "action_hint_help_config_folder": {
       "key": "action.help_config_folder.hint"
+    },
+    "action_auxiliaries_open": {
+      "key": "action.auxiliaries_open.label"
+    },
+    "action_hint_auxiliaries_open": {
+      "key": "action.auxiliaries_open.hint"
+    },
+    "action_auxiliaries_import": {
+      "key": "action.auxiliaries_import.label"
+    },
+    "action_hint_auxiliaries_import": {
+      "key": "action.auxiliaries_import.hint"
+    },
+    "action_auxiliaries_new_folder": {
+      "key": "action.auxiliaries_new_folder.label"
+    },
+    "action_hint_auxiliaries_new_folder": {
+      "key": "action.auxiliaries_new_folder.hint"
+    },
+    "action_auxiliaries_rename": {
+      "key": "action.auxiliaries_rename.label"
+    },
+    "action_hint_auxiliaries_rename": {
+      "key": "action.auxiliaries_rename.hint"
+    },
+    "action_auxiliaries_delete": {
+      "key": "action.auxiliaries_delete.label"
+    },
+    "action_hint_auxiliaries_delete": {
+      "key": "action.auxiliaries_delete.hint"
+    },
+    "project_auxiliaries": {
+      "key": "ui.projectSummaryPanel.auxiliaries"
+    },
+    "project_aux_import": {
+      "key": "ui.projectSummaryPanel.importAuxiliaryFile"
+    },
+    "project_aux_new_folder": {
+      "key": "ui.projectSummaryPanel.newAuxiliaryFolder"
+    },
+    "project_aux_empty": {
+      "key": "ui.projectSummaryPanel.noAuxiliaryAttachmentsYet"
+    },
+    "project_aux_folder": {
+      "key": "ui.projectSummaryPanel.auxiliaryFolder"
+    },
+    "project_aux_open": {
+      "key": "ui.projectSummaryPanel.open"
     }
   },
   "english": [
+    "project_aux_import_too_large",
+    "project_aux_new_folder_title",
+    "project_aux_path_label",
+    "project_aux_create",
+    "project_aux_choose_title",
     "app_name",
     "workspace_loading",
     "workspace_development",
@@ -2708,6 +2761,11 @@
     "emboss_right",
     "emboss_top",
     "emboss_bottom",
+    "emboss_system_font",
+    "emboss_system_font_named",
+    "emboss_boldness",
+    "emboss_follow_surface",
+    "emboss_per_glyph",
     "svg_add",
     "svg_update",
     "svg_drawing",
@@ -2917,7 +2975,26 @@
     "cut_connector_snap",
     "cut_apply",
     "cut_preview",
-    "cut_confirm_clear_paint"
+    "cut_confirm_clear_paint",
+    "prepare_printability_title",
+    "prepare_printability_check",
+    "prepare_printability_checking",
+    "prepare_printability_metrics",
+    "prepare_printability_remediations",
+    "prepare_printability_empty_hint",
+    "ai_suggest_printability",
+    "xr_action_printer_monitor",
+    "xr_printer_monitor_title",
+    "xr_printer_monitor_close",
+    "xr_printer_monitor_no_printer",
+    "xr_action_tabletop_preview",
+    "xr_tabletop_title",
+    "xr_tabletop_loading",
+    "xr_tabletop_unavailable",
+    "xr_tabletop_metrics",
+    "xr_tabletop_rotate_left",
+    "xr_tabletop_rotate_right",
+    "xr_tabletop_close"
   ],
   "kotlin": [
     {
@@ -3206,6 +3283,11 @@
       "resource": "settings_reset_overrides",
       "key": "ui.xrWaveOverhangs.reset",
       "reason": "ProcessSettings card reset button resets process overrides, not wave overhangs."
+    },
+    {
+      "resource": "project_rename",
+      "key": "ui.projectSummaryPanel.rename",
+      "reason": "Objects/Plates tree rename label kept in English; Auxiliaries rows share the generic label."
     }
   ]
 }

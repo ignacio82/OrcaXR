@@ -222,4 +222,59 @@ export const fileActions: Action[] = [
       'The privacy preview is a DOM confirmation and the result is a file download; no in-headset review or save flow exists yet.',
     run: (ctx) => ctx.exportDiagnostics(),
   },
+  {
+    id: 'auxiliaries_open',
+    label: 'Open Auxiliary File',
+    icon: 'folder_open',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Download or open an attached .3mf Auxiliaries/ file',
+    xrUnsupportedReason:
+      'Opening an auxiliary attachment triggers a browser file download or local document viewer; no in-headset viewer exists yet.',
+    run: (ctx, inv) => ctx.openAuxiliary(inv.auxiliary),
+  },
+  {
+    id: 'auxiliaries_import',
+    label: 'Import Auxiliary File…',
+    icon: 'load',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Attach a file inside the .3mf Auxiliaries/ directory',
+    xrUnsupportedReason:
+      'Interactive attachment picking uses a DOM file input; no in-headset auxiliary file browser exists yet.',
+    run: (ctx, inv) => ctx.importAuxiliary(inv.auxiliary),
+  },
+  {
+    id: 'auxiliaries_new_folder',
+    label: 'New Auxiliary Folder…',
+    icon: 'file',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Create a folder inside the .3mf Auxiliaries/ directory',
+    xrUnsupportedReason:
+      'Creating an auxiliary folder prompts on the DOM Project panel; no in-headset auxiliary browser exists yet.',
+    run: (ctx, inv) => ctx.createAuxiliaryFolder(inv.auxiliary),
+  },
+  {
+    id: 'auxiliaries_rename',
+    label: 'Rename Auxiliary Entry…',
+    icon: 'edit',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Rename or move a file or folder inside Auxiliaries/',
+    xrUnsupportedReason:
+      'Renaming an auxiliary entry prompts on the DOM Project panel; no in-headset auxiliary browser exists yet.',
+    run: (ctx, inv) => ctx.renameAuxiliary(inv.auxiliary),
+  },
+  {
+    id: 'auxiliaries_delete',
+    label: 'Delete Auxiliary Entry',
+    icon: 'delete',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Remove a file or folder tree from Auxiliaries/',
+    xrUnsupportedReason:
+      'Deleting an auxiliary entry lives on the DOM Project panel; no in-headset auxiliary browser exists yet.',
+    run: (ctx, inv) => ctx.deleteAuxiliary(inv.auxiliary),
+  },
 ];

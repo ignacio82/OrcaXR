@@ -996,6 +996,11 @@ export class ProjectSession {
     acknowledge_checkpoint(guard: ProjectGuard): ProjectEffects;
     asset(position: number): ProjectAsset;
     asset_fingerprint(): string;
+    /**
+     * Runs the deterministic geometry printability analyzer over the active
+     * or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
+     */
+    audit_printability(request: string): string;
     begin_open(): ProjectOpen;
     /**
      * One object's ears, the stranded ones and the base a placed ear sits
@@ -1036,6 +1041,10 @@ export class ProjectSession {
      */
     drawn_part(request: string): string;
     /**
+     * Exports one `Auxiliaries/` file as `ProjectBytes`.
+     */
+    export_auxiliary(request: string): ProjectBytes;
+    /**
      * A `FacetRegionRequest` over the session's acknowledged state; returns a
      * `FacetRegionReply`.
      */
@@ -1047,6 +1056,10 @@ export class ProjectSession {
     is_disposed(): boolean;
     is_export_current(guard: ProjectGuard): boolean;
     is_open_current(ticket: ProjectOpen): boolean;
+    /**
+     * Lists all `Auxiliaries/` entries and explicit empty folders in canonical UTF-16 order.
+     */
+    list_auxiliaries(): string;
     /**
      * One volume's features captured for measuring: a
      * `MeasureVolumeRequest`. Its `reply` gives the counts or the refusal,
@@ -1123,6 +1136,11 @@ export class ProjectSession {
      * `PlanarCutRequest`. Its `reply` gives the parts or the refusal.
      */
     planar_cut(guard: ProjectGuard, request: string): ProjectPlanarCut;
+    /**
+     * Cut an embossed text recipe against the live session's target object model
+     * volumes when `useSurface` or `perGlyph` is enabled (`EmbossSessionTextRequest`).
+     */
+    prepare_emboss_text(font: ProjectEmbossFont, request: string): ProjectEmboss;
     release_staged(id: number): boolean;
     /**
      * A `RenderRequest`: a page of the renderer deltas from the snapshot the
@@ -1134,6 +1152,10 @@ export class ProjectSession {
     select(guard: ProjectGuard, input: ProjectSelectionInput, primary: number): ProjectEffects;
     selection(): CapturedSelection;
     snapshot(): CapturedProject;
+    /**
+     * Stages an `Auxiliaries/` binary attachment for `executeStaged`.
+     */
+    stage_auxiliary(request: string, bytes: Uint8Array): number;
     stage_commands(input: ProjectCommandUpload): number;
     /**
      * Stage a prepared emboss cut (an `EmbossStage`) for `executeStaged`: a
@@ -2485,6 +2507,7 @@ export interface InitOutput {
     readonly projectsession_acknowledge_checkpoint: (a: number, b: number) => [number, number, number];
     readonly projectsession_asset: (a: number, b: number) => [number, number, number];
     readonly projectsession_asset_fingerprint: (a: number) => [number, number];
+    readonly projectsession_audit_printability: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_begin_open: (a: number) => [number, number, number];
     readonly projectsession_brim_ear_view: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_cancel_open: (a: number, b: number) => number;
@@ -2500,6 +2523,7 @@ export interface InitOutput {
     readonly projectsession_detect_brim_ears: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_dispose: (a: number) => void;
     readonly projectsession_drawn_part: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectsession_export_auxiliary: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_facet_region: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_finish_open: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_history: (a: number) => number;
@@ -2508,6 +2532,7 @@ export interface InitOutput {
     readonly projectsession_is_disposed: (a: number) => number;
     readonly projectsession_is_export_current: (a: number, b: number) => number;
     readonly projectsession_is_open_current: (a: number, b: number) => number;
+    readonly projectsession_list_auxiliaries: (a: number) => [number, number, number, number];
     readonly projectsession_measure_volume: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_mesh_packet: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_paint_facets: (a: number, b: number, c: number) => [number, number, number];
@@ -2523,6 +2548,7 @@ export interface InitOutput {
     readonly projectsession_plan_transform_proxy: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_plan_wipe_tower: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_planar_cut: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly projectsession_prepare_emboss_text: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_release_staged: (a: number, b: number) => [number, number, number];
     readonly projectsession_render: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_reset_document: (a: number, b: number, c: number) => [number, number, number];
@@ -2530,6 +2556,7 @@ export interface InitOutput {
     readonly projectsession_select: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_selection: (a: number) => number;
     readonly projectsession_snapshot: (a: number) => number;
+    readonly projectsession_stage_auxiliary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly projectsession_stage_commands: (a: number, b: number) => [number, number, number];
     readonly projectsession_stage_emboss: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_stage_paint_stroke: (a: number, b: number, c: number, d: number) => [number, number, number];

@@ -105,26 +105,6 @@
   "surfaces": {
     "absent": [
       {
-        "item": "AuxiliaryList::on_context_menu::Delete",
-        "owedBy": "P1.3"
-      },
-      {
-        "item": "AuxiliaryList::on_context_menu::Import File",
-        "owedBy": "P1.3"
-      },
-      {
-        "item": "AuxiliaryList::on_context_menu::New Folder",
-        "owedBy": "P1.3"
-      },
-      {
-        "item": "AuxiliaryList::on_context_menu::Open",
-        "owedBy": "P1.3"
-      },
-      {
-        "item": "AuxiliaryList::on_context_menu::Rename",
-        "owedBy": "P1.3"
-      },
-      {
         "item": "MainFrame::on_sys_color_changed::Check for Process Preset Updates",
         "owedBy": "P6.3"
       },
@@ -138,8 +118,8 @@
       }
     ],
     "byKind": {
-      "absent": 8,
-      "action": 115,
+      "absent": 3,
+      "action": 120,
       "adaptation": 15,
       "container": 17,
       "panel": 7
@@ -151,57 +131,27 @@
     "catalog": {
       "targets": {
         "androidFlat": {
-          "implemented": 221,
-          "unavailable": 5
+          "implemented": 228,
+          "unavailable": 3
         },
         "androidXr": {
-          "implemented": 200,
-          "unavailable": 26
+          "implemented": 228,
+          "unavailable": 3
         },
         "webDom": {
-          "implemented": 221,
+          "implemented": 226,
           "unavailable": 5
         },
         "webXr": {
           "implemented": 200,
-          "unavailable": 26
+          "unavailable": 31
         }
       },
-      "total": 226
+      "total": 231
     },
     "upstreamMapped": {
       "absentByTarget": {
         "androidFlat": [
-          {
-            "item": "AuxiliaryList::on_context_menu::Delete",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Import File",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::New Folder",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Open",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Rename",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "action": "view_auto_perspective",
-            "item": "MainFrame::init_menubar_as_editor::Auto Perspective",
-            "reason": "Action not supported on this target"
-          },
           {
             "action": "view_show_gcode_window",
             "item": "MainFrame::init_menubar_as_editor::Show &G-code Window",
@@ -230,43 +180,8 @@
         ],
         "androidXr": [
           {
-            "item": "AuxiliaryList::on_context_menu::Delete",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Import File",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::New Folder",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Open",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Rename",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "action": "view_auto_perspective",
-            "item": "MainFrame::init_menubar_as_editor::Auto Perspective",
-            "reason": "Action not supported on this target"
-          },
-          {
             "action": "view_show_gcode_window",
             "item": "MainFrame::init_menubar_as_editor::Show &G-code Window",
-            "reason": "Action not supported on this target"
-          },
-          {
-            "action": "view_show_navigator",
-            "item": "MainFrame::init_menubar_as_editor::Show 3D Navigator",
             "reason": "Action not supported on this target"
           },
           {
@@ -275,23 +190,8 @@
             "reason": "System presets ship with the app; there is no update feed to check."
           },
           {
-            "action": "file_export_logs",
-            "item": "MainFrame::on_sys_color_changed::Export Logs",
-            "reason": "Action not supported on this target"
-          },
-          {
             "action": "help_config_folder",
             "item": "MainFrame::on_sys_color_changed::Show Configuration Folder",
-            "reason": "Action not supported on this target"
-          },
-          {
-            "action": "tool_assembly",
-            "item": "MenuFactory::append_menu_item_merge_to_multipart_object::Assemble",
-            "reason": "Action not supported on this target"
-          },
-          {
-            "action": "tool_assembly",
-            "item": "MenuFactory::append_menu_item_merge_to_single_object::Assemble",
             "reason": "Action not supported on this target"
           },
           {
@@ -306,31 +206,6 @@
           }
         ],
         "webDom": [
-          {
-            "item": "AuxiliaryList::on_context_menu::Delete",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Import File",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::New Folder",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Open",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
-          {
-            "item": "AuxiliaryList::on_context_menu::Rename",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
-          },
           {
             "action": "view_auto_perspective",
             "item": "MainFrame::init_menubar_as_editor::Auto Perspective",
@@ -364,29 +239,29 @@
         ],
         "webXr": [
           {
+            "action": "auxiliaries_delete",
             "item": "AuxiliaryList::on_context_menu::Delete",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+            "reason": "Action not supported on this target"
           },
           {
+            "action": "auxiliaries_import",
             "item": "AuxiliaryList::on_context_menu::Import File",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+            "reason": "Action not supported on this target"
           },
           {
+            "action": "auxiliaries_new_folder",
             "item": "AuxiliaryList::on_context_menu::New Folder",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+            "reason": "Action not supported on this target"
           },
           {
+            "action": "auxiliaries_open",
             "item": "AuxiliaryList::on_context_menu::Open",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+            "reason": "Action not supported on this target"
           },
           {
+            "action": "auxiliaries_rename",
             "item": "AuxiliaryList::on_context_menu::Rename",
-            "owedBy": "P1.3",
-            "reason": "OrcaXR has no auxiliary-file browser; a project's `Auxiliaries/` entries survive a round trip but cannot be edited."
+            "reason": "Action not supported on this target"
           },
           {
             "action": "view_auto_perspective",
@@ -440,27 +315,27 @@
           }
         ]
       },
-      "actionCount": 115,
+      "actionCount": 120,
       "targets": {
         "androidFlat": {
-          "absentCount": 11,
-          "supported": 112,
-          "unavailable": 3
+          "absentCount": 5,
+          "supported": 118,
+          "unavailable": 2
         },
         "androidXr": {
-          "absentCount": 15,
-          "supported": 108,
-          "unavailable": 7
+          "absentCount": 5,
+          "supported": 118,
+          "unavailable": 2
         },
         "webDom": {
-          "absentCount": 11,
-          "supported": 112,
+          "absentCount": 6,
+          "supported": 117,
           "unavailable": 3
         },
         "webXr": {
           "absentCount": 15,
           "supported": 108,
-          "unavailable": 7
+          "unavailable": 12
         }
       },
       "total": 162

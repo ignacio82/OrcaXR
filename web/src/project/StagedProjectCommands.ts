@@ -11,6 +11,8 @@ import type { ProjectCommand } from './history/command';
 import type { CommandBus } from './history/commandBus';
 import { contentDigest, type AssetPayload, type AssetRepository, type AssetRepositorySelection } from './assets';
 import { AddObjectCommand, AddObjectWithAssetCommand, ReplaceProjectCommand } from './commands';
+import { normalizeAuxiliaryPath, type StagedAuxiliaryPayload } from './auxiliaries';
+import { ImportAuxiliaryCommand } from './auxiliaryCommands';
 import { ImportProjectCommand } from './import/ImportProjectCommand';
 import { AddVolumeCommand } from './objects/semanticVolumeCommands';
 import { ReplaceVolumeMeshCommand, type MeshTopologyReplacementGuard } from './objects/topologyCommands';
@@ -832,6 +834,27 @@ export function captureClipboardPasteCommand(
 
 export function captureSmallIntent(intent: ProjectIntentWire, maxUnits: number): CapturedProjectCommand {
   return captureSmallIntentJson(encodeProjectIntent(intent), maxUnits);
+}
+
+export function captureImportAuxiliaryCommand(
+  staged: StagedAuxiliaryPayload,
+  limits: StagedInputLimits,
+): CapturedProjectCommand {
+  const {
+    value: [, path, descriptor, label, blobId],
+    units,
+  } = capture(
+    ['importAuxiliary', staged.path, staged.payload.descriptor, staged.label, staged.blobId ?? null] as const,
+    limits,
+  );
+  normalizeAuxiliaryPath(path);
+  if (blobId !== null) stable(blobId);
+  const [payload] = ownPayloads([[descriptor, staged.payload]], limits, false);
+  return captured(
+    new ImportAuxiliaryCommand(path, payload!, { label, ...(blobId === null ? {} : { blobId }) }),
+    units,
+    [payload!],
+  );
 }
 export function captureSmallIntentJson(json: string, maxUnits: number): CapturedProjectCommand {
   if (!Number.isSafeInteger(maxUnits) || maxUnits < 0) throw new StagedInputError('invalid');

@@ -1697,6 +1697,37 @@ object ProjectIntents {
             w.field("identities") { writeSeparatedObjects(w, v.identities) }
         }
     }
+    data class CreateAuxiliaryFolder(val path: List<Int>)
+    private fun readCreateAuxiliaryFolder(v: Any): CreateAuxiliaryFolder {
+        val obj = ProjectIntentJson.fields(v, setOf("path"), false)
+        return CreateAuxiliaryFolder(readEditText(obj.get("path")))
+    }
+    private fun writeCreateAuxiliaryFolder(w: ProjectIntentWriter, v: CreateAuxiliaryFolder) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+        }
+    }
+    data class RenameAuxiliary(val path: List<Int>, val newPath: List<Int>)
+    private fun readRenameAuxiliary(v: Any): RenameAuxiliary {
+        val obj = ProjectIntentJson.fields(v, setOf("path", "newPath"), false)
+        return RenameAuxiliary(readEditText(obj.get("path")), readEditText(obj.get("newPath")))
+    }
+    private fun writeRenameAuxiliary(w: ProjectIntentWriter, v: RenameAuxiliary) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+            w.field("newPath") { writeEditText(w, v.newPath) }
+        }
+    }
+    data class DeleteAuxiliary(val path: List<Int>)
+    private fun readDeleteAuxiliary(v: Any): DeleteAuxiliary {
+        val obj = ProjectIntentJson.fields(v, setOf("path"), false)
+        return DeleteAuxiliary(readEditText(obj.get("path")))
+    }
+    private fun writeDeleteAuxiliary(w: ProjectIntentWriter, v: DeleteAuxiliary) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+        }
+    }
     sealed interface Command {
         data class AddPlate(val value: ProjectIntents.AddPlate) : Command
         data class DuplicatePlate(val value: ProjectIntents.DuplicatePlate) : Command
@@ -1755,9 +1786,12 @@ object ProjectIntents {
         data class ReconcileAutoPairs(val value: ProjectIntents.ReconcileAutoPairs) : Command
         data class RecreateModelColors(val value: ProjectIntents.RecreateModelColors) : Command
         data class SeparateObjectVolumes(val value: ProjectIntents.SeparateObjectVolumes) : Command
+        data class CreateAuxiliaryFolder(val value: ProjectIntents.CreateAuxiliaryFolder) : Command
+        data class RenameAuxiliary(val value: ProjectIntents.RenameAuxiliary) : Command
+        data class DeleteAuxiliary(val value: ProjectIntents.DeleteAuxiliary) : Command
     }
     private fun readCommand(v: Any): Command {
-        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes", "createAuxiliaryFolder", "renameAuxiliary", "deleteAuxiliary"), true)
         return when(val key = obj.keys().next()) {
             "addPlate" -> Command.AddPlate(readAddPlate(obj.get(key)))
             "duplicatePlate" -> Command.DuplicatePlate(readDuplicatePlate(obj.get(key)))
@@ -1816,6 +1850,9 @@ object ProjectIntents {
             "reconcileAutoPairs" -> Command.ReconcileAutoPairs(readReconcileAutoPairs(obj.get(key)))
             "recreateModelColors" -> Command.RecreateModelColors(readRecreateModelColors(obj.get(key)))
             "separateObjectVolumes" -> Command.SeparateObjectVolumes(readSeparateObjectVolumes(obj.get(key)))
+            "createAuxiliaryFolder" -> Command.CreateAuxiliaryFolder(readCreateAuxiliaryFolder(obj.get(key)))
+            "renameAuxiliary" -> Command.RenameAuxiliary(readRenameAuxiliary(obj.get(key)))
+            "deleteAuxiliary" -> Command.DeleteAuxiliary(readDeleteAuxiliary(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -1878,6 +1915,9 @@ object ProjectIntents {
             is Command.ReconcileAutoPairs -> w.field("reconcileAutoPairs") { writeReconcileAutoPairs(w, v.value) }
             is Command.RecreateModelColors -> w.field("recreateModelColors") { writeRecreateModelColors(w, v.value) }
             is Command.SeparateObjectVolumes -> w.field("separateObjectVolumes") { writeSeparateObjectVolumes(w, v.value) }
+            is Command.CreateAuxiliaryFolder -> w.field("createAuxiliaryFolder") { writeCreateAuxiliaryFolder(w, v.value) }
+            is Command.RenameAuxiliary -> w.field("renameAuxiliary") { writeRenameAuxiliary(w, v.value) }
+            is Command.DeleteAuxiliary -> w.field("deleteAuxiliary") { writeDeleteAuxiliary(w, v.value) }
         } }
     }
     private fun readCommands(v: Any): List<Command> {
@@ -11792,6 +11832,208 @@ object ProjectIntents {
             w.field("planJson") { writePrinterReplyText(w, v.planJson) }
         }
     }
+    enum class AuxiliaryEntryKind {File,Folder}
+    private fun readAuxiliaryEntryKind(v: Any): AuxiliaryEntryKind {
+        return when(v) {"file" -> AuxiliaryEntryKind.File;"folder" -> AuxiliaryEntryKind.Folder; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeAuxiliaryEntryKind(w: ProjectIntentWriter, v: AuxiliaryEntryKind) {
+        w.literal(when(v) {AuxiliaryEntryKind.File -> "file";AuxiliaryEntryKind.Folder -> "folder";})
+    }
+    data class AuxiliaryEntryView(val kind: AuxiliaryEntryKind, val path: List<Int>, val name: List<Int>, val mediaType: OptionalText, val assetId: OptionalId, val byteLength: Long, val digest: OptionalText)
+    private fun readAuxiliaryEntryView(v: Any): AuxiliaryEntryView {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "path", "name", "mediaType", "assetId", "byteLength", "digest"), false)
+        return AuxiliaryEntryView(readAuxiliaryEntryKind(obj.get("kind")), readEditText(obj.get("path")), readEditText(obj.get("name")), readOptionalText(obj.get("mediaType")), readOptionalId(obj.get("assetId")), readCounter(obj.get("byteLength")), readOptionalText(obj.get("digest")))
+    }
+    private fun writeAuxiliaryEntryView(w: ProjectIntentWriter, v: AuxiliaryEntryView) {
+        w.obj {
+            w.field("kind") { writeAuxiliaryEntryKind(w, v.kind) }
+            w.field("path") { writeEditText(w, v.path) }
+            w.field("name") { writeEditText(w, v.name) }
+            w.field("mediaType") { writeOptionalText(w, v.mediaType) }
+            w.field("assetId") { writeOptionalId(w, v.assetId) }
+            w.field("byteLength") { writeCounter(w, v.byteLength) }
+            w.field("digest") { writeOptionalText(w, v.digest) }
+        }
+    }
+    private fun readAuxiliaryEntryViews(v: Any): List<AuxiliaryEntryView> {
+        val array = ProjectIntentJson.list(v, 0, 512)
+        return List(array.length()) { readAuxiliaryEntryView(array.get(it)) }
+    }
+    private fun writeAuxiliaryEntryViews(w: ProjectIntentWriter, v: List<AuxiliaryEntryView>) {
+        w.array(v, 0, 512) { writeAuxiliaryEntryView(w, it) }
+    }
+    data class AuxiliariesListReply(val entries: List<AuxiliaryEntryView>, val totalBytes: Long, val fileCount: Long)
+    private fun readAuxiliariesListReply(v: Any): AuxiliariesListReply {
+        val obj = ProjectIntentJson.fields(v, setOf("entries", "totalBytes", "fileCount"), false)
+        return AuxiliariesListReply(readAuxiliaryEntryViews(obj.get("entries")), readCounter(obj.get("totalBytes")), readCounter(obj.get("fileCount")))
+    }
+    private fun writeAuxiliariesListReply(w: ProjectIntentWriter, v: AuxiliariesListReply) {
+        w.obj {
+            w.field("entries") { writeAuxiliaryEntryViews(w, v.entries) }
+            w.field("totalBytes") { writeCounter(w, v.totalBytes) }
+            w.field("fileCount") { writeCounter(w, v.fileCount) }
+        }
+    }
+    data class AuxiliaryStageRequest(val path: List<Int>, val mediaType: OptionalText, val assetId: OptionalId, val label: OptionalText)
+    private fun readAuxiliaryStageRequest(v: Any): AuxiliaryStageRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("path", "mediaType", "assetId", "label"), false)
+        return AuxiliaryStageRequest(readEditText(obj.get("path")), readOptionalText(obj.get("mediaType")), readOptionalId(obj.get("assetId")), readOptionalText(obj.get("label")))
+    }
+    private fun writeAuxiliaryStageRequest(w: ProjectIntentWriter, v: AuxiliaryStageRequest) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+            w.field("mediaType") { writeOptionalText(w, v.mediaType) }
+            w.field("assetId") { writeOptionalId(w, v.assetId) }
+            w.field("label") { writeOptionalText(w, v.label) }
+        }
+    }
+    data class AuxiliaryExportRequest(val path: List<Int>)
+    private fun readAuxiliaryExportRequest(v: Any): AuxiliaryExportRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("path"), false)
+        return AuxiliaryExportRequest(readEditText(obj.get("path")))
+    }
+    private fun writeAuxiliaryExportRequest(w: ProjectIntentWriter, v: AuxiliaryExportRequest) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+        }
+    }
+    sealed interface OptionalTransform {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalTransform
+        data class Value(val value: ProjectIntents.Transform) : OptionalTransform
+    }
+    private fun readOptionalTransform(v: Any): OptionalTransform {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalTransform.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalTransform.Value(readTransform(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalTransform(w: ProjectIntentWriter, v: OptionalTransform) {
+        w.obj { when(v) {
+            is OptionalTransform.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalTransform.Value -> w.field("value") { writeTransform(w, v.value) }
+        } }
+    }
+    data class EmbossSessionTextRequest(val objectId: OptionalId, val excludeVolumeId: OptionalId, val transform: OptionalTransform, val configuration: EmbossConfiguration)
+    private fun readEmbossSessionTextRequest(v: Any): EmbossSessionTextRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("objectId", "excludeVolumeId", "transform", "configuration"), false)
+        return EmbossSessionTextRequest(readOptionalId(obj.get("objectId")), readOptionalId(obj.get("excludeVolumeId")), readOptionalTransform(obj.get("transform")), readEmbossConfiguration(obj.get("configuration")))
+    }
+    private fun writeEmbossSessionTextRequest(w: ProjectIntentWriter, v: EmbossSessionTextRequest) {
+        w.obj {
+            w.field("objectId") { writeOptionalId(w, v.objectId) }
+            w.field("excludeVolumeId") { writeOptionalId(w, v.excludeVolumeId) }
+            w.field("transform") { writeOptionalTransform(w, v.transform) }
+            w.field("configuration") { writeEmbossConfiguration(w, v.configuration) }
+        }
+    }
+    data class PrintabilityAuditRequest(val plateId: OptionalId)
+    private fun readPrintabilityAuditRequest(v: Any): PrintabilityAuditRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId"), false)
+        return PrintabilityAuditRequest(readOptionalId(obj.get("plateId")))
+    }
+    private fun writePrintabilityAuditRequest(w: ProjectIntentWriter, v: PrintabilityAuditRequest) {
+        w.obj {
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+        }
+    }
+    enum class PrintabilityRemediationKind {EnableSupports,EnableBrim,AdjustSupportAngle,ReduceLayerHeight}
+    private fun readPrintabilityRemediationKind(v: Any): PrintabilityRemediationKind {
+        return when(v) {"enableSupports" -> PrintabilityRemediationKind.EnableSupports;"enableBrim" -> PrintabilityRemediationKind.EnableBrim;"adjustSupportAngle" -> PrintabilityRemediationKind.AdjustSupportAngle;"reduceLayerHeight" -> PrintabilityRemediationKind.ReduceLayerHeight; else -> throw InvalidProjectIntent()}
+    }
+    private fun writePrintabilityRemediationKind(w: ProjectIntentWriter, v: PrintabilityRemediationKind) {
+        w.literal(when(v) {PrintabilityRemediationKind.EnableSupports -> "enableSupports";PrintabilityRemediationKind.EnableBrim -> "enableBrim";PrintabilityRemediationKind.AdjustSupportAngle -> "adjustSupportAngle";PrintabilityRemediationKind.ReduceLayerHeight -> "reduceLayerHeight";})
+    }
+    data class PrintabilityRemediation(val kind: PrintabilityRemediationKind, val settingKey: List<Int>, val recommendedValue: List<Int>, val title: List<Int>, val reason: List<Int>)
+    private fun readPrintabilityRemediation(v: Any): PrintabilityRemediation {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "settingKey", "recommendedValue", "title", "reason"), false)
+        return PrintabilityRemediation(readPrintabilityRemediationKind(obj.get("kind")), readEditText(obj.get("settingKey")), readEditText(obj.get("recommendedValue")), readEditText(obj.get("title")), readEditText(obj.get("reason")))
+    }
+    private fun writePrintabilityRemediation(w: ProjectIntentWriter, v: PrintabilityRemediation) {
+        w.obj {
+            w.field("kind") { writePrintabilityRemediationKind(w, v.kind) }
+            w.field("settingKey") { writeEditText(w, v.settingKey) }
+            w.field("recommendedValue") { writeEditText(w, v.recommendedValue) }
+            w.field("title") { writeEditText(w, v.title) }
+            w.field("reason") { writeEditText(w, v.reason) }
+        }
+    }
+    private fun readPrintabilityRemediations(v: Any): List<PrintabilityRemediation> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readPrintabilityRemediation(array.get(it)) }
+    }
+    private fun writePrintabilityRemediations(w: ProjectIntentWriter, v: List<PrintabilityRemediation>) {
+        w.array(v, 0, 32) { writePrintabilityRemediation(w, it) }
+    }
+    data class PrintabilitySummary(val plateId: List<Int>, val plateName: List<Int>, val objectCount: Long, val facetCount: Long, val overhangOverBedAreaMm2: Double, val overhangOverModelAreaMm2: Double, val overhangPercent: Double, val severeOverhangPercent: Double, val maxBridgeSpanMm: Double, val minFeatureThicknessMm: Double, val bedContactAreaMm2: Double, val slendernessRatio: Double, val tallestObjectMm: Double, val floatingPartCount: Long, val thinFeatureCount: Long, val supportEnabled: Boolean, val brimEnabled: Boolean, val supportThresholdDeg: Double, val layerHeightMm: Double, val initialLayerHeightMm: Double, val readyToSlice: Boolean, val headline: List<Int>, val remediations: List<PrintabilityRemediation>)
+    private fun readPrintabilitySummary(v: Any): PrintabilitySummary {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "plateName", "objectCount", "facetCount", "overhangOverBedAreaMm2", "overhangOverModelAreaMm2", "overhangPercent", "severeOverhangPercent", "maxBridgeSpanMm", "minFeatureThicknessMm", "bedContactAreaMm2", "slendernessRatio", "tallestObjectMm", "floatingPartCount", "thinFeatureCount", "supportEnabled", "brimEnabled", "supportThresholdDeg", "layerHeightMm", "initialLayerHeightMm", "readyToSlice", "headline", "remediations"), false)
+        return PrintabilitySummary(readId(obj.get("plateId")), readEditText(obj.get("plateName")), readCounter(obj.get("objectCount")), readCounter(obj.get("facetCount")), readFinite(obj.get("overhangOverBedAreaMm2")), readFinite(obj.get("overhangOverModelAreaMm2")), readFinite(obj.get("overhangPercent")), readFinite(obj.get("severeOverhangPercent")), readFinite(obj.get("maxBridgeSpanMm")), readFinite(obj.get("minFeatureThicknessMm")), readFinite(obj.get("bedContactAreaMm2")), readFinite(obj.get("slendernessRatio")), readFinite(obj.get("tallestObjectMm")), readCounter(obj.get("floatingPartCount")), readCounter(obj.get("thinFeatureCount")), readFlag(obj.get("supportEnabled")), readFlag(obj.get("brimEnabled")), readFinite(obj.get("supportThresholdDeg")), readFinite(obj.get("layerHeightMm")), readFinite(obj.get("initialLayerHeightMm")), readFlag(obj.get("readyToSlice")), readEditText(obj.get("headline")), readPrintabilityRemediations(obj.get("remediations")))
+    }
+    private fun writePrintabilitySummary(w: ProjectIntentWriter, v: PrintabilitySummary) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("plateName") { writeEditText(w, v.plateName) }
+            w.field("objectCount") { writeCounter(w, v.objectCount) }
+            w.field("facetCount") { writeCounter(w, v.facetCount) }
+            w.field("overhangOverBedAreaMm2") { writeFinite(w, v.overhangOverBedAreaMm2) }
+            w.field("overhangOverModelAreaMm2") { writeFinite(w, v.overhangOverModelAreaMm2) }
+            w.field("overhangPercent") { writeFinite(w, v.overhangPercent) }
+            w.field("severeOverhangPercent") { writeFinite(w, v.severeOverhangPercent) }
+            w.field("maxBridgeSpanMm") { writeFinite(w, v.maxBridgeSpanMm) }
+            w.field("minFeatureThicknessMm") { writeFinite(w, v.minFeatureThicknessMm) }
+            w.field("bedContactAreaMm2") { writeFinite(w, v.bedContactAreaMm2) }
+            w.field("slendernessRatio") { writeFinite(w, v.slendernessRatio) }
+            w.field("tallestObjectMm") { writeFinite(w, v.tallestObjectMm) }
+            w.field("floatingPartCount") { writeCounter(w, v.floatingPartCount) }
+            w.field("thinFeatureCount") { writeCounter(w, v.thinFeatureCount) }
+            w.field("supportEnabled") { writeFlag(w, v.supportEnabled) }
+            w.field("brimEnabled") { writeFlag(w, v.brimEnabled) }
+            w.field("supportThresholdDeg") { writeFinite(w, v.supportThresholdDeg) }
+            w.field("layerHeightMm") { writeFinite(w, v.layerHeightMm) }
+            w.field("initialLayerHeightMm") { writeFinite(w, v.initialLayerHeightMm) }
+            w.field("readyToSlice") { writeFlag(w, v.readyToSlice) }
+            w.field("headline") { writeEditText(w, v.headline) }
+            w.field("remediations") { writePrintabilityRemediations(w, v.remediations) }
+        }
+    }
+    enum class PrintabilityRefusalCode {EmptyPlate,MissingAsset,InvalidGeometry,BudgetExceeded}
+    private fun readPrintabilityRefusalCode(v: Any): PrintabilityRefusalCode {
+        return when(v) {"emptyPlate" -> PrintabilityRefusalCode.EmptyPlate;"missingAsset" -> PrintabilityRefusalCode.MissingAsset;"invalidGeometry" -> PrintabilityRefusalCode.InvalidGeometry;"budgetExceeded" -> PrintabilityRefusalCode.BudgetExceeded; else -> throw InvalidProjectIntent()}
+    }
+    private fun writePrintabilityRefusalCode(w: ProjectIntentWriter, v: PrintabilityRefusalCode) {
+        w.literal(when(v) {PrintabilityRefusalCode.EmptyPlate -> "emptyPlate";PrintabilityRefusalCode.MissingAsset -> "missingAsset";PrintabilityRefusalCode.InvalidGeometry -> "invalidGeometry";PrintabilityRefusalCode.BudgetExceeded -> "budgetExceeded";})
+    }
+    data class PrintabilityAuditRefusal(val code: PrintabilityRefusalCode, val message: List<Int>)
+    private fun readPrintabilityAuditRefusal(v: Any): PrintabilityAuditRefusal {
+        val obj = ProjectIntentJson.fields(v, setOf("code", "message"), false)
+        return PrintabilityAuditRefusal(readPrintabilityRefusalCode(obj.get("code")), readEditText(obj.get("message")))
+    }
+    private fun writePrintabilityAuditRefusal(w: ProjectIntentWriter, v: PrintabilityAuditRefusal) {
+        w.obj {
+            w.field("code") { writePrintabilityRefusalCode(w, v.code) }
+            w.field("message") { writeEditText(w, v.message) }
+        }
+    }
+    sealed interface PrintabilityReport {
+        data class Summary(val value: ProjectIntents.PrintabilitySummary) : PrintabilityReport
+        data class Refused(val value: ProjectIntents.PrintabilityAuditRefusal) : PrintabilityReport
+    }
+    private fun readPrintabilityReport(v: Any): PrintabilityReport {
+        val obj = ProjectIntentJson.fields(v, setOf("summary", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "summary" -> PrintabilityReport.Summary(readPrintabilitySummary(obj.get(key)))
+            "refused" -> PrintabilityReport.Refused(readPrintabilityAuditRefusal(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writePrintabilityReport(w: ProjectIntentWriter, v: PrintabilityReport) {
+        w.obj { when(v) {
+            is PrintabilityReport.Summary -> w.field("summary") { writePrintabilitySummary(w, v.value) }
+            is PrintabilityReport.Refused -> w.field("refused") { writePrintabilityAuditRefusal(w, v.value) }
+        } }
+    }
     fun decodeIntent(text: String): Intent = readIntent(ProjectIntentJson.parse(text))
     fun encodeIntent(value: Intent): String = ProjectIntentWriter().also { writeIntent(it, value) }.finish()
     fun decodeBatch(text: String): Batch = readBatch(ProjectIntentJson.parse(text))
@@ -12342,4 +12584,16 @@ object ProjectIntents {
     fun encodeCalibrationApplyRequest(value: CalibrationApplyRequest): String = ProjectIntentWriter(BULK).also { writeCalibrationApplyRequest(it, value) }.finish()
     fun decodeCalibrationApplyReply(text: String): CalibrationApplyReply = readCalibrationApplyReply(ProjectIntentJson.parse(text, BULK))
     fun encodeCalibrationApplyReply(value: CalibrationApplyReply): String = ProjectIntentWriter(BULK).also { writeCalibrationApplyReply(it, value) }.finish()
+    fun decodeAuxiliariesListReply(text: String): AuxiliariesListReply = readAuxiliariesListReply(ProjectIntentJson.parse(text))
+    fun encodeAuxiliariesListReply(value: AuxiliariesListReply): String = ProjectIntentWriter().also { writeAuxiliariesListReply(it, value) }.finish()
+    fun decodeAuxiliaryStageRequest(text: String): AuxiliaryStageRequest = readAuxiliaryStageRequest(ProjectIntentJson.parse(text))
+    fun encodeAuxiliaryStageRequest(value: AuxiliaryStageRequest): String = ProjectIntentWriter().also { writeAuxiliaryStageRequest(it, value) }.finish()
+    fun decodeAuxiliaryExportRequest(text: String): AuxiliaryExportRequest = readAuxiliaryExportRequest(ProjectIntentJson.parse(text))
+    fun encodeAuxiliaryExportRequest(value: AuxiliaryExportRequest): String = ProjectIntentWriter().also { writeAuxiliaryExportRequest(it, value) }.finish()
+    fun decodeEmbossSessionTextRequest(text: String): EmbossSessionTextRequest = readEmbossSessionTextRequest(ProjectIntentJson.parse(text))
+    fun encodeEmbossSessionTextRequest(value: EmbossSessionTextRequest): String = ProjectIntentWriter().also { writeEmbossSessionTextRequest(it, value) }.finish()
+    fun decodePrintabilityAuditRequest(text: String): PrintabilityAuditRequest = readPrintabilityAuditRequest(ProjectIntentJson.parse(text))
+    fun encodePrintabilityAuditRequest(value: PrintabilityAuditRequest): String = ProjectIntentWriter().also { writePrintabilityAuditRequest(it, value) }.finish()
+    fun decodePrintabilityReport(text: String): PrintabilityReport = readPrintabilityReport(ProjectIntentJson.parse(text))
+    fun encodePrintabilityReport(value: PrintabilityReport): String = ProjectIntentWriter().also { writePrintabilityReport(it, value) }.finish()
 }

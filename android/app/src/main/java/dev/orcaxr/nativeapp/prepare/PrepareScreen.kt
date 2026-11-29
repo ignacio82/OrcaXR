@@ -30,9 +30,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import dev.orcaxr.core.ProjectIntents
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -272,6 +275,16 @@ fun PrepareScreen(model: PrepareModel, project: ProjectModel, device: DeviceMode
             }
             // The essential print and process settings (Brim, Supports, Infill, Walls), matching desktop OrcaSlicer.
             item(key = "process-settings") { ProcessSettingsCard(project) }
+            // Deterministic geometry printability analyzer with 1-tap remediation chips.
+            item(key = "printability-audit") {
+                PrintabilityCard(
+                    model = model,
+                    state = state,
+                    activePlate = plate != null && plate.objects > 0,
+                    plateId = plate?.id,
+                    revision = view.revision,
+                )
+            }
             // The data-driven Settings Inspector (when opened via "All Process Settings..." or "Settings for").
             inspectorPanel(project.inspector, settingsSideBySide(widthDp))
             // The browser's Process card's "Auto-position wipe tower" (its title the action's hint).
@@ -511,6 +524,106 @@ private fun WipeTowerAuto(project: ProjectModel) {
         }
         project.wipeTowerStatus?.let {
             Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+private fun utf16Text(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+
+@Composable
+private fun PrintabilityCard(
+    model: PrepareModel,
+    state: PrepareState,
+    activePlate: Boolean,
+    plateId: String?,
+    revision: dev.orcaxr.core.ProjectRevision?,
+) {
+    val report = state.printabilityReport?.takeIf {
+        state.printabilityPlateId == plateId && state.printabilityRevision == revision
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.prepare_printability_title),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                OutlinedButton(
+                    onClick = model::checkPrintability,
+                    enabled = activePlate && !state.printabilityChecking,
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.printabilityChecking) R.string.prepare_printability_checking
+                            else R.string.prepare_printability_check,
+                        ),
+                    )
+                }
+            }
+            if (state.printabilityChecking) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            when (report) {
+                null -> {
+                    Text(
+                        stringResource(R.string.prepare_printability_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                is ProjectIntents.PrintabilityReport.Refused -> {
+                    Text(
+                        utf16Text(report.value.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                is ProjectIntents.PrintabilityReport.Summary -> {
+                    val summary = report.value
+                    Text(
+                        utf16Text(summary.headline),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (summary.readyToSlice) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                    Text(
+                        stringResource(
+                            R.string.prepare_printability_metrics,
+                            String.format(Locale.US, "%.0f", summary.bedContactAreaMm2),
+                            String.format(Locale.US, "%.1f", summary.overhangPercent),
+                            String.format(Locale.US, "%.1f", summary.maxBridgeSpanMm),
+                            summary.floatingPartCount.toInt(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (summary.remediations.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.prepare_printability_remediations),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (remediation in summary.remediations) {
+                                SuggestionChip(
+                                    onClick = { model.applyRemediation(remediation) },
+                                    label = { Text(utf16Text(remediation.title)) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

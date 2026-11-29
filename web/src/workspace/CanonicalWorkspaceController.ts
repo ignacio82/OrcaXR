@@ -32,6 +32,7 @@ import {
   captureAddObjectWithAssetCommand,
   captureAddSvgPartCommand,
   captureAddVolumeCommand,
+  captureImportAuxiliaryCommand,
   captureEditEmbossTextCommand,
   captureEditSvgPartCommand,
   captureInstanceCommand,
@@ -84,9 +85,22 @@ import { matchFlowPatches } from '../project/calibration/resourceObjects';
  */
 const RANGE_INERT_KEYS = new Set(['nozzle_temperature']);
 import type { EmbossTextConfiguration, EmbossedMesh, GlyphOutlineSource } from '../project/objects/emboss';
+import {
+  buildStagedAuxiliaryPayload,
+  exportAuxiliaryBytes,
+  inferAuxiliaryMediaType,
+  listAuxiliaries,
+  normalizeAuxiliaryPath,
+  type AuxiliariesListReply,
+  type AuxiliaryStageOptions,
+} from '../project/auxiliaries';
 import type { EmbossSvgPart } from '../project/domain/model';
 import { prepareSvgPart, svgPartName, svgVolumeIdentity, type PreparedSvgPart } from '../project/objects/svgCommands';
-import { embossVolumeIdentity, prepareEmbossedVolume } from '../project/objects/embossCommands';
+import {
+  collectEmbossSurfaceTriangles,
+  embossVolumeIdentity,
+  prepareEmbossedVolume,
+} from '../project/objects/embossCommands';
 import { drawnPart, type DrawnPart } from '../project/objects/drawnPartExchange';
 import type {
   AssetId,
@@ -4246,7 +4260,11 @@ export class CanonicalWorkspaceController {
     this.assertActive();
     const sessionGuard = this.asyncSession.captureGuard();
     const identity = embossVolumeIdentity(this.options.idSource);
-    const prepared = prepareEmbossedVolume(configuration, font, identity.assetId);
+    const needsSurface = configuration.projection.useSurface || configuration.font.perGlyph;
+    const surfaceTriangles = needsSurface
+      ? collectEmbossSurfaceTriangles(this.session.project.getSnapshot().state, this.assets, objectId, transform)
+      : undefined;
+    const prepared = prepareEmbossedVolume(configuration, font, identity.assetId, surfaceTriangles);
     await this.executeStagedEdit(
       captureAddEmbossTextCommand(
         { objectId, volumeId: identity.volumeId, assetId: identity.assetId, transform },
@@ -4267,7 +4285,26 @@ export class CanonicalWorkspaceController {
   ): Promise<EmbossedMesh> {
     this.assertActive();
     const sessionGuard = this.asyncSession.captureGuard();
-    const prepared = prepareEmbossedVolume(configuration, font, embossVolumeIdentity(this.options.idSource).assetId);
+    const needsSurface = configuration.projection.useSurface || configuration.font.perGlyph;
+    let surfaceTriangles;
+    if (needsSurface) {
+      const state = this.session.project.getSnapshot().state;
+      const found = findVolume(state, volumeId);
+      if (!found) throw new Error(`Volume ${volumeId} is not in this project`);
+      surfaceTriangles = collectEmbossSurfaceTriangles(
+        state,
+        this.assets,
+        found.object.id,
+        found.volume.transform,
+        volumeId,
+      );
+    }
+    const prepared = prepareEmbossedVolume(
+      configuration,
+      font,
+      embossVolumeIdentity(this.options.idSource).assetId,
+      surfaceTriangles,
+    );
     await this.executeStagedEdit(
       captureEditEmbossTextCommand(volumeId, configuration, prepared, MESH_INPUT_LIMITS),
       sessionGuard,
@@ -4336,6 +4373,60 @@ export class CanonicalWorkspaceController {
     });
     await this.executeStagedEdit(captureEditSvgPartCommand(volumeId, prepared, MESH_INPUT_LIMITS), sessionGuard);
     return prepared;
+  }
+
+  listAuxiliaries(): AuxiliariesListReply {
+    this.assertActive();
+    return listAuxiliaries(this.session.project.getSnapshot().state, this.assets);
+  }
+
+  exportAuxiliary(path: string): { readonly path: string; readonly bytes: Uint8Array; readonly mediaType: string } {
+    this.assertActive();
+    const normalized = normalizeAuxiliaryPath(path);
+    const state = this.session.project.getSnapshot().state;
+    const bytes = exportAuxiliaryBytes(state, this.assets, normalized);
+    const entry = listAuxiliaries(state, this.assets).entries.find(
+      (candidate) => candidate.kind === 'file' && candidate.path === normalized,
+    );
+    return {
+      path: normalized,
+      bytes,
+      mediaType: entry?.mediaType ?? inferAuxiliaryMediaType(normalized),
+    };
+  }
+
+  async createAuxiliaryFolder(path: string): Promise<void> {
+    this.assertActive();
+    const normalized = normalizeAuxiliaryPath(path);
+    await this.executeEditIntent((text) => ({ createAuxiliaryFolder: { path: text(normalized) } }));
+  }
+
+  async renameAuxiliary(path: string, newPath: string): Promise<void> {
+    this.assertActive();
+    const normalized = normalizeAuxiliaryPath(path);
+    const normalizedNext = normalizeAuxiliaryPath(newPath);
+    await this.executeEditIntent((text) => ({
+      renameAuxiliary: { path: text(normalized), newPath: text(normalizedNext) },
+    }));
+  }
+
+  async deleteAuxiliary(path: string): Promise<void> {
+    this.assertActive();
+    const normalized = normalizeAuxiliaryPath(path);
+    await this.executeEditIntent((text) => ({ deleteAuxiliary: { path: text(normalized) } }));
+  }
+
+  async importAuxiliary(path: string, bytes: Uint8Array, options: AuxiliaryStageOptions = {}): Promise<void> {
+    this.assertActive();
+    const guard = this.asyncSession.captureGuard();
+    const staged = buildStagedAuxiliaryPayload(
+      this.session.project.getSnapshot().state,
+      this.assets,
+      path,
+      bytes,
+      options,
+    );
+    await this.executeStagedEdit(captureImportAuxiliaryCommand(staged, MESH_INPUT_LIMITS), guard);
   }
 
   /**

@@ -20,6 +20,14 @@ class SpatialUiLayoutTest {
         assertEquals("Parent corner radius must be 24 dp (rounded.xl)", 24.dp, XrSpatialTokens.CornerRadiusParent)
         assertEquals("Child corner radius must be 8 dp (rounded.md)", 8.dp, XrSpatialTokens.CornerRadiusChild)
         assertEquals("Standard panel padding must be 16 dp (spacing.xl)", 16.dp, XrSpatialTokens.PanelPadding)
+        assertEquals("Cockpit curve radius must be 825 dp", 825.dp, XrSpatialTokens.CockpitCurveRadius)
+        assertEquals("Cockpit panel spacing must be 20 dp", 20.dp, XrSpatialTokens.CockpitPanelSpacing)
+        assertEquals("Cockpit panel height must be 640 dp", 640.dp, XrSpatialTokens.CockpitPanelHeight)
+        assertEquals("Left dock width must be 360 dp", 360.dp, XrSpatialTokens.LeftDockWidth)
+        assertEquals("Left dock project width must be 440 dp", 440.dp, XrSpatialTokens.LeftDockProjectWidth)
+        assertEquals("Center viewport width must be 920 dp", 920.dp, XrSpatialTokens.CenterViewportWidth)
+        assertEquals("Right inspector width must be 400 dp", 400.dp, XrSpatialTokens.RightInspectorWidth)
+        assertEquals("Orbiter edge offset must be 16 dp", 16.dp, XrSpatialTokens.OrbiterEdgeOffset)
 
         // Frosted glass opacities
         assertEquals("Root panel alpha must be 80%", 0xCC / 255f, XrSpatialTokens.ColorPanel.alpha, 0.01f)
@@ -111,5 +119,17 @@ class SpatialUiLayoutTest {
         assertTrue("Galaxy XR headset must advertise spatial controllers", XrInputModality.SPATIAL_CONTROLLER in headsetModalities)
         assertTrue("Galaxy XR headset must advertise gaze pinch", XrInputModality.GAZE_PINCH in headsetModalities)
         assertTrue("Galaxy XR headset must advertise hardware keyboard", XrInputModality.HARDWARE_KEYBOARD in headsetModalities)
+    }
+
+    @Test
+    fun verifiesSpatialPrinterMonitorAndTabletopLayoutBounds() {
+        assertEquals(440f, dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.DefaultWidth.value, 0.01f)
+        assertEquals(520f, dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.DefaultHeight.value, 0.01f)
+        assertTrue(dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.MinWidth < dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.DefaultWidth)
+        assertTrue(dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.DefaultWidth < dev.orcaxr.nativeapp.xr.ui.SpatialPrinterMonitorLayout.MaxWidth)
+
+        assertEquals(360f, dev.orcaxr.nativeapp.xr.ui.SpatialTabletopLayout.BadgeWidth.value, 0.01f)
+        assertEquals(96f, dev.orcaxr.nativeapp.xr.ui.SpatialTabletopLayout.BadgeHeight.value, 0.01f)
+        assertEquals(1.0f, dev.orcaxr.nativeapp.xr.ui.SpatialTabletopLayout.TRUE_METRIC_SCALE, 0.0001f)
     }
 }

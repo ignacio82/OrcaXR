@@ -25,6 +25,7 @@ data class PrintProcessSettings(
     val supportOverridden: Boolean = false,
 
     // Quality & Strength
+    val layerHeightMm: Double = ProcessSettings.DEFAULT_LAYER_HEIGHT_MM,
     val sparseInfillDensity: String = ProcessSettings.DEFAULT_INFILL_DENSITY,
     val wallLoops: Int = ProcessSettings.DEFAULT_WALL_LOOPS,
 
@@ -89,6 +90,7 @@ object ProcessSettings {
     const val DEFAULT_SUPPORT_TOP_Z_MM = 0.2
     const val DEFAULT_INFILL_DENSITY = "15%"
     const val DEFAULT_WALL_LOOPS = 2
+    const val DEFAULT_LAYER_HEIGHT_MM = 0.20
 
     // Slicing Keys
     const val KEY_BRIM_TYPE = "brim_type"
@@ -100,6 +102,7 @@ object ProcessSettings {
     const val KEY_SUPPORT_ON_BUILD_PLATE_ONLY = "support_on_build_plate_only"
     const val KEY_SUPPORT_THRESHOLD_ANGLE = "support_threshold_angle"
     const val KEY_SUPPORT_TOP_Z_DISTANCE = "support_top_z_distance"
+    const val KEY_LAYER_HEIGHT = "layer_height"
     const val KEY_SPARSE_INFILL_DENSITY = "sparse_infill_density"
     const val KEY_WALL_LOOPS = "wall_loops"
 
@@ -113,6 +116,7 @@ object ProcessSettings {
         KEY_SUPPORT_ON_BUILD_PLATE_ONLY,
         KEY_SUPPORT_THRESHOLD_ANGLE,
         KEY_SUPPORT_TOP_Z_DISTANCE,
+        KEY_LAYER_HEIGHT,
         KEY_SPARSE_INFILL_DENSITY,
         KEY_WALL_LOOPS,
     )
@@ -182,6 +186,7 @@ object ProcessSettings {
         val supportTopZDistanceMm = doubleVal(KEY_SUPPORT_TOP_Z_DISTANCE, DEFAULT_SUPPORT_TOP_Z_MM)
         val supportOverridden = overrides.containsKey(KEY_ENABLE_SUPPORT) || overrides.containsKey(KEY_SUPPORT_TYPE) || overrides.containsKey(KEY_SUPPORT_STYLE)
 
+        val layerHeightMm = doubleVal(KEY_LAYER_HEIGHT, DEFAULT_LAYER_HEIGHT_MM).coerceIn(0.04, 1.2)
         val infillDensity = stringVal(KEY_SPARSE_INFILL_DENSITY, DEFAULT_INFILL_DENSITY)
         val wallLoops = intVal(KEY_WALL_LOOPS, DEFAULT_WALL_LOOPS)
 
@@ -197,6 +202,7 @@ object ProcessSettings {
             supportThresholdAngle = supportThresholdAngle,
             supportTopZDistanceMm = supportTopZDistanceMm,
             supportOverridden = supportOverridden,
+            layerHeightMm = layerHeightMm,
             sparseInfillDensity = infillDensity,
             wallLoops = wallLoops,
             totalOverridesCount = overrides.size,

@@ -1097,6 +1097,25 @@
         "identities": "SeparatedObjects"
       }
     },
+    "CreateAuxiliaryFolder": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText"
+      }
+    },
+    "RenameAuxiliary": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText",
+        "newPath": "EditText"
+      }
+    },
+    "DeleteAuxiliary": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText"
+      }
+    },
     "Command": {
       "kind": "union",
       "variants": {
@@ -1156,7 +1175,10 @@
         "setPlateWipeTower": "SetPlateWipeTower",
         "reconcileAutoPairs": "ReconcileAutoPairs",
         "recreateModelColors": "RecreateModelColors",
-        "separateObjectVolumes": "SeparateObjectVolumes"
+        "separateObjectVolumes": "SeparateObjectVolumes",
+        "createAuxiliaryFolder": "CreateAuxiliaryFolder",
+        "renameAuxiliary": "RenameAuxiliary",
+        "deleteAuxiliary": "DeleteAuxiliary"
       }
     },
     "Commands": {
@@ -7552,6 +7574,152 @@
       "fields": {
         "planJson": "PrinterReplyText"
       }
+    },
+    "AuxiliaryEntryKind": {
+      "kind": "enum",
+      "values": [
+        "file",
+        "folder"
+      ]
+    },
+    "AuxiliaryEntryView": {
+      "kind": "object",
+      "fields": {
+        "kind": "AuxiliaryEntryKind",
+        "path": "EditText",
+        "name": "EditText",
+        "mediaType": "OptionalText",
+        "assetId": "OptionalId",
+        "byteLength": "Counter",
+        "digest": "OptionalText"
+      }
+    },
+    "AuxiliaryEntryViews": {
+      "kind": "array",
+      "items": "AuxiliaryEntryView",
+      "min": 0,
+      "max": 512
+    },
+    "AuxiliariesListReply": {
+      "kind": "object",
+      "fields": {
+        "entries": "AuxiliaryEntryViews",
+        "totalBytes": "Counter",
+        "fileCount": "Counter"
+      }
+    },
+    "AuxiliaryStageRequest": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText",
+        "mediaType": "OptionalText",
+        "assetId": "OptionalId",
+        "label": "OptionalText"
+      }
+    },
+    "AuxiliaryExportRequest": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText"
+      }
+    },
+    "OptionalTransform": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "Transform"
+      }
+    },
+    "EmbossSessionTextRequest": {
+      "kind": "object",
+      "fields": {
+        "objectId": "OptionalId",
+        "excludeVolumeId": "OptionalId",
+        "transform": "OptionalTransform",
+        "configuration": "EmbossConfiguration"
+      }
+    },
+    "PrintabilityAuditRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "OptionalId"
+      }
+    },
+    "PrintabilityRemediationKind": {
+      "kind": "enum",
+      "values": [
+        "enableSupports",
+        "enableBrim",
+        "adjustSupportAngle",
+        "reduceLayerHeight"
+      ]
+    },
+    "PrintabilityRemediation": {
+      "kind": "object",
+      "fields": {
+        "kind": "PrintabilityRemediationKind",
+        "settingKey": "EditText",
+        "recommendedValue": "EditText",
+        "title": "EditText",
+        "reason": "EditText"
+      }
+    },
+    "PrintabilityRemediations": {
+      "kind": "array",
+      "items": "PrintabilityRemediation",
+      "min": 0,
+      "max": 32
+    },
+    "PrintabilitySummary": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "plateName": "EditText",
+        "objectCount": "Counter",
+        "facetCount": "Counter",
+        "overhangOverBedAreaMm2": "Finite",
+        "overhangOverModelAreaMm2": "Finite",
+        "overhangPercent": "Finite",
+        "severeOverhangPercent": "Finite",
+        "maxBridgeSpanMm": "Finite",
+        "minFeatureThicknessMm": "Finite",
+        "bedContactAreaMm2": "Finite",
+        "slendernessRatio": "Finite",
+        "tallestObjectMm": "Finite",
+        "floatingPartCount": "Counter",
+        "thinFeatureCount": "Counter",
+        "supportEnabled": "Flag",
+        "brimEnabled": "Flag",
+        "supportThresholdDeg": "Finite",
+        "layerHeightMm": "Finite",
+        "initialLayerHeightMm": "Finite",
+        "readyToSlice": "Flag",
+        "headline": "EditText",
+        "remediations": "PrintabilityRemediations"
+      }
+    },
+    "PrintabilityRefusalCode": {
+      "kind": "enum",
+      "values": [
+        "emptyPlate",
+        "missingAsset",
+        "invalidGeometry",
+        "budgetExceeded"
+      ]
+    },
+    "PrintabilityAuditRefusal": {
+      "kind": "object",
+      "fields": {
+        "code": "PrintabilityRefusalCode",
+        "message": "EditText"
+      }
+    },
+    "PrintabilityReport": {
+      "kind": "union",
+      "variants": {
+        "summary": "PrintabilitySummary",
+        "refused": "PrintabilityAuditRefusal"
+      }
     }
   },
   "roots": [
@@ -7829,7 +7997,13 @@
     "CalibrationHistoryRequest",
     "CalibrationHistoryReply",
     "CalibrationApplyRequest",
-    "CalibrationApplyReply"
+    "CalibrationApplyReply",
+    "AuxiliariesListReply",
+    "AuxiliaryStageRequest",
+    "AuxiliaryExportRequest",
+    "EmbossSessionTextRequest",
+    "PrintabilityAuditRequest",
+    "PrintabilityReport"
   ],
   "sessionVersion": 1
 }

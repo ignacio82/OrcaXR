@@ -37,6 +37,10 @@ class PrintSettingsToolsTest {
         val updateTool = registry.getTool("update_print_settings")
         assertNotNull(updateTool)
         assertEquals("update_print_settings", updateTool?.name)
+
+        val auditTool = registry.getTool("audit_printability")
+        assertNotNull(auditTool)
+        assertEquals("audit_printability", auditTool?.name)
     }
 
     @Test
@@ -55,5 +59,10 @@ class PrintSettingsToolsTest {
         val updateResult = updateTool.handler(mapOf("brim_type" to "no_brim"))
         assertTrue(updateResult.isError)
         assertTrue(updateResult.content.first().let { (it as McpContent.Text).text.contains("Project workspace is not available") })
+
+        val auditTool = registry.getTool("audit_printability")!!
+        val auditResult = auditTool.handler(emptyMap())
+        assertTrue(auditResult.isError)
+        assertTrue(auditResult.content.first().let { (it as McpContent.Text).text.contains("Project workspace is not available") })
     }
 }

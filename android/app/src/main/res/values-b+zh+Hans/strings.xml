@@ -116,4 +116,5 @@
     <string name="action_toggle_preview">预览</string>
     <string name="action_view_open_gcode">打开G-code…</string>
     <string name="action_help_config_folder">打开配置文件夹</string>
+    <string name="project_aux_open">打开</string>
 </resources>

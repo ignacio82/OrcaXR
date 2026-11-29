@@ -115,6 +115,13 @@ import kotlin.math.abs
  * Slices from Prepare can be directly inspected, downloaded, re-sliced, or
  * dispatched directly to the active Moonraker printer via [device].
  */
+/** Controls whether [PreviewScreen] renders the 2D split layout, only the 3D toolpath viewport, or only the controls panel. */
+enum class PreviewDisplayMode {
+    Adaptive2D,
+    ViewportOnly,
+    ControlsOnly,
+}
+
 @Composable
 fun PreviewScreen(
     model: PreviewModel,
@@ -125,6 +132,7 @@ fun PreviewScreen(
     prepare: PrepareModel? = null,
     device: DeviceModel? = null,
     onNavigateToArea: ((Int) -> Unit)? = null,
+    displayMode: PreviewDisplayMode = PreviewDisplayMode.Adaptive2D,
 ) {
     val state = model.state
     val context = LocalContext.current
@@ -171,39 +179,46 @@ fun PreviewScreen(
     val slicingJob = prepare?.state?.job
     val runAction = LocalActionRunner.current
 
-    val renderer = remember { PreviewRenderer() }
+    val renderer = if (displayMode == PreviewDisplayMode.ControlsOnly) null else remember { PreviewRenderer() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle, renderer) {
+        val activeRenderer = renderer ?: return@DisposableEffect onDispose {}
         // The renderer holds a GPU surface: it exists only while the screen is resumed.
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> renderer.resume()
-                Lifecycle.Event.ON_PAUSE -> renderer.pause()
+                Lifecycle.Event.ON_RESUME -> activeRenderer.resume()
+                Lifecycle.Event.ON_PAUSE -> activeRenderer.pause()
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) renderer.resume()
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) activeRenderer.resume()
         onDispose {
             lifecycle.removeObserver(observer)
-            renderer.pause()
+            activeRenderer.pause()
         }
     }
-    LaunchedEffect(state.toolpath, state.generation) { renderer.show(state.toolpath?.geometry, state.generation) }
-    LaunchedEffect(bed.widthMm, bed.depthMm) { renderer.bed(bed.widthMm, bed.depthMm) }
+    LaunchedEffect(renderer, state.toolpath, state.generation) {
+        renderer?.show(state.toolpath?.geometry, state.generation)
+    }
+    LaunchedEffect(renderer, bed.widthMm, bed.depthMm) {
+        renderer?.bed(bed.widthMm, bed.depthMm)
+    }
     val theme = LocalOrcaTheme.current.tokens
-    SideEffect { renderer.theme(theme) }
+    SideEffect { renderer?.theme(theme) }
     val label = stringResource(R.string.workspace_view)
     val described = status(state)
-    val cameras = ViewDescription.cameraActions(renderer::show)
+    val cameras = if (renderer != null) ViewDescription.cameraActions(renderer::show) else emptyList()
 
     val view = @Composable { place: Modifier ->
         Box(place) {
-            AndroidView(
-                factory = { ctx -> PreviewSurface(ctx).also(renderer::attach) },
-                modifier = Modifier.fillMaxSize(),
-                update = { surface -> ViewDescription.describe(surface, label, described, cameras) },
-            )
+            if (renderer != null) {
+                AndroidView(
+                    factory = { ctx -> PreviewSurface(ctx).also(renderer::attach) },
+                    modifier = Modifier.fillMaxSize(),
+                    update = { surface -> ViewDescription.describe(surface, label, described, cameras) },
+                )
+            }
             // Floating Quick-Action Pill over the 3D toolpath viewport
             if (hasSlice) {
                 Surface(
@@ -554,7 +569,13 @@ fun PreviewScreen(
             }
             val bounds = state.layerBounds ?: return@Column
             ModeChooser(state.mode, enabled = !state.loading, onChoose = model::setMode)
-            LayerControls(state, bounds, model, project)
+            LayerControls(
+                state = state,
+                bounds = bounds,
+                model = model,
+                project = project,
+                showLayerSliders = displayMode != PreviewDisplayMode.ControlsOnly,
+            )
             MoveFilters(state, model)
             if (state.ticks.isNotEmpty()) {
                 TicksSection(state.ticks, state.layerRange?.second ?: bounds.second, model::jumpToLayer)
@@ -567,15 +588,21 @@ fun PreviewScreen(
             state.limitations.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
-    if (panelWidth != null) {
-        Row(modifier) {
-            controls(Modifier.width(panelWidth).fillMaxHeight())
-            view(Modifier.weight(1f).fillMaxHeight())
-        }
-    } else {
-        Column(modifier) {
-            view(Modifier.fillMaxWidth().weight(1f))
-            controls(Modifier.fillMaxWidth().weight(1f))
+    when (displayMode) {
+        PreviewDisplayMode.ViewportOnly -> view(modifier.fillMaxSize())
+        PreviewDisplayMode.ControlsOnly -> controls(modifier.fillMaxSize())
+        PreviewDisplayMode.Adaptive2D -> {
+            if (panelWidth != null) {
+                Row(modifier) {
+                    controls(Modifier.width(panelWidth).fillMaxHeight())
+                    view(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(modifier) {
+                    view(Modifier.fillMaxWidth().weight(1f))
+                    controls(Modifier.fillMaxWidth().weight(1f))
+                }
+            }
         }
     }
 }
@@ -614,10 +641,18 @@ private fun ModeChooser(mode: String, enabled: Boolean, onChoose: (String) -> Un
 
 /** "Top layer" and "Bottom layer" sliders over the whole print, "Single layer", layer events, and Previous/Next moves when windowed. */
 @Composable
-private fun LayerControls(state: PreviewState, bounds: Pair<Int, Int>, model: PreviewModel, project: ProjectModel? = null) {
+private fun LayerControls(
+    state: PreviewState,
+    bounds: Pair<Int, Int>,
+    model: PreviewModel,
+    project: ProjectModel? = null,
+    showLayerSliders: Boolean = true,
+) {
     val (low, high) = state.layerRange ?: bounds
-    LayerSlider(stringResource(R.string.preview_top_layer), high, bounds, state.topZMm, !state.loading, model::setTopLayer)
-    LayerSlider(stringResource(R.string.preview_bottom_layer), low, bounds, state.bottomZMm, !state.loading, model::setBottomLayer)
+    if (showLayerSliders) {
+        LayerSlider(stringResource(R.string.preview_top_layer), high, bounds, state.topZMm, !state.loading, model::setTopLayer)
+        LayerSlider(stringResource(R.string.preview_bottom_layer), low, bounds, state.bottomZMm, !state.loading, model::setBottomLayer)
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,

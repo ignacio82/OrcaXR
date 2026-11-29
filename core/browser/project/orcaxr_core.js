@@ -4908,6 +4908,32 @@ export class ProjectSession {
         }
     }
     /**
+     * Runs the deterministic geometry printability analyzer over the active
+     * or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
+     * @param {string} request
+     * @returns {string}
+     */
+    audit_printability(request) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.projectsession_audit_printability(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @returns {ProjectOpen}
      */
     begin_open() {
@@ -5151,6 +5177,20 @@ export class ProjectSession {
         }
     }
     /**
+     * Exports one `Auxiliaries/` file as `ProjectBytes`.
+     * @param {string} request
+     * @returns {ProjectBytes}
+     */
+    export_auxiliary(request) {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_export_auxiliary(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ProjectBytes.__wrap(ret[0]);
+    }
+    /**
      * A `FacetRegionRequest` over the session's acknowledged state; returns a
      * `FacetRegionReply`.
      * @param {string} request
@@ -5237,6 +5277,28 @@ export class ProjectSession {
         _assertClass(ticket, ProjectOpen);
         const ret = wasm.projectsession_is_open_current(this.__wbg_ptr, ticket.__wbg_ptr);
         return ret !== 0;
+    }
+    /**
+     * Lists all `Auxiliaries/` entries and explicit empty folders in canonical UTF-16 order.
+     * @returns {string}
+     */
+    list_auxiliaries() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.projectsession_list_auxiliaries(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
     }
     /**
      * One volume's features captured for measuring: a
@@ -5542,6 +5604,23 @@ export class ProjectSession {
         return ProjectPlanarCut.__wrap(ret[0]);
     }
     /**
+     * Cut an embossed text recipe against the live session's target object model
+     * volumes when `useSurface` or `perGlyph` is enabled (`EmbossSessionTextRequest`).
+     * @param {ProjectEmbossFont} font
+     * @param {string} request
+     * @returns {ProjectEmboss}
+     */
+    prepare_emboss_text(font, request) {
+        _assertClass(font, ProjectEmbossFont);
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_prepare_emboss_text(this.__wbg_ptr, font.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ProjectEmboss.__wrap(ret[0]);
+    }
+    /**
      * @param {number} id
      * @returns {boolean}
      */
@@ -5628,6 +5707,23 @@ export class ProjectSession {
     snapshot() {
         const ret = wasm.projectsession_snapshot(this.__wbg_ptr);
         return CapturedProject.__wrap(ret);
+    }
+    /**
+     * Stages an `Auxiliaries/` binary attachment for `executeStaged`.
+     * @param {string} request
+     * @param {Uint8Array} bytes
+     * @returns {number}
+     */
+    stage_auxiliary(request, bytes) {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_stage_auxiliary(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
     }
     /**
      * @param {ProjectCommandUpload} input

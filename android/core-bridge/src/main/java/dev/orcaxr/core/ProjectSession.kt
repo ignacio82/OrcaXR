@@ -276,11 +276,20 @@ class ProjectSession internal constructor(handle: Long) : ProjectHandle(handle) 
     fun brimEarView(request: ProjectIntents.BrimEarViewRequest): ProjectIntents.BrimEarViewReply = read {
         ProjectIntents.decodeBrimEarViewReply(NativeProject.sessionBrimEarView(it, ProjectIntents.encodeBrimEarViewRequest(request)))
     }
+    /** Deterministic geometry printability audit over the active or requested build plate. */
+    fun auditPrintability(request: ProjectIntents.PrintabilityAuditRequest): ProjectIntents.PrintabilityReport = read {
+        ProjectIntents.decodePrintabilityReport(NativeProject.sessionAuditPrintability(it, ProjectIntents.encodePrintabilityAuditRequest(request)))
+    }
     /** Whether a part is embossed text, an SVG part, either or neither: what
      * the Emboss and SVG part tools ask of the selected part before re-cutting
      * it. An unknown part is refused. */
     fun drawnPart(request: ProjectIntents.DrawnPartRequest): ProjectIntents.DrawnPartReply = read {
         ProjectIntents.decodeDrawnPartReply(NativeProject.sessionDrawnPart(it, ProjectIntents.encodeDrawnPartRequest(request)))
+    }
+    /** Cut embossed text against the live session's target object model volumes
+     * when `useSurface` or `perGlyph` is enabled. */
+    fun prepareEmbossText(font: ProjectEmbossFont, request: ProjectIntents.EmbossSessionTextRequest): ProjectEmboss = read {
+        ProjectEmboss.own(NativeProject.sessionPrepareEmbossText(it, font.reference(), ProjectIntents.encodeEmbossSessionTextRequest(request)))
     }
     /** A prepared emboss cut as one staged edit for `executeStaged`: a new
      * text part under the host's IDs, or a re-cut of an existing one. A
@@ -292,6 +301,18 @@ class ProjectSession internal constructor(handle: Long) : ProjectHandle(handle) 
      * part of an object under the host's IDs, or a re-cut of an SVG part. */
     fun stageSvgPart(svg: ProjectSvgPart, request: ProjectIntents.SvgPartStage): ProjectStagedInput = read {
         ProjectStagedInput.own(this, NativeProject.stageSvgPart(it, svg.reference(), ProjectIntents.encodeSvgPartStage(request)))
+    }
+    /** Lists all `Auxiliaries/` files and explicit empty folders in canonical UTF-16 order. */
+    fun listAuxiliaries(): ProjectIntents.AuxiliariesListReply = read {
+        ProjectIntents.decodeAuxiliariesListReply(NativeProject.sessionAuxiliaries(it))
+    }
+    /** Stages one `Auxiliaries/` binary attachment for `executeStaged`. */
+    fun stageAuxiliary(request: ProjectIntents.AuxiliaryStageRequest, bytes: ByteArray): ProjectStagedInput = read {
+        ProjectStagedInput.own(this, NativeProject.stageAuxiliary(it, ProjectIntents.encodeAuxiliaryStageRequest(request), bytes))
+    }
+    /** Exports the raw bytes of one `Auxiliaries/` file by relative package path. */
+    fun exportAuxiliary(request: ProjectIntents.AuxiliaryExportRequest): ByteArray = read {
+        NativeProject.exportAuxiliary(it, ProjectIntents.encodeAuxiliaryExportRequest(request))
     }
     /** The plate's wipe tower auto-placed: the winning candidate and the tower
      * one `setPlateWipeTower` intent sets. */

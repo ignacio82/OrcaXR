@@ -25,6 +25,7 @@ import { wireText, wireUnits } from '../annotations/FacetRegionExchange';
 import type { AssetPayload } from '../assets';
 import type { AssetId, ObjectId, VolumeId } from '../domain/ids';
 import { encodeIndexedMeshAsset } from '../meshCodec';
+import type { SurfaceTriangle } from './extrude';
 import {
   StagedInputError,
   captureAddEmbossTextCommand,
@@ -163,10 +164,14 @@ export class PreparedEmboss {
 }
 
 /** Cut a recipe with a font. Throws `EmbossRefusal`. */
-export function prepareEmboss(configuration: EmbossTextConfiguration, font: GlyphOutlineSource): PreparedEmboss {
+export function prepareEmboss(
+  configuration: EmbossTextConfiguration,
+  font: GlyphOutlineSource,
+  surfaceTriangles?: readonly SurfaceTriangle[],
+): PreparedEmboss {
   let mesh: EmbossedMesh;
   try {
-    mesh = buildEmbossedMesh(configuration, font);
+    mesh = buildEmbossedMesh(configuration, font, surfaceTriangles);
   } catch (error) {
     if (!(error instanceof EmbossError)) throw error;
     throw new EmbossRefusal(error.message, KERNEL_CODES[error.code]);

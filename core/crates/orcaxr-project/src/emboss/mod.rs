@@ -7,14 +7,15 @@
 //! with [`font`] (the browser's TrueType reader) and cuts a recipe with it
 //! ([`prepare_text`], `embossFontExchange.ts`).
 pub mod font;
-use crate::assets::AssetPayload;
+use crate::assets::{AssetPayload, AssetRepository};
 use crate::commands::staged::{CaptureError, CapturedCommand, StagedWork};
 use crate::commands::{PartPlacement, Recipe, StagedAsset};
 use crate::drawn::{self, stable, units};
 use crate::ids::AssetId;
 use crate::js_math::{self, convert};
-use crate::mesh::extrude::{Extruded, extrude};
-use crate::model::{Decode, EmbossTextConfiguration};
+use crate::mesh::extrude::{ExtrudeOptions, ExtrudeRefusal, Extruded, extrude, extrude_grouped};
+use crate::model::{Decode, EmbossTextConfiguration, ProjectState, VolumeRole};
+use crate::picking;
 use orcaxr_contracts::canonical::Value;
 use orcaxr_contracts::project_intent_types as wire;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -149,6 +150,12 @@ fn check(configuration: &EmbossTextConfiguration) -> Result<(), wire::EmbossRefu
             "Line height must be greater than zero",
         ));
     }
+    if font.boldness_mm.get() < -2.0 || font.boldness_mm.get() > 2.0 {
+        return Err(refused(
+            Code::InvalidConfiguration,
+            "Emboss boldness must be between -2 and 2 mm",
+        ));
+    }
     if !convert::is_safe_integer(font.collection.get()) || font.collection.get() < 0.0 {
         return Err(refused(
             Code::InvalidConfiguration,
@@ -180,6 +187,7 @@ fn build(
     configuration: &EmbossTextConfiguration,
     units_per_em: f64,
     glyphs: &HashMap<u64, Glyph>,
+    surface_triangles: Option<&[[[f64; 3]; 3]]>,
 ) -> Result<(Extruded, Vec<u64>), wire::EmbossRefusal> {
     use wire::EmbossRefusalCode as Code;
     check(configuration)?;
@@ -190,6 +198,14 @@ fn build(
         ));
     }
     let font = &configuration.font;
+    if (configuration.projection.use_surface || font.per_glyph)
+        && surface_triangles.is_none_or(|tris| tris.is_empty())
+    {
+        return Err(refused(
+            Code::InvalidConfiguration,
+            "Surface emboss requires a target model mesh",
+        ));
+    }
     let (line_height, char_gap, line_gap, skew) = (
         font.line_height_mm.get(),
         font.char_gap_mm.get(),
@@ -200,9 +216,9 @@ fn build(
     let mut missing = Vec::new();
     let mut seen_missing = HashSet::new();
     let lines: Vec<&[u16]> = configuration.text.units().split(|&u| u == 0x0a).collect();
-    let mut placed: Vec<(Vec<Vec<[f64; 2]>>, f64)> = Vec::new();
+    let mut placed: Vec<(Vec<Vec<Vec<[f64; 2]>>>, f64)> = Vec::new();
     for line in &lines {
-        let mut contours = Vec::new();
+        let mut line_glyphs = Vec::new();
         let mut pen = 0.0f64;
         for code_point in code_points(line) {
             let Some(glyph) = glyphs.get(&code_point) else {
@@ -211,6 +227,7 @@ fn build(
                 }
                 continue;
             };
+            let mut glyph_contours = Vec::new();
             for contour in &glyph.contours {
                 let points: Vec<[f64; 2]> = contour
                     .iter()
@@ -221,12 +238,15 @@ fn build(
                     })
                     .collect();
                 if points.len() >= 3 {
-                    contours.push(points);
+                    glyph_contours.push(points);
                 }
+            }
+            if !glyph_contours.is_empty() {
+                line_glyphs.push(glyph_contours);
             }
             pen += glyph.advance * scale + char_gap;
         }
-        placed.push((contours, js_math::max(0.0, pen - char_gap)));
+        placed.push((line_glyphs, js_math::max(0.0, pen - char_gap)));
     }
     let line_step = line_height + line_gap;
     let count = lines.len() as f64;
@@ -235,7 +255,8 @@ fn build(
         .iter()
         .fold(0.0, |widest, (_, width)| js_math::max(widest, *width));
     let mut all = Vec::new();
-    for (line_index, (contours, width)) in placed.iter().enumerate() {
+    let mut glyph_groups = Vec::new();
+    for (line_index, (line_glyphs, width)) in placed.iter().enumerate() {
         use crate::model::{EmbossHorizontalAlign as H, EmbossVerticalAlign as Vt};
         let dx = match font.horizontal {
             H::Left => 0.0,
@@ -253,16 +274,43 @@ fn build(
             Vt::Center => total_height / 2.0,
         };
         let baseline = top - line_index as f64 * line_step - line_height;
-        for contour in contours {
-            all.push(
-                contour
+        for glyph_contours in line_glyphs {
+            let mut moved_glyph = Vec::with_capacity(glyph_contours.len());
+            for contour in glyph_contours {
+                let moved: Vec<[f64; 2]> = contour
                     .iter()
                     .map(|&[x, y]| [x + origin_x, y + baseline])
-                    .collect::<Vec<_>>(),
-            );
+                    .collect();
+                all.push(moved.clone());
+                moved_glyph.push(moved);
+            }
+            glyph_groups.push(moved_glyph);
         }
     }
-    let mesh = extrude(&all, configuration.projection.depth_mm.get());
+    let depth = configuration.projection.depth_mm.get();
+    let mesh = if font.boldness_mm.get() == 0.0
+        && !font.per_glyph
+        && !configuration.projection.use_surface
+    {
+        extrude(&all, depth)
+    } else {
+        extrude_grouped(
+            &glyph_groups,
+            &ExtrudeOptions {
+                depth_mm: depth,
+                boldness_mm: font.boldness_mm.get(),
+                per_glyph: font.per_glyph,
+                use_surface: configuration.projection.use_surface,
+                surface_triangles,
+            },
+        )
+        .map_err(|err| match err {
+            ExtrudeRefusal::NoSurfaceHit => refused(
+                Code::InvalidConfiguration,
+                "Embossed text does not intersect the target surface",
+            ),
+        })?
+    };
     if mesh.indices.is_empty() {
         return Err(refused(
             Code::NoGlyphs,
@@ -300,7 +348,7 @@ fn prepared(request: &wire::EmbossRequest) -> Result<Prepared, wire::EmbossRefus
             },
         );
     }
-    cut(configuration, request.font.units_per_em, &glyphs)
+    cut(configuration, request.font.units_per_em, &glyphs, None)
 }
 
 /// `prepareEmbossTextWire`: a recipe cut with a font the host read. The
@@ -312,12 +360,60 @@ pub fn prepare_text(font: &font::Font, request: &wire::EmbossTextRequest) -> Pre
     }
 }
 
+/// Cut a recipe against the target object's `VolumeRole::Model` surface mesh
+/// in the session when `useSurface` or `perGlyph` is active.
+pub fn prepare_session_text(
+    state: &ProjectState,
+    assets: &AssetRepository,
+    font: &font::Font,
+    request: &wire::EmbossSessionTextRequest,
+) -> PreparedEmboss {
+    PreparedEmboss {
+        outcome: prepared_session_text(state, assets, font, request),
+    }
+}
+
 fn prepared_text(
     font: &font::Font,
     request: &wire::EmbossTextRequest,
 ) -> Result<Prepared, wire::EmbossRefusal> {
     let configuration = configuration(&request.configuration);
     check(&configuration)?;
+    let glyphs = read_glyphs(font, &configuration)?;
+    cut(
+        configuration,
+        f64::from(font.units_per_em()),
+        &glyphs,
+        None,
+    )
+}
+
+fn prepared_session_text(
+    state: &ProjectState,
+    assets: &AssetRepository,
+    font: &font::Font,
+    request: &wire::EmbossSessionTextRequest,
+) -> Result<Prepared, wire::EmbossRefusal> {
+    let configuration = configuration(&request.configuration);
+    check(&configuration)?;
+    let surface_tris = if configuration.projection.use_surface || configuration.font.per_glyph {
+        Some(collect_surface_triangles(state, assets, request)?)
+    } else {
+        None
+    };
+    let glyphs = read_glyphs(font, &configuration)?;
+    cut(
+        configuration,
+        f64::from(font.units_per_em()),
+        &glyphs,
+        surface_tris.as_deref(),
+    )
+}
+
+fn read_glyphs(
+    font: &font::Font,
+    configuration: &EmbossTextConfiguration,
+) -> Result<HashMap<u64, Glyph>, wire::EmbossRefusal> {
     let mut glyphs = HashMap::new();
     for code_point in font::code_points(configuration.text.units()) {
         if let Some(outline) = font
@@ -333,7 +429,110 @@ fn prepared_text(
             );
         }
     }
-    cut(configuration, f64::from(font.units_per_em()), &glyphs)
+    Ok(glyphs)
+}
+
+fn linear_det(m: &picking::Matrix) -> f64 {
+    m[0] * (m[5] * m[10] - m[6] * m[9])
+        - m[4] * (m[1] * m[10] - m[2] * m[9])
+        + m[8] * (m[1] * m[6] - m[2] * m[5])
+}
+
+fn collect_surface_triangles(
+    state: &ProjectState,
+    assets: &AssetRepository,
+    request: &wire::EmbossSessionTextRequest,
+) -> Result<Vec<[[f64; 3]; 3]>, wire::EmbossRefusal> {
+    use wire::EmbossRefusalCode as Code;
+    let exclude_id = match &request.exclude_volume_id {
+        wire::OptionalId::Value(id) => Some(id.as_slice()),
+        wire::OptionalId::Absent(_) => None,
+    };
+    let object = match &request.object_id {
+        wire::OptionalId::Value(obj_id) => state
+            .plates
+            .iter()
+            .flat_map(|plate| plate.objects.iter())
+            .find(|obj| obj.id.as_utf16() == obj_id.as_slice()),
+        wire::OptionalId::Absent(_) => exclude_id.and_then(|vid| {
+            state
+                .plates
+                .iter()
+                .flat_map(|plate| plate.objects.iter())
+                .find(|obj| obj.volumes.iter().any(|v| v.id.as_utf16() == vid))
+        }),
+    }
+    .ok_or_else(|| {
+        refused(
+            Code::InvalidConfiguration,
+            "Surface emboss requires a target model mesh",
+        )
+    })?;
+
+    let t_emboss = match &request.transform {
+        wire::OptionalTransform::Value(t) => {
+            let tr = drawn::transform(t).map_err(|_| {
+                refused(Code::InvalidConfiguration, "Emboss transform must be finite")
+            })?;
+            picking::compose(&tr)
+        }
+        wire::OptionalTransform::Absent(_) => {
+            if let Some(vid) = exclude_id
+                && let Some(vol) = object.volumes.iter().find(|v| v.id.as_utf16() == vid)
+            {
+                picking::compose(&vol.transform)
+            } else {
+                [
+                    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+                ]
+            }
+        }
+    };
+    let t_inv = picking::invert(&t_emboss);
+    if t_inv == [0.0; 16] {
+        return Err(refused(
+            Code::InvalidConfiguration,
+            "Emboss transform is singular",
+        ));
+    }
+
+    let mut tris = Vec::new();
+    for volume in object.volumes.iter() {
+        if volume.role != VolumeRole::Model {
+            continue;
+        }
+        if exclude_id == Some(volume.id.as_utf16()) {
+            continue;
+        }
+        let lease = assets.peek(&volume.source.asset_id).ok_or_else(|| {
+            refused(
+                Code::InvalidConfiguration,
+                "Surface emboss target volume has no stored mesh asset",
+            )
+        })?;
+        let mesh = crate::mesh::decode_indexed(&lease)
+            .map_err(|message| refused(Code::InvalidMesh, message))?;
+        let matrix = picking::multiply(&t_inv, &picking::compose(&volume.transform));
+        let flip = linear_det(&matrix) < 0.0;
+        let transformed: Vec<[f64; 3]> = mesh
+            .positions
+            .iter()
+            .map(|p| picking::apply(p, &matrix))
+            .collect();
+        for tri in mesh.indices.chunks_exact(3) {
+            let a = transformed[tri[0] as usize];
+            let b = transformed[tri[1] as usize];
+            let c = transformed[tri[2] as usize];
+            tris.push(if flip { [a, c, b] } else { [a, b, c] });
+        }
+    }
+    if tris.is_empty() {
+        return Err(refused(
+            Code::InvalidConfiguration,
+            "Surface emboss requires a target model mesh",
+        ));
+    }
+    Ok(tris)
 }
 
 /// The cut of a checked recipe with its glyphs, encoded under the preview ID.
@@ -341,8 +540,9 @@ fn cut(
     configuration: EmbossTextConfiguration,
     units_per_em: f64,
     glyphs: &HashMap<u64, Glyph>,
+    surface_triangles: Option<&[[[f64; 3]; 3]]>,
 ) -> Result<Prepared, wire::EmbossRefusal> {
-    let (mesh, missing) = build(&configuration, units_per_em, glyphs)?;
+    let (mesh, missing) = build(&configuration, units_per_em, glyphs, surface_triangles)?;
     let first_line = configuration
         .text
         .units()

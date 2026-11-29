@@ -116,4 +116,5 @@
     <string name="action_toggle_preview">預覽</string>
     <string name="action_view_open_gcode">打開 G-code…</string>
     <string name="action_help_config_folder">打開設定檔的資料夾</string>
+    <string name="project_aux_open">打開</string>
 </resources>

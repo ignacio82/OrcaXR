@@ -669,6 +669,163 @@ class ProjectWorkspace(
     fun meshPacket(assetId: String, maxChunkVertices: Long = MESH_CHUNK_VERTICES): CompletableFuture<ProjectMeshPacket> =
         inspect { it.meshPacket(ProjectIntents.MeshPacketRequest(units(assetId), maxChunkVertices)) }
 
+    /**
+     * Captures the active build plate's geometry for 1:1 physical-scale XR tabletop inspection.
+     * Decimates volumes via [ProjectSession.volumeSimplify] when total active-plate triangles exceed
+     * [maxModelTriangles], falling back cleanly to raw [ProjectSession.meshPacket] chunks so all
+     * native JNI handles are closed before returning.
+     */
+    fun activePlateTabletopSnapshot(maxModelTriangles: Int = 49_152): CompletableFuture<TabletopPlateSnapshot> =
+        inspect { session ->
+            val plates = LinkedHashMap<String, ProjectIntents.RenderPlate>()
+            val instances = LinkedHashMap<String, ProjectIntents.RenderInstance>()
+            val volumes = LinkedHashMap<String, ProjectIntents.RenderVolume>()
+            var start = 0L
+            while (true) {
+                val page = session.render(
+                    ProjectIntents.RenderRequest(
+                        ProjectIntents.OptionalRenderCursor.Absent(ProjectIntents.Empty),
+                        ProjectIntents.OptionalRenderCursor.Absent(ProjectIntents.Empty),
+                        start,
+                        256L,
+                    ),
+                )
+                for (change in page.changes) when (change) {
+                    is ProjectIntents.RenderChange.Plate -> plates[text(change.value.plateId)] = change.value
+                    is ProjectIntents.RenderChange.Instance -> instances[text(change.value.instanceId)] = change.value
+                    is ProjectIntents.RenderChange.Volume -> volumes[text(change.value.volumeId)] = change.value
+                    is ProjectIntents.RenderChange.RemovePlate -> plates.remove(text(change.value))
+                    is ProjectIntents.RenderChange.RemoveInstance -> instances.remove(text(change.value))
+                    is ProjectIntents.RenderChange.RemoveVolume -> volumes.remove(text(change.value))
+                }
+                val next = start + page.changes.size
+                if (next >= page.total || page.changes.isEmpty()) break
+                start = next
+            }
+            val activePlate = plates.values.filter { it.active }.minByOrNull { it.order }
+            val activePlateId = activePlate?.let { text(it.plateId) }
+            val (rev, bed) = session.snapshot().use { snap ->
+                ProjectRevision(snap.revision(), snap.hash(), session.assetFingerprint()) to
+                    (activePlateId?.let { snap.workspaceBed(it) } ?: WorkspaceBed.DEFAULT)
+            }
+            if (activePlateId == null) {
+                return@inspect TabletopPlateSnapshot(null, rev, bed, emptyList(), 0L, false)
+            }
+            val byObject = volumes.values.groupBy { text(it.objectId) }
+            val plateInstances = instances.values.filter { text(it.plateId) == activePlateId }
+            val allDraws = plateInstances.flatMap { inst ->
+                byObject[text(inst.objectId)].orEmpty().map { vol -> inst to vol }
+            }
+            val printableDraws = allDraws.filter { (_, vol) ->
+                vol.role != ProjectIntents.VolumeRoleName.NegativeVolume &&
+                    vol.role != ProjectIntents.VolumeRoleName.ParameterModifier &&
+                    vol.role != ProjectIntents.VolumeRoleName.SupportBlocker
+            }.ifEmpty { allDraws }
+            val totalTriangles = printableDraws.sumOf { (_, vol) -> vol.triangleCount }
+            val needDecimation = totalTriangles > maxModelTriangles.toLong() && totalTriangles > 0L
+            val targetRatio = if (needDecimation) {
+                (maxModelTriangles.toDouble() / totalTriangles.toDouble()).coerceIn(0.01, 1.0)
+            } else {
+                1.0
+            }
+            val decodedByAsset = HashMap<String, Pair<FloatArray, IntArray>>()
+            val decodedByVolume = HashMap<String, Pair<FloatArray, IntArray>>()
+            var decimatedAny = false
+
+            fun readPacketGeometry(assetId: String): Pair<FloatArray, IntArray>? = decodedByAsset[assetId] ?: run {
+                session.meshPacket(ProjectIntents.MeshPacketRequest(units(assetId), MESH_CHUNK_VERTICES)).use { packet ->
+                    val prepared = (packet.reply() as? ProjectIntents.MeshPacketReply.Prepared)?.value ?: return@run null
+                    if (prepared.triangleCount <= 0L) return@run null
+                    val chunks = packet.chunks(prepared.chunkCount)
+                    var totalVerts = 0L
+                    var totalTris = 0L
+                    for (chunk in chunks) {
+                        totalVerts += chunk.vertexCount
+                        totalTris += chunk.triangleCount
+                    }
+                    if (totalVerts <= 0L || totalTris <= 0L) return@run null
+                    val xyz = FloatArray((totalVerts * 3L).toInt())
+                    val idx = IntArray((totalTris * 3L).toInt())
+                    fun readPaged(offset: Long, count: Long): java.nio.ByteBuffer {
+                        val bytes = ByteArray(count.toInt())
+                        var done = 0L
+                        while (done < count) {
+                            val pageSize = minOf(ProjectMeshPacket.MAX_PAGE, count - done)
+                            val part = packet.bytes(offset + done, pageSize)
+                            part.copyInto(bytes, done.toInt())
+                            done += pageSize
+                        }
+                        return java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    }
+                    var firstVertex = 0
+                    for (chunk in chunks) {
+                        val vCount = chunk.vertexCount.toInt()
+                        val posBuf = readPaged(chunk.byteOffset, chunk.vertexCount * 12L)
+                        for (n in 0 until vCount * 3) xyz[firstVertex * 3 + n] = posBuf.getFloat(n * 4)
+                        val idxBuf = readPaged(chunk.byteOffset + chunk.vertexCount * 24L, chunk.triangleCount * 3L * prepared.indexBytes)
+                        val firstIdx = chunk.firstTriangle.toInt() * 3
+                        for (n in 0 until chunk.triangleCount.toInt() * 3) {
+                            val local = if (prepared.indexBytes == 2L) idxBuf.getShort(n * 2).toInt() and 0xffff else idxBuf.getInt(n * 4)
+                            idx[firstIdx + n] = firstVertex + local
+                        }
+                        firstVertex += vCount
+                    }
+                    (xyz to idx).also { decodedByAsset[assetId] = it }
+                }
+            }
+
+            fun readDecimatedVolume(volume: ProjectIntents.RenderVolume, guard: ProjectGuard): Pair<FloatArray, IntArray>? {
+                val volumeId = text(volume.volumeId)
+                decodedByVolume[volumeId]?.let { return it }
+                if (!needDecimation || volume.triangleCount <= 64L) return null
+                return runCatching {
+                    session.volumeSimplify(
+                        guard,
+                        ProjectIntents.VolumeSimplifyRequest(volume.volumeId, false, targetRatio, 0.0),
+                    ).use { run ->
+                        val prepared = (run.reply() as? ProjectIntents.VolumeSimplifyReply.Prepared)?.value ?: return@use null
+                        if (prepared.vertexCount < 3L || prepared.afterTriangles < 1L) return@use null
+                        val totalBytes = prepared.byteLength
+                        if (totalBytes != prepared.vertexCount * 12L + prepared.afterTriangles * 12L) return@use null
+                        val raw = ByteArray(totalBytes.toInt())
+                        var done = 0L
+                        while (done < totalBytes) {
+                            val pageSize = minOf(ProjectMeshPacket.MAX_PAGE, totalBytes - done)
+                            val part = run.mesh(done, pageSize)
+                            part.copyInto(raw, done.toInt())
+                            done += pageSize
+                        }
+                        val buf = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        val xyz = FloatArray((prepared.vertexCount * 3L).toInt()) { buf.getFloat(it * 4) }
+                        val base = xyz.size * 4
+                        val idx = IntArray((prepared.afterTriangles * 3L).toInt()) { buf.getInt(base + it * 4) }
+                        decimatedAny = true
+                        (xyz to idx).also { decodedByVolume[volumeId] = it }
+                    }
+                }.getOrNull()
+            }
+
+            val out = ArrayList<TabletopVolumeMesh>(printableDraws.size)
+            session.captureGuard().use { guard ->
+                for ((inst, vol) in printableDraws) {
+                    val assetId = text(vol.assetId)
+                    val mesh = readDecimatedVolume(vol, guard) ?: readPacketGeometry(assetId) ?: continue
+                    val colorHex = (vol.color as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+                    out += TabletopVolumeMesh(
+                        volumeId = text(vol.volumeId),
+                        assetId = assetId,
+                        xyzMm = mesh.first,
+                        indices = mesh.second,
+                        colorHex = colorHex,
+                        instanceTransform = inst.transform,
+                        volumeTransform = vol.transform,
+                        role = vol.role,
+                    )
+                }
+            }
+            TabletopPlateSnapshot(activePlateId, rev, bed, out, totalTriangles, decimatedAny)
+        }
+
     /** Waits for the session to start and reads its first view, then which actions it enables. */
     fun ready(): CompletableFuture<ProjectView> = outcome(actor.ready).thenCompose {
         started = true
@@ -1903,6 +2060,69 @@ class ProjectWorkspace(
     fun renameInstance(instanceId: String, name: String): CompletableFuture<Unit> = later {
         execute(ProjectIntents.Command.RenameInstance(ProjectIntents.RenameInstance(units(instanceId), units(ProjectNames.bounded(name, "Instance name", MAX_NAME_LENGTH)))))
     }
+
+    /** Lists all `Auxiliaries/` attachments and explicit empty folders in canonical UTF-16 order. */
+    fun listAuxiliaries(): CompletableFuture<ProjectIntents.AuxiliariesListReply> = inspect { session ->
+        session.listAuxiliaries()
+    }
+
+    /** Evaluates geometry printability over the active (or requested) build plate. */
+    fun auditPrintability(plateId: String? = null): CompletableFuture<ProjectIntents.PrintabilityReport> = inspect { session ->
+        val plate = plateId?.let { ProjectIntents.OptionalId.Value(units(it)) }
+            ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+        session.auditPrintability(ProjectIntents.PrintabilityAuditRequest(plate))
+    }
+
+    /** Exports the raw bytes of one `Auxiliaries/` file by relative package path. */
+    fun exportAuxiliaryBytes(path: String): CompletableFuture<ByteArray> = inspect { session ->
+        session.exportAuxiliary(ProjectIntents.AuxiliaryExportRequest(units(path)))
+    }
+
+    /** Exports one `Auxiliaries/` file into [output], returning the byte count written. */
+    fun exportAuxiliary(path: String, output: ProjectDocumentOutput): CompletableFuture<Long> =
+        exportAuxiliaryBytes(path).thenApply { bytes ->
+            output.openOutput().use { stream ->
+                stream.write(bytes)
+                stream.flush()
+            }
+            bytes.size.toLong()
+        }
+
+    /** Creates an explicit `Auxiliaries/` folder (`Auxiliaries/...`). */
+    fun createAuxiliaryFolder(path: String): CompletableFuture<Unit> = later {
+        execute(ProjectIntents.Command.CreateAuxiliaryFolder(ProjectIntents.CreateAuxiliaryFolder(units(path))))
+    }
+
+    /** Renames or moves an `Auxiliaries/` file or folder (cascading descendants). */
+    fun renameAuxiliary(path: String, newPath: String): CompletableFuture<Unit> = later {
+        execute(ProjectIntents.Command.RenameAuxiliary(ProjectIntents.RenameAuxiliary(units(path), units(newPath))))
+    }
+
+    /** Deletes an `Auxiliaries/` file or folder tree. */
+    fun deleteAuxiliary(path: String): CompletableFuture<Unit> = later {
+        execute(ProjectIntents.Command.DeleteAuxiliary(ProjectIntents.DeleteAuxiliary(units(path))))
+    }
+
+    /** Imports or replaces one `Auxiliaries/` binary file as a single undoable staged edit. */
+    fun importAuxiliary(
+        path: String,
+        bytes: ByteArray,
+        mediaType: String? = null,
+        label: String? = null,
+        assetId: String? = null,
+    ): CompletableFuture<Unit> = refreshed(
+        outcome(actor.stage { session, _ ->
+            val request = ProjectIntents.AuxiliaryStageRequest(
+                units(path),
+                mediaType?.let { ProjectIntents.OptionalText.Value(units(it)) } ?: ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                assetId?.let { ProjectIntents.OptionalId.Value(units(it)) } ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                label?.let { ProjectIntents.OptionalText.Value(units(it)) } ?: ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+            )
+            session.stageAuxiliary(request, bytes)
+        }).thenApply { result ->
+            if (!stagedStep(result)) throw failure(result, null)
+        },
+    )
 
     /**
      * Set as an individual object (`instance_to_object`): the first selected
@@ -3181,7 +3401,13 @@ class ProjectWorkspace(
                 return@drawn null
             }
             val (volumeId, assetId) = ids.next(2)
-            font.prepare(ProjectIntents.EmbossTextRequest(configuration)).use { emboss ->
+            val request = ProjectIntents.EmbossSessionTextRequest(
+                objectId?.let { ProjectIntents.OptionalId.Value(units(it)) } ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                recut?.let { ProjectIntents.OptionalId.Value(units(it)) } ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                if (recut == null) ProjectIntents.OptionalTransform.Value(IDENTITY) else ProjectIntents.OptionalTransform.Absent(ProjectIntents.Empty),
+                configuration,
+            )
+            session.prepareEmbossText(font, request).use { emboss ->
                 when (val reply = emboss.reply()) {
                     is ProjectIntents.EmbossReply.Refused -> {
                         answer.set(EmbossApplied.Failed(text(reply.value.message)))
@@ -3601,3 +3827,25 @@ class RecentDocuments(private val store: DeviceTextStore) {
 
     fun forget(uri: String) = write(entries.filter { it.uri != uri })
 }
+
+/** One active-plate volume mesh captured for 1:1 XR tabletop inspection. */
+data class TabletopVolumeMesh(
+    val volumeId: String,
+    val assetId: String,
+    val xyzMm: FloatArray,
+    val indices: IntArray,
+    val colorHex: String?,
+    val instanceTransform: ProjectIntents.Transform,
+    val volumeTransform: ProjectIntents.Transform,
+    val role: ProjectIntents.VolumeRoleName,
+)
+
+/** Self-contained active-plate geometry snapshot produced by [ProjectWorkspace.activePlateTabletopSnapshot]. */
+data class TabletopPlateSnapshot(
+    val plateId: String?,
+    val revision: ProjectRevision,
+    val bed: WorkspaceBed,
+    val volumes: List<TabletopVolumeMesh>,
+    val originalTriangles: Long,
+    val decimated: Boolean,
+)

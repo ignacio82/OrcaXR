@@ -19,6 +19,8 @@ class XrCapabilityAdapterTest {
         assertTrue("No perception features initialized", caps.initializedPerception.isEmpty())
 
         // Ensure methods are safe no-ops
+        assertNull("NoOp adapter has no SceneCore session", adapter.scenecoreSession)
+        adapter.retainTombstonedSceneResource("tombstone")
         adapter.requestFullSpace()
         adapter.requestHomeSpace()
         adapter.requestPerceptionFeature(XrPerceptionFeature.HAND_TRACKING)

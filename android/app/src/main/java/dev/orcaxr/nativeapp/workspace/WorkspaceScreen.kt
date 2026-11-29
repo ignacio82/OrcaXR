@@ -133,8 +133,18 @@ import kotlin.math.abs
  * selected ([ViewDescription]), and offers the browser's View menu camera
  * views as actions — the gestures' only other way to move the camera.
  */
+/** Controls whether [WorkspaceScreen] renders its 2D top bar and bottom tool cards or acts as a spatial 3D viewport. */
+enum class WorkspaceChromeMode {
+    Standard2D,
+    SpatialViewport,
+}
+
 @Composable
-fun WorkspaceScreen(model: ProjectModel, modifier: Modifier = Modifier) {
+fun WorkspaceScreen(
+    model: ProjectModel,
+    modifier: Modifier = Modifier,
+    chromeMode: WorkspaceChromeMode = WorkspaceChromeMode.Standard2D,
+) {
     val renderer = remember { WorkspaceRenderer(model) }
     val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -203,7 +213,10 @@ fun WorkspaceScreen(model: ProjectModel, modifier: Modifier = Modifier) {
     )
     val described = ViewDescription.workspace(ProjectSceneSummary.of(view), words)
     val label = stringResource(R.string.workspace_view)
-    val cameras = ViewDescription.cameraActions(renderer::show)
+    val cameras = ViewDescription.cameraActions { preset ->
+        model.onCameraPresetSelected(preset)
+        renderer.show(preset)
+    }
     // The palette follows the project's filaments while painting.
     LaunchedEffect(view.revision, paint.state.active) { if (paint.state.active) paint.refreshPalette() }
     // A camera view chosen elsewhere (the command palette's View menu entries).
@@ -244,21 +257,23 @@ fun WorkspaceScreen(model: ProjectModel, modifier: Modifier = Modifier) {
         // Objects on every plate (the tree may show them collapsed).
         val objects = view.plateList.sumOf { it.objects }
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (objects == 0) stringResource(R.string.workspace_empty) else view.name,
-                    Modifier.weight(1f).padding(vertical = 16.dp),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // The browser's menu strip: Save, Undo, Redo and the command palette's search, then its theme switch.
-                StripActions(model, wide = width > ShellLayout.NARROW_SIDEBAR_UP_TO_DP, compact = compact)
-                ThemeSwitch()
+            if (chromeMode == WorkspaceChromeMode.Standard2D) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (objects == 0) stringResource(R.string.workspace_empty) else view.name,
+                        Modifier.weight(1f).padding(vertical = 16.dp),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // The browser's menu strip: Save, Undo, Redo and the command palette's search, then its theme switch.
+                    StripActions(model, wide = width > ShellLayout.NARROW_SIDEBAR_UP_TO_DP, compact = compact)
+                    ThemeSwitch()
+                }
+                // The model toolbar over the view's top edge, as the browser's: centred, or across a phone's width.
+                ModelToolbar(model, if (compact) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally))
             }
-            // The model toolbar over the view's top edge, as the browser's: centred, or across a phone's width.
-            ModelToolbar(model, if (compact) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally))
             // A simplify preview's Apply and Cancel, beneath the strip: clear of the tools' panels at the foot.
             model.simplifyPreview?.let { SimplifyCard(model, it, Modifier.align(Alignment.CenterHorizontally)) }
             model.calibrationSession?.let { session ->
@@ -273,37 +288,51 @@ fun WorkspaceScreen(model: ProjectModel, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The active tool's panel takes the view's foot: one tool at a time, as the browser's `setTool`.
-            if (paint.state.active) {
-                PaintPanel(paint, Modifier.padding(8.dp))
-            } else if (model.measuring) {
-                MeasureCard(model)
-            } else if (model.brimEaring) {
-                BrimEarsCard(model)
-            } else if (drawn.embossing) {
-                EmbossCard(model)
-            } else if (drawn.svgCutting) {
-                SvgPartCard(model)
-            } else if (model.variableLayerHeighting) {
-                VariableLayerHeightCard(model)
-            } else if (model.cutting) {
-                CutToolCard(model)
-            } else if (model.layingFlat) {
-                // The Lay flat tool's status (the browser's), and the way out of it.
-                Card(Modifier.padding(16.dp)) {
-                    Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(model.layFlatNote),
-                            Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        TextButton(onClick = { model.layFlat(false) }) { Text(stringResource(R.string.workspace_lay_flat_done)) }
-                    }
-                }
+        if (chromeMode == WorkspaceChromeMode.Standard2D) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                ActiveWorkspaceToolCard(model)
             }
         }
         sceneMenu?.let { request -> SceneMenu(model, request) { sceneMenu = null } }
+    }
+}
+
+/**
+ * Renders the currently active Workspace tool card (Paint, Measure, Brim Ears, Emboss, SVG Cut,
+ * Variable Layer Height, Cut, or Lay Flat). Shared between the 2D Workspace foot and the Android XR
+ * `SpatialLeftDock` so tool parameter cards never overlap the 3D viewport in Full Space Mode.
+ */
+@Composable
+internal fun ActiveWorkspaceToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
+    val paint = model.paint
+    val drawn = model.drawn
+    // The active tool's panel takes the view's foot: one tool at a time, as the browser's `setTool`.
+    if (paint.state.active) {
+        PaintPanel(paint, modifier.padding(8.dp))
+    } else if (model.measuring) {
+        MeasureCard(model)
+    } else if (model.brimEaring) {
+        BrimEarsCard(model)
+    } else if (drawn.embossing) {
+        EmbossCard(model)
+    } else if (drawn.svgCutting) {
+        SvgPartCard(model)
+    } else if (model.variableLayerHeighting) {
+        VariableLayerHeightCard(model)
+    } else if (model.cutting) {
+        CutToolCard(model)
+    } else if (model.layingFlat) {
+        // The Lay flat tool's status (the browser's), and the way out of it.
+        Card(modifier.padding(16.dp)) {
+            Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(model.layFlatNote),
+                    Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { model.layFlat(false) }) { Text(stringResource(R.string.workspace_lay_flat_done)) }
+            }
+        }
     }
 }
 
@@ -935,7 +964,10 @@ private class WorkspaceRenderer(private val model: ProjectModel) {
                         dragged = true
                         view.removeCallbacks(longPress)
                     }
-                    if (dragged) navigation.drag(drag, event.x - lastX, event.y - lastY)
+                    if (dragged) {
+                        if (drag == ViewNavigation.Drag.ROTATE) model.onViewportOrbitGesture()
+                        navigation.drag(drag, event.x - lastX, event.y - lastY)
+                    }
                     lastX = event.x; lastY = event.y
                 }
                 MotionEvent.ACTION_UP -> {

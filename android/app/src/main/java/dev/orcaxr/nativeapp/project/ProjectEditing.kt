@@ -8,6 +8,7 @@ import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.core.ProjectRowSelection
 import dev.orcaxr.core.ProjectView
 import dev.orcaxr.core.TransformTool
+import dev.orcaxr.renderer.CameraView
 
 /**
  * The Project area's editing choices, as the browser makes them, kept free
@@ -52,7 +53,7 @@ object ProjectEditing {
 
     val VIEW_MENU = listOf(
         "view_show_wireframe", "view_show_printable_box", "view_show_labels", "view_show_overhang",
-        "view_show_navigator", "view_show_outline", "view_perspective_toggle",
+        "view_show_navigator", "view_show_outline", "view_perspective_toggle", "view_auto_perspective",
     )
 
     val HELP_MENU = listOf(
@@ -196,6 +197,10 @@ object ProjectEditing {
         GizmoMode.ROTATE -> TransformTool.ROTATE
         GizmoMode.SCALE -> TransformTool.SCALE
     }
+
+    /** Projection mode (`true` = perspective, `false` = orthographic) after selecting [preset]. */
+    fun projectionForPreset(preset: CameraView, autoPerspectiveOn: Boolean, currentPerspective: Boolean): Boolean =
+        if (!autoPerspectiveOn) currentPerspective else preset == CameraView.DEFAULT
 }
 
 /**

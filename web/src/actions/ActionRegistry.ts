@@ -318,6 +318,14 @@ export interface ActionInvocation {
     /** Millimetres for `parallel-distance`, degrees for `around-face-center`. */
     readonly parameter?: number;
   };
+  /** Bounded `.3mf` `Auxiliaries/` attachment request from the Project card or command surface. */
+  auxiliary?: {
+    readonly path?: string;
+    readonly newPath?: string;
+    readonly bytes?: Uint8Array;
+    readonly mediaType?: string;
+    readonly label?: string;
+  };
 }
 
 export interface TransformEditRequest {

@@ -3,6 +3,7 @@ package dev.orcaxr.nativeapp.workspace
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -11,12 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -172,12 +176,43 @@ internal fun EmbossCard(model: ProjectModel, modifier: Modifier = Modifier) {
     }
     val ring = MaterialTheme.colorScheme.primary
     val enabled = !model.busy
+    var fontMenuExpanded by remember { mutableStateOf(false) }
     ToolCard(stringResource(R.string.emboss_title), { tools.emboss(false) }, modifier) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
+            if (tools.systemFonts.isNotEmpty()) {
+                Box {
+                    val chosen = tools.selectedSystemFont?.displayName
+                    val buttonText = if (chosen != null) {
+                        stringResource(R.string.emboss_system_font_named, chosen)
+                    } else {
+                        stringResource(R.string.emboss_system_font)
+                    }
+                    OutlinedButton(
+                        onClick = { fontMenuExpanded = true },
+                        enabled = enabled,
+                        modifier = Modifier.focusRing(ring),
+                    ) { Text(buttonText) }
+                    DropdownMenu(
+                        expanded = fontMenuExpanded,
+                        onDismissRequest = { fontMenuExpanded = false },
+                        modifier = Modifier.widthIn(min = 220.dp, max = 320.dp).heightIn(max = 280.dp),
+                    ) {
+                        for (entry in tools.systemFonts) {
+                            DropdownMenuItem(
+                                text = { Text(entry.displayName) },
+                                onClick = {
+                                    fontMenuExpanded = false
+                                    tools.selectSystemFont(entry)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             ActionTooltip(stringResource(R.string.action_hint_emboss_load_font)) {
                 OutlinedButton(onClick = { pick.launch(ANY) }, enabled = enabled, modifier = Modifier.focusRing(ring)) {
                     Text(stringResource(R.string.emboss_load_font))
@@ -214,6 +249,7 @@ internal fun EmbossCard(model: ProjectModel, modifier: Modifier = Modifier) {
                 ProjectEmbossing.Field.DEPTH to R.string.drawn_depth,
                 ProjectEmbossing.Field.CHAR_GAP to R.string.emboss_char_gap,
                 ProjectEmbossing.Field.LINE_GAP to R.string.emboss_line_gap,
+                ProjectEmbossing.Field.BOLDNESS to R.string.emboss_boldness,
             )) {
                 NumberField(stringResource(words), ProjectEmbossing.number(recipe, field), tools.fieldEdits, enabled) { tools.setNumber(field, it) }
             }
@@ -240,6 +276,30 @@ internal fun EmbossCard(model: ProjectModel, modifier: Modifier = Modifier) {
                 recipe.font.vertical,
                 enabled,
                 tools::setVertical,
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val useSurfaceLabel = stringResource(R.string.emboss_follow_surface)
+            FilterChip(
+                selected = recipe.projection.useSurface,
+                onClick = { tools.setUseSurface(!recipe.projection.useSurface) },
+                enabled = enabled,
+                label = { Text(useSurfaceLabel) },
+                modifier = Modifier.semantics {
+                    contentDescription = useSurfaceLabel
+                    selected = recipe.projection.useSurface
+                },
+            )
+            val perGlyphLabel = stringResource(R.string.emboss_per_glyph)
+            FilterChip(
+                selected = recipe.font.perGlyph,
+                onClick = { tools.setPerGlyph(!recipe.font.perGlyph) },
+                enabled = enabled,
+                label = { Text(perGlyphLabel) },
+                modifier = Modifier.semantics {
+                    contentDescription = perGlyphLabel
+                    selected = recipe.font.perGlyph
+                },
             )
         }
         Said(ProjectEmbossing.hint(tools.fontName != null, target), tools.embossStatus)

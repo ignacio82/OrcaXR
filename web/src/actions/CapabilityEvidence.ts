@@ -14,6 +14,13 @@
 
 export const ACTION_IDS_BY_PARITY_TASK = {
   'P1.2': ['edit_undo', 'edit_redo'],
+  'P1.3': [
+    'auxiliaries_open',
+    'auxiliaries_import',
+    'auxiliaries_new_folder',
+    'auxiliaries_rename',
+    'auxiliaries_delete',
+  ],
   'P2.1': ['objects_select', 'objects_reveal'],
   'P2.2': [
     'objects_rename',

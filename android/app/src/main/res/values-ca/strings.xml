@@ -114,4 +114,5 @@
     <string name="action_toggle_preview">Previsualització</string>
     <string name="action_view_open_gcode">Obrir Codi-G…</string>
     <string name="action_help_config_folder">Mostra la Carpeta Configuració</string>
+    <string name="project_aux_open">Obrir</string>
 </resources>

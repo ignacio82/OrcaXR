@@ -84,7 +84,8 @@ fun SpatialInspector(
 
     Surface(
         modifier = modifier
-            .width(340.dp)
+            .fillMaxWidth()
+            .fillMaxHeight()
             .spatialPanel(),
         color = Color.Transparent,
         shape = RoundedCornerShape(XrSpatialTokens.CornerRadiusParent)

@@ -2020,6 +2020,12 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_sessionAuditPrintability, session_audit_printability, jstring,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_prepareEmboss, prepare_emboss, jlong,
     request: JString<'local>,
 }
@@ -2062,6 +2068,13 @@ export! {
 
 export! {
     Java_dev_orcaxr_core_NativeProject_prepareEmbossText, prepare_emboss_text, jlong,
+    font: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_sessionPrepareEmbossText, session_prepare_emboss_text, jlong,
+    handle: jlong,
     font: jlong,
     request: JString<'local>,
 }
@@ -2759,6 +2772,24 @@ export! {
     channel: JString<'local>,
     proposal: JString<'local>,
     assignments: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_sessionAuxiliaries, session_auxiliaries, jstring,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_stageAuxiliary, stage_auxiliary, jlong,
+    handle: jlong,
+    request: JString<'local>,
+    bytes: JByteArray<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_exportAuxiliary, export_auxiliary, jbyteArray,
+    handle: jlong,
+    request: JString<'local>,
 }
 
 export! {

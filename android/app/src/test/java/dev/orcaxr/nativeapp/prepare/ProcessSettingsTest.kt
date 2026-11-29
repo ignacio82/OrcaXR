@@ -26,6 +26,7 @@ class ProcessSettingsTest {
         assertEquals(ProcessSettings.SUPPORT_TYPE_NORMAL_AUTO, settings.supportType)
         assertEquals(ProcessSettings.SUPPORT_STYLE_DEFAULT, settings.supportStyle)
         assertFalse(settings.supportOnBuildPlateOnly)
+        assertEquals(ProcessSettings.DEFAULT_LAYER_HEIGHT_MM, settings.layerHeightMm, 0.001)
         assertFalse(settings.hasOverrides)
     }
 
@@ -39,6 +40,7 @@ class ProcessSettingsTest {
                 "support_type": "tree(auto)",
                 "support_style": "snug",
                 "support_on_build_plate_only": "1",
+                "layer_height": "0.16",
                 "sparse_infill_density": "20%",
                 "wall_loops": "3"
             }
@@ -60,6 +62,7 @@ class ProcessSettingsTest {
         assertEquals("tree(auto)", settings.supportType)
         assertEquals("snug", settings.supportStyle)
         assertTrue(settings.supportOnBuildPlateOnly)
+        assertEquals(0.16, settings.layerHeightMm, 0.001)
         assertEquals("20%", settings.sparseInfillDensity)
         assertEquals(3, settings.wallLoops)
         assertFalse(settings.brimOverridden)

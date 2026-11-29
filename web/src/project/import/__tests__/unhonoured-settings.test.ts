@@ -11,12 +11,15 @@
 
 import assert from 'node:assert/strict';
 
+import { entityId } from '../../domain/ids';
+import { contentDigest } from '../../assets';
 import { BbsProjectImportParser } from '../BbsProjectImportParser';
 import { Bbs3mfProjectSerializer } from '../../serialization/Bbs3mfProjectSerializer';
 import { createProjectFixture } from '../../__tests__/fixtures';
 import { cloneProjectState, projectFingerprint } from '../../domain/canonical';
 import { buildEmbossedMesh, DEFAULT_EMBOSS_FONT_PROPERTY } from '../../objects/emboss';
 import type { EmbossTextConfiguration, GlyphOutline, GlyphOutlineSource } from '../../objects/emboss';
+import type { SurfaceTriangle } from '../../objects/extrude';
 
 /** A single square glyph, enough to produce a mesh worth comparing. */
 const SQUARE_GLYPH: GlyphOutline = {
@@ -35,6 +38,52 @@ const SQUARE_GLYPH: GlyphOutline = {
 
 function squareFont(): GlyphOutlineSource {
   return { unitsPerEm: 1000, outline: () => SQUARE_GLYPH };
+}
+
+function slopedSurface(): readonly SurfaceTriangle[] {
+  return [
+    [
+      [-20, -20, -4],
+      [20, -20, 4],
+      [20, 20, 4],
+    ],
+    [
+      [-20, -20, -4],
+      [20, 20, 4],
+      [-20, 20, -4],
+    ],
+  ];
+}
+
+function attachSvg(state: ReturnType<typeof cloneProjectState>): {
+  descriptor: ReturnType<typeof createProjectFixture>['asset']['descriptor'];
+  bytes: Uint8Array;
+} {
+  const bytes = new TextEncoder().encode(
+    '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>',
+  );
+  const descriptor = {
+    id: entityId<'asset'>('import:test:svg-drawing'),
+    kind: 'extension' as const,
+    digest: contentDigest(bytes),
+    byteLength: bytes.byteLength,
+    mediaType: 'image/svg+xml',
+  };
+  state.sourceAssets.push(descriptor);
+  for (const plate of state.plates) {
+    for (const object of plate.objects) {
+      for (const volume of object.volumes) {
+        volume.embossSvg = {
+          pathIn3mf: 'Metadata/svg/part-1/logo.svg',
+          drawingAssetId: descriptor.id,
+          depthMm: 1,
+          useSurface: true,
+          widthMm: 10,
+        };
+      }
+    }
+  }
+  return { descriptor, bytes };
 }
 
 function embossConfiguration(overrides: Partial<EmbossTextConfiguration> = {}): EmbossTextConfiguration {
@@ -57,14 +106,18 @@ async function test(name: string, run: () => Promise<void>): Promise<void> {
 }
 
 /** Serialize a fixture, optionally with an unhonoured flag set on a volume. */
-async function archive(mutate?: (state: ReturnType<typeof cloneProjectState>) => void): Promise<Uint8Array> {
+async function archive(
+  mutate?: (
+    state: ReturnType<typeof cloneProjectState>,
+  ) => { descriptor: ReturnType<typeof createProjectFixture>['asset']['descriptor']; bytes: Uint8Array } | void,
+): Promise<Uint8Array> {
   const fixture = createProjectFixture();
   const state = cloneProjectState(fixture.state);
-  mutate?.(state);
+  const extra = mutate?.(state);
   return (
     await new Bbs3mfProjectSerializer().serialize({
       state,
-      assets: [{ descriptor: fixture.asset.descriptor, bytes: fixture.asset.bytes }],
+      assets: [{ descriptor: fixture.asset.descriptor, bytes: fixture.asset.bytes }, ...(extra ? [extra] : [])],
       sourceRevision: 1,
       sourceHash: projectFingerprint(state),
     })
@@ -90,94 +143,45 @@ await test('an ordinary project imports with no unhonoured-setting warning', asy
   );
 });
 
-await test('a project that projects onto the surface says the geometry will differ', async () => {
+await test('text surface projection and per-glyph settings are honoured without unhonoured warnings', async () => {
   const bytes = await archive((state) => {
     for (const plate of state.plates) {
       for (const object of plate.objects) {
         for (const volume of object.volumes) {
-          volume.embossText = embossConfiguration({ projection: { depthMm: 1, useSurface: true } });
+          volume.embossText = embossConfiguration({
+            text: 'AB',
+            font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, perGlyph: true },
+            projection: { depthMm: 1, useSurface: true },
+          });
         }
       }
     }
   });
   const diagnostics = await diagnosticsFor(bytes);
+  assert.equal(
+    diagnostics.some((entry) => entry.code.startsWith('unhonoured-')),
+    false,
+  );
+});
+
+await test('an SVG project that projects onto the surface says the geometry will differ', async () => {
+  const bytes = await archive((state) => attachSvg(state));
+  const diagnostics = await diagnosticsFor(bytes);
   const notice = diagnostics.find((entry) => entry.code === 'unhonoured-use_surface');
   assert.ok(notice, 'the operator is told, rather than finding out from the print');
   assert.match(notice.message, /extrudes flat/);
   assert.match(notice.message, /differs from what the file describes/);
-});
-
-await test('the warning describes the divergence, not the missing feature', async () => {
-  // "use_surface is unsupported" tells an operator about our roadmap. What they
-  // need to know is that the model in front of them is not the model in the
-  // file they opened.
-  const bytes = await archive((state) => {
-    for (const plate of state.plates) {
-      for (const object of plate.objects) {
-        for (const volume of object.volumes) {
-          volume.embossText = embossConfiguration({ projection: { depthMm: 1, useSurface: true } });
-        }
-      }
-    }
-  });
-  const notice = (await diagnosticsFor(bytes)).find((entry) => entry.code === 'unhonoured-use_surface');
-  assert.ok(notice);
   assert.doesNotMatch(notice.message, /unsupported|not implemented|roadmap/i);
 });
 
-await test('per-glyph text is detected once even across multiple volumes', async () => {
-  const bytes = await archive((state) => {
-    for (const plate of state.plates)
-      for (const object of plate.objects)
-        for (const volume of object.volumes)
-          volume.embossText = embossConfiguration({ font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, perGlyph: true } });
-  });
-  const notices = (await diagnosticsFor(bytes)).filter((entry) => entry.code === 'unhonoured-per_glyph');
-  assert.equal(notices.length, 1);
-});
-
-/**
- * The pairing that was unenforced until now.
- *
- * The warning list is maintained by hand, so implementing one of these settings
- * without removing its entry would leave the app telling operators their
- * geometry diverges when it no longer does — a lie that is harder to notice
- * than the original silence, because it looks like diligence.
- *
- * This checks the list against *behaviour* rather than intent: while a setting
- * genuinely changes nothing, the warning is honest. The moment someone makes it
- * change something, this fails and the entry has to go with it.
- */
-await test('every warned setting really does change nothing, or the warning has become a lie', async () => {
+await test('emboss text surface projection changes geometry when sloped surface triangles are provided', async () => {
   const flat = buildEmbossedMesh(embossConfiguration({ projection: { depthMm: 1, useSurface: false } }), squareFont());
   const projected = buildEmbossedMesh(
     embossConfiguration({ projection: { depthMm: 1, useSurface: true } }),
     squareFont(),
+    slopedSurface(),
   );
-  assert.deepEqual(
-    projected.positions,
-    flat.positions,
-    'use_surface still produces identical geometry — remove it from UNHONOURED_SETTINGS once it does not',
-  );
-  assert.deepEqual(projected.indices, flat.indices);
-
-  // `per_glyph` needs more than one glyph to be able to differ at all: cutting
-  // one character separately is the same as not cutting it separately. A
-  // single-letter fixture would pass against an implementation that works.
-  const whole = buildEmbossedMesh(
-    embossConfiguration({ text: 'AB', font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, perGlyph: false } }),
-    squareFont(),
-  );
-  const split = buildEmbossedMesh(
-    embossConfiguration({ text: 'AB', font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, perGlyph: true } }),
-    squareFont(),
-  );
-  assert.deepEqual(
-    split.positions,
-    whole.positions,
-    'per_glyph still produces one identical mesh — remove it from UNHONOURED_SETTINGS once it does not',
-  );
-  assert.equal(split.triangleCount, whole.triangleCount);
+  assert.notDeepEqual(projected.positions, flat.positions);
 });
 
 console.log(`\nUnhonoured settings: ${passed} tests passed.`);

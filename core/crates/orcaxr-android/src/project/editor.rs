@@ -688,6 +688,26 @@ pub(super) fn prepare_emboss_text(
         })
     })
 }
+/// A recipe cut with the font against the live session's target model mesh;
+/// a refused font or missing target refuses the cut.
+pub(super) fn session_prepare_emboss_text(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    font: jlong,
+    request: JString<'_>,
+) -> Result<jlong> {
+    let request = decoded(env, &request, wire::decode_emboss_session_text_request)?;
+    capture(|| {
+        with_emboss_font(font, |font| {
+            let font = font.font().ok_or("invalid_request")?;
+            with_session(handle, |s| {
+                s.prepare_emboss_text(font, &request)
+                    .map(|prepared| Record::Emboss(Box::new(prepared)))
+                    .map_err(session_error)
+            })
+        })
+    })
+}
 /// A drawing's file bytes read as the SVG part tool reads a picked file.
 pub(super) fn read_svg_drawing(env: &mut JNIEnv<'_>, drawing: JByteArray<'_>) -> Result<jstring> {
     let length = env
@@ -788,6 +808,47 @@ fn session_error(error: wire::SessionError) -> &'static str {
         _ => "invalid_request",
     }
 }
+/// Lists all `Auxiliaries/` files and explicit empty folders in canonical UTF-16 order.
+pub(super) fn session_auxiliaries(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jstring> {
+    let json = with_session(handle, |s| {
+        let reply = s.list_auxiliaries().map_err(session_error)?;
+        encoded(&reply, wire::encode_auxiliaries_list_reply)
+    })?;
+    string(env, json)
+}
+/// Stages an `Auxiliaries/` binary attachment for `executeStaged`.
+pub(super) fn stage_auxiliary(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+    bytes: JByteArray<'_>,
+) -> Result<jlong> {
+    let request = decoded(env, &request, wire::decode_auxiliary_stage_request)?;
+    let length = env.get_array_length(&bytes).map_err(|_| "invalid_input")?;
+    if length < 0 || (length as u64) > orcaxr_project::auxiliaries::MAX_AUXILIARY_TOTAL_BYTES {
+        return Err("input_limit");
+    }
+    let bytes = env.convert_byte_array(&bytes).map_err(|_| "invalid_input")?;
+    with_session(handle, |s| {
+        s.stage_auxiliary(&request, bytes)
+            .map(|id| id as jlong)
+            .map_err(session_error)
+    })
+}
+/// Exports the raw bytes of one `Auxiliaries/` file by relative package path.
+pub(super) fn export_auxiliary(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+) -> Result<jbyteArray> {
+    let request = decoded(env, &request, wire::decode_auxiliary_export_request)?;
+    let bytes = with_session(handle, |s| {
+        s.export_auxiliary(&request).map_err(session_error)
+    })?;
+    env.byte_array_from_slice(&bytes)
+        .map(|array| array.into_raw())
+        .map_err(|_| "output_limit")
+}
 /// One object's first-layer corners.
 pub(super) fn session_brim_ear_detect(
     env: &mut JNIEnv<'_>,
@@ -824,6 +885,19 @@ pub(super) fn session_brim_ear_view(
     let json = with_session(handle, |s| {
         let reply = s.brim_ear_view(&request).map_err(|_| "disposed")?;
         encoded(&reply, wire::encode_brim_ear_view_reply)
+    })?;
+    string(env, json)
+}
+/// Deterministic geometry printability audit over active or requested build plate.
+pub(super) fn session_audit_printability(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let request = decoded(env, &request, wire::decode_printability_audit_request)?;
+    let json = with_session(handle, |s| {
+        let reply = s.audit_printability(&request).map_err(|_| "disposed")?;
+        encoded(&reply, wire::encode_printability_report)
     })?;
     string(env, json)
 }

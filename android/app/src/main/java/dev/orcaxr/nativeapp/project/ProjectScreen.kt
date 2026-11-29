@@ -135,6 +135,34 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
             "file_save_project_as" -> saveAs.launch(suggested)
         }
     }
+    var pendingAuxExportPath by remember { mutableStateOf<String?>(null) }
+    var showAuxNewFolder by remember { mutableStateOf(false) }
+    var renamingAux by remember { mutableStateOf<ProjectIntents.AuxiliaryEntryView?>(null) }
+    var pickingAuxAction by remember { mutableStateOf<String?>(null) }
+    val importAux = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { model.importAuxiliary(it) }
+    }
+    val exportAux = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        val path = pendingAuxExportPath
+        pendingAuxExportPath = null
+        if (uri != null && path != null) model.exportAuxiliary(path, uri)
+    }
+    val emptyAuxMessage = stringResource(R.string.project_aux_empty)
+    LaunchedEffect(model.auxiliaryRequest) {
+        val request = model.auxiliaryRequest ?: return@LaunchedEffect
+        model.auxiliaryShown()
+        when (request) {
+            "auxiliaries_import" -> importAux.launch(arrayOf("*/*"))
+            "auxiliaries_new_folder" -> showAuxNewFolder = true
+            "auxiliaries_open", "auxiliaries_rename", "auxiliaries_delete" -> {
+                if (model.auxiliaries.isEmpty()) {
+                    model.reportMessage(emptyAuxMessage)
+                } else {
+                    pickingAuxAction = request
+                }
+            }
+        }
+    }
     var renaming by remember { mutableStateOf<Renaming?>(null) }
     // The column's width decides whether a setting's name and control share a line.
     var widthDp by remember { mutableIntStateOf(0) }
@@ -224,6 +252,19 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
         inspectorPanel(model.inspector, settingsSideBySide(widthDp))
         // The browser's Tools: the Simplify panel.
         item(key = "simplify") { SimplifyPanel(view, model) }
+        item(key = "auxiliaries") {
+            AuxiliariesCard(
+                view = view,
+                model = model,
+                onImport = { importAux.launch(arrayOf("*/*")) },
+                onNewFolder = { showAuxNewFolder = true },
+                onOpen = { path, suggestedName ->
+                    pendingAuxExportPath = path
+                    exportAux.launch(suggestedName)
+                },
+                onRename = { entry -> renamingAux = entry },
+            )
+        }
         if (model.recent.isNotEmpty()) {
             item { Text(stringResource(R.string.project_recent), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
             items(model.recent, key = { "recent:" + it.uri }) { entry ->
@@ -247,6 +288,49 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
     }
 
     renaming?.let { request -> RenameDialog(request, model) { renaming = null } }
+    if (showAuxNewFolder) {
+        NewAuxiliaryFolderDialog(
+            onConfirm = { folderPath ->
+                showAuxNewFolder = false
+                model.createAuxiliaryFolder(folderPath)
+            },
+            onDismiss = { showAuxNewFolder = false },
+        )
+    }
+    renamingAux?.let { entry ->
+        RenameAuxiliaryDialog(
+            entry = entry,
+            onConfirm = { oldPath, newPath ->
+                renamingAux = null
+                model.renameAuxiliary(oldPath, newPath)
+            },
+            onDismiss = { renamingAux = null },
+        )
+    }
+    pickingAuxAction?.let { action ->
+        val entries = if (action == "auxiliaries_open") {
+            model.auxiliaries.filter { it.kind == ProjectIntents.AuxiliaryEntryKind.File }
+        } else {
+            model.auxiliaries
+        }
+        PickAuxiliaryDialog(
+            entries = entries,
+            onPick = { entry ->
+                pickingAuxAction = null
+                val path = text(entry.path)
+                val name = text(entry.name)
+                when (action) {
+                    "auxiliaries_open" -> {
+                        pendingAuxExportPath = path
+                        exportAux.launch(name.ifBlank { "auxiliary.bin" })
+                    }
+                    "auxiliaries_rename" -> renamingAux = entry
+                    "auxiliaries_delete" -> model.deleteAuxiliary(path)
+                }
+            },
+            onDismiss = { pickingAuxAction = null },
+        )
+    }
     model.pendingSplit?.let { confirmation -> SplitDialog(confirmation, model) }
     model.pendingDiscard?.let { pending ->
         AlertDialog(
@@ -721,6 +805,182 @@ private fun RenameDialog(request: Renaming, model: ProjectModel, close: () -> Un
             ) { Text(stringResource(R.string.project_guard_save)) }
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.device_cancel)) } },
+    )
+}
+
+@Composable
+private fun AuxiliariesCard(
+    view: ProjectView,
+    model: ProjectModel,
+    onImport: () -> Unit,
+    onNewFolder: () -> Unit,
+    onOpen: (String, String) -> Unit,
+    onRename: (ProjectIntents.AuxiliaryEntryView) -> Unit,
+) {
+    val busy = !view.ready || model.busy
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.project_auxiliaries),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(onClick = onImport, enabled = !busy) {
+                    Text(stringResource(R.string.project_aux_import))
+                }
+                OutlinedButton(onClick = onNewFolder, enabled = !busy) {
+                    Text(stringResource(R.string.project_aux_new_folder))
+                }
+            }
+            if (model.auxiliaries.isEmpty()) {
+                Text(
+                    stringResource(R.string.project_aux_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                for (entry in model.auxiliaries) {
+                    val path = text(entry.path)
+                    val name = text(entry.name)
+                    val isFolder = entry.kind == ProjectIntents.AuxiliaryEntryKind.Folder
+                    val mediaType = (entry.mediaType as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+                    HorizontalDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (isFolder) "$path/" else path, style = MaterialTheme.typography.bodyMedium)
+                            val subtitle = if (isFolder) {
+                                stringResource(R.string.project_aux_folder)
+                            } else {
+                                buildString {
+                                    append("${entry.byteLength} B")
+                                    if (!mediaType.isNullOrEmpty()) append(" · $mediaType")
+                                }
+                            }
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (!isFolder) {
+                            TextButton(
+                                onClick = { onOpen(path, name.ifBlank { "auxiliary.bin" }) },
+                                enabled = !busy,
+                            ) {
+                                Text(stringResource(R.string.project_aux_open))
+                            }
+                        }
+                        TextButton(onClick = { onRename(entry) }, enabled = !busy) {
+                            Text(stringResource(R.string.project_rename))
+                        }
+                        TextButton(onClick = { model.deleteAuxiliary(path) }, enabled = !busy) {
+                            Text(stringResource(R.string.prepare_remove))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewAuxiliaryFolderDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var folderPath by remember { mutableStateOf("Auxiliaries/Notes") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.project_aux_new_folder_title)) },
+        text = {
+            OutlinedTextField(
+                value = folderPath,
+                onValueChange = { folderPath = it },
+                label = { Text(stringResource(R.string.project_aux_path_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(folderPath) },
+                enabled = folderPath.trim().isNotEmpty(),
+            ) {
+                Text(stringResource(R.string.project_aux_create))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.device_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun RenameAuxiliaryDialog(
+    entry: ProjectIntents.AuxiliaryEntryView,
+    onConfirm: (String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val currentPath = remember(entry) { text(entry.path) }
+    var targetPath by remember(entry) { mutableStateOf(currentPath) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.project_rename_title, currentPath)) },
+        text = {
+            OutlinedTextField(
+                value = targetPath,
+                onValueChange = { targetPath = it },
+                label = { Text(stringResource(R.string.project_aux_path_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(currentPath, targetPath) },
+                enabled = targetPath.trim().isNotEmpty() && targetPath.trim() != currentPath,
+            ) {
+                Text(stringResource(R.string.project_guard_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.device_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun PickAuxiliaryDialog(
+    entries: List<ProjectIntents.AuxiliaryEntryView>,
+    onPick: (ProjectIntents.AuxiliaryEntryView) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.project_aux_choose_title)) },
+        text = {
+            if (entries.isEmpty()) {
+                Text(stringResource(R.string.project_aux_empty))
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (entry in entries) {
+                        val path = text(entry.path)
+                        val label = if (entry.kind == ProjectIntents.AuxiliaryEntryKind.Folder) "$path/" else path
+                        TextButton(onClick = { onPick(entry) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(label, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.device_cancel)) }
+        },
     )
 }
 

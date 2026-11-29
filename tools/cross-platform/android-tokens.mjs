@@ -71,7 +71,7 @@ const APP_ACTIONS = [
   "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament", "filament_remap",
   "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range", "view_camera_default", "view_camera_top",
   "view_camera_front", "view_camera_left", "view_camera_right", "view_camera_rear", "view_camera_bottom",
-  "view_perspective_toggle", "view_show_labels", "view_show_overhang", "view_show_wireframe", "view_show_navigator",
+  "view_perspective_toggle", "view_auto_perspective", "view_show_labels", "view_show_overhang", "view_show_wireframe", "view_show_navigator",
   "view_show_outline", "view_show_printable_box", "load_model_from_path", "tool_move", "tool_rotate",
   "tool_scale", "tool_lay_on_face", "tool_paint", "add_instance", "instance_to_object",
   "fill_bed_with_instances", "mirror_x", "mirror_y", "mirror_z", "reset_rotation",
@@ -107,6 +107,7 @@ const APP_ACTIONS = [
   "presets_import_bundle", "help_startup_recovery", "help_setup_wizard", "help_search", "help_shortcuts",
   "help_tutorial", "help_docs", "help_report_bug", "help_tip_of_day", "help_check_updates",
   "help_language", "help_about",
+  "auxiliaries_open", "auxiliaries_import", "auxiliaries_new_folder", "auxiliaries_rename", "auxiliaries_delete",
 ];
 
 const ANDROID_EXTRA_GLYPHS = [

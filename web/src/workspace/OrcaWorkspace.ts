@@ -4910,6 +4910,8 @@ export class OrcaWorkspace extends xb.Script {
   onRequestLoadProject: (() => void) | null = null;
   /** Injected by main.ts: opens a .json picker for Import Config. */
   onRequestLoadConfig: (() => void) | null = null;
+  /** Injected by main.ts: opens a file picker for importing into Auxiliaries/. */
+  onRequestLoadAuxiliary: (() => void) | null = null;
   /** Injected by the live typed printer composition root. */
   onRequestPrinterConnectionTest: (() => Promise<void>) | null = null;
   /** Injected by the live typed printer composition root. */
@@ -6056,6 +6058,44 @@ export class OrcaWorkspace extends xb.Script {
     await this.canonicalProject.setPlatePrintable(id, printable, expectedRevision);
     if (!this.disposed)
       this.setStatus(printable ? 'Included build plate in print output.' : 'Excluded build plate from print output.');
+  }
+
+  public listAuxiliaries() {
+    return this.canonicalProject.listAuxiliaries();
+  }
+
+  public openAuxiliary(path: string): void {
+    const exported = this.canonicalProject.exportAuxiliary(path);
+    if (!this.onDownloadFile) {
+      throw new Error(t('workspace.orcaWorkspace.noDownloadSurfaceAvailable', 'No download surface is available.'));
+    }
+    const name = exported.path.slice(exported.path.lastIndexOf('/') + 1);
+    this.onDownloadFile(name, ownedArrayBuffer(exported.bytes), exported.mediaType);
+    if (!this.disposed) this.setStatus(`Downloaded auxiliary ${exported.path}.`);
+  }
+
+  public async createAuxiliaryFolder(path: string): Promise<void> {
+    await this.canonicalProject.createAuxiliaryFolder(path);
+    if (!this.disposed) this.setStatus(`Created auxiliary folder ${path.trim()}.`);
+  }
+
+  public async renameAuxiliary(path: string, newPath: string): Promise<void> {
+    await this.canonicalProject.renameAuxiliary(path, newPath);
+    if (!this.disposed) this.setStatus(`Renamed auxiliary to ${newPath.trim()}.`);
+  }
+
+  public async deleteAuxiliary(path: string): Promise<void> {
+    await this.canonicalProject.deleteAuxiliary(path);
+    if (!this.disposed) this.setStatus(`Deleted auxiliary ${path.trim()}.`);
+  }
+
+  public async importAuxiliary(
+    path: string,
+    bytes: Uint8Array,
+    options?: { readonly mediaType?: string; readonly label?: string },
+  ): Promise<void> {
+    await this.canonicalProject.importAuxiliary(path, bytes, options);
+    if (!this.disposed) this.setStatus(`Imported auxiliary ${path.trim()}.`);
   }
 
   // --- Simplify preview (P5.3.5) --------------------------------------

@@ -67,6 +67,8 @@ interface PlateSource {
     fun projectPlate(plateId: String, output: ProjectDocumentOutput): CompletableFuture<ProjectPlateArchive>
     fun slicePlan(scope: SliceScope): CompletableFuture<Pair<ProjectRevision, SlicePlan>>
     fun sliceActions(slicing: Boolean, block: Boolean, gcodeReady: Boolean): CompletableFuture<Map<String, ProjectActionState>>
+    fun auditPrintability(plateId: String? = null): CompletableFuture<ProjectIntents.PrintabilityReport>
+    fun applyPrintabilityRemediation(remediation: ProjectIntents.PrintabilityRemediation): CompletableFuture<Boolean>
 }
 
 /** The active plate's preflight, as the browser's panel shows it, and the state it describes. */
@@ -126,6 +128,10 @@ data class PrepareState(
     val status: String? = null,
     /** The endpoint a slice waits for the operator's consent to upload to. */
     val consentFor: String? = null,
+    val printabilityChecking: Boolean = false,
+    val printabilityPlateId: String? = null,
+    val printabilityRevision: ProjectRevision? = null,
+    val printabilityReport: ProjectIntents.PrintabilityReport? = null,
 )
 
 /**
@@ -196,6 +202,8 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
     private var cancelRequested = false
     /** Preflight requests; only the latest is run. */
     private val preflights = AtomicInteger()
+    /** Printability audit requests; only the latest is shown. */
+    private val printabilityChecks = AtomicInteger()
     /** Slice-action reads; only the latest is shown. */
     private val actionReads = AtomicInteger()
     /** What the slice waiting for the operator's consent covers. */
@@ -412,6 +420,64 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
     private fun preflightView(result: ProjectPlatePreflight) = PreflightView(
         text(result.summary.plateId), result.revision, result.summary.canSlice, result.issues.map(PrepareWords::card), result.summary.issueCount,
     )
+
+    /** Runs the deterministic printability analyzer on the active plate off the UI thread. */
+    fun checkPrintability() {
+        val project = source ?: return
+        val plate = project.view.activePlate ?: run {
+            state = state.copy(
+                printabilityChecking = false,
+                printabilityPlateId = null,
+                printabilityRevision = null,
+                printabilityReport = null,
+            )
+            return
+        }
+        val plateId = plate.id
+        val revision = project.view.revision
+        val request = printabilityChecks.incrementAndGet()
+        state = state.copy(printabilityChecking = true)
+        checks.execute {
+            if (printabilityChecks.get() != request) return@execute
+            val report = try {
+                project.auditPrintability(plateId).get()
+            } catch (failure: Throwable) {
+                val msg = (failure.cause?.message ?: failure.message ?: "Printability check failed")
+                ProjectIntents.PrintabilityReport.Refused(
+                    ProjectIntents.PrintabilityAuditRefusal(
+                        ProjectIntents.PrintabilityRefusalCode.InvalidGeometry,
+                        msg.map { it.code },
+                    ),
+                )
+            }
+            if (printabilityChecks.get() == request) {
+                main.post {
+                    state = state.copy(
+                        printabilityChecking = false,
+                        printabilityPlateId = plateId,
+                        printabilityRevision = revision,
+                        printabilityReport = report,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Applies a single 1-tap remediation chip setting change and re-audits the plate. */
+    fun applyRemediation(remediation: ProjectIntents.PrintabilityRemediation) {
+        val project = source ?: return
+        checks.execute {
+            val applied = try {
+                project.applyPrintabilityRemediation(remediation).get()
+            } catch (_: Throwable) {
+                false
+            }
+            if (applied) {
+                refreshPreflight()
+                main.post { checkPrintability() }
+            }
+        }
+    }
 
     /**
      * "Slice", on the route [sliceRoute] chooses: the external slicer the

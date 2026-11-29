@@ -20,19 +20,19 @@
     },
     {
       "path": "testdata/cross-platform/project-captured-command-vectors.json",
-      "sha256": "de58031f63dddc42df6e7e0af5fe19186d2b4ce235feccc9b1e4ac5935e6872d"
+      "sha256": "5a4237bdd9ceb7656dc3f0fb4189953d4c4087db8f11486566fa83a92f2b9126"
     },
     {
       "path": "testdata/cross-platform/project-asset-command-vectors.json",
-      "sha256": "e250749b9fdf8332d68fb79c00a680ceb5353da47be8e8f80e7cdefeeb17053b"
+      "sha256": "77c1759181267c9127d8982b1f1f358aedd0f955d081fca03e0f3003148cc72f"
     },
     {
       "path": "testdata/cross-platform/project-clipboard-vectors.json",
-      "sha256": "795c47dc8852a789115bebdb2a8b93617e225afd92025af1bc19ee53666a110d"
+      "sha256": "d5a177637bfc66dfb1544668980ca74c585a084d950acfaccd52517399bde20a"
     },
     {
       "path": "web/src/project/StagedProjectCommands.ts",
-      "sha256": "fe1fc9d313af0217b2fdc2ca7f2a7e21e35a3218ec705b7d242568282b1b114a"
+      "sha256": "fab4ed004688caf695b68333e25da91a61d196c473f6b54fb90bc3b57e17fee8"
     },
     {
       "path": "web/src/project/ProjectSessionEndpoint.ts",
@@ -52,7 +52,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "d72940577def8522cce9e1e983ba5600f2dccf19735e97bd7b8988b9c51d0072"
+      "sha256": "f554324bc281ddacf4a4ab43fc663365f747682466371be12c8930ed0718ccaf"
     },
     {
       "path": "web/src/project/objects/commands.ts",
@@ -88,11 +88,11 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "c32a2acc4c4ed0f07687b1ec8bd2b19d4e3abec779c7d2ac35fdb8648b2378ef"
+      "sha256": "a95158ea79bab589eed4ea0133d41eee37fa409732372bcaa8c8b2beac774165"
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "1b9d4bf287a32fb85973f7704db45d7cbeaf61dc267d2784d7cc8bd039becfaa"
+      "sha256": "2f68b4ead1a542a93f661ae1c9a08d6d48441b953f25e1edf09a786759904b90"
     },
     {
       "path": "contracts/runtime/project-intents.ts",

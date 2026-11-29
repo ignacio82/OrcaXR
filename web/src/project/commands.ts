@@ -1001,3 +1001,5 @@ function projectReferencesAsset(state: ProjectState, assetId: string): boolean {
     state.extensionBlobs.some((blob) => blob.assetId === assetId)
   );
 }
+
+export * from './auxiliaryCommands';

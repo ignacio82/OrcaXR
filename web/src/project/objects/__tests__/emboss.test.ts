@@ -11,6 +11,7 @@ import {
   type GlyphOutline,
   type GlyphOutlineSource,
 } from '../emboss';
+import type { SurfaceTriangle } from '../extrude';
 
 let passed = 0;
 function test(name: string, run: () => void): void {
@@ -227,6 +228,136 @@ test('every emitted index addresses a real vertex', () => {
     assert.ok(Number.isInteger(index) && index >= 0 && index < vertexCount, `index ${index} is out of range`);
   }
   assert.ok(mesh.positions.every(Number.isFinite));
+});
+
+function cylinderTopSurface(radiusMm = 25, halfWidthXMm = 22, halfHeightYMm = 20, steps = 36): SurfaceTriangle[] {
+  const tris: SurfaceTriangle[] = [];
+  for (let i = 0; i < steps; i += 1) {
+    const x0 = -halfWidthXMm + (2 * halfWidthXMm * i) / steps;
+    const x1 = -halfWidthXMm + (2 * halfWidthXMm * (i + 1)) / steps;
+    const z0 = Math.sqrt(Math.max(0, radiusMm * radiusMm - x0 * x0));
+    const z1 = Math.sqrt(Math.max(0, radiusMm * radiusMm - x1 * x1));
+    tris.push([
+      [x0, -halfHeightYMm, z0],
+      [x1, -halfHeightYMm, z1],
+      [x1, halfHeightYMm, z1],
+    ]);
+    tris.push([
+      [x0, -halfHeightYMm, z0],
+      [x1, halfHeightYMm, z1],
+      [x0, halfHeightYMm, z0],
+    ]);
+  }
+  return tris;
+}
+
+test('surface projection conforms text cleanly to a R=25 mm cylinder and stays watertight', () => {
+  const surface = cylinderTopSurface(25);
+  const mesh = buildEmbossedMesh(
+    configuration({ text: 'AB', projection: { depthMm: 1.5, useSurface: true } }),
+    squareFont(),
+    surface,
+  );
+  assert.equal(mesh.openEdgeCount, 0, 'surface-projected emboss must remain watertight');
+  assert.ok(mesh.positions.every(Number.isFinite));
+  const bounds = embossedBounds(mesh);
+  // Across x in [-10.5, 10.5] on R=25 cylinder, surface Z varies from ~22.69 to 25 mm,
+  // with symmetric half-depth [-depth/2, +depth/2] -> top at 25 + 0.75 = 25.75 mm.
+  close(bounds.max[2], 25.75, 0.05);
+  assert.ok(bounds.min[2] < 23.0, `expected base following cylinder drop below 23.0 mm, got ${bounds.min[2]}`);
+});
+
+test('boldnessMm offsets contours within [-2, 2] mm and refuses out-of-range values', () => {
+  const bold = buildEmbossedMesh(
+    configuration({ font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, boldnessMm: 0.2 } }),
+    squareFont(),
+  );
+  const boldBounds = embossedBounds(bold);
+  close(boldBounds.max[0] - boldBounds.min[0], 10.4, 1e-6);
+  close(boldBounds.max[1] - boldBounds.min[1], 10.4, 1e-6);
+  assert.equal(bold.openEdgeCount, 0);
+
+  const thin = buildEmbossedMesh(
+    configuration({ font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, boldnessMm: -0.2 } }),
+    squareFont(),
+  );
+  const thinBounds = embossedBounds(thin);
+  close(thinBounds.max[0] - thinBounds.min[0], 9.6, 1e-6);
+  close(thinBounds.max[1] - thinBounds.min[1], 9.6, 1e-6);
+  assert.equal(thin.openEdgeCount, 0);
+
+  for (const invalidBoldness of [2.5, -2.5, Number.POSITIVE_INFINITY]) {
+    assert.throws(
+      () =>
+        buildEmbossedMesh(
+          configuration({ font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, boldnessMm: invalidBoldness } }),
+          squareFont(),
+        ),
+      (error: unknown) => error instanceof EmbossError && error.code === 'invalid-configuration',
+    );
+  }
+});
+
+test('perGlyph aligns each character along the curved surface normal while staying watertight', () => {
+  const surface = cylinderTopSurface(25);
+  const mesh = buildEmbossedMesh(
+    configuration({
+      text: 'AB',
+      font: { ...DEFAULT_EMBOSS_FONT_PROPERTY, perGlyph: true },
+      projection: { depthMm: 1.5, useSurface: true },
+    }),
+    squareFont(),
+    surface,
+  );
+  assert.equal(mesh.openEdgeCount, 0);
+  const flatSingle = buildEmbossedMesh(configuration({ text: 'AB', projection: { depthMm: 1.5, useSurface: false } }), squareFont());
+  assert.notDeepEqual(mesh.positions, flatSingle.positions);
+});
+
+test('partial off-target overhang clamps missed rays and zero-hit surface refuses cleanly', () => {
+  const smallPatch: SurfaceTriangle[] = [
+    [
+      [-3, -20, 10],
+      [3, -20, 10],
+      [3, 20, 10],
+    ],
+    [
+      [-3, -20, 10],
+      [3, 20, 10],
+      [-3, 20, 10],
+    ],
+  ];
+  const clamped = buildEmbossedMesh(
+    configuration({ text: 'A', projection: { depthMm: 2, useSurface: true } }),
+    squareFont(),
+    smallPatch,
+  );
+  assert.equal(clamped.openEdgeCount, 0);
+  const bounds = embossedBounds(clamped);
+  close(bounds.min[2], 9, 1e-5);
+  close(bounds.max[2], 11, 1e-5);
+
+  const farPatch: SurfaceTriangle[] = [
+    [
+      [50, -10, 10],
+      [60, -10, 10],
+      [60, 10, 10],
+    ],
+    [
+      [50, -10, 10],
+      [60, 10, 10],
+      [50, 10, 10],
+    ],
+  ];
+  assert.throws(
+    () =>
+      buildEmbossedMesh(
+        configuration({ text: 'A', projection: { depthMm: 2, useSurface: true } }),
+        squareFont(),
+        farPatch,
+      ),
+    (error: unknown) => error instanceof EmbossError && error.code === 'invalid-configuration',
+  );
 });
 
 console.log(`\nCanonical text embossing: ${passed} tests passed.`);

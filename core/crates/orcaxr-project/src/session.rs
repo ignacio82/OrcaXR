@@ -512,6 +512,21 @@ impl<P: TimestampPolicy> ProjectSession<P> {
             request,
         ))
     }
+    /// Deterministic geometry printability audit for the requested or active
+    /// plate (`PrintabilityAuditRequest` → `PrintabilityReport`).
+    pub fn audit_printability(
+        &self,
+        request: &wire::PrintabilityAuditRequest,
+    ) -> Result<wire::PrintabilityReport, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        Ok(crate::printability::audit_wire(
+            self.bus.snapshot().state(),
+            self.bus.assets(),
+            request,
+        ))
+    }
     /// Whether a part is embossed text, an SVG part, either or neither: what
     /// the Emboss and SVG part tools ask of the selected part before re-cutting
     /// it (`DrawnPartRequest` → `DrawnPartReply`). An unknown part is refused.
@@ -524,6 +539,23 @@ impl<P: TimestampPolicy> ProjectSession<P> {
         }
         Ok(crate::drawn::part_wire(
             self.bus.snapshot().state(),
+            request,
+        ))
+    }
+    /// Prepare embossed text against the live session's target object model
+    /// volumes when `useSurface` or `perGlyph` is enabled.
+    pub fn prepare_emboss_text(
+        &self,
+        font: &crate::emboss::font::Font,
+        request: &wire::EmbossSessionTextRequest,
+    ) -> Result<crate::emboss::PreparedEmboss, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        Ok(crate::emboss::prepare_session_text(
+            self.bus.snapshot().state(),
+            self.bus.assets(),
+            font,
             request,
         ))
     }
@@ -790,6 +822,46 @@ impl<P: TimestampPolicy> ProjectSession<P> {
         })?;
         self.stage(&guard, StagedWork::single(captured))
             .map(Stage::Staged)
+    }
+    pub fn list_auxiliaries(&self) -> Result<wire::AuxiliariesListReply, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let snapshot = self.bus.snapshot();
+        Ok(crate::auxiliaries::list_auxiliaries(
+            snapshot.state(),
+            self.bus.assets(),
+        ))
+    }
+    pub fn stage_auxiliary(
+        &mut self,
+        request: &wire::AuxiliaryStageRequest,
+        bytes: Vec<u8>,
+    ) -> Result<u64, wire::SessionError> {
+        let guard = self.capture_guard()?;
+        let captured = crate::commands::staged::CapturedCommand::import_auxiliary(
+            guard.project.state(),
+            self.bus.assets(),
+            request,
+            bytes,
+            self.staging.max_units(),
+        )
+        .map_err(|error| match error {
+            crate::commands::staged::CaptureError::Limit => wire::SessionError::ResourceLimit,
+            _ => wire::SessionError::InvalidRequest,
+        })?;
+        self.stage(&guard, StagedWork::single(captured))
+    }
+    pub fn export_auxiliary(
+        &self,
+        request: &wire::AuxiliaryExportRequest,
+    ) -> Result<Vec<u8>, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let snapshot = self.bus.snapshot();
+        crate::auxiliaries::export_auxiliary(snapshot.state(), self.bus.assets(), request)
+            .map_err(|_| wire::SessionError::InvalidRequest)
     }
     pub fn capture_guard(&self) -> Result<LocalGuard, wire::SessionError> {
         if self.disposed {

@@ -33,12 +33,7 @@ const UNHONOURED_SETTINGS = Object.freeze([
   {
     field: 'use_surface',
     message:
-      'This project projects text or an SVG onto the model surface. OrcaXR preserves that setting but extrudes flat, so the imported geometry differs from what the file describes.',
-  },
-  {
-    field: 'per_glyph',
-    message:
-      'This project embosses each glyph as its own volume. OrcaXR preserves that setting but cuts one volume, so the imported geometry differs from what the file describes.',
+      'This project projects an SVG onto the model surface. OrcaXR preserves that setting but extrudes flat, so the imported geometry differs from what the file describes.',
   },
 ]);
 
@@ -48,8 +43,7 @@ function unhonouredSettings(state: ProjectState): ImportDiagnostic[] {
   for (const plate of state.plates)
     for (const object of plate.objects)
       for (const volume of object.volumes) {
-        if (volume.embossText?.projection.useSurface || volume.embossSvg?.useSurface) present.add('use_surface');
-        if (volume.embossText?.font.perGlyph) present.add('per_glyph');
+        if (volume.embossSvg?.useSurface) present.add('use_surface');
       }
   const notices: ImportDiagnostic[] = [];
   for (const setting of UNHONOURED_SETTINGS) {

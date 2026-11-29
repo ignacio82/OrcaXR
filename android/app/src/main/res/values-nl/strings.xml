@@ -105,4 +105,5 @@
     <string name="action_toggle_preview">Voorvertoning</string>
     <string name="action_view_open_gcode">Open G-code…</string>
     <string name="action_help_config_folder">Toon de configuratie map</string>
+    <string name="project_aux_open">Open</string>
 </resources>

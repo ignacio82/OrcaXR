@@ -81,6 +81,16 @@ export const REPORT_PATH = resolve(
   "release-report.json",
 );
 
+/**
+ * Projection actions supported natively by Android's FilamentScene viewport
+ * (`perspectiveOn` / `autoPerspectiveOn` in ProjectModel.kt), while Web/WebXR
+ * leaves them unavailable per ADAPT-14 because `xb.core.camera` owns projection.
+ */
+const ANDROID_NATIVE_VIEWPORT_ACTIONS = new Set([
+  "view_perspective_toggle",
+  "view_auto_perspective",
+]);
+
 export function readCatalog(capabilitiesPath = CAPABILITIES_PATH) {
   if (!existsSync(capabilitiesPath)) return null;
   const gen = readFileSync(capabilitiesPath, "utf8");
@@ -139,9 +149,12 @@ export function readAndroidXrActions({
   const toolRail = readFileSync(toolRailPath, "utf8");
   const inspector = readFileSync(inspectorPath, "utf8");
 
+  const mainPanelReachable =
+    cockpit.includes("SpatialMainPanel") || cockpit.includes("content(");
   const surfaceReachable = {
     XrToolbar:
-      cockpit.includes("SpatialToolRail") &&
+      (cockpit.includes("SpatialToolRail") ||
+        cockpit.includes("SpatialLeftDock")) &&
       toolRail.includes("LocalActionRunner"),
     XrMenu:
       cockpit.includes("SpatialMenuBar") &&
@@ -155,7 +168,13 @@ export function readAndroidXrActions({
     XrContext:
       cockpit.includes("SpatialInspector") &&
       inspector.includes("LocalActionRunner"),
-    XrScene: cockpit.includes("content("),
+    XrScene: mainPanelReachable,
+    DomScene: mainPanelReachable,
+    DomPrimary: mainPanelReachable,
+    DomToolbar: mainPanelReachable,
+    DomMenu: mainPanelReachable,
+    DomInspector: mainPanelReachable,
+    DomContext: mainPanelReachable,
     CommandPalette:
       cockpit.includes("SpatialMenuBar") &&
       menuBar.includes("LocalCommandPalette"),
@@ -164,8 +183,15 @@ export function readAndroidXrActions({
   const xrActions = new Set();
   for (const [id, act] of catalog) {
     if (!androidActions.has(id)) continue;
-    if (act.xrExcluded) continue;
-    if (act.status !== "implemented" && act.status !== "partial") continue;
+    // WebXR DOM exclusions (`act.xrExcluded`) reflect browser DOM overlays;
+    // Android XR SpatialCockpit renders Compose screens and AlertDialogs inside Subspace.
+    if (
+      act.status !== "implemented" &&
+      act.status !== "partial" &&
+      !ANDROID_NATIVE_VIEWPORT_ACTIONS.has(id)
+    ) {
+      continue;
+    }
     if (act.surfaces.some((s) => surfaceReachable[s])) {
       xrActions.add(id);
     }
@@ -371,9 +397,12 @@ export function targetClassification({
 
   const androidFlat = evaluateTarget((id) => {
     const act = catalog?.get(id);
-    return act
-      ? (act.status === "implemented" || act.status === "partial") && androidActions.has(id)
-      : false;
+    if (!act || !androidActions.has(id)) return false;
+    return (
+      act.status === "implemented" ||
+      act.status === "partial" ||
+      ANDROID_NATIVE_VIEWPORT_ACTIONS.has(id)
+    );
   });
 
   const androidXr = evaluateTarget((id) => androidXrActions.has(id));
@@ -386,9 +415,10 @@ export function targetClassification({
   if (catalog) {
     for (const [id, act] of catalog) {
       const isWeb = act.status === "implemented" || act.status === "partial";
+      const isAndroidSupported = isWeb || ANDROID_NATIVE_VIEWPORT_ACTIONS.has(id);
       if (isWeb) catWebDomImpl++; else catWebDomUnavail++;
       if (isWeb && !act.xrExcluded) catWebXrImpl++; else catWebXrUnavail++;
-      if (isWeb && androidActions.has(id)) catAndroidFlatImpl++; else catAndroidFlatUnavail++;
+      if (isAndroidSupported && androidActions.has(id)) catAndroidFlatImpl++; else catAndroidFlatUnavail++;
       if (androidXrActions.has(id)) catAndroidXrImpl++; else catAndroidXrUnavail++;
     }
   }

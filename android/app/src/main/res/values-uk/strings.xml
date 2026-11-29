@@ -113,4 +113,5 @@
     <string name="action_toggle_preview">Попередній перегляд</string>
     <string name="action_view_open_gcode">Відкрити G-код…</string>
     <string name="action_help_config_folder">Показати папку конфігурації</string>
+    <string name="project_aux_open">Відкрити</string>
 </resources>

@@ -483,6 +483,8 @@ final class NativeProject {
     static native String sessionBrimEarDetect(long handle, String request);
     static native String sessionBrimEarStranded(long handle, String request);
     static native String sessionBrimEarView(long handle, String request);
+    // Printability: deterministic geometry audit over active/requested build plate.
+    static native String sessionAuditPrintability(long handle, String request);
     // Emboss: cut a recipe with the host's glyph outlines, read the summary
     // or refusal and page the mesh, then stage it as a text part or re-cut.
     static native long prepareEmboss(String request);
@@ -495,6 +497,7 @@ final class NativeProject {
     static native String embossFontReply(long handle);
     static native String embossFontGlyphs(long handle, String request);
     static native long prepareEmbossText(long font, String request);
+    static native long sessionPrepareEmbossText(long handle, long font, String request);
     // SVG parts: cut a drawing's file bytes with a recipe, read the summary or
     // refusal and page the mesh, then stage it as a new part or a re-cut.
     static native long prepareSvgPart(String request, byte[] drawing);
@@ -620,5 +623,8 @@ final class NativeProject {
     static native String smartPaintDescribeGeometry(long handle, String volumeId);
     static native String smartPaintProject(long handle, String volumeId, String proposal);
     static native String smartPaintBuildBatch(long handle, String volumeId, String channel, String proposal, String assignments);
+    static native String sessionAuxiliaries(long handle);
+    static native long stageAuxiliary(long handle, String request, byte[] bytes);
+    static native byte[] exportAuxiliary(long handle, String request);
     static native void close(long handle);
 }

@@ -476,7 +476,7 @@ class MoonrakerClient(
                         // Decoded as UTF-8, as `Response.text()` does, and only as far as decides any outcome.
                         source.request(3L * (textBound + 2))
                         val bytes = source.buffer.readByteArray(minOf(source.buffer.size, 3L * (textBound + 2)))
-                        var text = String(bytes, Charsets.UTF_8).removePrefix("﻿")
+                        var text = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
                         if (text.length > textBound) text = text.substring(0, textBound + 1)
                         done { transport.resolveText(body.id, text, clock()) }
                     } else {

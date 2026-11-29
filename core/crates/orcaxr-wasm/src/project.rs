@@ -687,6 +687,21 @@ impl ProjectSession {
             .map_err(|_| error("disposed"))?;
         wire::encode_brim_ear_view_reply(&reply).map_err(|_| error("output_limit"))
     }
+    /// Runs the deterministic geometry printability analyzer over the active
+    /// or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
+    pub fn audit_printability(&self, request: &str) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_printability_audit_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .audit_printability(&request)
+            .map_err(|_| error("disposed"))?;
+        wire::encode_printability_report(&reply).map_err(|_| error("output_limit"))
+    }
     /// Whether a part is embossed text or an SVG part: a `DrawnPartRequest`;
     /// returns a `DrawnPartReply`.
     pub fn drawn_part(&self, request: &str) -> Result<String, JsValue> {
@@ -701,6 +716,25 @@ impl ProjectSession {
             .drawn_part(&request)
             .map_err(|_| error("disposed"))?;
         wire::encode_drawn_part_reply(&reply).map_err(|_| error("output_limit"))
+    }
+    /// Cut an embossed text recipe against the live session's target object model
+    /// volumes when `useSurface` or `perGlyph` is enabled (`EmbossSessionTextRequest`).
+    pub fn prepare_emboss_text(
+        &self,
+        font: &ProjectEmbossFont,
+        request: &str,
+    ) -> Result<ProjectEmboss, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_emboss_session_text_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let font = font.inner.font().ok_or_else(|| error("invalid_request"))?;
+        self.inner
+            .prepare_emboss_text(font, &request)
+            .map(|inner| ProjectEmboss { inner })
+            .map_err(|value| error(session_error(value)))
     }
     /// Stage a prepared emboss cut (an `EmbossStage`) for `executeStaged`: a
     /// new text part under the host's IDs, or a re-cut of a text part.
@@ -727,6 +761,45 @@ impl ProjectSession {
             .stage_svg_part(&svg.inner, &request)
             .map(|id| id as f64)
             .map_err(|value| error(session_error(value)))
+    }
+    /// Lists all `Auxiliaries/` entries and explicit empty folders in canonical UTF-16 order.
+    pub fn list_auxiliaries(&self) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        let reply = self
+            .inner
+            .list_auxiliaries()
+            .map_err(|value| error(session_error(value)))?;
+        wire::encode_auxiliaries_list_reply(&reply).map_err(|_| error("output_limit"))
+    }
+    /// Stages an `Auxiliaries/` binary attachment for `executeStaged`.
+    pub fn stage_auxiliary(&mut self, request: &str, bytes: &[u8]) -> Result<f64, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        if bytes.len() as u64 > orcaxr_project::auxiliaries::MAX_AUXILIARY_TOTAL_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request =
+            wire::decode_auxiliary_stage_request(request).map_err(|_| error("invalid_request"))?;
+        self.inner
+            .stage_auxiliary(&request, bytes.to_vec())
+            .map(|id| id as f64)
+            .map_err(|value| error(session_error(value)))
+    }
+    /// Exports one `Auxiliaries/` file as `ProjectBytes`.
+    pub fn export_auxiliary(&self, request: &str) -> Result<ProjectBytes, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request =
+            wire::decode_auxiliary_export_request(request).map_err(|_| error("invalid_request"))?;
+        let bytes = self
+            .inner
+            .export_auxiliary(&request)
+            .map_err(|value| error(session_error(value)))?;
+        Ok(ProjectBytes { bytes })
     }
     /// The plate's wipe tower, auto-placed: a `WipeTowerRequest`; returns a
     /// `WipeTowerReply`.

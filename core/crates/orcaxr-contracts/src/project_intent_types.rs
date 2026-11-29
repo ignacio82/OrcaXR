@@ -2068,6 +2068,41 @@ fn read_separate_object_volumes(v: &Value) -> Result<SeparateObjectVolumes, Inva
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CreateAuxiliaryFolder {
+    pub path: EditText,
+}
+fn read_create_auxiliary_folder(v: &Value) -> Result<CreateAuxiliaryFolder, InvalidIntent> {
+    let object = fields(v, &["path"], false)?;
+    Ok(CreateAuxiliaryFolder {
+        path: read_edit_text(&object["path"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameAuxiliary {
+    pub path: EditText,
+    pub new_path: EditText,
+}
+fn read_rename_auxiliary(v: &Value) -> Result<RenameAuxiliary, InvalidIntent> {
+    let object = fields(v, &["path", "newPath"], false)?;
+    Ok(RenameAuxiliary {
+        path: read_edit_text(&object["path"])?,
+        new_path: read_edit_text(&object["newPath"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteAuxiliary {
+    pub path: EditText,
+}
+fn read_delete_auxiliary(v: &Value) -> Result<DeleteAuxiliary, InvalidIntent> {
+    let object = fields(v, &["path"], false)?;
+    Ok(DeleteAuxiliary {
+        path: read_edit_text(&object["path"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Command {
     AddPlate(AddPlate),
     DuplicatePlate(DuplicatePlate),
@@ -2126,6 +2161,9 @@ pub enum Command {
     ReconcileAutoPairs(ReconcileAutoPairs),
     RecreateModelColors(RecreateModelColors),
     SeparateObjectVolumes(SeparateObjectVolumes),
+    CreateAuxiliaryFolder(CreateAuxiliaryFolder),
+    RenameAuxiliary(RenameAuxiliary),
+    DeleteAuxiliary(DeleteAuxiliary),
 }
 fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
     let object = fields(
@@ -2188,6 +2226,9 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
             "reconcileAutoPairs",
             "recreateModelColors",
             "separateObjectVolumes",
+            "createAuxiliaryFolder",
+            "renameAuxiliary",
+            "deleteAuxiliary",
         ],
         true,
     )?;
@@ -2300,6 +2341,11 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
         "separateObjectVolumes" => Ok(Command::SeparateObjectVolumes(
             read_separate_object_volumes(value)?,
         )),
+        "createAuxiliaryFolder" => Ok(Command::CreateAuxiliaryFolder(
+            read_create_auxiliary_folder(value)?,
+        )),
+        "renameAuxiliary" => Ok(Command::RenameAuxiliary(read_rename_auxiliary(value)?)),
+        "deleteAuxiliary" => Ok(Command::DeleteAuxiliary(read_delete_auxiliary(value)?)),
         _ => Err(InvalidIntent),
     }
 }
@@ -16095,6 +16141,332 @@ fn read_calibration_apply_reply(v: &Value) -> Result<CalibrationApplyReply, Inva
         plan_json: read_printer_reply_text(&object["planJson"])?,
     })
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AuxiliaryEntryKind {
+    File,
+    Folder,
+}
+fn read_auxiliary_entry_kind(v: &Value) -> Result<AuxiliaryEntryKind, InvalidIntent> {
+    match v.as_str() {
+        Some("file") => Ok(AuxiliaryEntryKind::File),
+        Some("folder") => Ok(AuxiliaryEntryKind::Folder),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuxiliaryEntryView {
+    pub kind: AuxiliaryEntryKind,
+    pub path: EditText,
+    pub name: EditText,
+    pub media_type: OptionalText,
+    pub asset_id: OptionalId,
+    pub byte_length: Counter,
+    pub digest: OptionalText,
+}
+fn read_auxiliary_entry_view(v: &Value) -> Result<AuxiliaryEntryView, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "kind",
+            "path",
+            "name",
+            "mediaType",
+            "assetId",
+            "byteLength",
+            "digest",
+        ],
+        false,
+    )?;
+    Ok(AuxiliaryEntryView {
+        kind: read_auxiliary_entry_kind(&object["kind"])?,
+        path: read_edit_text(&object["path"])?,
+        name: read_edit_text(&object["name"])?,
+        media_type: read_optional_text(&object["mediaType"])?,
+        asset_id: read_optional_id(&object["assetId"])?,
+        byte_length: read_counter(&object["byteLength"])?,
+        digest: read_optional_text(&object["digest"])?,
+    })
+}
+pub type AuxiliaryEntryViews = Vec<AuxiliaryEntryView>;
+fn read_auxiliary_entry_views(v: &Value) -> Result<AuxiliaryEntryViews, InvalidIntent> {
+    list(v, 0, 512)?
+        .iter()
+        .map(read_auxiliary_entry_view)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuxiliariesListReply {
+    pub entries: AuxiliaryEntryViews,
+    pub total_bytes: Counter,
+    pub file_count: Counter,
+}
+fn read_auxiliaries_list_reply(v: &Value) -> Result<AuxiliariesListReply, InvalidIntent> {
+    let object = fields(v, &["entries", "totalBytes", "fileCount"], false)?;
+    Ok(AuxiliariesListReply {
+        entries: read_auxiliary_entry_views(&object["entries"])?,
+        total_bytes: read_counter(&object["totalBytes"])?,
+        file_count: read_counter(&object["fileCount"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuxiliaryStageRequest {
+    pub path: EditText,
+    pub media_type: OptionalText,
+    pub asset_id: OptionalId,
+    pub label: OptionalText,
+}
+fn read_auxiliary_stage_request(v: &Value) -> Result<AuxiliaryStageRequest, InvalidIntent> {
+    let object = fields(v, &["path", "mediaType", "assetId", "label"], false)?;
+    Ok(AuxiliaryStageRequest {
+        path: read_edit_text(&object["path"])?,
+        media_type: read_optional_text(&object["mediaType"])?,
+        asset_id: read_optional_id(&object["assetId"])?,
+        label: read_optional_text(&object["label"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuxiliaryExportRequest {
+    pub path: EditText,
+}
+fn read_auxiliary_export_request(v: &Value) -> Result<AuxiliaryExportRequest, InvalidIntent> {
+    let object = fields(v, &["path"], false)?;
+    Ok(AuxiliaryExportRequest {
+        path: read_edit_text(&object["path"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalTransform {
+    Absent(Empty),
+    Value(Transform),
+}
+fn read_optional_transform(v: &Value) -> Result<OptionalTransform, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalTransform::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalTransform::Value(read_transform(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbossSessionTextRequest {
+    pub object_id: OptionalId,
+    pub exclude_volume_id: OptionalId,
+    pub transform: OptionalTransform,
+    pub configuration: EmbossConfiguration,
+}
+fn read_emboss_session_text_request(v: &Value) -> Result<EmbossSessionTextRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &["objectId", "excludeVolumeId", "transform", "configuration"],
+        false,
+    )?;
+    Ok(EmbossSessionTextRequest {
+        object_id: read_optional_id(&object["objectId"])?,
+        exclude_volume_id: read_optional_id(&object["excludeVolumeId"])?,
+        transform: read_optional_transform(&object["transform"])?,
+        configuration: read_emboss_configuration(&object["configuration"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityAuditRequest {
+    pub plate_id: OptionalId,
+}
+fn read_printability_audit_request(v: &Value) -> Result<PrintabilityAuditRequest, InvalidIntent> {
+    let object = fields(v, &["plateId"], false)?;
+    Ok(PrintabilityAuditRequest {
+        plate_id: read_optional_id(&object["plateId"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrintabilityRemediationKind {
+    EnableSupports,
+    EnableBrim,
+    AdjustSupportAngle,
+    ReduceLayerHeight,
+}
+fn read_printability_remediation_kind(
+    v: &Value,
+) -> Result<PrintabilityRemediationKind, InvalidIntent> {
+    match v.as_str() {
+        Some("enableSupports") => Ok(PrintabilityRemediationKind::EnableSupports),
+        Some("enableBrim") => Ok(PrintabilityRemediationKind::EnableBrim),
+        Some("adjustSupportAngle") => Ok(PrintabilityRemediationKind::AdjustSupportAngle),
+        Some("reduceLayerHeight") => Ok(PrintabilityRemediationKind::ReduceLayerHeight),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityRemediation {
+    pub kind: PrintabilityRemediationKind,
+    pub setting_key: EditText,
+    pub recommended_value: EditText,
+    pub title: EditText,
+    pub reason: EditText,
+}
+fn read_printability_remediation(v: &Value) -> Result<PrintabilityRemediation, InvalidIntent> {
+    let object = fields(
+        v,
+        &["kind", "settingKey", "recommendedValue", "title", "reason"],
+        false,
+    )?;
+    Ok(PrintabilityRemediation {
+        kind: read_printability_remediation_kind(&object["kind"])?,
+        setting_key: read_edit_text(&object["settingKey"])?,
+        recommended_value: read_edit_text(&object["recommendedValue"])?,
+        title: read_edit_text(&object["title"])?,
+        reason: read_edit_text(&object["reason"])?,
+    })
+}
+pub type PrintabilityRemediations = Vec<PrintabilityRemediation>;
+fn read_printability_remediations(v: &Value) -> Result<PrintabilityRemediations, InvalidIntent> {
+    list(v, 0, 32)?
+        .iter()
+        .map(read_printability_remediation)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilitySummary {
+    pub plate_id: Id,
+    pub plate_name: EditText,
+    pub object_count: Counter,
+    pub facet_count: Counter,
+    pub overhang_over_bed_area_mm2: Finite,
+    pub overhang_over_model_area_mm2: Finite,
+    pub overhang_percent: Finite,
+    pub severe_overhang_percent: Finite,
+    pub max_bridge_span_mm: Finite,
+    pub min_feature_thickness_mm: Finite,
+    pub bed_contact_area_mm2: Finite,
+    pub slenderness_ratio: Finite,
+    pub tallest_object_mm: Finite,
+    pub floating_part_count: Counter,
+    pub thin_feature_count: Counter,
+    pub support_enabled: Flag,
+    pub brim_enabled: Flag,
+    pub support_threshold_deg: Finite,
+    pub layer_height_mm: Finite,
+    pub initial_layer_height_mm: Finite,
+    pub ready_to_slice: Flag,
+    pub headline: EditText,
+    pub remediations: PrintabilityRemediations,
+}
+fn read_printability_summary(v: &Value) -> Result<PrintabilitySummary, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "plateId",
+            "plateName",
+            "objectCount",
+            "facetCount",
+            "overhangOverBedAreaMm2",
+            "overhangOverModelAreaMm2",
+            "overhangPercent",
+            "severeOverhangPercent",
+            "maxBridgeSpanMm",
+            "minFeatureThicknessMm",
+            "bedContactAreaMm2",
+            "slendernessRatio",
+            "tallestObjectMm",
+            "floatingPartCount",
+            "thinFeatureCount",
+            "supportEnabled",
+            "brimEnabled",
+            "supportThresholdDeg",
+            "layerHeightMm",
+            "initialLayerHeightMm",
+            "readyToSlice",
+            "headline",
+            "remediations",
+        ],
+        false,
+    )?;
+    Ok(PrintabilitySummary {
+        plate_id: read_id(&object["plateId"])?,
+        plate_name: read_edit_text(&object["plateName"])?,
+        object_count: read_counter(&object["objectCount"])?,
+        facet_count: read_counter(&object["facetCount"])?,
+        overhang_over_bed_area_mm2: read_finite(&object["overhangOverBedAreaMm2"])?,
+        overhang_over_model_area_mm2: read_finite(&object["overhangOverModelAreaMm2"])?,
+        overhang_percent: read_finite(&object["overhangPercent"])?,
+        severe_overhang_percent: read_finite(&object["severeOverhangPercent"])?,
+        max_bridge_span_mm: read_finite(&object["maxBridgeSpanMm"])?,
+        min_feature_thickness_mm: read_finite(&object["minFeatureThicknessMm"])?,
+        bed_contact_area_mm2: read_finite(&object["bedContactAreaMm2"])?,
+        slenderness_ratio: read_finite(&object["slendernessRatio"])?,
+        tallest_object_mm: read_finite(&object["tallestObjectMm"])?,
+        floating_part_count: read_counter(&object["floatingPartCount"])?,
+        thin_feature_count: read_counter(&object["thinFeatureCount"])?,
+        support_enabled: read_flag(&object["supportEnabled"])?,
+        brim_enabled: read_flag(&object["brimEnabled"])?,
+        support_threshold_deg: read_finite(&object["supportThresholdDeg"])?,
+        layer_height_mm: read_finite(&object["layerHeightMm"])?,
+        initial_layer_height_mm: read_finite(&object["initialLayerHeightMm"])?,
+        ready_to_slice: read_flag(&object["readyToSlice"])?,
+        headline: read_edit_text(&object["headline"])?,
+        remediations: read_printability_remediations(&object["remediations"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrintabilityRefusalCode {
+    EmptyPlate,
+    MissingAsset,
+    InvalidGeometry,
+    BudgetExceeded,
+}
+fn read_printability_refusal_code(v: &Value) -> Result<PrintabilityRefusalCode, InvalidIntent> {
+    match v.as_str() {
+        Some("emptyPlate") => Ok(PrintabilityRefusalCode::EmptyPlate),
+        Some("missingAsset") => Ok(PrintabilityRefusalCode::MissingAsset),
+        Some("invalidGeometry") => Ok(PrintabilityRefusalCode::InvalidGeometry),
+        Some("budgetExceeded") => Ok(PrintabilityRefusalCode::BudgetExceeded),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityAuditRefusal {
+    pub code: PrintabilityRefusalCode,
+    pub message: EditText,
+}
+fn read_printability_audit_refusal(v: &Value) -> Result<PrintabilityAuditRefusal, InvalidIntent> {
+    let object = fields(v, &["code", "message"], false)?;
+    Ok(PrintabilityAuditRefusal {
+        code: read_printability_refusal_code(&object["code"])?,
+        message: read_edit_text(&object["message"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrintabilityReport {
+    Summary(PrintabilitySummary),
+    Refused(PrintabilityAuditRefusal),
+}
+fn read_printability_report(v: &Value) -> Result<PrintabilityReport, InvalidIntent> {
+    let object = fields(v, &["summary", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "summary" => Ok(PrintabilityReport::Summary(read_printability_summary(
+            value,
+        )?)),
+        "refused" => Ok(PrintabilityReport::Refused(
+            read_printability_audit_refusal(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
 pub fn decode_intent(text: &str) -> Result<Intent, InvalidIntent> {
     read_intent(&super::project_intents::parse(text)?)
 }
@@ -18677,5 +19049,69 @@ pub fn encode_calibration_apply_reply(
 ) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode_bounded(value, &BULK)?;
     decode_calibration_apply_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_auxiliaries_list_reply(text: &str) -> Result<AuxiliariesListReply, InvalidIntent> {
+    read_auxiliaries_list_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_auxiliaries_list_reply(
+    value: &AuxiliariesListReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_auxiliaries_list_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_auxiliary_stage_request(text: &str) -> Result<AuxiliaryStageRequest, InvalidIntent> {
+    read_auxiliary_stage_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_auxiliary_stage_request(
+    value: &AuxiliaryStageRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_auxiliary_stage_request(&text)?;
+    Ok(text)
+}
+pub fn decode_auxiliary_export_request(
+    text: &str,
+) -> Result<AuxiliaryExportRequest, InvalidIntent> {
+    read_auxiliary_export_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_auxiliary_export_request(
+    value: &AuxiliaryExportRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_auxiliary_export_request(&text)?;
+    Ok(text)
+}
+pub fn decode_emboss_session_text_request(
+    text: &str,
+) -> Result<EmbossSessionTextRequest, InvalidIntent> {
+    read_emboss_session_text_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_emboss_session_text_request(
+    value: &EmbossSessionTextRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_emboss_session_text_request(&text)?;
+    Ok(text)
+}
+pub fn decode_printability_audit_request(
+    text: &str,
+) -> Result<PrintabilityAuditRequest, InvalidIntent> {
+    read_printability_audit_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_printability_audit_request(
+    value: &PrintabilityAuditRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_printability_audit_request(&text)?;
+    Ok(text)
+}
+pub fn decode_printability_report(text: &str) -> Result<PrintabilityReport, InvalidIntent> {
+    read_printability_report(&super::project_intents::parse(text)?)
+}
+pub fn encode_printability_report(value: &PrintabilityReport) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_printability_report(&text)?;
     Ok(text)
 }

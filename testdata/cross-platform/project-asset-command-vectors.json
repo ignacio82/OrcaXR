@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/commands.ts",
-      "sha256": "68aa41e3ebe055bb5b632456518e39cc27eff9aa6be7e5f83db86357db054d8c"
+      "sha256": "773072d2f9e7363fe2889fec86d90f3c633b36dec6f0ae91ab3fbd392ec6c56d"
     },
     {
       "path": "web/src/project/objects/semanticVolumeCommands.ts",
@@ -39,11 +39,11 @@
     },
     {
       "path": "web/src/project/objects/embossCommands.ts",
-      "sha256": "418be6d7d174641d9bcf76452233d6d8ca2429a055080e9a4a9a11baf276274d"
+      "sha256": "4d15abca9057f5a0f62a1cabc015675a60f0c066e9e6e4ffd80dec535feee6c0"
     },
     {
       "path": "web/src/project/objects/emboss.ts",
-      "sha256": "7ab6adcc2b72ba701aa71348ed9b29a94ab4f6cefc65dcbfbb57a8d6d7b25386"
+      "sha256": "76b45e7924542bbffb0ede80e0b5379c4ecaaef56a3f3fa92aac5d026b05840e"
     },
     {
       "path": "web/src/project/annotations/FacetAnnotationStrokeCommand.ts",
@@ -55,7 +55,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "d72940577def8522cce9e1e983ba5600f2dccf19735e97bd7b8988b9c51d0072"
+      "sha256": "f554324bc281ddacf4a4ab43fc663365f747682466371be12c8930ed0718ccaf"
     },
     {
       "path": "web/src/project/history/command.ts",

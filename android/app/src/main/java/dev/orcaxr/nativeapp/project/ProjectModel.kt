@@ -196,6 +196,11 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         private set
     var pendingThreeMf by mutableStateOf<PendingThreeMf?>(null)
         private set
+    /** `Auxiliaries/` entries and aggregate byte size in the current project. */
+    var auxiliaries by mutableStateOf<List<ProjectIntents.AuxiliaryEntryView>>(emptyList())
+        private set
+    var auxiliariesTotalBytes by mutableStateOf(0L)
+        private set
     /** Unsaved work earlier sessions left, newest first, for the operator to restore or discard. */
     var recoveries by mutableStateOf<List<ProjectRecovery.Entry>>(emptyList())
         private set
@@ -281,6 +286,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                 sync.request()
                 refreshToolbar()
                 refreshPrintSettings()
+                refreshAuxiliaries()
                 // The Prepare pickers follow the project's filaments through edits, undo and redo.
                 val slots = workspace.view.filamentSlots
                 if (slots != followed) {
@@ -296,6 +302,17 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             // The browser's new document starts from the remembered or default catalog profile.
             profiles.start(workspace)
             refreshPrintSettings()
+            refreshAuxiliaries()
+        }
+    }
+
+    private fun refreshAuxiliaries() {
+        val current = started.getNow(null) ?: return
+        current.listAuxiliaries().whenComplete { reply, _ ->
+            if (reply != null) main.post {
+                auxiliaries = reply.entries
+                auxiliariesTotalBytes = reply.totalBytes
+            }
         }
     }
 
@@ -1089,6 +1106,35 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     override fun sliceActions(slicing: Boolean, block: Boolean, gcodeReady: Boolean): CompletableFuture<Map<String, ProjectActionState>> =
         started.thenCompose { it.sliceActions(slicing, block, gcodeReady) }
 
+    override fun auditPrintability(plateId: String?): CompletableFuture<ProjectIntents.PrintabilityReport> =
+        started.thenCompose { it.auditPrintability(plateId) }
+
+    override fun applyPrintabilityRemediation(remediation: ProjectIntents.PrintabilityRemediation): CompletableFuture<Boolean> =
+        started.thenCompose { workspace ->
+            fun decode(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+            val key = decode(remediation.settingKey)
+            val value = decode(remediation.recommendedValue)
+            workspace.projectSettingsOverrideSnapshot().thenCompose { snapshot ->
+                var nextOverrides = ProcessSettings.withValue(snapshot.overridesJson, key, value)
+                if (remediation.kind == ProjectIntents.PrintabilityRemediationKind.EnableSupports) {
+                    nextOverrides = ProcessSettings.withValue(
+                        nextOverrides,
+                        ProcessSettings.KEY_SUPPORT_TYPE,
+                        ProcessSettings.SUPPORT_TYPE_TREE_AUTO,
+                    )
+                }
+                workspace.applyProjectSettingsOverrides(
+                    inheritedConfigJson = snapshot.inheritedConfigJson,
+                    overridesJson = nextOverrides,
+                    sourceRevision = snapshot.sourceRevision,
+                    sourceHash = snapshot.sourceHash,
+                ).thenApply {
+                    refreshPrintSettings()
+                    true
+                }
+            }
+        }
+
     /**
      * File → Export as one STL… or Export all objects as STLs… of the project
      * as it stands once every queued edit has settled ([ProjectWorkspace.exportStl]),
@@ -1203,6 +1249,12 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             "view_show_navigator" -> navigatorOn = !navigatorOn
             "view_show_outline" -> outlineOn = !outlineOn
             "view_perspective_toggle" -> perspectiveOn = !perspectiveOn
+            "view_auto_perspective" -> {
+                autoPerspectiveOn = !autoPerspectiveOn
+                if (autoPerspectiveOn) {
+                    perspectiveOn = ProjectEditing.projectionForPreset(lastCameraPreset, autoPerspectiveOn, perspectiveOn)
+                }
+            }
             "help_shortcuts" -> showShortcutsDialog = true
             "help_about" -> showAboutDialog = true
             "help_language" -> showLanguageDialog = true
@@ -1253,9 +1305,13 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             "delete_models" -> work { workspace.deleteSelected().await() }
             "edit_undo" -> if (view.undo != null) undo()
             "edit_redo" -> if (view.redo != null) redo()
+            in AppActions.AUXILIARIES -> auxiliaryRequest = id
             in AppActions.DOCUMENT -> documentRequest = id
             else -> {
-                CameraView.entries.firstOrNull { "view_camera_${it.id}" == id }?.let { cameraRequest = CameraRequest(it, ++cameraSerial) }
+                CameraView.entries.firstOrNull { "view_camera_${it.id}" == id }?.let { preset ->
+                    onCameraPresetSelected(preset)
+                    cameraRequest = CameraRequest(preset, ++cameraSerial)
+                }
                 PaintChannel.entries.firstOrNull { it.toolAction == id }?.let(::paintTool)
             }
         }
@@ -1328,6 +1384,15 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         documentRequest = null
     }
 
+    /** An auxiliary attachment action (`auxiliaries_*`) requested from the palette or menu. */
+    var auxiliaryRequest by mutableStateOf<String?>(null)
+        private set
+
+    /** The Project area took [auxiliaryRequest] in hand. */
+    fun auxiliaryShown() {
+        auxiliaryRequest = null
+    }
+
     /** A camera view (the View menu's, from the palette) for the Workspace's 3D view to take. */
     var cameraRequest by mutableStateOf<CameraRequest?>(null)
         private set
@@ -1354,6 +1419,21 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         private set
     var perspectiveOn by mutableStateOf(true)
         private set
+    var autoPerspectiveOn by mutableStateOf(false)
+        private set
+    private var lastCameraPreset: CameraView = CameraView.DEFAULT
+
+    fun onCameraPresetSelected(preset: CameraView) {
+        lastCameraPreset = preset
+        if (autoPerspectiveOn) {
+            perspectiveOn = ProjectEditing.projectionForPreset(preset, autoPerspectiveOn = true, currentPerspective = perspectiveOn)
+        }
+    }
+
+    fun onViewportOrbitGesture() {
+        lastCameraPreset = CameraView.DEFAULT
+        if (autoPerspectiveOn && !perspectiveOn) perspectiveOn = true
+    }
 
     fun viewToggleActive(id: String): Boolean = when (id) {
         "view_show_wireframe" -> wireframeOn
@@ -1363,6 +1443,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         "view_show_navigator" -> navigatorOn
         "view_show_outline" -> outlineOn
         "view_perspective_toggle" -> perspectiveOn
+        "view_auto_perspective" -> autoPerspectiveOn
         else -> false
     }
 
@@ -2758,6 +2839,51 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     fun duplicatePlate(plateId: String) = work { workspace.duplicatePlate(plateId).await() }
     fun deletePlate(plateId: String) = work { workspace.deletePlate(plateId).await() }
     fun setPlatePrintable(plateId: String, printable: Boolean) = work { workspace.setPlatePrintable(plateId, printable).await() }
+
+    /** Imports [uri] into `Auxiliaries/` (or under [targetPrefix]) as one undoable staged edit (<= 64 MiB). */
+    fun importAuxiliary(uri: Uri, targetPrefix: String = "Auxiliaries/") = work {
+        val filename = displayName(uri)
+        val maxBytes = 64 * 1024 * 1024
+        val bytes = readAtMost(uri, maxBytes)
+            ?: throw IllegalStateException("${words(R.string.project_aux_import_too_large)} ($filename)")
+        val root = "Auxiliaries/"
+        val clean = targetPrefix.trim().trimEnd('/')
+        val normalizedPrefix = when {
+            clean.isEmpty() -> root
+            "$clean/".startsWith(root) -> "$clean/"
+            else -> "$root$clean/"
+        }
+        val targetPath = "$normalizedPrefix$filename"
+        workspace.importAuxiliary(targetPath, bytes, mediaType = resolver.getType(uri), label = "Import $filename").await()
+        refreshAuxiliaries()
+    }
+
+    /** Writes the auxiliary file at [path] to the destination [uri]. */
+    fun exportAuxiliary(path: String, uri: Uri) = work {
+        val output = object : ProjectDocumentOutput {
+            override fun openOutput() = resolver.openOutputStream(uri)
+                ?: throw java.io.IOException("That destination could not be opened")
+        }
+        workspace.exportAuxiliary(path, output).await()
+    }
+
+    /** Creates an empty folder inside `Auxiliaries/` as one undoable edit. */
+    fun createAuxiliaryFolder(path: String) = work {
+        workspace.createAuxiliaryFolder(path).await()
+        refreshAuxiliaries()
+    }
+
+    /** Renames or moves an auxiliary file or folder tree inside `Auxiliaries/`. */
+    fun renameAuxiliary(path: String, newPath: String) = work {
+        workspace.renameAuxiliary(path, newPath).await()
+        refreshAuxiliaries()
+    }
+
+    /** Deletes an auxiliary file or folder tree from `Auxiliaries/`. */
+    fun deleteAuxiliary(path: String) = work {
+        workspace.deleteAuxiliary(path).await()
+        refreshAuxiliaries()
+    }
 
     /**
      * Performs a creation action — Cut, Copy, Paste, Fill Bed with Instances,
