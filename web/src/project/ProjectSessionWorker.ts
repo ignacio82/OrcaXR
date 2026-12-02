@@ -57,7 +57,10 @@ export type SessionWorkerRequest =
       readonly checkpoint: SessionCheckpoint;
     }
   | { readonly kind: 'exchange'; readonly incarnation: number; readonly id: number; readonly text: string }
-  | { readonly kind: 'checkpoint'; readonly incarnation: number; readonly id: number };
+  | { readonly kind: 'checkpoint'; readonly incarnation: number; readonly id: number }
+  | { readonly kind: 'auditPrintability'; readonly incarnation: number; readonly id: number; readonly text: string }
+  | { readonly kind: 'auditPrintabilityOverlay'; readonly incarnation: number; readonly id: number; readonly text: string }
+  | { readonly kind: 'suggestBestOrientations'; readonly incarnation: number; readonly id: number; readonly text: string };
 
 export type SessionWorkerReply =
   | { readonly kind: 'opened'; readonly incarnation: number; readonly id: number }
@@ -69,6 +72,15 @@ export type SessionWorkerReply =
       readonly id: number;
       readonly checkpoint: SessionCheckpoint;
     }
+  | { readonly kind: 'auditPrintability'; readonly incarnation: number; readonly id: number; readonly text: string }
+  | {
+      readonly kind: 'auditPrintabilityOverlay';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+      readonly bytes: Uint8Array;
+    }
+  | { readonly kind: 'suggestBestOrientations'; readonly incarnation: number; readonly id: number; readonly text: string }
   | { readonly kind: 'failed'; readonly incarnation: number; readonly message: string };
 
 /** The browser's end of one worker. `listen` is called once; the worker's
@@ -168,6 +180,32 @@ export class SessionWorkerChannel {
     return this.call((id) => ({ kind: 'checkpoint', incarnation: this.incarnation, id }), []).then((reply) =>
       reply.kind === 'checkpoint' ? reply.checkpoint : this.mismatch(),
     );
+  }
+
+  /** Run deterministic geometry printability audit on the worker's Rust core. */
+  auditPrintability(requestJson: string): Promise<string> {
+    return this.call(
+      (id) => ({ kind: 'auditPrintability', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) => (reply.kind === 'auditPrintability' ? reply.text : this.mismatch()));
+  }
+
+  /** Compute per-instance 1:1 facet risk bitmasks for heat-map rendering (zero-copy transfer). */
+  auditPrintabilityOverlay(requestJson: string): Promise<{ readonly text: string; readonly bytes: Uint8Array }> {
+    return this.call(
+      (id) => ({ kind: 'auditPrintabilityOverlay', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) =>
+      reply.kind === 'auditPrintabilityOverlay' ? { text: reply.text, bytes: reply.bytes } : this.mismatch(),
+    );
+  }
+
+  /** Evaluate ranked candidate orientations for one object instance on the Rust core. */
+  suggestBestOrientations(requestJson: string): Promise<string> {
+    return this.call(
+      (id) => ({ kind: 'suggestBestOrientations', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) => (reply.kind === 'suggestBestOrientations' ? reply.text : this.mismatch()));
   }
 
   /** Stop the worker; everything in flight is rejected. */
@@ -317,6 +355,24 @@ export class ProjectSessionSupervisor {
     };
     void ticket.result.then(settle, settle);
     return ticket;
+  }
+
+  async auditPrintability(requestJson: string): Promise<string> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.auditPrintability(requestJson);
+  }
+
+  async auditPrintabilityOverlay(requestJson: string): Promise<{ readonly text: string; readonly bytes: Uint8Array }> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.auditPrintabilityOverlay(requestJson);
+  }
+
+  async suggestBestOrientations(requestJson: string): Promise<string> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.suggestBestOrientations(requestJson);
   }
 
   /**

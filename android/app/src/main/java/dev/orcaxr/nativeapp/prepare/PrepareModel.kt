@@ -69,6 +69,19 @@ interface PlateSource {
     fun sliceActions(slicing: Boolean, block: Boolean, gcodeReady: Boolean): CompletableFuture<Map<String, ProjectActionState>>
     fun auditPrintability(plateId: String? = null): CompletableFuture<ProjectIntents.PrintabilityReport>
     fun applyPrintabilityRemediation(remediation: ProjectIntents.PrintabilityRemediation): CompletableFuture<Boolean>
+    fun suggestBestOrientations(instanceId: String, plateId: String? = null): CompletableFuture<ProjectIntents.BestOrientationReply> =
+        CompletableFuture.completedFuture(
+            ProjectIntents.BestOrientationReply.Refused(
+                ProjectIntents.PrintabilityAuditRefusal(
+                    ProjectIntents.PrintabilityRefusalCode.EmptyPlate,
+                    "Orientation suggestion unavailable".map { it.code },
+                ),
+            ),
+        )
+    fun applyOrientationCandidate(instanceId: String, candidate: ProjectIntents.OrientationCandidate): CompletableFuture<Unit> =
+        CompletableFuture.completedFuture(Unit)
+    val printabilityHeatmapEnabled: Boolean get() = false
+    fun setPrintabilityHeatmap(enabled: Boolean) {}
 }
 
 /** The active plate's preflight, as the browser's panel shows it, and the state it describes. */
@@ -132,6 +145,11 @@ data class PrepareState(
     val printabilityPlateId: String? = null,
     val printabilityRevision: ProjectRevision? = null,
     val printabilityReport: ProjectIntents.PrintabilityReport? = null,
+    val heatmapEnabled: Boolean = false,
+    val orientationChecking: Boolean = false,
+    val orientationInstanceId: String? = null,
+    val orientationReply: ProjectIntents.BestOrientationReply? = null,
+    val plateQueueEntries: List<PlateQueueEntry> = emptyList(),
 )
 
 /**
@@ -477,6 +495,103 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
                 main.post { checkPrintability() }
             }
         }
+    }
+
+    /** Toggles the 3D printability heat-map overlay (unified with `view_show_overhang`). */
+    fun togglePrintabilityHeatmap() {
+        val project = source ?: return
+        val next = !project.printabilityHeatmapEnabled
+        project.setPrintabilityHeatmap(next)
+        state = state.copy(heatmapEnabled = next)
+    }
+
+    /** Runs multi-candidate orientation ranking off-actor for the selected (or first) instance on the active plate. */
+    fun suggestBestOrientations(instanceId: String? = null) {
+        val project = source ?: return
+        val plate = project.view.activePlate ?: return
+        val firstRowInstance = project.view.rows
+            .asSequence()
+            .mapNotNull { (it.entity as? ProjectIntents.OptionalObjectTreeEntity.Value)?.value as? ProjectIntents.ObjectTreeEntity.Instance }
+            .firstOrNull()
+            ?.let { inst -> String(CharArray(inst.value.size) { inst.value[it].toChar() }) }
+        val targetInstanceId = instanceId
+            ?: project.view.selection.instances.firstOrNull()
+            ?: firstRowInstance
+            ?: return
+        state = state.copy(
+            orientationChecking = true,
+            orientationInstanceId = targetInstanceId,
+        )
+        checks.execute {
+            val reply = try {
+                project.suggestBestOrientations(targetInstanceId, plate.id).get()
+            } catch (failure: Throwable) {
+                val msg = failure.cause?.message ?: failure.message ?: "Orientation analysis failed"
+                ProjectIntents.BestOrientationReply.Refused(
+                    ProjectIntents.PrintabilityAuditRefusal(
+                        ProjectIntents.PrintabilityRefusalCode.InvalidGeometry,
+                        msg.map { it.code },
+                    ),
+                )
+            }
+            main.post {
+                state = state.copy(
+                    orientationChecking = false,
+                    orientationInstanceId = targetInstanceId,
+                    orientationReply = reply,
+                )
+            }
+        }
+    }
+
+    /** Applies a ranked orientation candidate via an undoable placement command and refreshes printability. */
+    fun applyOrientationCandidate(instanceId: String, candidate: ProjectIntents.OrientationCandidate) {
+        val project = source ?: return
+        checks.execute {
+            val ok = runCatching { project.applyOrientationCandidate(instanceId, candidate).get(); true }.getOrDefault(false)
+            if (ok) {
+                refreshPreflight()
+                main.post {
+                    state = state.copy(orientationReply = null)
+                    checkPrintability()
+                }
+            }
+        }
+    }
+
+    private val plateQueueStore: PlateQueueStore by lazy {
+        PlateQueueStore(File(getApplication<Application>().filesDir, "plate_queue_ledger.json"))
+    }
+
+    private fun currentProjectKey(): String? {
+        val v = source?.view ?: return null
+        return (v.document ?: v.name).ifBlank { "default-project" }
+    }
+
+    fun refreshPlateQueue() {
+        val projectId = currentProjectKey() ?: return
+        val entries = plateQueueStore.entriesForProject(projectId)
+        main.post { state = state.copy(plateQueueEntries = entries) }
+    }
+
+    fun enqueueSlicedPlate(sliced: SlicedPlate) {
+        val projectId = currentProjectKey() ?: return
+        val hash = "${sliced.revision.semanticHash}:${sliced.name}"
+        plateQueueStore.enqueue(projectId, sliced.plateId, sliced.plateName, hash)
+        refreshPlateQueue()
+    }
+
+    fun markPlatePrinting(sliced: SlicedPlate, printerId: String?) {
+        val projectId = currentProjectKey() ?: return
+        val hash = "${sliced.revision.semanticHash}:${sliced.name}"
+        plateQueueStore.markPrinting(projectId, sliced.plateId, sliced.plateName, hash, sliced.name, printerId)
+        refreshPlateQueue()
+    }
+
+    fun onPrinterJobState(printerId: String?, filename: String?, jobState: ProjectIntents.PrintJobState): PlateQueueEntry? {
+        val next = plateQueueStore.onPrinterJobState(printerId, filename, jobState)
+        refreshPlateQueue()
+        return next
     }
 
     /**

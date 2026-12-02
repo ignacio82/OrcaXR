@@ -108,6 +108,10 @@ enum Record {
     Reply(Response),
     Effects(Vec<DomainEvent>),
     Bytes(Vec<u8>),
+    PrintabilityOverlay {
+        reply_json: String,
+        bytes: Vec<u8>,
+    },
     SelectionInput(SelectionInput),
     QueryNode(QueryNode),
     QueryList(QueryList),

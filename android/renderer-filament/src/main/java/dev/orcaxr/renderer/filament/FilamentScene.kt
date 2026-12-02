@@ -113,6 +113,10 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
     private val meshes = LinkedHashMap<String, Mesh>()
     /** Uploaded volumes, by volume. */
     private val geometries = LinkedHashMap<String, Geometry>()
+    /** Split secondary chunks for shared-volume instances whose heatmap mask hashes differ. */
+    private val heatmapSplits = LinkedHashMap<Pair<String, String>, List<Chunk>>()
+    private var overlayMode: RenderOverlayMode = RenderOverlayMode.None
+    private var heatmapMasks: Map<Pair<String, String>, PrintabilityMaskData> = emptyMap()
     private val placed = LinkedHashMap<String, Placed>()
     private var bed: Lines? = null
     private var bedPlate: Plate? = null
@@ -637,6 +641,9 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
             }
         }
         if (update.ranges.isNotEmpty()) engine.flush()
+        if (overlayMode == RenderOverlayMode.PrintabilityHeatmap) {
+            reapplyHeatmapForVolume(update.volumeId)
+        }
         if (update.leavesChanged) {
             for (each in placed.values) if (each.draw.volumeId == update.volumeId) detachLeaves(each)
             geometry.leaves?.let(::destroyLeaves)
@@ -644,6 +651,152 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
             for (each in placed.values) if (each.draw.volumeId == update.volumeId) attachLeaves(each)
         }
         invalidate()
+    }
+
+    /**
+     * Switches between canonical coloring ([RenderOverlayMode.None]) and the
+     * per-instance printability risk heat-map ([RenderOverlayMode.PrintabilityHeatmap]).
+     *
+     * Swaps only vertex attribute `1` (`UBYTE4` colors) per uploaded chunk via
+     * `setBufferAt` without mutating canonical [Geometry.colors] or re-uploading
+     * positions/indices. Shared-volume instances whose `maskHash` values differ
+     * lazily receive split chunk copies and are restored cleanly when turned off.
+     */
+    fun setPrintabilityHeatmap(
+        mode: RenderOverlayMode,
+        masks: Map<Pair<String, String>, PrintabilityMaskData> = emptyMap(),
+    ) {
+        checkOpen()
+        overlayMode = mode
+        heatmapMasks = if (mode == RenderOverlayMode.PrintabilityHeatmap) masks else emptyMap()
+        if (mode == RenderOverlayMode.None) {
+            clearHeatmapSplits()
+            for (geometry in geometries.values) {
+                uploadCanonicalColors(geometry)
+            }
+            engine.flush()
+            invalidate()
+            return
+        }
+        clearHeatmapSplits()
+        for (volumeId in geometries.keys) {
+            reapplyHeatmapForVolume(volumeId)
+        }
+        engine.flush()
+        invalidate()
+    }
+
+    private fun uploadCanonicalColors(geometry: Geometry) {
+        val canonical = geometry.colors
+        val source = geometry.mesh.source
+        for (chunk in geometry.chunks) {
+            val bytes = MeshPacking.direct(chunk.facetCount * 12)
+            PrintabilityHeatmapPalette.packChunkCanonicalColors(
+                chunk.firstFacet,
+                chunk.facetCount,
+                canonical,
+                source::facetColor,
+                bytes,
+            )
+            val size = bytes.remaining()
+            submit(bytes) { callback -> chunk.vertices.setBufferAt(engine, 1, bytes, 0, size, handler, callback) }
+        }
+    }
+
+    private fun uploadHeatmapColors(chunks: List<Chunk>, geometry: Geometry, mask: ByteArray?) {
+        val canonical = geometry.colors
+        val source = geometry.mesh.source
+        for (chunk in chunks) {
+            val bytes = MeshPacking.direct(chunk.facetCount * 12)
+            PrintabilityHeatmapPalette.packChunkHeatmapColors(
+                chunk.firstFacet,
+                chunk.facetCount,
+                mask,
+                canonical,
+                source::facetColor,
+                bytes,
+            )
+            val size = bytes.remaining()
+            submit(bytes) { callback -> chunk.vertices.setBufferAt(engine, 1, bytes, 0, size, handler, callback) }
+        }
+    }
+
+    private fun clearHeatmapSplits() {
+        if (heatmapSplits.isEmpty()) return
+        for (each in placed.values) {
+            val geometry = geometries[each.draw.volumeId] ?: continue
+            val isSplit = each.entities.keys.any { chunk -> !geometry.chunks.contains(chunk) }
+            if (isSplit) {
+                each.entities.values.forEach(::destroyEntity)
+                each.entities.clear()
+                each.wireframeEntities.values.forEach(::destroyEntity)
+                each.wireframeEntities.clear()
+                for (chunk in geometry.chunks) attach(each, chunk)
+            }
+        }
+        for (chunks in heatmapSplits.values) {
+            for (chunk in chunks) {
+                chunk.wireframeIndices?.let { engine.destroyIndexBuffer(it) }
+                engine.destroyVertexBuffer(chunk.vertices)
+                engine.destroyIndexBuffer(chunk.indices)
+            }
+        }
+        heatmapSplits.clear()
+    }
+
+    private fun cloneChunksForHeatmap(geometry: Geometry, mask: ByteArray?): List<Chunk> {
+        val source = geometry.mesh.source
+        val canonical = geometry.colors
+        val cloned = ArrayList<Chunk>(geometry.chunks.size)
+        for (orig in geometry.chunks) {
+            val packed = MeshPacking.chunk(source, orig.firstFacet)
+            PrintabilityHeatmapPalette.packChunkHeatmapColors(
+                packed.firstFacet,
+                packed.facetCount,
+                mask,
+                canonical,
+                source::facetColor,
+                packed.colors,
+            )
+            cloned.add(createChunk(packed))
+        }
+        return cloned
+    }
+
+    private fun reapplyHeatmapForVolume(volumeId: String) {
+        val geometry = geometries[volumeId] ?: return
+        if (geometry.chunks.isEmpty()) return
+        val draws = placed.values.filter { it.draw.volumeId == volumeId }
+        if (draws.isEmpty()) return
+        val groups = PrintabilityHeatmapPalette.groupInstancesByMaskHash(
+            volumeId = volumeId,
+            instanceIds = draws.map { it.draw.instanceId }.distinct(),
+            masks = heatmapMasks,
+        )
+        val orderedHashes = groups.keys.toList()
+        val primaryHash = orderedHashes.firstOrNull().orEmpty()
+        val primaryInst = groups[primaryHash]?.firstOrNull()
+        val primaryMask = primaryInst?.let { heatmapMasks[it to volumeId]?.flags }
+        uploadHeatmapColors(geometry.chunks, geometry, primaryMask)
+
+        if (orderedHashes.size <= 1) return
+        for (hash in orderedHashes.drop(1)) {
+            val instIds = groups[hash].orEmpty().toSet()
+            val sampleInst = instIds.firstOrNull() ?: continue
+            val mask = heatmapMasks[sampleInst to volumeId]?.flags
+            val splitKey = volumeId to hash
+            val splitChunks = heatmapSplits.getOrPut(splitKey) { cloneChunksForHeatmap(geometry, mask) }
+            uploadHeatmapColors(splitChunks, geometry, mask)
+            for (each in draws) {
+                if (each.draw.instanceId in instIds) {
+                    each.entities.values.forEach(::destroyEntity)
+                    each.entities.clear()
+                    each.wireframeEntities.values.forEach(::destroyEntity)
+                    each.wireframeEntities.clear()
+                    for (chunk in splitChunks) attach(each, chunk)
+                }
+            }
+        }
     }
 
     private fun createLeaves(leaves: PaintLeaves): Leaves {
@@ -1292,6 +1445,14 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
         closed = true; active = false
         unschedule(); worker.shutdownNow(); helper.detach()
         placed.values.forEach(::destroyPlaced); placed.clear()
+        for (chunks in heatmapSplits.values) {
+            for (chunk in chunks) {
+                chunk.wireframeIndices?.let { engine.destroyIndexBuffer(it) }
+                engine.destroyVertexBuffer(chunk.vertices)
+                engine.destroyIndexBuffer(chunk.indices)
+            }
+        }
+        heatmapSplits.clear()
         meshes.values.forEach(::discard); meshes.clear()
         for (volumeId in geometries.keys.toList()) dropGeometry(volumeId)
         bed?.let(::destroyLines); bed = null

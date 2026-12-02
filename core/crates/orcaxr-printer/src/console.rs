@@ -113,6 +113,10 @@ const CAUTION: &[(&str, &str)] = &[
         "CANCEL_PRINT",
         "Ends the running job; it cannot be resumed.",
     ),
+    (
+        "EXCLUDE_OBJECT",
+        "Cancels one object in the running print; it cannot be restored.",
+    ),
     ("SET_GCODE_OFFSET", "Shifts where later moves are executed."),
 ];
 /// Commands that only report. Everything absent from this list is `caution`.

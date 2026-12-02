@@ -94,6 +94,60 @@ pub(super) fn print_job_status_snapshot(env: &mut JNIEnv<'_>, handle: jlong) -> 
     let current = with_status(handle, |s| Ok(s.snapshot().clone()))?;
     snapshot(env, &current)
 }
+pub(super) fn print_job_status_exclude_object(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+) -> Result<jstring> {
+    let eo = with_status(handle, |s| Ok(s.exclude_object()))?;
+    let json = wire::encode_exclude_object_state(&eo).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn parse_exclude_object_state(
+    env: &mut JNIEnv<'_>,
+    text: JString<'_>,
+) -> Result<jstring> {
+    let text = printer_text(env, &text)?;
+    let eo = orcaxr_printer::status::parse_exclude_object_state(&text);
+    let json = wire::encode_exclude_object_state(&eo).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn plan_exclude_object(
+    env: &mut JNIEnv<'_>,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let text = bounded_text(env, &request, wire::BULK.bytes)?;
+    let req = wire::decode_exclude_object_command_request(&text).map_err(|_| "invalid_request")?;
+    let plan = control::plan_exclude_object(&req);
+    let json = wire::encode_exclude_object_command_plan(&plan).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn artifact_tool_weights(
+    env: &mut JNIEnv<'_>,
+    bytes: JByteArray<'_>,
+) -> Result<jstring> {
+    let bytes = input_bytes(env, &bytes)?;
+    let weights = tools::artifact_tool_weights(&bytes);
+    let json = wire::encode_tool_weights(&weights).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn parse_spoolman_inventory(
+    env: &mut JNIEnv<'_>,
+    status_text: JString<'_>,
+    spools_text: JString<'_>,
+) -> Result<jstring> {
+    let status = printer_text(env, &status_text)?;
+    let spools = printer_text(env, &spools_text)?;
+    let inv = tools::parse_spoolman_inventory(&status, &spools);
+    let json = wire::encode_spoolman_inventory(&inv).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn evaluate_spoolman(env: &mut JNIEnv<'_>, request: JString<'_>) -> Result<jstring> {
+    let text = bounded_text(env, &request, wire::BULK.bytes)?;
+    let req = wire::decode_spoolman_check_request(&text).map_err(|_| "invalid_request")?;
+    let reply = tools::evaluate_spoolman(&req);
+    let json = wire::encode_spoolman_check_reply(&reply).map_err(|_| "output_limit")?;
+    string(env, json)
+}
 
 fn exchange<T, R>(
     env: &mut JNIEnv<'_>,
@@ -565,6 +619,14 @@ pub(super) fn printer_session_reply(
 pub(super) fn printer_session_view(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jstring> {
     let view = with_session(handle, |s| Ok(s.view()))?;
     let json = wire::encode_printer_session_view(&view).map_err(|_| "output_limit")?;
+    string(env, json)
+}
+pub(super) fn printer_session_exclude_object(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+) -> Result<jstring> {
+    let eo = with_session(handle, |s| Ok(s.exclude_object()))?;
+    let json = wire::encode_exclude_object_state(&eo).map_err(|_| "output_limit")?;
     string(env, json)
 }
 /// A command's wire name; the `PrintJobIntentReply`.

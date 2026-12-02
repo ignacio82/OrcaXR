@@ -9,7 +9,7 @@
     "maxNodes": 4194304,
     "maxDepth": 12
   },
-  "bulkRoots": ["PrinterStorageResult", "PrintHistoryResult", "PrintHistoryJob", "PrintHistoryJobView", "GcodeAssessment", "ConsolePlan", "ConsoleResult", "MacroInvocation", "CameraListResult", "PrinterCamera", "CameraSnapshotRequest", "CameraSnapshotPlan", "CameraSnapshotFinish", "CameraFailure", "CameraMechanismsRequest", "CameraDescribeRequest", "CameraFrameRequest", "OptionalPrinterReplyText", "RememberedCredentials", "ExternalSlicerAttestationPlan", "ExternalSlicerReply", "ExternalSlicerAttestation", "ExternalSlicerPlan", "ExternalSlicerSubmitRead", "ExternalSlicerSubmission", "ExternalSlicerPollRead", "ExternalSlicerPollStep", "ExternalSlicerCancelRead", "ExternalSlicerCancelStep", "ExternalSlicerArtifactRead", "ExternalSlicerArtifact", "ExternalSlicerDownloadRead", "ExternalSlicerDownloadStep", "CalibrationDefinitionsRequest", "CalibrationDefinitionsReply", "CalibrationFormRequest", "CalibrationFormReply", "CalibrationInstructionsRequest", "CalibrationInstructionsReply", "CalibrationHistoryRequest", "CalibrationHistoryReply", "CalibrationApplyRequest", "CalibrationApplyReply"],
+  "bulkRoots": ["PrinterStorageResult", "PrintHistoryResult", "PrintHistoryJob", "PrintHistoryJobView", "GcodeAssessment", "ConsolePlan", "ConsoleResult", "MacroInvocation", "CameraListResult", "PrinterCamera", "CameraSnapshotRequest", "CameraSnapshotPlan", "CameraSnapshotFinish", "CameraFailure", "CameraMechanismsRequest", "CameraDescribeRequest", "CameraFrameRequest", "OptionalPrinterReplyText", "RememberedCredentials", "ExternalSlicerAttestationPlan", "ExternalSlicerReply", "ExternalSlicerAttestation", "ExternalSlicerPlan", "ExternalSlicerSubmitRead", "ExternalSlicerSubmission", "ExternalSlicerPollRead", "ExternalSlicerPollStep", "ExternalSlicerCancelRead", "ExternalSlicerCancelStep", "ExternalSlicerArtifactRead", "ExternalSlicerArtifact", "ExternalSlicerDownloadRead", "ExternalSlicerDownloadStep", "CalibrationDefinitionsRequest", "CalibrationDefinitionsReply", "CalibrationFormRequest", "CalibrationFormReply", "CalibrationInstructionsRequest", "CalibrationInstructionsReply", "CalibrationHistoryRequest", "CalibrationHistoryReply", "CalibrationApplyRequest", "CalibrationApplyReply", "PrintabilityRiskOverlayReply", "BestOrientationReply", "ExcludeObjectState", "ExcludeObjectCommandRequest", "SpoolmanInventory", "SpoolmanCheckRequest"],
   "description": "Prepared project commands, session messages and slice preflight exchanges. Text is lossless UTF-16 units. Project transport, command format and persisted schema versions are distinct.",
   "definitions": {
     "Unit": {
@@ -7651,8 +7651,22 @@
         "enableSupports",
         "enableBrim",
         "adjustSupportAngle",
-        "reduceLayerHeight"
+        "reduceLayerHeight",
+        "configureSupportInterface"
       ]
+    },
+    "PrintabilitySettingOverride": {
+      "kind": "object",
+      "fields": {
+        "settingKey": "EditText",
+        "value": "EditText"
+      }
+    },
+    "PrintabilitySettingOverrides": {
+      "kind": "array",
+      "items": "PrintabilitySettingOverride",
+      "min": 0,
+      "max": 16
     },
     "PrintabilityRemediation": {
       "kind": "object",
@@ -7661,7 +7675,11 @@
         "settingKey": "EditText",
         "recommendedValue": "EditText",
         "title": "EditText",
-        "reason": "EditText"
+        "reason": "EditText",
+        "targetObjectId": "OptionalId",
+        "extruderSlot": "OptionalCounter",
+        "requiresWipeTower": "Flag",
+        "overrides": "PrintabilitySettingOverrides"
       }
     },
     "PrintabilityRemediations": {
@@ -7719,6 +7737,270 @@
       "variants": {
         "summary": "PrintabilitySummary",
         "refused": "PrintabilityAuditRefusal"
+      }
+    },
+    "PrintabilityRiskOverlayRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "OptionalId"
+      }
+    },
+    "PrintabilityVolumeMaskEntry": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "instanceId": "Id",
+        "objectId": "Id",
+        "volumeId": "Id",
+        "revision": "Counter",
+        "facetCount": "Counter",
+        "maskOffset": "Counter",
+        "maskLength": "Counter",
+        "maskHash": "EditText"
+      }
+    },
+    "PrintabilityVolumeMaskEntries": {
+      "kind": "array",
+      "items": "PrintabilityVolumeMaskEntry",
+      "min": 0,
+      "max": 2048
+    },
+    "PrintabilityRiskOverlaySummary": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "revision": "Counter",
+        "totalFacets": "Counter",
+        "entries": "PrintabilityVolumeMaskEntries"
+      }
+    },
+    "PrintabilityRiskOverlayReply": {
+      "kind": "union",
+      "variants": {
+        "ready": "PrintabilityRiskOverlaySummary",
+        "refused": "PrintabilityAuditRefusal"
+      }
+    },
+    "BestOrientationRequest": {
+      "kind": "object",
+      "fields": {
+        "instanceId": "Id",
+        "plateId": "OptionalId"
+      }
+    },
+    "OrientationCandidate": {
+      "kind": "object",
+      "fields": {
+        "rank": "Counter",
+        "label": "EditText",
+        "rotation": "Rotation",
+        "translationMm": "Vector",
+        "overhangAreaMm2": "Finite",
+        "severeOverhangPercent": "Finite",
+        "bedContactAreaMm2": "Finite",
+        "heightMm": "Finite",
+        "supportReductionPercent": "Finite",
+        "bedContactGainMm2": "Finite",
+        "heightDeltaMm": "Finite",
+        "score": "Finite",
+        "alreadyOptimal": "Flag"
+      }
+    },
+    "OrientationCandidates": {
+      "kind": "array",
+      "items": "OrientationCandidate",
+      "min": 0,
+      "max": 4
+    },
+    "BestOrientationSummary": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "instanceId": "Id",
+        "objectId": "Id",
+        "baselineOverhangAreaMm2": "Finite",
+        "baselineBedContactAreaMm2": "Finite",
+        "baselineHeightMm": "Finite",
+        "hasLayerRangeWarning": "Flag",
+        "warningMessage": "OptionalText",
+        "candidates": "OrientationCandidates"
+      }
+    },
+    "BestOrientationReply": {
+      "kind": "union",
+      "variants": {
+        "ready": "BestOrientationSummary",
+        "refused": "PrintabilityAuditRefusal"
+      }
+    },
+    "ExcludeObjectPoint": {
+      "kind": "array",
+      "items": "Finite",
+      "min": 2,
+      "max": 2
+    },
+    "OptionalExcludeObjectPoint": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ExcludeObjectPoint"
+      }
+    },
+    "ExcludeObjectPolygon": {
+      "kind": "array",
+      "items": "ExcludeObjectPoint",
+      "min": 0,
+      "max": 64
+    },
+    "ExcludeObjectItem": {
+      "kind": "object",
+      "fields": {
+        "name": "EditText",
+        "center": "OptionalExcludeObjectPoint",
+        "polygon": "ExcludeObjectPolygon",
+        "excluded": "Flag",
+        "current": "Flag"
+      }
+    },
+    "ExcludeObjectItems": {
+      "kind": "array",
+      "items": "ExcludeObjectItem",
+      "min": 0,
+      "max": 128
+    },
+    "ExcludeObjectState": {
+      "kind": "object",
+      "fields": {
+        "available": "Flag",
+        "currentObject": "OptionalText",
+        "hint": "OptionalText",
+        "objects": "ExcludeObjectItems"
+      }
+    },
+    "ExcludeObjectCommandRequest": {
+      "kind": "object",
+      "fields": {
+        "printerEpoch": "Counter",
+        "jobFilename": "OptionalText",
+        "objectName": "EditText",
+        "observedState": "ExcludeObjectState",
+        "observedFilename": "OptionalText",
+        "active": "Flag"
+      }
+    },
+    "ExcludeObjectCommandSend": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText",
+        "method": "EditText",
+        "operation": "EditText",
+        "gcode": "EditText",
+        "objectName": "EditText",
+        "printerEpoch": "Counter",
+        "jobFilename": "EditText"
+      }
+    },
+    "ExcludeObjectCommandPlan": {
+      "kind": "union",
+      "variants": {
+        "send": "ExcludeObjectCommandSend",
+        "refused": "PrintJobCommandRefusal"
+      }
+    },
+    "ToolWeight": {
+      "kind": "object",
+      "fields": {
+        "toolIndex": "Counter",
+        "weightG": "Finite"
+      }
+    },
+    "ToolWeights": {
+      "kind": "array",
+      "items": "ToolWeight",
+      "min": 0,
+      "max": 64
+    },
+    "SpoolBinding": {
+      "kind": "object",
+      "fields": {
+        "toolIndex": "Counter",
+        "spoolId": "Counter"
+      }
+    },
+    "SpoolBindings": {
+      "kind": "array",
+      "items": "SpoolBinding",
+      "min": 0,
+      "max": 64
+    },
+    "SpoolmanSpool": {
+      "kind": "object",
+      "fields": {
+        "id": "Counter",
+        "name": "EditText",
+        "material": "EditText",
+        "colorHex": "EditText",
+        "remainingWeightG": "Finite",
+        "archived": "Flag"
+      }
+    },
+    "SpoolmanSpools": {
+      "kind": "array",
+      "items": "SpoolmanSpool",
+      "min": 0,
+      "max": 512
+    },
+    "SpoolmanInventory": {
+      "kind": "object",
+      "fields": {
+        "available": "Flag",
+        "activeSpoolId": "OptionalCounter",
+        "spools": "SpoolmanSpools"
+      }
+    },
+    "SpoolmanCheckRequest": {
+      "kind": "object",
+      "fields": {
+        "inventory": "SpoolmanInventory",
+        "toolWeights": "ToolWeights",
+        "bindings": "SpoolBindings",
+        "extruderCount": "Counter",
+        "safetyMargin": "Finite"
+      }
+    },
+    "SpoolmanWarningKind": {
+      "kind": "enum",
+      "values": [
+        "deficit",
+        "unmappedHead",
+        "archivedSpool",
+        "missingSpool"
+      ]
+    },
+    "SpoolmanWarning": {
+      "kind": "object",
+      "fields": {
+        "kind": "SpoolmanWarningKind",
+        "toolIndex": "Counter",
+        "spoolId": "OptionalCounter",
+        "spoolName": "OptionalText",
+        "material": "OptionalText",
+        "requiredWeightG": "Finite",
+        "remainingWeightG": "OptionalFinite",
+        "message": "EditText"
+      }
+    },
+    "SpoolmanWarnings": {
+      "kind": "array",
+      "items": "SpoolmanWarning",
+      "min": 0,
+      "max": 64
+    },
+    "SpoolmanCheckReply": {
+      "kind": "object",
+      "fields": {
+        "warnings": "SpoolmanWarnings",
+        "requiresConfirmation": "Flag"
       }
     }
   },
@@ -8003,7 +8285,18 @@
     "AuxiliaryExportRequest",
     "EmbossSessionTextRequest",
     "PrintabilityAuditRequest",
-    "PrintabilityReport"
+    "PrintabilityReport",
+    "PrintabilityRiskOverlayRequest",
+    "PrintabilityRiskOverlayReply",
+    "BestOrientationRequest",
+    "BestOrientationReply",
+    "ExcludeObjectState",
+    "ExcludeObjectCommandRequest",
+    "ExcludeObjectCommandPlan",
+    "ToolWeights",
+    "SpoolmanInventory",
+    "SpoolmanCheckRequest",
+    "SpoolmanCheckReply"
   ],
   "sessionVersion": 1
 }

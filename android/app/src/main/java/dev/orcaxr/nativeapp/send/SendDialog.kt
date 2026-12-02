@@ -40,6 +40,7 @@ import dev.orcaxr.core.ProjectIntents
 @Composable
 fun SendDialog(view: SendDialogView, onDecide: (ProjectIntents.PrintWorkflowDecision) -> Unit) {
     var overwrite by remember(view) { mutableStateOf(false) }
+    var spoolmanAcknowledged by remember(view) { mutableStateOf(false) }
     var chosen by remember(view) { mutableStateOf(view.options.filter { it.checked }.map { it.id }.toSet()) }
     AlertDialog(
         onDismissRequest = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Cancel)) },
@@ -54,6 +55,14 @@ fun SendDialog(view: SendDialogView, onDecide: (ProjectIntents.PrintWorkflowDeci
                 }
                 for (message in view.blockers) Notice(message, blocking = true)
                 for (message in view.warnings) Notice(message, blocking = false)
+                if (view.requiresSpoolmanConfirmation) {
+                    Choice(
+                        checked = spoolmanAcknowledged,
+                        enabled = true,
+                        label = androidx.compose.ui.res.stringResource(dev.orcaxr.nativeapp.R.string.send_spoolman_deficit_ack),
+                        detail = androidx.compose.ui.res.stringResource(dev.orcaxr.nativeapp.R.string.send_spoolman_upload_only_hint),
+                    ) { spoolmanAcknowledged = it }
+                }
                 // The browser's disabled start button says why on hover; a touch screen shows it.
                 view.startRefusal?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 view.optionsHeading?.let { heading ->
@@ -76,7 +85,7 @@ fun SendDialog(view: SendDialogView, onDecide: (ProjectIntents.PrintWorkflowDeci
         confirmButton = {
             TextButton(
                 onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, overwrite, chosen)) },
-                enabled = view.startEnabled,
+                enabled = view.startEnabled && (!view.requiresSpoolmanConfirmation || spoolmanAcknowledged),
             ) { Text(view.startLabel) }
             view.uploadLabel?.let { label ->
                 TextButton(onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Upload, overwrite, chosen)) }) { Text(label) }

@@ -34,6 +34,10 @@ interface RustProjectUpload extends RustFreed {
   prepare(): RustFreed;
   open(generation: Float64Array): RustProjectSession;
 }
+interface RustPrintabilityOverlay extends RustFreed {
+  reply(): string;
+  bytes(): Uint8Array;
+}
 interface RustProjectSession extends RustFreed {
   capture_guard(): RustFreed;
   reset_document(guard: RustFreed, document: RustFreed): RustFreed;
@@ -42,6 +46,9 @@ interface RustProjectSession extends RustFreed {
   snapshot(): RustCapturedProject;
   asset(position: number): RustBytes;
   asset_fingerprint(): string;
+  audit_printability?(request: string): string;
+  audit_printability_overlay?(request: string): RustPrintabilityOverlay;
+  suggest_best_orientations?(request: string): string;
   dispose(): void;
 }
 interface RustProjectReply extends RustFreed {
@@ -118,6 +125,32 @@ export function hostRustProjectSession(
         // them consumes the reply.
         reply.effects().free();
         post({ kind: 'exchange', incarnation, id: request.id, text }, []);
+        return;
+      }
+      if (request.kind === 'auditPrintability') {
+        if (!session.audit_printability) return fail('audit_printability unavailable in project core');
+        const text = session.audit_printability(request.text);
+        post({ kind: 'auditPrintability', incarnation, id: request.id, text }, []);
+        return;
+      }
+      if (request.kind === 'auditPrintabilityOverlay') {
+        if (!session.audit_printability_overlay) return fail('audit_printability_overlay unavailable in project core');
+        const overlay = session.audit_printability_overlay(request.text);
+        let text: string;
+        let bytes: Uint8Array;
+        try {
+          text = overlay.reply();
+          bytes = overlay.bytes();
+        } finally {
+          overlay.free();
+        }
+        post({ kind: 'auditPrintabilityOverlay', incarnation, id: request.id, text, bytes }, [bytes.buffer]);
+        return;
+      }
+      if (request.kind === 'suggestBestOrientations') {
+        if (!session.suggest_best_orientations) return fail('suggest_best_orientations unavailable in project core');
+        const text = session.suggest_best_orientations(request.text);
+        post({ kind: 'suggestBestOrientations', incarnation, id: request.id, text }, []);
         return;
       }
       const checkpoint = capture(session, layout);

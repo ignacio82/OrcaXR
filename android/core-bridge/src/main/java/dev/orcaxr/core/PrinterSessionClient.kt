@@ -102,6 +102,8 @@ class PrinterSessionClient(
     val client: MoonrakerClient? get() = onThread { currentTransport?.let { clients[it]?.first } }
     /** The generation, the latest status snapshot and each command's availability. */
     val view: ProjectIntents.PrinterSessionView get() = onThread { viewValue }
+    /** Live Klipper `exclude_object` state accumulated in this session's status model. */
+    val excludeObject: ProjectIntents.ExcludeObjectState get() = onThread { session.excludeObject }
     /** The selected client's latest connection state. */
     val state: ProjectIntents.MoonrakerConnectionState? get() = onThread { currentTransport?.let { states[it] } }
 

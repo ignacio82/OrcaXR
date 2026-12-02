@@ -433,3 +433,243 @@ pub fn mapping(request: &wire::ToolMappingRequest) -> wire::ToolMappingReport {
     }
     wire::ToolMappingReport { blockers, warnings }
 }
+
+const MAX_SPOOLMAN_SPOOLS: usize = 512;
+const DEFAULT_SPOOLMAN_SAFETY_MARGIN: f64 = 1.10;
+
+/// Extracts per-tool filament weights (`weight_g`) from a sliced G-code
+/// artifact using `orcaxr_gcode::artifact::summarize`.
+pub fn artifact_tool_weights(bytes: &[u8]) -> Vec<wire::ToolWeight> {
+    let summary = orcaxr_gcode::artifact::summarize(bytes);
+    let mut weights = Vec::new();
+    for entry in summary.per_tool.into_iter().take(64) {
+        if let Some(weight_g) = entry.weight_g
+            && weight_g.is_finite()
+            && weight_g > 0.0
+        {
+            weights.push(wire::ToolWeight {
+                tool_index: u64::from(entry.tool_index),
+                weight_g,
+            });
+        }
+    }
+    weights
+}
+
+fn value_u64(value: Option<&Value>) -> Option<u64> {
+    match value {
+        Some(Value::Number(n)) if n.is_finite() && *n >= 0.0 && n.trunc() == *n => Some(*n as u64),
+        _ => None,
+    }
+}
+
+fn value_f64_nonneg(value: Option<&Value>) -> Option<f64> {
+    match value {
+        Some(Value::Number(n)) if n.is_finite() && *n >= 0.0 => Some(*n),
+        _ => None,
+    }
+}
+
+fn value_string_units(value: Option<&Value>) -> Option<Vec<u16>> {
+    match value {
+        Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+        _ => None,
+    }
+}
+
+/// Parses Moonraker's `/server/spoolman/status` and `/server/spoolman/proxy`
+/// (`GET /v1/spool?allow_archived=false`) JSON payloads into `SpoolmanInventory`.
+pub fn parse_spoolman_inventory(status_text: &str, spools_text: &str) -> wire::SpoolmanInventory {
+    let status_val = parse_javascript(status_text, LIMITS).ok();
+    let spools_val = parse_javascript(spools_text, LIMITS).ok();
+    parse_spoolman_inventory_values(status_val.as_ref(), spools_val.as_ref())
+}
+
+pub(crate) fn parse_spoolman_inventory_values(
+    status_val: Option<&Value>,
+    spools_val: Option<&Value>,
+) -> wire::SpoolmanInventory {
+    let status_rec = status_val
+        .and_then(|v| record(field(Some(v), "result")).or_else(|| record(Some(v))));
+    let connected = status_rec
+        .and_then(|r| match field(Some(r), "spoolman_connected") {
+            Some(Value::Bool(b)) => Some(*b),
+            _ => None,
+        })
+        .unwrap_or(false);
+    let active_spool_id = status_rec
+        .and_then(|r| value_u64(field(Some(r), "spool_id")))
+        .map_or(wire::OptionalCounter::Absent(wire::Empty {}), wire::OptionalCounter::Value);
+
+    let raw_list = spools_val.and_then(|v| match v {
+        Value::Array(items) => Some(items.as_slice()),
+        Value::Object(_) => {
+            let inner = field(Some(v), "result").unwrap_or(v);
+            match inner {
+                Value::Array(items) => Some(items.as_slice()),
+                Value::Object(_) => match field(Some(inner), "response") {
+                    Some(Value::Array(items)) => Some(items.as_slice()),
+                    _ => None,
+                },
+                _ => None,
+            }
+        }
+        _ => None,
+    });
+
+    let mut spools = Vec::new();
+    if let Some(items) = raw_list {
+        for item in items.iter().take(MAX_SPOOLMAN_SPOOLS) {
+            let Some(rec) = record(Some(item)) else {
+                continue;
+            };
+            let Some(id) = value_u64(field(Some(rec), "id")) else {
+                continue;
+            };
+            let remaining_weight_g = value_f64_nonneg(field(Some(rec), "remaining_weight")).unwrap_or(0.0);
+            let archived = matches!(field(Some(rec), "archived"), Some(Value::Bool(true)));
+            let filament = record(field(Some(rec), "filament"));
+            let material = filament
+                .and_then(|f| value_string_units(field(Some(f), "material")))
+                .map(|m| safe_label(&m))
+                .unwrap_or_default();
+            let raw_name = filament
+                .and_then(|f| value_string_units(field(Some(f), "name")))
+                .or_else(|| value_string_units(field(Some(rec), "name")))
+                .map(|n| safe_label(&n))
+                .unwrap_or_else(|| units(&format!("Spool #{id}")));
+            let color_hex = filament
+                .and_then(|f| value_string_units(field(Some(f), "color_hex")))
+                .map(|c| slot_color(&c))
+                .unwrap_or_else(|| units("#888888"));
+            spools.push(wire::SpoolmanSpool {
+                id,
+                name: raw_name,
+                material,
+                color_hex,
+                remaining_weight_g,
+                archived,
+            });
+        }
+    }
+    let available = connected || !spools.is_empty();
+    wire::SpoolmanInventory {
+        available,
+        active_spool_id,
+        spools,
+    }
+}
+
+/// Evaluates per-tool G-code filament weights against Spoolman inventory and
+/// local head-to-spool bindings. Emits warning-only notices; sets
+/// `requires_confirmation = true` when any head has a filament deficit.
+pub fn evaluate_spoolman(request: &wire::SpoolmanCheckRequest) -> wire::SpoolmanCheckReply {
+    if !request.inventory.available {
+        return wire::SpoolmanCheckReply {
+            warnings: Vec::new(),
+            requires_confirmation: false,
+        };
+    }
+    let margin = if request.safety_margin.is_finite() && request.safety_margin >= 1.0 {
+        request.safety_margin
+    } else {
+        DEFAULT_SPOOLMAN_SAFETY_MARGIN
+    };
+    let active_spool_id = match request.inventory.active_spool_id {
+        wire::OptionalCounter::Value(id) => Some(id),
+        wire::OptionalCounter::Absent(_) => None,
+    };
+    let multi_head = request.extruder_count > 1;
+    let mut warnings = Vec::new();
+    for tw in request.tool_weights.iter().take(64) {
+        if !tw.weight_g.is_finite() || tw.weight_g <= 0.0 {
+            continue;
+        }
+        let required_weight_g = tw.weight_g * margin;
+        let head_num = tw.tool_index.saturating_add(1);
+        let bound_id = request
+            .bindings
+            .iter()
+            .find(|b| b.tool_index == tw.tool_index)
+            .map(|b| b.spool_id)
+            .or_else(|| (!multi_head).then_some(active_spool_id).flatten());
+        let Some(spool_id) = bound_id else {
+            warnings.push(wire::SpoolmanWarning {
+                kind: wire::SpoolmanWarningKind::UnmappedHead,
+                tool_index: tw.tool_index,
+                spool_id: wire::OptionalCounter::Absent(wire::Empty {}),
+                spool_name: wire::OptionalText::Absent(wire::Empty {}),
+                material: wire::OptionalText::Absent(wire::Empty {}),
+                required_weight_g,
+                remaining_weight_g: wire::OptionalFinite::Absent(wire::Empty {}),
+                message: units(&format!(
+                    "Spool unmapped for Head {head_num} ({:.1} g needed).",
+                    tw.weight_g
+                )),
+            });
+            continue;
+        };
+        let Some(spool) = request.inventory.spools.iter().find(|s| s.id == spool_id) else {
+            warnings.push(wire::SpoolmanWarning {
+                kind: wire::SpoolmanWarningKind::MissingSpool,
+                tool_index: tw.tool_index,
+                spool_id: wire::OptionalCounter::Value(spool_id),
+                spool_name: wire::OptionalText::Absent(wire::Empty {}),
+                material: wire::OptionalText::Absent(wire::Empty {}),
+                required_weight_g,
+                remaining_weight_g: wire::OptionalFinite::Absent(wire::Empty {}),
+                message: units(&format!(
+                    "Head {head_num} is mapped to Spool #{spool_id}, which was not found in Spoolman."
+                )),
+            });
+            continue;
+        };
+        let spool_name_str = String::from_utf16_lossy(&spool.name);
+        if spool.archived {
+            warnings.push(wire::SpoolmanWarning {
+                kind: wire::SpoolmanWarningKind::ArchivedSpool,
+                tool_index: tw.tool_index,
+                spool_id: wire::OptionalCounter::Value(spool.id),
+                spool_name: wire::OptionalText::Value(spool.name.clone()),
+                material: if spool.material.is_empty() {
+                    wire::OptionalText::Absent(wire::Empty {})
+                } else {
+                    wire::OptionalText::Value(spool.material.clone())
+                },
+                required_weight_g,
+                remaining_weight_g: wire::OptionalFinite::Value(spool.remaining_weight_g),
+                message: units(&format!(
+                    "Head {head_num} is mapped to archived Spool #{} ({spool_name_str}).",
+                    spool.id
+                )),
+            });
+        }
+        if required_weight_g > spool.remaining_weight_g {
+            let margin_pct = ((margin - 1.0) * 100.0).round() as u64;
+            warnings.push(wire::SpoolmanWarning {
+                kind: wire::SpoolmanWarningKind::Deficit,
+                tool_index: tw.tool_index,
+                spool_id: wire::OptionalCounter::Value(spool.id),
+                spool_name: wire::OptionalText::Value(spool.name.clone()),
+                material: if spool.material.is_empty() {
+                    wire::OptionalText::Absent(wire::Empty {})
+                } else {
+                    wire::OptionalText::Value(spool.material.clone())
+                },
+                required_weight_g,
+                remaining_weight_g: wire::OptionalFinite::Value(spool.remaining_weight_g),
+                message: units(&format!(
+                    "Head {head_num} (Spool #{} {spool_name_str}) needs {:.1} g (+{margin_pct}% margin: {required_weight_g:.1} g) but only {:.1} g remains.",
+                    spool.id, tw.weight_g, spool.remaining_weight_g
+                )),
+            });
+        }
+    }
+    let requires_confirmation = warnings
+        .iter()
+        .any(|w| w.kind == wire::SpoolmanWarningKind::Deficit);
+    wire::SpoolmanCheckReply {
+        warnings,
+        requires_confirmation,
+    }
+}

@@ -378,3 +378,104 @@ fn idle() -> wire::HoldToConfirmState {
         command: wire::OptionalPrintJobCommand::Absent(wire::Empty {}),
     }
 }
+
+fn is_safe_exclude_object_name(name: &[u16]) -> bool {
+    if name.is_empty() || name.len() > 256 {
+        return false;
+    }
+    for &u in name {
+        // Strict printable ASCII subset with no whitespace, quotes, Jinja braces/percent,
+        // comment semicolons/hashes, or backslash/control characters.
+        if u <= 0x20 || u >= 0x7f {
+            return false;
+        }
+        let b = u as u8;
+        if matches!(b, b'"' | b'\'' | b';' | b'\\' | b'{' | b'}' | b'%' | b'#') {
+            return false;
+        }
+    }
+    true
+}
+
+/// Validates and plans a guarded Klipper `EXCLUDE_OBJECT NAME=...` command.
+/// Enforces active print state, `[exclude_object]` availability, matching job
+/// filename, strict name sanitization (preventing newline/Jinja/quote injection),
+/// and strict membership in the active non-excluded object list.
+pub fn plan_exclude_object(
+    request: &wire::ExcludeObjectCommandRequest,
+) -> wire::ExcludeObjectCommandPlan {
+    let refuse = |code: wire::PrintJobCommandErrorCode, msg: &str| {
+        wire::ExcludeObjectCommandPlan::Refused(wire::PrintJobCommandRefusal {
+            code,
+            message: units(msg),
+        })
+    };
+    if !request.active {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Cannot exclude an object when no print job is active.",
+        );
+    }
+    if !request.observed_state.available {
+        let msg = match &request.observed_state.hint {
+            wire::OptionalText::Value(hint) if !hint.is_empty() => {
+                return wire::ExcludeObjectCommandPlan::Refused(wire::PrintJobCommandRefusal {
+                    code: wire::PrintJobCommandErrorCode::NotAllowed,
+                    message: hint.clone(),
+                });
+            }
+            _ => "Klipper [exclude_object] is not enabled on this printer.",
+        };
+        return refuse(wire::PrintJobCommandErrorCode::NotAllowed, msg);
+    }
+    let Some(expected_file) = read(&request.job_filename).filter(|f| !f.is_empty()) else {
+        return refuse(
+            wire::PrintJobCommandErrorCode::IdentityUnavailable,
+            "Active job filename is unknown; cannot safely exclude an object.",
+        );
+    };
+    let observed_file = read(&request.observed_filename);
+    if observed_file != Some(expected_file) {
+        return refuse(
+            wire::PrintJobCommandErrorCode::JobChanged,
+            "Active print job changed before object exclusion was confirmed.",
+        );
+    }
+    if !is_safe_exclude_object_name(&request.object_name) {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Object name contains unsafe or unsupported characters for EXCLUDE_OBJECT.",
+        );
+    }
+    let Some(item) = request
+        .observed_state
+        .objects
+        .iter()
+        .find(|obj| obj.name == request.object_name)
+    else {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Object is not present in the active print job's exclude_object list.",
+        );
+    };
+    if item.excluded {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Object is already excluded from this print.",
+        );
+    }
+    let name_ascii = String::from_utf16_lossy(&request.object_name);
+    let gcode = format!("EXCLUDE_OBJECT NAME={name_ascii}");
+    let encoded_str = orcaxr_project::js_math::convert::encode_uri_component(&units(&gcode))
+        .unwrap_or_else(|_| gcode.clone());
+    let path = format!("/printer/gcode/script?script={encoded_str}");
+    wire::ExcludeObjectCommandPlan::Send(wire::ExcludeObjectCommandSend {
+        path: units(&path),
+        method: units("POST"),
+        operation: units("excludeObject"),
+        gcode: units(&gcode),
+        object_name: request.object_name.clone(),
+        printer_epoch: request.printer_epoch,
+        job_filename: expected_file.to_vec(),
+    })
+}

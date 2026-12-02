@@ -239,6 +239,12 @@ final class NativeProject {
     static native String printJobStatusNotify(long handle, String text, double nowMs);
     static native String printJobStatusReset(long handle);
     static native String printJobStatusSnapshot(long handle);
+    static native String printJobStatusExcludeObject(long handle);
+    static native String parseExcludeObjectState(String text);
+    static native String planExcludeObject(String request);
+    static native String artifactToolWeights(byte[] bytes);
+    static native String parseSpoolmanInventory(String statusText, String spoolsText);
+    static native String evaluateSpoolman(String request);
     static native String printJobAvailability(String request);
     static native String printJobCommandPlan(String request);
     static native String printJobCommandFailure(String request);
@@ -287,6 +293,7 @@ final class NativeProject {
     static native String printerSessionResolve(long handle, long id, String outcome);
     static native String printerSessionReply(long handle, long id, String text, double nowMs);
     static native String printerSessionView(long handle);
+    static native String printerSessionExcludeObject(long handle);
     static native String printerSessionCaptureIntent(long handle, String command);
     static native String printerSessionConfirm(long handle, long intent);
     static native String printerSessionCaptureLease(long handle);
@@ -483,8 +490,12 @@ final class NativeProject {
     static native String sessionBrimEarDetect(long handle, String request);
     static native String sessionBrimEarStranded(long handle, String request);
     static native String sessionBrimEarView(long handle, String request);
-    // Printability: deterministic geometry audit over active/requested build plate.
+    // Printability: deterministic geometry audit, risk overlay bitmasks & orientation ranking.
     static native String sessionAuditPrintability(long handle, String request);
+    static native long sessionAuditPrintabilityOverlay(long handle, String request);
+    static native String printabilityOverlayReply(long handle);
+    static native byte[] printabilityOverlayBytes(long handle, long start, long count);
+    static native String sessionSuggestBestOrientations(long handle, String request);
     // Emboss: cut a recipe with the host's glyph outlines, read the summary
     // or refusal and page the mesh, then stage it as a text part or re-cut.
     static native long prepareEmboss(String request);

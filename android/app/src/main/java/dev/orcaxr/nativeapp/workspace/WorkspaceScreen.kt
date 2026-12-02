@@ -181,6 +181,10 @@ fun WorkspaceScreen(
     SideEffect { renderer.printableBox(printableBoxOn) }
     val wireframeOn = model.wireframeOn
     SideEffect { renderer.wireframe(wireframeOn) }
+    val overhangOn = model.overhangOn
+    val heatmapMasks = model.printabilityHeatmapMasks
+    LaunchedEffect(view.revision, overhangOn) { if (overhangOn) model.refreshPrintabilityHeatmap() }
+    SideEffect { renderer.printabilityHeatmap(overhangOn, heatmapMasks) }
     val perspectiveOn = model.perspectiveOn
     SideEffect { renderer.perspective(perspectiveOn) }
     // The Brim Ears tool reads what it shows again whenever the project or the selection changes, and draws its discs.
@@ -775,6 +779,22 @@ private class WorkspaceRenderer(private val model: ProjectModel) {
         scene?.setWireframe(on)
     }
 
+    private var heatmapOn = false
+    private var heatmapMasks: Map<Pair<String, String>, dev.orcaxr.renderer.PrintabilityMaskData> = emptyMap()
+
+    fun printabilityHeatmap(
+        on: Boolean,
+        masks: Map<Pair<String, String>, dev.orcaxr.renderer.PrintabilityMaskData>,
+    ) {
+        if (heatmapOn == on && heatmapMasks == masks) return
+        heatmapOn = on
+        heatmapMasks = masks
+        scene?.setPrintabilityHeatmap(
+            if (on) dev.orcaxr.renderer.RenderOverlayMode.PrintabilityHeatmap else dev.orcaxr.renderer.RenderOverlayMode.None,
+            masks,
+        )
+    }
+
     fun perspective(on: Boolean) {
         if (perspectiveOn == on) return
         perspectiveOn = on
@@ -812,6 +832,7 @@ private class WorkspaceRenderer(private val model: ProjectModel) {
         renderer.setBed(bed.first, bed.second)
         if (printableBoxOn) renderer.setPrintableBox(bed.first, bed.second, visible = true)
         if (wireframeOn) renderer.setWireframe(true)
+        if (heatmapOn) renderer.setPrintabilityHeatmap(dev.orcaxr.renderer.RenderOverlayMode.PrintabilityHeatmap, heatmapMasks)
         if (!perspectiveOn) renderer.setPerspective(false)
         renderer.frame(bed.first, bed.second)
         camera = renderer.cameraState()

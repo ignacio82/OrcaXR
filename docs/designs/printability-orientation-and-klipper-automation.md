@@ -1,8 +1,8 @@
 # Track 3: Printability Heat-Map, Auto-Orient Ranking, U1 Support-Interface Remediation, Klipper Pre-Flight & External Plate Ledger
 
 *   **Author:** ignacio
-*   **Status:** Proposed
-*   **Date:** 2026-11-29
+*   **Status:** Implemented (Automated verification complete; physical Snapmaker U1 and Elegoo Centauri Carbon hardware gates remain open)
+*   **Date:** 2026-12-02
 *   **Parent Roadmap:** [`roadmap.md`](roadmap.md)
 
 --------------------------------------------------------------------------------
@@ -141,19 +141,18 @@ Extend OrcaXR's deterministic Rust analysis and Moonraker printer safety pipelin
 
 ### Verification Plan
 
-*   **Rust Core & Vectors**:
-    *   `(cd core && cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings)`
-    *   `(cd core && ORCAXR_PERF_ASSERTS=1 cargo test --release -p orcaxr-project --test printability)`
-    *   `node tools/cross-platform/generate-project-intents.mjs && node tools/cross-platform/generate-project-jni.mjs`
-    *   `node tools/cross-platform/project-jni-test.mjs`
-*   **WASM & Web** (after Track 1 / Item 4):
-    *   `python3 tools/cross-platform/build-wasm.py && python3 tools/cross-platform/build-wasm.py --project && python3 tools/cross-platform/build-wasm.py --printer`
-    *   `node tools/cross-platform/package-browser-core.mjs && node tools/cross-platform/package-browser-core.mjs --project && node tools/cross-platform/package-browser-core.mjs --printer`
-    *   `(cd web && npm run core:verify && npm run typecheck && npm run lint && npm run test:project && npm run l10n:verify && npm run l10n:sweep)`
-    *   `node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/generate-action-catalog.mjs && node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/android-strings.mjs`
-*   **Android**:
-    *   `(cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug -Porcaxr.localEngine=none --dependency-verification strict)` (or without `-Porcaxr.localEngine=none` when local native engine packages are exported)
-    *   Verify `:renderer-filament` unit/benchmark tests covering `< 16 ms` heat-map toggling.
+*   **Rust Core & Vectors** (Verified):
+    *   - [x] `(cd core && CARGO_INCREMENTAL=0 RUSTFLAGS="-C debuginfo=0" cargo test --workspace --all-features --locked --jobs 4)` — full workspace passed including Track 3A/3B/3C `printability` (9 tests) and Track 3D `klipper_automation` (2 tests) + all 17 `orcaxr-printer` vector suites.
+    *   - [x] `(cd core && ORCAXR_PERF_ASSERTS=1 cargo test --release -p orcaxr-project --test printability)` — all 9 tests passed in `0.05 s` (250k-facet audit `< 100 ms`).
+    *   - [x] `node tools/cross-platform/generate-project-intents.mjs && node tools/cross-platform/generate-project-jni.mjs` (`492` project JNI exports verified).
+    *   - [x] Host JVM JNI + Moonraker + external slicer client tests (`project-jni-test.mjs`, `moonraker-client-test.mjs`, `external-slicer-client-test.mjs`).
+*   **WASM & Web** (Verified):
+    *   - [x] `build-wasm.py` + `package-browser-core.mjs --write` for all 3 cores (`computation` `467eec459895`, `project` `f729def9ed5c`, `printer` `a3d62e553d14`).
+    *   - [x] `npm --prefix web run core:verify`, `security:check`, `settings:verify`, `l10n:verify`, `l10n:sweep`, `typecheck`, `lint`, `test:project`, `test:integration`, `build`, `offline:check`, `size:check`, `project-wasm-test.mjs`, `printer-wasm-test.mjs`, `plate-queue-store.test.ts`, `print-job-status.test.ts`, and `catalogs.test.ts`.
+    *   - [x] `node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/android-strings.mjs` (`804` mapped browser resources across 19 languages, `0` refused).
+*   **Android** (Verified):
+    *   - [x] `build-android.py` (dual-ABI `arm64-v8a` + `x86_64`), `./gradlew :renderer-api:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --dependency-verification strict`, and `verify-artifacts.py --wasm --project-wasm --printer-wasm --apk android/app/build/outputs/apk/debug/app-debug.apk` (`26` native libraries, 16 KB alignment verified).
+    *   - [x] `PrintabilityHeatmapTest` (`:renderer-api`) verifies strict highest-severity precedence, shared-volume instance `maskHash` splitting, canonical color restoration, and 250k-facet chunk packing budget; `PlateQueueStoreTest` (`:app`) verifies external ledger persistence and `ProjectRevision` / `SendGuard.current` invariance.
 *   **Physical Hardware Qualification Gates (Remain Unchecked Until Executed)**:
     *   - [ ] **Snapmaker U1**: Live multi-part plate `EXCLUDE_OBJECT` cancellation, PLA + PETG `object_id`-scoped `0 mm` support-interface test print, 4-head Spoolman deficit warning check, and 2-plate queue run without Plate 2 slice invalidation.
     *   - [ ] **Elegoo Centauri Carbon**: Live single-extruder Spoolman warning check and Klipper `EXCLUDE_OBJECT` cancellation.

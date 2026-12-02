@@ -13,17 +13,22 @@ use std::collections::BTreeMap;
 
 /// The Klipper objects the model reads (`PRINT_JOB_OBJECTS`): the query
 /// requests them and a host subscribes to them.
-pub const OBJECTS: [&str; 6] = [
+pub const OBJECTS: [&str; 7] = [
     "webhooks",
     "print_stats",
     "virtual_sdcard",
     "display_status",
     "extruder",
     "heater_bed",
+    "exclude_object",
 ];
 /// `PRINT_JOB_QUERY_PATH`.
 pub const QUERY_PATH: &str =
-    "/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed";
+    "/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed&exclude_object";
+const MAX_EXCLUDE_OBJECTS: usize = 128;
+const MAX_EXCLUDE_POLYGON_POINTS: usize = 64;
+const EXCLUDE_OBJECT_HINT: &str =
+    "Add [exclude_object] to printer.cfg and enable exclude_object in slicer settings to cancel individual objects mid-print.";
 /// Bounds on one reply or event's text. They exceed what the browser
 /// transport admits (2 MiB replies, sockets of 1 Mi UTF-16 units), so any
 /// message the browser reads is read here too.
@@ -89,6 +94,12 @@ impl JobStatus {
     }
     pub fn snapshot(&self) -> &wire::PrintJobSnapshot {
         &self.current
+    }
+    /// Projects Klipper's `exclude_object` state accumulated in this model
+    /// (`objects`, `excluded_objects`, `current_object`) with bounded object
+    /// and polygon counts.
+    pub fn exclude_object(&self) -> wire::ExcludeObjectState {
+        exclude_object_from_raw(&self.raw)
     }
     pub fn reset(&mut self) -> &wire::PrintJobSnapshot {
         *self = Self::default();
@@ -284,4 +295,114 @@ fn snapshot(raw: &BTreeMap<Vec<u16>, Record>, now: f64) -> wire::PrintJobSnapsho
         bed: temperature(object("heater_bed")),
         updated_at_ms: now,
     }
+}
+
+fn parse_point2(value: &Value) -> Option<Vec<f64>> {
+    let Value::Array(items) = value else {
+        return None;
+    };
+    if items.len() < 2 {
+        return None;
+    }
+    let (Value::Number(x), Value::Number(y)) = (&items[0], &items[1]) else {
+        return None;
+    };
+    (x.is_finite() && y.is_finite()).then(|| vec![*x, *y])
+}
+
+/// Projects Klipper's `exclude_object` status object from a raw status map.
+pub(crate) fn exclude_object_from_raw(raw: &BTreeMap<Vec<u16>, Record>) -> wire::ExcludeObjectState {
+    let Some(eo) = raw.get(&units("exclude_object")) else {
+        return wire::ExcludeObjectState {
+            available: false,
+            current_object: wire::OptionalText::Absent(wire::Empty {}),
+            hint: wire::OptionalText::Value(units(EXCLUDE_OBJECT_HINT)),
+            objects: Vec::new(),
+        };
+    };
+    let current_object = text(field(Some(eo), "current_object"), false);
+    let current_name = match &current_object {
+        wire::OptionalText::Value(v) => Some(v.as_slice()),
+        wire::OptionalText::Absent(_) => None,
+    };
+    let mut excluded_names: Vec<Vec<u16>> = Vec::new();
+    if let Some(Value::Array(items)) = field(Some(eo), "excluded_objects") {
+        for item in items.iter().take(MAX_EXCLUDE_OBJECTS) {
+            if let Value::String(name) = item
+                && !name.is_empty()
+                && !excluded_names.contains(name)
+            {
+                excluded_names.push(name.clone());
+            }
+        }
+    }
+    let mut objects = Vec::new();
+    if let Some(Value::Array(items)) = field(Some(eo), "objects") {
+        for item in items.iter().take(MAX_EXCLUDE_OBJECTS) {
+            let Value::Object(obj) = item else {
+                continue;
+            };
+            let Some(Value::String(name)) = obj.get(&units("name")) else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let center = match obj.get(&units("center")).and_then(parse_point2) {
+                Some(pt) => wire::OptionalExcludeObjectPoint::Value(pt),
+                None => wire::OptionalExcludeObjectPoint::Absent(wire::Empty {}),
+            };
+            let mut polygon = Vec::new();
+            if let Some(Value::Array(pts)) = obj.get(&units("polygon")) {
+                for pt in pts.iter().take(MAX_EXCLUDE_POLYGON_POINTS) {
+                    if let Some(xy) = parse_point2(pt) {
+                        polygon.push(xy);
+                    }
+                }
+            }
+            let excluded = excluded_names.iter().any(|e| e == name);
+            let current = current_name.is_some_and(|c| c == name.as_slice());
+            objects.push(wire::ExcludeObjectItem {
+                name: name.clone(),
+                center,
+                polygon,
+                excluded,
+                current,
+            });
+        }
+    }
+    wire::ExcludeObjectState {
+        available: true,
+        current_object,
+        hint: wire::OptionalText::Absent(wire::Empty {}),
+        objects,
+    }
+}
+
+/// Parses a `/printer/objects/query` JSON reply or bare status map directly
+/// into `ExcludeObjectState`.
+pub fn parse_exclude_object_state(text_json: &str) -> wire::ExcludeObjectState {
+    let Ok(payload) = parse_javascript(text_json, LIMITS) else {
+        return exclude_object_from_raw(&BTreeMap::new());
+    };
+    let status_map = match &payload {
+        Value::Object(root) => match root.get(&units("status")) {
+            Some(Value::Object(s)) => Some(s),
+            _ => match root.get(&units("result")) {
+                Some(Value::Object(res)) => match res.get(&units("status")) {
+                    Some(Value::Object(s)) => Some(s),
+                    _ => Some(root),
+                },
+                _ => Some(root),
+            },
+        },
+        _ => None,
+    };
+    let mut raw = BTreeMap::new();
+    if let Some(status) = status_map
+        && let Some(Value::Object(eo)) = status.get(&units("exclude_object"))
+    {
+        raw.insert(units("exclude_object"), eo.clone());
+    }
+    exclude_object_from_raw(&raw)
 }

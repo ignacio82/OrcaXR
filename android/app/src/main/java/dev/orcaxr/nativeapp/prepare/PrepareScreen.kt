@@ -553,20 +553,105 @@ private fun PrintabilityCard(
                     Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = model::togglePrintabilityHeatmap,
+                        enabled = activePlate,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (state.heatmapEnabled) R.string.prepare_printability_heatmap_on
+                                else R.string.prepare_printability_heatmap_off,
+                            ),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = model::checkPrintability,
+                        enabled = activePlate && !state.printabilityChecking,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (state.printabilityChecking) R.string.prepare_printability_checking
+                                else R.string.prepare_printability_check,
+                            ),
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    onClick = model::checkPrintability,
-                    enabled = activePlate && !state.printabilityChecking,
+                    onClick = { model.suggestBestOrientations() },
+                    enabled = activePlate && !state.orientationChecking,
                 ) {
                     Text(
                         stringResource(
-                            if (state.printabilityChecking) R.string.prepare_printability_checking
-                            else R.string.prepare_printability_check,
+                            if (state.orientationChecking) R.string.prepare_orient_checking
+                            else R.string.prepare_orient_suggest,
                         ),
                     )
                 }
             }
-            if (state.printabilityChecking) {
+            if (state.printabilityChecking || state.orientationChecking) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            when (val orient = state.orientationReply) {
+                is ProjectIntents.BestOrientationReply.Refused -> {
+                    Text(
+                        utf16Text(orient.value.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                is ProjectIntents.BestOrientationReply.Ready -> {
+                    val osum = orient.value
+                    val instId = utf16Text(osum.instanceId)
+                    if (osum.hasLayerRangeWarning) {
+                        (osum.warningMessage as? ProjectIntents.OptionalText.Value)?.let { warn ->
+                            Text(
+                                utf16Text(warn.value),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                    for (cand in osum.candidates) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "#${cand.rank} ${utf16Text(cand.label)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    String.format(
+                                        Locale.US,
+                                        "Support %+.0f%% · Bed %+.0f mm² · Height %+.1f mm",
+                                        -cand.supportReductionPercent,
+                                        cand.bedContactGainMm2,
+                                        cand.heightDeltaMm,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                onClick = { model.applyOrientationCandidate(instId, cand) },
+                                enabled = !cand.alreadyOptimal,
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (cand.alreadyOptimal) R.string.prepare_orient_optimal
+                                        else R.string.prepare_orient_apply,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+                null -> Unit
             }
             when (report) {
                 null -> {

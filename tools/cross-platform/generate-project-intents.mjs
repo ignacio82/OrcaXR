@@ -333,6 +333,17 @@ assert.deepEqual(schema.roots, [
   "EmbossSessionTextRequest",
   "PrintabilityAuditRequest",
   "PrintabilityReport",
+  "PrintabilityRiskOverlayRequest",
+  "PrintabilityRiskOverlayReply",
+  "BestOrientationRequest",
+  "BestOrientationReply",
+  "ExcludeObjectState",
+  "ExcludeObjectCommandRequest",
+  "ExcludeObjectCommandPlan",
+  "ToolWeights",
+  "SpoolmanInventory",
+  "SpoolmanCheckRequest",
+  "SpoolmanCheckReply",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

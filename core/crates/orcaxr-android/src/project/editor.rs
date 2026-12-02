@@ -901,6 +901,61 @@ pub(super) fn session_audit_printability(
     })?;
     string(env, json)
 }
+/// Per-instance, per-volume exact 1:1 facet risk bitmasks for 3D heat-map rendering.
+pub(super) fn session_audit_printability_overlay(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+) -> Result<jlong> {
+    let request = decoded(env, &request, wire::decode_printability_risk_overlay_request)?;
+    let (reply_json, bytes) = with_session(handle, |s| {
+        let (reply, bytes) = s
+            .audit_printability_overlay(&request)
+            .map_err(|_| "disposed")?;
+        let reply_json = encoded(&reply, wire::encode_printability_risk_overlay_reply)?;
+        Ok((reply_json, bytes))
+    })?;
+    let reserved = registry().reserve(false)?;
+    reserved.insert(Record::PrintabilityOverlay { reply_json, bytes })
+}
+pub(super) fn printability_overlay_reply(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jstring> {
+    let json = registry().slot(handle)?.with(|record| match record {
+        Some(Record::PrintabilityOverlay { reply_json, .. }) => Ok(reply_json.clone()),
+        _ => Err("invalid_handle_kind"),
+    })?;
+    string(env, json)
+}
+pub(super) fn printability_overlay_bytes(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    start: jlong,
+    count: jlong,
+) -> Result<jbyteArray> {
+    let slice = registry().slot(handle)?.with(|record| match record {
+        Some(Record::PrintabilityOverlay { bytes, .. }) => {
+            Ok(bytes[range(start, count, bytes.len(), layout::MAX_CHUNK_BYTES)?].to_vec())
+        }
+        _ => Err("invalid_handle_kind"),
+    })?;
+    env.byte_array_from_slice(&slice)
+        .map(|b| b.into_raw())
+        .map_err(|_| "allocation_failed")
+}
+/// Ranked orientation suggestions for one object instance.
+pub(super) fn session_suggest_best_orientations(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let request = decoded(env, &request, wire::decode_best_orientation_request)?;
+    let json = with_session(handle, |s| {
+        let reply = s
+            .suggest_best_orientations(&request)
+            .map_err(|_| "disposed")?;
+        encoded(&reply, wire::encode_best_orientation_reply)
+    })?;
+    string(env, json)
+}
 /// The plate's wipe tower, auto-placed.
 pub(super) fn session_wipe_tower(
     env: &mut JNIEnv<'_>,

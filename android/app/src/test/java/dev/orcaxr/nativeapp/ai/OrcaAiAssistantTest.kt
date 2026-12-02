@@ -405,6 +405,15 @@ class OrcaAiAssistantTest {
                     recommendedValue = units("1"),
                     title = units("Enable Tree Supports"),
                     reason = units("Overhangs exceed threshold"),
+                    targetObjectId = dev.orcaxr.core.ProjectIntents.OptionalId.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                    extruderSlot = dev.orcaxr.core.ProjectIntents.OptionalCounter.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                    requiresWipeTower = false,
+                    overrides = listOf(
+                        dev.orcaxr.core.ProjectIntents.PrintabilitySettingOverride(
+                            units("enable_support"),
+                            units("1"),
+                        ),
+                    ),
                 ),
             ),
         )

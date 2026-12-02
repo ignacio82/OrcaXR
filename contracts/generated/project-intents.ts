@@ -7701,8 +7701,22 @@ const shapes = {
       "enableSupports",
       "enableBrim",
       "adjustSupportAngle",
-      "reduceLayerHeight"
+      "reduceLayerHeight",
+      "configureSupportInterface"
     ]
+  },
+  "PrintabilitySettingOverride": {
+    "kind": "object",
+    "fields": {
+      "settingKey": "EditText",
+      "value": "EditText"
+    }
+  },
+  "PrintabilitySettingOverrides": {
+    "kind": "array",
+    "items": "PrintabilitySettingOverride",
+    "min": 0,
+    "max": 16
   },
   "PrintabilityRemediation": {
     "kind": "object",
@@ -7711,7 +7725,11 @@ const shapes = {
       "settingKey": "EditText",
       "recommendedValue": "EditText",
       "title": "EditText",
-      "reason": "EditText"
+      "reason": "EditText",
+      "targetObjectId": "OptionalId",
+      "extruderSlot": "OptionalCounter",
+      "requiresWipeTower": "Flag",
+      "overrides": "PrintabilitySettingOverrides"
     }
   },
   "PrintabilityRemediations": {
@@ -7769,6 +7787,270 @@ const shapes = {
     "variants": {
       "summary": "PrintabilitySummary",
       "refused": "PrintabilityAuditRefusal"
+    }
+  },
+  "PrintabilityRiskOverlayRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "OptionalId"
+    }
+  },
+  "PrintabilityVolumeMaskEntry": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "instanceId": "Id",
+      "objectId": "Id",
+      "volumeId": "Id",
+      "revision": "Counter",
+      "facetCount": "Counter",
+      "maskOffset": "Counter",
+      "maskLength": "Counter",
+      "maskHash": "EditText"
+    }
+  },
+  "PrintabilityVolumeMaskEntries": {
+    "kind": "array",
+    "items": "PrintabilityVolumeMaskEntry",
+    "min": 0,
+    "max": 2048
+  },
+  "PrintabilityRiskOverlaySummary": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "revision": "Counter",
+      "totalFacets": "Counter",
+      "entries": "PrintabilityVolumeMaskEntries"
+    }
+  },
+  "PrintabilityRiskOverlayReply": {
+    "kind": "union",
+    "variants": {
+      "ready": "PrintabilityRiskOverlaySummary",
+      "refused": "PrintabilityAuditRefusal"
+    }
+  },
+  "BestOrientationRequest": {
+    "kind": "object",
+    "fields": {
+      "instanceId": "Id",
+      "plateId": "OptionalId"
+    }
+  },
+  "OrientationCandidate": {
+    "kind": "object",
+    "fields": {
+      "rank": "Counter",
+      "label": "EditText",
+      "rotation": "Rotation",
+      "translationMm": "Vector",
+      "overhangAreaMm2": "Finite",
+      "severeOverhangPercent": "Finite",
+      "bedContactAreaMm2": "Finite",
+      "heightMm": "Finite",
+      "supportReductionPercent": "Finite",
+      "bedContactGainMm2": "Finite",
+      "heightDeltaMm": "Finite",
+      "score": "Finite",
+      "alreadyOptimal": "Flag"
+    }
+  },
+  "OrientationCandidates": {
+    "kind": "array",
+    "items": "OrientationCandidate",
+    "min": 0,
+    "max": 4
+  },
+  "BestOrientationSummary": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "instanceId": "Id",
+      "objectId": "Id",
+      "baselineOverhangAreaMm2": "Finite",
+      "baselineBedContactAreaMm2": "Finite",
+      "baselineHeightMm": "Finite",
+      "hasLayerRangeWarning": "Flag",
+      "warningMessage": "OptionalText",
+      "candidates": "OrientationCandidates"
+    }
+  },
+  "BestOrientationReply": {
+    "kind": "union",
+    "variants": {
+      "ready": "BestOrientationSummary",
+      "refused": "PrintabilityAuditRefusal"
+    }
+  },
+  "ExcludeObjectPoint": {
+    "kind": "array",
+    "items": "Finite",
+    "min": 2,
+    "max": 2
+  },
+  "OptionalExcludeObjectPoint": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ExcludeObjectPoint"
+    }
+  },
+  "ExcludeObjectPolygon": {
+    "kind": "array",
+    "items": "ExcludeObjectPoint",
+    "min": 0,
+    "max": 64
+  },
+  "ExcludeObjectItem": {
+    "kind": "object",
+    "fields": {
+      "name": "EditText",
+      "center": "OptionalExcludeObjectPoint",
+      "polygon": "ExcludeObjectPolygon",
+      "excluded": "Flag",
+      "current": "Flag"
+    }
+  },
+  "ExcludeObjectItems": {
+    "kind": "array",
+    "items": "ExcludeObjectItem",
+    "min": 0,
+    "max": 128
+  },
+  "ExcludeObjectState": {
+    "kind": "object",
+    "fields": {
+      "available": "Flag",
+      "currentObject": "OptionalText",
+      "hint": "OptionalText",
+      "objects": "ExcludeObjectItems"
+    }
+  },
+  "ExcludeObjectCommandRequest": {
+    "kind": "object",
+    "fields": {
+      "printerEpoch": "Counter",
+      "jobFilename": "OptionalText",
+      "objectName": "EditText",
+      "observedState": "ExcludeObjectState",
+      "observedFilename": "OptionalText",
+      "active": "Flag"
+    }
+  },
+  "ExcludeObjectCommandSend": {
+    "kind": "object",
+    "fields": {
+      "path": "EditText",
+      "method": "EditText",
+      "operation": "EditText",
+      "gcode": "EditText",
+      "objectName": "EditText",
+      "printerEpoch": "Counter",
+      "jobFilename": "EditText"
+    }
+  },
+  "ExcludeObjectCommandPlan": {
+    "kind": "union",
+    "variants": {
+      "send": "ExcludeObjectCommandSend",
+      "refused": "PrintJobCommandRefusal"
+    }
+  },
+  "ToolWeight": {
+    "kind": "object",
+    "fields": {
+      "toolIndex": "Counter",
+      "weightG": "Finite"
+    }
+  },
+  "ToolWeights": {
+    "kind": "array",
+    "items": "ToolWeight",
+    "min": 0,
+    "max": 64
+  },
+  "SpoolBinding": {
+    "kind": "object",
+    "fields": {
+      "toolIndex": "Counter",
+      "spoolId": "Counter"
+    }
+  },
+  "SpoolBindings": {
+    "kind": "array",
+    "items": "SpoolBinding",
+    "min": 0,
+    "max": 64
+  },
+  "SpoolmanSpool": {
+    "kind": "object",
+    "fields": {
+      "id": "Counter",
+      "name": "EditText",
+      "material": "EditText",
+      "colorHex": "EditText",
+      "remainingWeightG": "Finite",
+      "archived": "Flag"
+    }
+  },
+  "SpoolmanSpools": {
+    "kind": "array",
+    "items": "SpoolmanSpool",
+    "min": 0,
+    "max": 512
+  },
+  "SpoolmanInventory": {
+    "kind": "object",
+    "fields": {
+      "available": "Flag",
+      "activeSpoolId": "OptionalCounter",
+      "spools": "SpoolmanSpools"
+    }
+  },
+  "SpoolmanCheckRequest": {
+    "kind": "object",
+    "fields": {
+      "inventory": "SpoolmanInventory",
+      "toolWeights": "ToolWeights",
+      "bindings": "SpoolBindings",
+      "extruderCount": "Counter",
+      "safetyMargin": "Finite"
+    }
+  },
+  "SpoolmanWarningKind": {
+    "kind": "enum",
+    "values": [
+      "deficit",
+      "unmappedHead",
+      "archivedSpool",
+      "missingSpool"
+    ]
+  },
+  "SpoolmanWarning": {
+    "kind": "object",
+    "fields": {
+      "kind": "SpoolmanWarningKind",
+      "toolIndex": "Counter",
+      "spoolId": "OptionalCounter",
+      "spoolName": "OptionalText",
+      "material": "OptionalText",
+      "requiredWeightG": "Finite",
+      "remainingWeightG": "OptionalFinite",
+      "message": "EditText"
+    }
+  },
+  "SpoolmanWarnings": {
+    "kind": "array",
+    "items": "SpoolmanWarning",
+    "min": 0,
+    "max": 64
+  },
+  "SpoolmanCheckReply": {
+    "kind": "object",
+    "fields": {
+      "warnings": "SpoolmanWarnings",
+      "requiresConfirmation": "Flag"
     }
   }
 } as const satisfies Readonly<Record<string,IntentShape>>;
@@ -8707,13 +8989,46 @@ export interface ProjectAuxiliaryExportRequestWire {readonly path: ProjectEditTe
 export type ProjectOptionalTransformWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectTransformWire};
 export interface ProjectEmbossSessionTextRequestWire {readonly objectId: ProjectOptionalIdWire;readonly excludeVolumeId: ProjectOptionalIdWire;readonly transform: ProjectOptionalTransformWire;readonly configuration: ProjectEmbossConfigurationWire;}
 export interface ProjectPrintabilityAuditRequestWire {readonly plateId: ProjectOptionalIdWire;}
-export type ProjectPrintabilityRemediationKindWire = "enableSupports" | "enableBrim" | "adjustSupportAngle" | "reduceLayerHeight";
-export interface ProjectPrintabilityRemediationWire {readonly kind: ProjectPrintabilityRemediationKindWire;readonly settingKey: ProjectEditTextWire;readonly recommendedValue: ProjectEditTextWire;readonly title: ProjectEditTextWire;readonly reason: ProjectEditTextWire;}
+export type ProjectPrintabilityRemediationKindWire = "enableSupports" | "enableBrim" | "adjustSupportAngle" | "reduceLayerHeight" | "configureSupportInterface";
+export interface ProjectPrintabilitySettingOverrideWire {readonly settingKey: ProjectEditTextWire;readonly value: ProjectEditTextWire;}
+export type ProjectPrintabilitySettingOverridesWire = readonly ProjectPrintabilitySettingOverrideWire[];
+export interface ProjectPrintabilityRemediationWire {readonly kind: ProjectPrintabilityRemediationKindWire;readonly settingKey: ProjectEditTextWire;readonly recommendedValue: ProjectEditTextWire;readonly title: ProjectEditTextWire;readonly reason: ProjectEditTextWire;readonly targetObjectId: ProjectOptionalIdWire;readonly extruderSlot: ProjectOptionalCounterWire;readonly requiresWipeTower: ProjectFlagWire;readonly overrides: ProjectPrintabilitySettingOverridesWire;}
 export type ProjectPrintabilityRemediationsWire = readonly ProjectPrintabilityRemediationWire[];
 export interface ProjectPrintabilitySummaryWire {readonly plateId: ProjectIdWire;readonly plateName: ProjectEditTextWire;readonly objectCount: ProjectCounterWire;readonly facetCount: ProjectCounterWire;readonly overhangOverBedAreaMm2: ProjectFiniteWire;readonly overhangOverModelAreaMm2: ProjectFiniteWire;readonly overhangPercent: ProjectFiniteWire;readonly severeOverhangPercent: ProjectFiniteWire;readonly maxBridgeSpanMm: ProjectFiniteWire;readonly minFeatureThicknessMm: ProjectFiniteWire;readonly bedContactAreaMm2: ProjectFiniteWire;readonly slendernessRatio: ProjectFiniteWire;readonly tallestObjectMm: ProjectFiniteWire;readonly floatingPartCount: ProjectCounterWire;readonly thinFeatureCount: ProjectCounterWire;readonly supportEnabled: ProjectFlagWire;readonly brimEnabled: ProjectFlagWire;readonly supportThresholdDeg: ProjectFiniteWire;readonly layerHeightMm: ProjectFiniteWire;readonly initialLayerHeightMm: ProjectFiniteWire;readonly readyToSlice: ProjectFlagWire;readonly headline: ProjectEditTextWire;readonly remediations: ProjectPrintabilityRemediationsWire;}
 export type ProjectPrintabilityRefusalCodeWire = "emptyPlate" | "missingAsset" | "invalidGeometry" | "budgetExceeded";
 export interface ProjectPrintabilityAuditRefusalWire {readonly code: ProjectPrintabilityRefusalCodeWire;readonly message: ProjectEditTextWire;}
 export type ProjectPrintabilityReportWire = {readonly summary:ProjectPrintabilitySummaryWire} | {readonly refused:ProjectPrintabilityAuditRefusalWire};
+export interface ProjectPrintabilityRiskOverlayRequestWire {readonly plateId: ProjectOptionalIdWire;}
+export interface ProjectPrintabilityVolumeMaskEntryWire {readonly plateId: ProjectIdWire;readonly instanceId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly volumeId: ProjectIdWire;readonly revision: ProjectCounterWire;readonly facetCount: ProjectCounterWire;readonly maskOffset: ProjectCounterWire;readonly maskLength: ProjectCounterWire;readonly maskHash: ProjectEditTextWire;}
+export type ProjectPrintabilityVolumeMaskEntriesWire = readonly ProjectPrintabilityVolumeMaskEntryWire[];
+export interface ProjectPrintabilityRiskOverlaySummaryWire {readonly plateId: ProjectIdWire;readonly revision: ProjectCounterWire;readonly totalFacets: ProjectCounterWire;readonly entries: ProjectPrintabilityVolumeMaskEntriesWire;}
+export type ProjectPrintabilityRiskOverlayReplyWire = {readonly ready:ProjectPrintabilityRiskOverlaySummaryWire} | {readonly refused:ProjectPrintabilityAuditRefusalWire};
+export interface ProjectBestOrientationRequestWire {readonly instanceId: ProjectIdWire;readonly plateId: ProjectOptionalIdWire;}
+export interface ProjectOrientationCandidateWire {readonly rank: ProjectCounterWire;readonly label: ProjectEditTextWire;readonly rotation: ProjectRotationWire;readonly translationMm: ProjectVectorWire;readonly overhangAreaMm2: ProjectFiniteWire;readonly severeOverhangPercent: ProjectFiniteWire;readonly bedContactAreaMm2: ProjectFiniteWire;readonly heightMm: ProjectFiniteWire;readonly supportReductionPercent: ProjectFiniteWire;readonly bedContactGainMm2: ProjectFiniteWire;readonly heightDeltaMm: ProjectFiniteWire;readonly score: ProjectFiniteWire;readonly alreadyOptimal: ProjectFlagWire;}
+export type ProjectOrientationCandidatesWire = readonly ProjectOrientationCandidateWire[];
+export interface ProjectBestOrientationSummaryWire {readonly plateId: ProjectIdWire;readonly instanceId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly baselineOverhangAreaMm2: ProjectFiniteWire;readonly baselineBedContactAreaMm2: ProjectFiniteWire;readonly baselineHeightMm: ProjectFiniteWire;readonly hasLayerRangeWarning: ProjectFlagWire;readonly warningMessage: ProjectOptionalTextWire;readonly candidates: ProjectOrientationCandidatesWire;}
+export type ProjectBestOrientationReplyWire = {readonly ready:ProjectBestOrientationSummaryWire} | {readonly refused:ProjectPrintabilityAuditRefusalWire};
+export type ProjectExcludeObjectPointWire = readonly ProjectFiniteWire[];
+export type ProjectOptionalExcludeObjectPointWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectExcludeObjectPointWire};
+export type ProjectExcludeObjectPolygonWire = readonly ProjectExcludeObjectPointWire[];
+export interface ProjectExcludeObjectItemWire {readonly name: ProjectEditTextWire;readonly center: ProjectOptionalExcludeObjectPointWire;readonly polygon: ProjectExcludeObjectPolygonWire;readonly excluded: ProjectFlagWire;readonly current: ProjectFlagWire;}
+export type ProjectExcludeObjectItemsWire = readonly ProjectExcludeObjectItemWire[];
+export interface ProjectExcludeObjectStateWire {readonly available: ProjectFlagWire;readonly currentObject: ProjectOptionalTextWire;readonly hint: ProjectOptionalTextWire;readonly objects: ProjectExcludeObjectItemsWire;}
+export interface ProjectExcludeObjectCommandRequestWire {readonly printerEpoch: ProjectCounterWire;readonly jobFilename: ProjectOptionalTextWire;readonly objectName: ProjectEditTextWire;readonly observedState: ProjectExcludeObjectStateWire;readonly observedFilename: ProjectOptionalTextWire;readonly active: ProjectFlagWire;}
+export interface ProjectExcludeObjectCommandSendWire {readonly path: ProjectEditTextWire;readonly method: ProjectEditTextWire;readonly operation: ProjectEditTextWire;readonly gcode: ProjectEditTextWire;readonly objectName: ProjectEditTextWire;readonly printerEpoch: ProjectCounterWire;readonly jobFilename: ProjectEditTextWire;}
+export type ProjectExcludeObjectCommandPlanWire = {readonly send:ProjectExcludeObjectCommandSendWire} | {readonly refused:ProjectPrintJobCommandRefusalWire};
+export interface ProjectToolWeightWire {readonly toolIndex: ProjectCounterWire;readonly weightG: ProjectFiniteWire;}
+export type ProjectToolWeightsWire = readonly ProjectToolWeightWire[];
+export interface ProjectSpoolBindingWire {readonly toolIndex: ProjectCounterWire;readonly spoolId: ProjectCounterWire;}
+export type ProjectSpoolBindingsWire = readonly ProjectSpoolBindingWire[];
+export interface ProjectSpoolmanSpoolWire {readonly id: ProjectCounterWire;readonly name: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly colorHex: ProjectEditTextWire;readonly remainingWeightG: ProjectFiniteWire;readonly archived: ProjectFlagWire;}
+export type ProjectSpoolmanSpoolsWire = readonly ProjectSpoolmanSpoolWire[];
+export interface ProjectSpoolmanInventoryWire {readonly available: ProjectFlagWire;readonly activeSpoolId: ProjectOptionalCounterWire;readonly spools: ProjectSpoolmanSpoolsWire;}
+export interface ProjectSpoolmanCheckRequestWire {readonly inventory: ProjectSpoolmanInventoryWire;readonly toolWeights: ProjectToolWeightsWire;readonly bindings: ProjectSpoolBindingsWire;readonly extruderCount: ProjectCounterWire;readonly safetyMargin: ProjectFiniteWire;}
+export type ProjectSpoolmanWarningKindWire = "deficit" | "unmappedHead" | "archivedSpool" | "missingSpool";
+export interface ProjectSpoolmanWarningWire {readonly kind: ProjectSpoolmanWarningKindWire;readonly toolIndex: ProjectCounterWire;readonly spoolId: ProjectOptionalCounterWire;readonly spoolName: ProjectOptionalTextWire;readonly material: ProjectOptionalTextWire;readonly requiredWeightG: ProjectFiniteWire;readonly remainingWeightG: ProjectOptionalFiniteWire;readonly message: ProjectEditTextWire;}
+export type ProjectSpoolmanWarningsWire = readonly ProjectSpoolmanWarningWire[];
+export interface ProjectSpoolmanCheckReplyWire {readonly warnings: ProjectSpoolmanWarningsWire;readonly requiresConfirmation: ProjectFlagWire;}
 export function captureProjectIntent(value:unknown):ProjectIntentWire { return captureIntent("Intent",value,shapes,limits) as ProjectIntentWire; }
 export function decodeProjectIntent(text:string):ProjectIntentWire { return captureProjectIntent(parseIntentJson(text,limits)); }
 export function encodeProjectIntent(value:ProjectIntentWire):string { return JSON.stringify(captureProjectIntent(value)); }
@@ -9557,3 +9872,36 @@ export function encodeProjectPrintabilityAuditRequest(value:ProjectPrintabilityA
 export function captureProjectPrintabilityReport(value:unknown):ProjectPrintabilityReportWire { return captureIntent("PrintabilityReport",value,shapes,limits) as ProjectPrintabilityReportWire; }
 export function decodeProjectPrintabilityReport(text:string):ProjectPrintabilityReportWire { return captureProjectPrintabilityReport(parseIntentJson(text,limits)); }
 export function encodeProjectPrintabilityReport(value:ProjectPrintabilityReportWire):string { return JSON.stringify(captureProjectPrintabilityReport(value)); }
+export function captureProjectPrintabilityRiskOverlayRequest(value:unknown):ProjectPrintabilityRiskOverlayRequestWire { return captureIntent("PrintabilityRiskOverlayRequest",value,shapes,limits) as ProjectPrintabilityRiskOverlayRequestWire; }
+export function decodeProjectPrintabilityRiskOverlayRequest(text:string):ProjectPrintabilityRiskOverlayRequestWire { return captureProjectPrintabilityRiskOverlayRequest(parseIntentJson(text,limits)); }
+export function encodeProjectPrintabilityRiskOverlayRequest(value:ProjectPrintabilityRiskOverlayRequestWire):string { return JSON.stringify(captureProjectPrintabilityRiskOverlayRequest(value)); }
+export function captureProjectPrintabilityRiskOverlayReply(value:unknown):ProjectPrintabilityRiskOverlayReplyWire { return captureIntent("PrintabilityRiskOverlayReply",value,shapes,bulkLimits) as ProjectPrintabilityRiskOverlayReplyWire; }
+export function decodeProjectPrintabilityRiskOverlayReply(text:string):ProjectPrintabilityRiskOverlayReplyWire { return captureProjectPrintabilityRiskOverlayReply(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectPrintabilityRiskOverlayReply(value:ProjectPrintabilityRiskOverlayReplyWire):string { return JSON.stringify(captureProjectPrintabilityRiskOverlayReply(value)); }
+export function captureProjectBestOrientationRequest(value:unknown):ProjectBestOrientationRequestWire { return captureIntent("BestOrientationRequest",value,shapes,limits) as ProjectBestOrientationRequestWire; }
+export function decodeProjectBestOrientationRequest(text:string):ProjectBestOrientationRequestWire { return captureProjectBestOrientationRequest(parseIntentJson(text,limits)); }
+export function encodeProjectBestOrientationRequest(value:ProjectBestOrientationRequestWire):string { return JSON.stringify(captureProjectBestOrientationRequest(value)); }
+export function captureProjectBestOrientationReply(value:unknown):ProjectBestOrientationReplyWire { return captureIntent("BestOrientationReply",value,shapes,bulkLimits) as ProjectBestOrientationReplyWire; }
+export function decodeProjectBestOrientationReply(text:string):ProjectBestOrientationReplyWire { return captureProjectBestOrientationReply(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectBestOrientationReply(value:ProjectBestOrientationReplyWire):string { return JSON.stringify(captureProjectBestOrientationReply(value)); }
+export function captureProjectExcludeObjectState(value:unknown):ProjectExcludeObjectStateWire { return captureIntent("ExcludeObjectState",value,shapes,bulkLimits) as ProjectExcludeObjectStateWire; }
+export function decodeProjectExcludeObjectState(text:string):ProjectExcludeObjectStateWire { return captureProjectExcludeObjectState(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectExcludeObjectState(value:ProjectExcludeObjectStateWire):string { return JSON.stringify(captureProjectExcludeObjectState(value)); }
+export function captureProjectExcludeObjectCommandRequest(value:unknown):ProjectExcludeObjectCommandRequestWire { return captureIntent("ExcludeObjectCommandRequest",value,shapes,bulkLimits) as ProjectExcludeObjectCommandRequestWire; }
+export function decodeProjectExcludeObjectCommandRequest(text:string):ProjectExcludeObjectCommandRequestWire { return captureProjectExcludeObjectCommandRequest(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectExcludeObjectCommandRequest(value:ProjectExcludeObjectCommandRequestWire):string { return JSON.stringify(captureProjectExcludeObjectCommandRequest(value)); }
+export function captureProjectExcludeObjectCommandPlan(value:unknown):ProjectExcludeObjectCommandPlanWire { return captureIntent("ExcludeObjectCommandPlan",value,shapes,limits) as ProjectExcludeObjectCommandPlanWire; }
+export function decodeProjectExcludeObjectCommandPlan(text:string):ProjectExcludeObjectCommandPlanWire { return captureProjectExcludeObjectCommandPlan(parseIntentJson(text,limits)); }
+export function encodeProjectExcludeObjectCommandPlan(value:ProjectExcludeObjectCommandPlanWire):string { return JSON.stringify(captureProjectExcludeObjectCommandPlan(value)); }
+export function captureProjectToolWeights(value:unknown):ProjectToolWeightsWire { return captureIntent("ToolWeights",value,shapes,limits) as ProjectToolWeightsWire; }
+export function decodeProjectToolWeights(text:string):ProjectToolWeightsWire { return captureProjectToolWeights(parseIntentJson(text,limits)); }
+export function encodeProjectToolWeights(value:ProjectToolWeightsWire):string { return JSON.stringify(captureProjectToolWeights(value)); }
+export function captureProjectSpoolmanInventory(value:unknown):ProjectSpoolmanInventoryWire { return captureIntent("SpoolmanInventory",value,shapes,bulkLimits) as ProjectSpoolmanInventoryWire; }
+export function decodeProjectSpoolmanInventory(text:string):ProjectSpoolmanInventoryWire { return captureProjectSpoolmanInventory(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectSpoolmanInventory(value:ProjectSpoolmanInventoryWire):string { return JSON.stringify(captureProjectSpoolmanInventory(value)); }
+export function captureProjectSpoolmanCheckRequest(value:unknown):ProjectSpoolmanCheckRequestWire { return captureIntent("SpoolmanCheckRequest",value,shapes,bulkLimits) as ProjectSpoolmanCheckRequestWire; }
+export function decodeProjectSpoolmanCheckRequest(text:string):ProjectSpoolmanCheckRequestWire { return captureProjectSpoolmanCheckRequest(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectSpoolmanCheckRequest(value:ProjectSpoolmanCheckRequestWire):string { return JSON.stringify(captureProjectSpoolmanCheckRequest(value)); }
+export function captureProjectSpoolmanCheckReply(value:unknown):ProjectSpoolmanCheckReplyWire { return captureIntent("SpoolmanCheckReply",value,shapes,limits) as ProjectSpoolmanCheckReplyWire; }
+export function decodeProjectSpoolmanCheckReply(text:string):ProjectSpoolmanCheckReplyWire { return captureProjectSpoolmanCheckReply(parseIntentJson(text,limits)); }
+export function encodeProjectSpoolmanCheckReply(value:ProjectSpoolmanCheckReplyWire):string { return JSON.stringify(captureProjectSpoolmanCheckReply(value)); }

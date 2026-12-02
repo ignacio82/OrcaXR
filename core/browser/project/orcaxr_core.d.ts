@@ -327,6 +327,7 @@ export class PrintJobStatus {
      */
     apply_notification(text: string, now_ms: number): string | undefined;
     apply_query(text: string, now_ms: number): string;
+    exclude_object(): string;
     constructor();
     reset(): string;
     snapshot(): string;
@@ -385,6 +386,7 @@ export class PrinterSession {
     confirm(intent: number): string;
     connect(): string;
     dispose(): string;
+    exclude_object(): string;
     /**
      * A `PrintJobExecuteRequest`.
      */
@@ -945,6 +947,18 @@ export class ProjectPreflight {
     used_filament(position: number): string;
 }
 
+/**
+ * Owned per-instance printability risk bitmask overlay returned by
+ * `ProjectSession::audit_printability_overlay`.
+ */
+export class ProjectPrintabilityOverlay {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    bytes(): Uint8Array;
+    reply(): string;
+}
+
 export class ProjectQueryList {
     private constructor();
     free(): void;
@@ -1001,6 +1015,12 @@ export class ProjectSession {
      * or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
      */
     audit_printability(request: string): string;
+    /**
+     * Computes per-instance, per-volume exact `1:1` facet risk bitmasks for
+     * 3D heat-map rendering: a `PrintabilityRiskOverlayRequest`; returns a
+     * `ProjectPrintabilityOverlay` carrying the reply JSON and raw mask bytes.
+     */
+    audit_printability_overlay(request: string): ProjectPrintabilityOverlay;
     begin_open(): ProjectOpen;
     /**
      * One object's ears, the stranded ones and the base a placed ear sits
@@ -1205,6 +1225,11 @@ export class ProjectSession {
     stranded_brim_ears(request: string): string;
     submit(request: string): ProjectReply | undefined;
     /**
+     * Evaluates ranked orientation candidates for one object instance:
+     * a `BestOrientationRequest`; returns a `BestOrientationReply`.
+     */
+    suggest_best_orientations(request: string): string;
+    /**
      * Decimate one volume's mesh on the state `guard` captured: a
      * `VolumeSimplifyRequest`. Its `reply` gives the summary, unchanged or
      * the refusal, and `mesh` pages the result's bytes.
@@ -1401,6 +1426,11 @@ export class ToolUsageScanner {
 export function action_groups(request: string): string;
 
 /**
+ * Extracts per-tool filament weights (`ToolWeights`) from sliced G-code bytes.
+ */
+export function artifact_tool_weights(bytes: Uint8Array): string;
+
+/**
  * The instance transform one pinned alignment produces: an
  * `AssemblyAlignmentRequest`; returns an `AssemblyAlignmentReply`.
  */
@@ -1559,6 +1589,11 @@ export function diagnostics_bundle(request: string): string;
 export function diagnostics_facts(): string;
 
 export function evaluate(request: string): string;
+
+/**
+ * Evaluates Spoolman filament sufficiency (`SpoolmanCheckRequest` → `SpoolmanCheckReply`).
+ */
+export function evaluate_spoolman(request: string): string;
 
 /**
  * The name an output is offered under (`exportNameExchange`): `{"kind","name"}` → `{"filename"}`.
@@ -1733,6 +1768,23 @@ export function paint_facet_colors(request: string): string;
  * in, `{"sample"}` or `{"error","message"}` out.
  */
 export function paint_tool_sample(request: string): string;
+
+/**
+ * Parses a `/printer/objects/query` reply into an `ExcludeObjectState`.
+ */
+export function parse_exclude_object_state(text: string): string;
+
+/**
+ * Parses Moonraker `/server/spoolman/status` and `/server/spoolman/proxy`
+ * replies into a `SpoolmanInventory`.
+ */
+export function parse_spoolman_inventory(status_text: string, spools_text: string): string;
+
+/**
+ * Validates and plans a guarded `EXCLUDE_OBJECT` command: an
+ * `ExcludeObjectCommandRequest`; returns an `ExcludeObjectCommandPlan`.
+ */
+export function plan_exclude_object(request: string): string;
 
 /**
  * The print configuration a plate of a state document overrides
@@ -2169,6 +2221,7 @@ export interface InitOutput {
     readonly __wbg_projectpickscene_free: (a: number, b: number) => void;
     readonly __wbg_projectplanarcut_free: (a: number, b: number) => void;
     readonly __wbg_projectpreflight_free: (a: number, b: number) => void;
+    readonly __wbg_projectprintabilityoverlay_free: (a: number, b: number) => void;
     readonly __wbg_projectquerylist_free: (a: number, b: number) => void;
     readonly __wbg_projectquerynode_free: (a: number, b: number) => void;
     readonly __wbg_projectreply_free: (a: number, b: number) => void;
@@ -2181,6 +2234,7 @@ export interface InitOutput {
     readonly __wbg_settingseditor_free: (a: number, b: number) => void;
     readonly __wbg_toolusagescanner_free: (a: number, b: number) => void;
     readonly action_groups: (a: number, b: number) => [number, number, number, number];
+    readonly artifact_tool_weights: (a: number, b: number) => [number, number, number, number];
     readonly assembly_alignment: (a: number, b: number) => [number, number, number, number];
     readonly assembly_availability: (a: number, b: number) => [number, number, number, number];
     readonly assembly_explosion: (a: number, b: number) => [number, number, number, number];
@@ -2247,6 +2301,7 @@ export interface InitOutput {
     readonly diagnostics_bundle: (a: number, b: number) => [number, number, number, number];
     readonly diagnostics_facts: () => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
+    readonly evaluate_spoolman: (a: number, b: number) => [number, number, number, number];
     readonly export_name: (a: number, b: number) => [number, number, number, number];
     readonly external_slicer_artifact: (a: number, b: number) => [number, number, number, number];
     readonly external_slicer_attestation: (a: number, b: number) => [number, number, number, number];
@@ -2311,6 +2366,9 @@ export interface InitOutput {
     readonly moonrakertransport_upload: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly paint_facet_colors: (a: number, b: number) => [number, number, number, number];
     readonly paint_tool_sample: (a: number, b: number) => [number, number, number, number];
+    readonly parse_exclude_object_state: (a: number, b: number) => [number, number, number, number];
+    readonly parse_spoolman_inventory: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly plan_exclude_object: (a: number, b: number) => [number, number, number, number];
     readonly plate_print_overrides: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly plate_projection: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly prepare_emboss: (a: number, b: number) => [number, number, number];
@@ -2366,6 +2424,7 @@ export interface InitOutput {
     readonly printersession_confirm: (a: number, b: number) => [number, number, number, number];
     readonly printersession_connect: (a: number) => [number, number, number, number];
     readonly printersession_dispose: (a: number) => [number, number, number, number];
+    readonly printersession_exclude_object: (a: number) => [number, number, number, number];
     readonly printersession_execute: (a: number, b: number, c: number) => [number, number, number, number];
     readonly printersession_lease_current: (a: number, b: number, c: number) => [number, number, number];
     readonly printersession_new: () => number;
@@ -2378,6 +2437,7 @@ export interface InitOutput {
     readonly printersession_view: (a: number) => [number, number, number, number];
     readonly printjobstatus_apply_notification: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly printjobstatus_apply_query: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly printjobstatus_exclude_object: (a: number) => [number, number, number, number];
     readonly printjobstatus_new: () => number;
     readonly printjobstatus_reset: (a: number) => [number, number, number, number];
     readonly printjobstatus_snapshot: (a: number) => [number, number, number, number];
@@ -2491,6 +2551,8 @@ export interface InitOutput {
     readonly projectpreflight_printable_instance: (a: number, b: number) => [number, number, number, number];
     readonly projectpreflight_summary: (a: number) => [number, number, number, number];
     readonly projectpreflight_used_filament: (a: number, b: number) => [number, number, number, number];
+    readonly projectprintabilityoverlay_bytes: (a: number) => [number, number];
+    readonly projectprintabilityoverlay_reply: (a: number) => [number, number];
     readonly projectquerylist_count: (a: number) => number;
     readonly projectquerylist_node: (a: number, b: number) => [number, number, number];
     readonly projectquerylist_page: (a: number, b: number, c: number) => [number, number, number, number];
@@ -2508,6 +2570,7 @@ export interface InitOutput {
     readonly projectsession_asset: (a: number, b: number) => [number, number, number];
     readonly projectsession_asset_fingerprint: (a: number) => [number, number];
     readonly projectsession_audit_printability: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectsession_audit_printability_overlay: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_begin_open: (a: number) => [number, number, number];
     readonly projectsession_brim_ear_view: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_cancel_open: (a: number, b: number) => number;
@@ -2568,6 +2631,7 @@ export interface InitOutput {
     readonly projectsession_staging_usage: (a: number) => [number, number];
     readonly projectsession_stranded_brim_ears: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_submit: (a: number, b: number, c: number) => number;
+    readonly projectsession_suggest_best_orientations: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_volume_simplify: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_volume_split: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_wipe_tower_ghost: (a: number, b: number, c: number) => [number, number, number, number];

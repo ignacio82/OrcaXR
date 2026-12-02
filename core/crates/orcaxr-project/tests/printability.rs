@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use orcaxr_contracts::canonical::parse;
 use orcaxr_contracts::project_intent_types as wire;
 use orcaxr_project::{
@@ -570,5 +572,462 @@ fn quarter_million_facets_complete_under_100ms_in_release() {
         "250k-facet audit took {:?} (budget {:.0} ms; < 100 ms in --release)",
         elapsed,
         budget_s * 1000.0
+    );
+}
+
+#[test]
+fn risk_overlay_emits_1to1_bitmasks_including_degenerate_facets_and_per_instance_hashes() {
+    use orcaxr_project::printability::{
+        RISK_FLOATING, RISK_LONG_BRIDGE, RISK_NONE, RISK_OVERHANG, RISK_SEVERE_OVERHANG,
+    };
+
+    let (mut pos, mut idx) = bridge_mesh();
+    // Append a degenerate zero-area facet to prove strict 1:1 mask indexing.
+    let v_deg = (pos.len() / 3) as u32;
+    pos.extend_from_slice(&[1.0, 1.0, 1.0]);
+    idx.extend_from_slice(&[v_deg, v_deg, v_deg]);
+    let tris = idx.len() / 3;
+
+    let mut assets = AssetRepository::new();
+    let (desc_json, payload) = encode_mesh("import:asset:bridge_deg", pos, idx);
+    assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+
+    let state_json = json!({
+        "schemaVersion": 1,
+        "id": "324e21ba-312f-42c8-a131-6cd33a2da2a3",
+        "name": "Overlay Test",
+        "createdAt": "2026-07-17T00:00:00.000Z",
+        "updatedAt": "2026-07-17T00:00:00.000Z",
+        "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+        "config": { "layer_height": 0.2 },
+        "customGcode": [],
+        "extensionBlobs": [],
+        "thumbnails": [],
+        "sourceAssets": [desc_json],
+        "printer": { "profileId": "snapmaker-u1", "toolCount": 1 },
+        "filaments": {
+            "physical": [{
+                "id": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "name": "Head 1 PLA",
+                "material": "PLA",
+                "color": "#ff0000",
+                "toolId": 0,
+                "enabled": true,
+                "config": {}
+            }],
+            "mixed": []
+        },
+        "plates": [{
+            "id": "078bfd75-9aa9-410f-816e-690593e4a91f",
+            "name": "Plate 1",
+            "order": 0,
+            "printable": true,
+            "config": {},
+            "objects": [{
+                "id": "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "name": "Shared Bridge",
+                "config": {},
+                "instances": [
+                    {
+                        "id": "11111111-1111-4111-8111-000000000001",
+                        "printable": true,
+                        "transform": {
+                            "translationMm": [20, 20, 0],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        }
+                    },
+                    {
+                        "id": "11111111-1111-4111-8111-000000000002",
+                        "printable": true,
+                        "transform": {
+                            "translationMm": [80, 20, 10],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        }
+                    }
+                ],
+                "layerRanges": [],
+                "volumes": [{
+                    "id": "22222222-2222-4222-8222-000000000001",
+                    "name": "Body",
+                    "role": "model",
+                    "config": {},
+                    "transform": {
+                        "translationMm": [0, 0, 0],
+                        "rotation": [0, 0, 0, 1],
+                        "scale": [1, 1, 1]
+                    },
+                    "source": {
+                        "assetId": "import:asset:bridge_deg",
+                        "triangleCount": tris,
+                        "topologyRevision": 0
+                    },
+                    "annotations": {
+                        "topologyRevision": 0,
+                        "color": [],
+                        "support": [],
+                        "seam": [],
+                        "fuzzySkin": [],
+                        "brim": []
+                    }
+                }]
+            }]
+        }]
+    });
+    let state = ProjectState::from_value(parse(&state_json.to_string()).unwrap()).unwrap();
+    let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
+    let session = ProjectSession::new(
+        project,
+        SelectionStore::default(),
+        assets,
+        utc(),
+        HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+        NONCE,
+    )
+    .unwrap();
+
+    let (reply, bytes) = session
+        .audit_printability_overlay(&wire::PrintabilityRiskOverlayRequest {
+            plate_id: wire::OptionalId::Absent(wire::Empty {}),
+        })
+        .unwrap();
+    let wire::PrintabilityRiskOverlayReply::Ready(summary) = reply else {
+        panic!("expected Ready risk overlay");
+    };
+    assert_eq!(summary.entries.len(), 2);
+    assert_eq!(summary.total_facets as usize, tris * 2);
+    assert_eq!(bytes.len(), tris * 2);
+
+    let e0 = &summary.entries[0];
+    let e1 = &summary.entries[1];
+    assert_eq!(e0.facet_count as usize, tris);
+    assert_eq!(e1.facet_count as usize, tris);
+    assert_ne!(e0.mask_hash, e1.mask_hash, "distinct instances must have distinct mask hashes");
+
+    let m0 = &bytes[e0.mask_offset as usize..(e0.mask_offset + e0.mask_length) as usize];
+    let m1 = &bytes[e1.mask_offset as usize..(e1.mask_offset + e1.mask_length) as usize];
+    assert_eq!(m0[tris - 1], RISK_NONE, "degenerate facet must map to 0x00");
+    assert_eq!(m1[tris - 1], RISK_NONE, "degenerate facet must map to 0x00");
+    assert!(m0.iter().any(|&b| (b & RISK_OVERHANG) != 0 && (b & RISK_SEVERE_OVERHANG) != 0));
+    assert!(m0.iter().any(|&b| (b & RISK_LONG_BRIDGE) != 0));
+    assert!(m0.iter().all(|&b| (b & RISK_FLOATING) == 0));
+    assert!(m1[..tris - 1].iter().all(|&b| (b & RISK_FLOATING) != 0));
+}
+
+#[test]
+fn suggest_best_orientations_ranks_overhanging_t_shape_and_flags_layer_ranges() {
+    // T-shaped mesh standing on a narrow 4x4 stem with a wide 30x30 top cap at Z=16..20.
+    // Flipping it upside down eliminates the overhang and drastically increases bed contact.
+    let (mut pos, mut idx) = box_mesh([13.0, 13.0, 0.0], [17.0, 17.0, 16.0]);
+    let (p2, i2) = box_mesh([0.0, 0.0, 16.0], [30.0, 30.0, 20.0]);
+    let base = (pos.len() / 3) as u32;
+    pos.extend(p2);
+    idx.extend(i2.into_iter().map(|v| v + base));
+    let tris = idx.len() / 3;
+
+    let mut assets = AssetRepository::new();
+    let (desc_json, payload) = encode_mesh("import:asset:tshape", pos, idx);
+    assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+
+    let state_json = json!({
+        "schemaVersion": 1,
+        "id": "324e21ba-312f-42c8-a131-6cd33a2da2a3",
+        "name": "Orient Test",
+        "createdAt": "2026-07-17T00:00:00.000Z",
+        "updatedAt": "2026-07-17T00:00:00.000Z",
+        "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+        "config": { "layer_height": 0.2 },
+        "customGcode": [],
+        "extensionBlobs": [],
+        "thumbnails": [],
+        "sourceAssets": [desc_json],
+        "printer": { "profileId": "snapmaker-u1", "toolCount": 1 },
+        "filaments": {
+            "physical": [{
+                "id": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "name": "Head 1 PLA",
+                "material": "PLA",
+                "color": "#ff0000",
+                "toolId": 0,
+                "enabled": true,
+                "config": {}
+            }],
+            "mixed": []
+        },
+        "plates": [{
+            "id": "078bfd75-9aa9-410f-816e-690593e4a91f",
+            "name": "Plate 1",
+            "order": 0,
+            "printable": true,
+            "config": {},
+            "objects": [{
+                "id": "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "name": "T Shape",
+                "config": {},
+                "instances": [{
+                    "id": "11111111-1111-4111-8111-000000000001",
+                    "printable": true,
+                    "transform": {
+                        "translationMm": [40, 40, 0],
+                        "rotation": [0, 0, 0, 1],
+                        "scale": [1, 1, 1]
+                    }
+                }],
+                "layerRanges": [{
+                    "id": "33333333-3333-4333-8333-000000000001",
+                    "minZMm": 0.0,
+                    "maxZMm": 5.0,
+                    "config": { "layer_height": "0.12" }
+                }],
+                "volumes": [{
+                    "id": "22222222-2222-4222-8222-000000000001",
+                    "name": "Body",
+                    "role": "model",
+                    "config": {},
+                    "transform": {
+                        "translationMm": [0, 0, 0],
+                        "rotation": [0, 0, 0, 1],
+                        "scale": [1, 1, 1]
+                    },
+                    "source": {
+                        "assetId": "import:asset:tshape",
+                        "triangleCount": tris,
+                        "topologyRevision": 0
+                    },
+                    "annotations": {
+                        "topologyRevision": 0,
+                        "color": [],
+                        "support": [],
+                        "seam": [],
+                        "fuzzySkin": [],
+                        "brim": []
+                    }
+                }]
+            }]
+        }]
+    });
+    let state = ProjectState::from_value(parse(&state_json.to_string()).unwrap()).unwrap();
+    let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
+    let session = ProjectSession::new(
+        project,
+        SelectionStore::default(),
+        assets,
+        utc(),
+        HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+        NONCE,
+    )
+    .unwrap();
+
+    let reply = session
+        .suggest_best_orientations(&wire::BestOrientationRequest {
+            instance_id: "11111111-1111-4111-8111-000000000001".encode_utf16().collect(),
+            plate_id: wire::OptionalId::Absent(wire::Empty {}),
+        })
+        .unwrap();
+    let wire::BestOrientationReply::Ready(summary) = reply else {
+        panic!("expected Ready orientation candidates");
+    };
+    assert!(summary.has_layer_range_warning);
+    assert!(matches!(summary.warning_message, wire::OptionalText::Value(_)));
+    assert!(!summary.candidates.is_empty() && summary.candidates.len() <= 3);
+    let best = &summary.candidates[0];
+    assert_eq!(best.rank, 1);
+    assert!(best.support_reduction_percent >= 80.0, "got {}", best.support_reduction_percent);
+    assert!(best.bed_contact_gain_mm2 >= 700.0, "got {}", best.bed_contact_gain_mm2);
+    assert!(!best.already_optimal);
+
+    // Zero-denominator cube check: already optimal with 0% support reduction.
+    let (cpos, cidx) = box_mesh([0.0, 0.0, 0.0], [20.0, 20.0, 20.0]);
+    let cube_session = build_session(
+        vec![("import:asset:cube", cpos, cidx)],
+        json!({}),
+        vec![ObjectSpec {
+            id: "60c4270b-c049-442a-8313-7564f4cad7ce",
+            name: "Cube",
+            asset_id: "import:asset:cube",
+            triangle_count: 12,
+            translation_mm: [50.0, 50.0, 0.0],
+            config: json!({}),
+        }],
+    );
+    let cube_reply = cube_session
+        .suggest_best_orientations(&wire::BestOrientationRequest {
+            instance_id: "11111111-1111-4111-8111-000000000001".encode_utf16().collect(),
+            plate_id: wire::OptionalId::Absent(wire::Empty {}),
+        })
+        .unwrap();
+    let wire::BestOrientationReply::Ready(cube_summary) = cube_reply else {
+        panic!("expected Ready cube orientation");
+    };
+    assert!(!cube_summary.has_layer_range_warning);
+    assert_eq!(cube_summary.candidates[0].support_reduction_percent, 0.0);
+    assert!(cube_summary.candidates[0].already_optimal);
+}
+
+#[test]
+fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_mismatch() {
+    let (pos, idx) = bridge_mesh();
+    let tris = idx.len() / 3;
+
+    let run_with_filaments = |filaments_json: serde_json::Value| -> wire::PrintabilitySummary {
+        let mut assets = AssetRepository::new();
+        let (desc_json, payload) = encode_mesh("import:asset:bridge", pos.clone(), idx.clone());
+        assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+
+        let state_json = json!({
+            "schemaVersion": 1,
+            "id": "324e21ba-312f-42c8-a131-6cd33a2da2a3",
+            "name": "U1 Multi-Material Test",
+            "createdAt": "2026-07-17T00:00:00.000Z",
+            "updatedAt": "2026-07-17T00:00:00.000Z",
+            "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+            "config": { "layer_height": 0.2 },
+            "customGcode": [],
+            "extensionBlobs": [],
+            "thumbnails": [],
+            "sourceAssets": [desc_json],
+            "printer": { "profileId": "snapmaker-u1", "toolCount": 4 },
+            "filaments": { "physical": filaments_json, "mixed": [] },
+            "plates": [{
+                "id": "078bfd75-9aa9-410f-816e-690593e4a91f",
+                "name": "Plate 1",
+                "order": 0,
+                "printable": true,
+                "config": {},
+                "objects": [{
+                    "id": "60c4270b-c049-442a-8313-7564f4cad7ce",
+                    "name": "Bridge Part",
+                    "filamentId": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                    "config": {},
+                    "instances": [{
+                        "id": "11111111-1111-4111-8111-000000000001",
+                        "printable": true,
+                        "transform": {
+                            "translationMm": [20, 20, 0],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        }
+                    }],
+                    "layerRanges": [],
+                    "volumes": [{
+                        "id": "22222222-2222-4222-8222-000000000001",
+                        "name": "Body",
+                        "role": "model",
+                        "config": {},
+                        "transform": {
+                            "translationMm": [0, 0, 0],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        },
+                        "source": {
+                            "assetId": "import:asset:bridge",
+                            "triangleCount": tris,
+                            "topologyRevision": 0
+                        },
+                        "annotations": {
+                            "topologyRevision": 0,
+                            "color": [],
+                            "support": [],
+                            "seam": [],
+                            "fuzzySkin": [],
+                            "brim": []
+                        }
+                    }]
+                }]
+            }]
+        });
+        let state = ProjectState::from_value(parse(&state_json.to_string()).unwrap()).unwrap();
+        let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
+        let session = ProjectSession::new(
+            project,
+            SelectionStore::default(),
+            assets,
+            utc(),
+            HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+            NONCE,
+        )
+        .unwrap();
+        audit(&session)
+    };
+
+    // Compatible pair: Head 1 PLA+ and Head 2 PETG-CF.
+    let compatible = run_with_filaments(json!([
+        {
+            "id": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "name": "Head 1 PLA+",
+            "material": "PLA+",
+            "color": "#ff0000",
+            "toolId": 0,
+            "enabled": true,
+            "config": { "textured_plate_temp": "60" }
+        },
+        {
+            "id": "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "name": "Head 2 PETG-CF",
+            "material": "PETG-CF",
+            "color": "#00ff00",
+            "toolId": 1,
+            "enabled": true,
+            "config": { "textured_plate_temp": "70" }
+        }
+    ]));
+    let iface = compatible
+        .remediations
+        .iter()
+        .find(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface)
+        .expect("expected ConfigureSupportInterface remediation for PLA+ + PETG-CF");
+    assert!(iface.requires_wipe_tower);
+    assert_eq!(iface.extruder_slot, wire::OptionalCounter::Value(2));
+    assert_eq!(
+        iface.target_object_id,
+        wire::OptionalId::Value("60c4270b-c049-442a-8313-7564f4cad7ce".encode_utf16().collect())
+    );
+    let keys: Vec<(String, String)> = iface
+        .overrides
+        .iter()
+        .map(|o| (utf16_string(&o.setting_key), utf16_string(&o.value)))
+        .collect();
+    for expected in [
+        ("support_interface_filament", "2"),
+        ("support_interface_pattern", "rectilinear"),
+        ("support_top_z_distance", "0"),
+        ("support_bottom_z_distance", "0"),
+        ("support_interface_spacing", "0"),
+        ("support_interface_top_layers", "2"),
+    ] {
+        assert!(
+            keys.iter().any(|(k, v)| k == expected.0 && v == expected.1),
+            "missing override {expected:?} in {keys:?}"
+        );
+    }
+
+    // Incompatible pair: Head 1 PLA and Head 2 ABS (rejected).
+    let incompatible = run_with_filaments(json!([
+        {
+            "id": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "name": "Head 1 PLA",
+            "material": "PLA",
+            "color": "#ff0000",
+            "toolId": 0,
+            "enabled": true,
+            "config": { "textured_plate_temp": "55" }
+        },
+        {
+            "id": "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "name": "Head 2 ABS",
+            "material": "ABS",
+            "color": "#0000ff",
+            "toolId": 1,
+            "enabled": true,
+            "config": { "textured_plate_temp": "105" }
+        }
+    ]));
+    assert!(
+        incompatible
+            .remediations
+            .iter()
+            .all(|r| r.kind != wire::PrintabilityRemediationKind::ConfigureSupportInterface),
+        "PLA + ABS must not recommend support interface"
     );
 }

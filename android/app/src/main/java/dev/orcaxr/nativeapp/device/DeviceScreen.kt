@@ -340,6 +340,53 @@ internal fun Connection(state: DeviceState, model: DeviceModel) {
                     Text(text(it.value), style = MaterialTheme.typography.bodySmall)
                 }
             }
+            if (state.connected) {
+                ExcludeObjectSection(state.excludeObject, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExcludeObjectSection(
+    excludeState: ProjectIntents.ExcludeObjectState?,
+    model: DeviceModel,
+) {
+    if (excludeState == null) return
+    if (!excludeState.available) {
+        (excludeState.hint as? ProjectIntents.OptionalText.Value)?.let { hint ->
+            Text(
+                text(hint.value),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    if (excludeState.objects.isEmpty()) return
+    Text(
+        stringResource(R.string.device_exclude_objects_heading),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    for (obj in excludeState.objects) {
+        val name = text(obj.name)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tag = when {
+                obj.excluded -> stringResource(R.string.device_exclude_status_excluded)
+                obj.current -> stringResource(R.string.device_exclude_status_printing)
+                else -> stringResource(R.string.device_exclude_status_active)
+            }
+            Text("$name · $tag", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            TextButton(
+                onClick = { model.requestExcludeObject(name) },
+                enabled = !obj.excluded,
+            ) {
+                Text(stringResource(R.string.device_exclude_action))
+            }
         }
     }
 }

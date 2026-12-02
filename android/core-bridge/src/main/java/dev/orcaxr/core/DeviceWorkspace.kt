@@ -339,6 +339,78 @@ class DeviceWorkspace(
         }
     }
 
+    /** Live Klipper `exclude_object` state from the active printer session. */
+    fun excludeObjectState(): ProjectIntents.ExcludeObjectState = session.excludeObject
+
+    /** Sends a validated `EXCLUDE_OBJECT NAME=...` command bound to the observed printer epoch and active job filename. */
+    fun executeExcludeObject(
+        objectName: String,
+        expectedEpoch: Long,
+        expectedFilename: String,
+    ): CompletableFuture<String> {
+        val client = session.client ?: return CompletableFuture.failedFuture(DeviceRefusal("Printer is not connected."))
+        val view = session.view
+        if (view.generation != expectedEpoch) {
+            return CompletableFuture.failedFuture(DeviceRefusal("Printer session changed before object exclusion was confirmed."))
+        }
+        val snapshot = (view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val active = snapshot != null && (snapshot.state == ProjectIntents.PrintJobState.Printing || snapshot.state == ProjectIntents.PrintJobState.Paused)
+        val observedFilename = snapshot?.filename ?: ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+        val plan = PrinterTools.planExcludeObject(
+            ProjectIntents.ExcludeObjectCommandRequest(
+                printerEpoch = expectedEpoch,
+                jobFilename = ProjectIntents.OptionalText.Value(units(expectedFilename)),
+                objectName = units(objectName),
+                observedState = session.excludeObject,
+                observedFilename = observedFilename,
+                active = active,
+            ),
+        )
+        return when (plan) {
+            is ProjectIntents.ExcludeObjectCommandPlan.Refused ->
+                CompletableFuture.failedFuture(DeviceRefusal(text(plan.value.message)))
+            is ProjectIntents.ExcludeObjectCommandPlan.Send -> {
+                val call = client.request(
+                    text(plan.value.path),
+                    MoonrakerRequestOptions(
+                        method = text(plan.value.method),
+                        operation = text(plan.value.operation),
+                        timeoutMs = 15_000.0,
+                    ),
+                )
+                call.result
+            }
+        }
+    }
+
+    /** Queries Moonraker's optional Spoolman component (`/server/spoolman/status` and `/server/spoolman/proxy`). */
+    fun querySpoolmanInventory(): CompletableFuture<ProjectIntents.SpoolmanInventory> {
+        val client = session.client ?: return CompletableFuture.completedFuture(
+            ProjectIntents.SpoolmanInventory(false, ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty), emptyList()),
+        )
+        val statusCall = client.request(
+            "/server/spoolman/status",
+            MoonrakerRequestOptions(operation = "spoolman_status", timeoutMs = 10_000.0),
+        )
+        val spoolsCall = client.request(
+            "/server/spoolman/proxy?request_method=GET&path=%2Fv1%2Fspool%3Fallow_archived%3Dfalse",
+            MoonrakerRequestOptions(operation = "spoolman_spools", timeoutMs = 15_000.0),
+        )
+        return statusCall.result.handle { statusText, statusErr ->
+            if (statusErr != null || statusText == null) null else statusText
+        }.thenCombine(
+            spoolsCall.result.handle { spoolsText, spoolsErr ->
+                if (spoolsErr != null || spoolsText == null) null else spoolsText
+            },
+        ) { statusText, spoolsText ->
+            if (statusText == null && spoolsText == null) {
+                ProjectIntents.SpoolmanInventory(false, ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty), emptyList())
+            } else {
+                PrinterTools.parseSpoolmanInventory(statusText.orEmpty(), spoolsText.orEmpty())
+            }
+        }
+    }
+
     /** Ends the connection; the printer stays selected, so recovery stays reachable. */
     fun disconnect() = reselect()
 

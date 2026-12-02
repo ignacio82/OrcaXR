@@ -716,11 +716,150 @@ fn drop_to_bed(
 }
 
 #[derive(Clone, Copy)]
-struct AutoOrientTriangle {
-    normal: Vec3,
-    centroid: Vec3,
-    vertices: [Vec3; 3],
-    area: f64,
+pub(crate) struct AutoOrientTriangle {
+    pub(crate) normal: Vec3,
+    pub(crate) centroid: Vec3,
+    pub(crate) vertices: [Vec3; 3],
+    pub(crate) area: f64,
+}
+
+/// Clusters coplanar triangle normals within ~3.6° (`dot >= 0.998`), ranks the
+/// top 24 area-weighted clusters, and appends any missing cardinal axes.
+pub(crate) fn cluster_orientation_normals(triangles: &[AutoOrientTriangle]) -> Vec<Vec3> {
+    let mut clusters: Vec<(Vec3, f64)> = Vec::new();
+    for tri in triangles {
+        let mut matched = false;
+        for (sum_n, sum_area) in &mut clusters {
+            let len = hypot(sum_n);
+            if len > 1e-9 {
+                let dir = sum_n.map(|v| v / len);
+                let dot =
+                    dir[0] * tri.normal[0] + dir[1] * tri.normal[1] + dir[2] * tri.normal[2];
+                if dot >= 0.998 {
+                    sum_n[0] += tri.normal[0] * tri.area;
+                    sum_n[1] += tri.normal[1] * tri.area;
+                    sum_n[2] += tri.normal[2] * tri.area;
+                    *sum_area += tri.area;
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if !matched {
+            clusters.push((tri.normal.map(|v| v * tri.area), tri.area));
+        }
+    }
+    clusters.sort_by(|a, b| b.1.total_cmp(&a.1));
+
+    let mut candidates: Vec<Vec3> = Vec::new();
+    for (sum_n, _) in clusters.into_iter().take(24) {
+        let len = hypot(&sum_n);
+        if len > 1e-9 {
+            candidates.push(sum_n.map(|v| v / len));
+        }
+    }
+    for axis in [
+        [0.0, 0.0, -1.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+    ] {
+        let already = candidates
+            .iter()
+            .any(|c| c[0] * axis[0] + c[1] * axis[1] + c[2] * axis[2] >= 0.9999);
+        if !already {
+            candidates.push(axis);
+        }
+    }
+    candidates
+}
+
+/// Analytically scores one candidate downward normal against `triangles`.
+/// Lower scores are better (less overhang, more bed contact, lower CoM).
+pub(crate) fn score_orientation_normal(
+    triangles: &[AutoOrientTriangle],
+    total_area: f64,
+    cand: Vec3,
+) -> f64 {
+    let overhang_cos_threshold = std::f64::consts::FRAC_1_SQRT_2;
+    let area_scale = total_area.sqrt();
+    let mut max_proj = f64::NEG_INFINITY;
+    for tri in triangles {
+        for v in &tri.vertices {
+            let proj = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
+            if proj > max_proj {
+                max_proj = proj;
+            }
+        }
+    }
+    let mut contact_area = 0.0;
+    let mut overhang_area = 0.0;
+    let mut weighted_height = 0.0;
+    for tri in triangles {
+        let dot = tri.normal[0] * cand[0] + tri.normal[1] * cand[1] + tri.normal[2] * cand[2];
+        let c_proj =
+            tri.centroid[0] * cand[0] + tri.centroid[1] * cand[1] + tri.centroid[2] * cand[2];
+        let z_height = max_proj - c_proj;
+        weighted_height += z_height * tri.area;
+        if dot >= 0.995 {
+            let on_bed = tri.vertices.iter().all(|v| {
+                let p = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
+                max_proj - p <= 0.15
+            });
+            if on_bed {
+                contact_area += tri.area;
+            } else if z_height > 0.2 {
+                overhang_area += tri.area * dot;
+            }
+        } else if dot > overhang_cos_threshold && z_height > 0.2 {
+            overhang_area += tri.area * dot;
+        }
+    }
+    let com_height = weighted_height / total_area;
+    2.0 * overhang_area - 1.5 * contact_area + 0.25 * com_height * area_scale
+}
+
+/// Computes the world-space rotation and XY-preserving `minZ = 0` translation
+/// that lays `instance` onto `local_normal` (`rotate_vector(local_normal, rot) = -Z`).
+pub(crate) fn candidate_pose_for_normal(
+    base_transform: &Transform,
+    local_normal: Vec3,
+    object_local_points: &[Vec3],
+) -> Option<(Quaternion, Vec3)> {
+    let length = hypot(&local_normal);
+    if !length.is_finite() || length < 1e-9 {
+        return None;
+    }
+    let normal = local_normal.map(|v| v / length);
+    let pose = Pose::of(base_transform);
+    let world_normal = rotate_vector(normal, pose.rotation);
+    let alignment = quaternion_between(world_normal, [0.0, 0.0, -1.0]);
+    let rotation = multiply_quaternions(alignment, pose.rotation);
+    let mut min_z = f64::INFINITY;
+    for p in object_local_points {
+        let r = rotate_vector(*p, rotation);
+        let z = r[2] + pose.translation[2];
+        if !z.is_finite() {
+            return None;
+        }
+        if z < min_z {
+            min_z = z;
+        }
+    }
+    if !min_z.is_finite() {
+        return None;
+    }
+    let translation = [
+        pose.translation[0],
+        pose.translation[1],
+        pose.translation[2] - min_z,
+    ];
+    if !rotation.iter().all(|v| v.is_finite()) || !translation.iter().all(|v| v.is_finite()) {
+        return None;
+    }
+    Some((rotation, translation))
 }
 
 /// `autoOrientInstances`: selects the candidate bottom normal minimizing
@@ -856,97 +995,11 @@ fn auto_orient(
             ));
         }
 
-        // Cluster coplanar normals within ~3.6° (dot >= 0.998).
-        let mut clusters: Vec<(Vec3, f64)> = Vec::new();
-        for tri in &triangles {
-            let mut matched = false;
-            for (sum_n, sum_area) in &mut clusters {
-                let len = hypot(sum_n);
-                if len > 1e-9 {
-                    let dir = sum_n.map(|v| v / len);
-                    let dot =
-                        dir[0] * tri.normal[0] + dir[1] * tri.normal[1] + dir[2] * tri.normal[2];
-                    if dot >= 0.998 {
-                        sum_n[0] += tri.normal[0] * tri.area;
-                        sum_n[1] += tri.normal[1] * tri.area;
-                        sum_n[2] += tri.normal[2] * tri.area;
-                        *sum_area += tri.area;
-                        matched = true;
-                        break;
-                    }
-                }
-            }
-            if !matched {
-                clusters.push((tri.normal.map(|v| v * tri.area), tri.area));
-            }
-        }
-        clusters.sort_by(|a, b| b.1.total_cmp(&a.1));
-
-        let mut candidates: Vec<Vec3> = Vec::new();
-        for (sum_n, _) in clusters.into_iter().take(24) {
-            let len = hypot(&sum_n);
-            if len > 1e-9 {
-                candidates.push(sum_n.map(|v| v / len));
-            }
-        }
-        for axis in [
-            [0.0, 0.0, -1.0],
-            [0.0, 0.0, 1.0],
-            [1.0, 0.0, 0.0],
-            [-1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, -1.0, 0.0],
-        ] {
-            let already = candidates.iter().any(|c| {
-                c[0] * axis[0] + c[1] * axis[1] + c[2] * axis[2] >= 0.9999
-            });
-            if !already {
-                candidates.push(axis);
-            }
-        }
-
-        let overhang_cos_threshold = std::f64::consts::FRAC_1_SQRT_2;
-        let area_scale = total_area.sqrt();
+        let candidates = cluster_orientation_normals(&triangles);
         let mut best_normal = candidates[0];
         let mut best_score = f64::INFINITY;
         for cand in candidates {
-            let mut max_proj = f64::NEG_INFINITY;
-            for tri in &triangles {
-                for v in &tri.vertices {
-                    let proj = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
-                    if proj > max_proj {
-                        max_proj = proj;
-                    }
-                }
-            }
-            let mut contact_area = 0.0;
-            let mut overhang_area = 0.0;
-            let mut weighted_height = 0.0;
-            for tri in &triangles {
-                let dot =
-                    tri.normal[0] * cand[0] + tri.normal[1] * cand[1] + tri.normal[2] * cand[2];
-                let c_proj = tri.centroid[0] * cand[0]
-                    + tri.centroid[1] * cand[1]
-                    + tri.centroid[2] * cand[2];
-                let z_height = max_proj - c_proj;
-                weighted_height += z_height * tri.area;
-                if dot >= 0.995 {
-                    let on_bed = tri.vertices.iter().all(|v| {
-                        let p = v[0] * cand[0] + v[1] * cand[1] + v[2] * cand[2];
-                        max_proj - p <= 0.15
-                    });
-                    if on_bed {
-                        contact_area += tri.area;
-                    } else if z_height > 0.2 {
-                        overhang_area += tri.area * dot;
-                    }
-                } else if dot > overhang_cos_threshold && z_height > 0.2 {
-                    overhang_area += tri.area * dot;
-                }
-            }
-            let com_height = weighted_height / total_area;
-            let score =
-                2.0 * overhang_area - 1.5 * contact_area + 0.25 * com_height * area_scale;
+            let score = score_orientation_normal(&triangles, total_area, cand);
             if score < best_score {
                 best_score = score;
                 best_normal = cand;

@@ -1821,6 +1821,27 @@ export class PrintJobStatus {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
     }
+    /**
+     * @returns {string}
+     */
+    exclude_object() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.printjobstatus_exclude_object(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
     constructor() {
         const ret = wasm.printjobstatus_new();
         this.__wbg_ptr = ret;
@@ -2184,6 +2205,27 @@ export class PrinterSession {
         let deferred2_1;
         try {
             const ret = wasm.printersession_dispose(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    exclude_object() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.printersession_exclude_object(this.__wbg_ptr);
             var ptr1 = ret[0];
             var len1 = ret[1];
             if (ret[3]) {
@@ -4637,6 +4679,54 @@ export class ProjectPreflight {
 }
 if (Symbol.dispose) ProjectPreflight.prototype[Symbol.dispose] = ProjectPreflight.prototype.free;
 
+/**
+ * Owned per-instance printability risk bitmask overlay returned by
+ * `ProjectSession::audit_printability_overlay`.
+ */
+export class ProjectPrintabilityOverlay {
+    static __wrap(ptr) {
+        const obj = Object.create(ProjectPrintabilityOverlay.prototype);
+        obj.__wbg_ptr = ptr;
+        ProjectPrintabilityOverlayFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ProjectPrintabilityOverlayFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_projectprintabilityoverlay_free(ptr, 0);
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    bytes() {
+        const ret = wasm.projectprintabilityoverlay_bytes(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @returns {string}
+     */
+    reply() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.projectprintabilityoverlay_reply(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) ProjectPrintabilityOverlay.prototype[Symbol.dispose] = ProjectPrintabilityOverlay.prototype.free;
+
 export class ProjectQueryList {
     static __wrap(ptr) {
         const obj = Object.create(ProjectQueryList.prototype);
@@ -4932,6 +5022,22 @@ export class ProjectSession {
         } finally {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
+    }
+    /**
+     * Computes per-instance, per-volume exact `1:1` facet risk bitmasks for
+     * 3D heat-map rendering: a `PrintabilityRiskOverlayRequest`; returns a
+     * `ProjectPrintabilityOverlay` carrying the reply JSON and raw mask bytes.
+     * @param {string} request
+     * @returns {ProjectPrintabilityOverlay}
+     */
+    audit_printability_overlay(request) {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.projectsession_audit_printability_overlay(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ProjectPrintabilityOverlay.__wrap(ret[0]);
     }
     /**
      * @returns {ProjectOpen}
@@ -5922,6 +6028,32 @@ export class ProjectSession {
         return ret === 0 ? undefined : ProjectReply.__wrap(ret);
     }
     /**
+     * Evaluates ranked orientation candidates for one object instance:
+     * a `BestOrientationRequest`; returns a `BestOrientationReply`.
+     * @param {string} request
+     * @returns {string}
+     */
+    suggest_best_orientations(request) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.projectsession_suggest_best_orientations(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Decimate one volume's mesh on the state `guard` captured: a
      * `VolumeSimplifyRequest`. Its `reply` gives the summary, unchanged or
      * the refusal, and `mesh` pages the result's bytes.
@@ -6767,6 +6899,32 @@ export function action_groups(request) {
 }
 
 /**
+ * Extracts per-tool filament weights (`ToolWeights`) from sliced G-code bytes.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
+export function artifact_tool_weights(bytes) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.artifact_tool_weights(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * The instance transform one pinned alignment produces: an
  * `AssemblyAlignmentRequest`; returns an `AssemblyAlignmentReply`.
  * @param {string} request
@@ -7522,6 +7680,32 @@ export function evaluate(request) {
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Evaluates Spoolman filament sufficiency (`SpoolmanCheckRequest` → `SpoolmanCheckReply`).
+ * @param {string} request
+ * @returns {string}
+ */
+export function evaluate_spoolman(request) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.evaluate_spoolman(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -8338,6 +8522,89 @@ export function paint_tool_sample(request) {
         const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.paint_tool_sample(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Parses a `/printer/objects/query` reply into an `ExcludeObjectState`.
+ * @param {string} text
+ * @returns {string}
+ */
+export function parse_exclude_object_state(text) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.parse_exclude_object_state(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Parses Moonraker `/server/spoolman/status` and `/server/spoolman/proxy`
+ * replies into a `SpoolmanInventory`.
+ * @param {string} status_text
+ * @param {string} spools_text
+ * @returns {string}
+ */
+export function parse_spoolman_inventory(status_text, spools_text) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const ptr0 = passStringToWasm0(status_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(spools_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.parse_spoolman_inventory(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Validates and plans a guarded `EXCLUDE_OBJECT` command: an
+ * `ExcludeObjectCommandRequest`; returns an `ExcludeObjectCommandPlan`.
+ * @param {string} request
+ * @returns {string}
+ */
+export function plan_exclude_object(request) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.plan_exclude_object(ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {
@@ -10318,6 +10585,9 @@ const ProjectPlanarCutFinalization = (typeof FinalizationRegistry === 'undefined
 const ProjectPreflightFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_projectpreflight_free(ptr, 1));
+const ProjectPrintabilityOverlayFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_projectprintabilityoverlay_free(ptr, 1));
 const ProjectQueryListFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_projectquerylist_free(ptr, 1));

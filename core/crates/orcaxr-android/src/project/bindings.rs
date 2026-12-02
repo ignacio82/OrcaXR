@@ -957,6 +957,37 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printJobStatusExcludeObject, print_job_status_exclude_object, jstring,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_parseExcludeObjectState, parse_exclude_object_state, jstring,
+    text: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_planExcludeObject, plan_exclude_object, jstring,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_artifactToolWeights, artifact_tool_weights, jstring,
+    bytes: JByteArray<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_parseSpoolmanInventory, parse_spoolman_inventory, jstring,
+    status_text: JString<'local>,
+    spools_text: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_evaluateSpoolman, evaluate_spoolman, jstring,
+    request: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_printJobAvailability, print_job_availability, jstring,
     request: JString<'local>,
 }
@@ -1204,6 +1235,11 @@ export! {
 
 export! {
     Java_dev_orcaxr_core_NativeProject_printerSessionView, printer_session_view, jstring,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerSessionExcludeObject, printer_session_exclude_object, jstring,
     handle: jlong,
 }
 
@@ -2021,6 +2057,30 @@ export! {
 
 export! {
     Java_dev_orcaxr_core_NativeProject_sessionAuditPrintability, session_audit_printability, jstring,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_sessionAuditPrintabilityOverlay, session_audit_printability_overlay, jlong,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printabilityOverlayReply, printability_overlay_reply, jstring,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printabilityOverlayBytes, printability_overlay_bytes, jbyteArray,
+    handle: jlong,
+    start: jlong,
+    count: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_sessionSuggestBestOrientations, session_suggest_best_orientations, jstring,
     handle: jlong,
     request: JString<'local>,
 }

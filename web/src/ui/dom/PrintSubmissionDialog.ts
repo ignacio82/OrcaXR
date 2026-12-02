@@ -75,6 +75,25 @@ export function askPrintSubmission(
   notices.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
   for (const message of input.blockers) notices.append(notice(message, true));
   for (const message of input.warnings) notices.append(notice(message, false));
+  for (const message of input.spoolmanWarnings ?? []) notices.append(notice(message, false));
+
+  let spoolmanAckInput: HTMLInputElement | undefined;
+  let spoolmanAckRow: HTMLLabelElement | undefined;
+  if (input.requiresSpoolmanConfirmation) {
+    spoolmanAckRow = document.createElement('label');
+    spoolmanAckRow.dataset.spoolmanAck = 'true';
+    spoolmanAckRow.style.cssText = 'display:flex;gap:8px;align-items:center;cursor:pointer;';
+    spoolmanAckInput = document.createElement('input');
+    spoolmanAckInput.type = 'checkbox';
+    spoolmanAckInput.checked = false;
+    const ackText = document.createElement('span');
+    ackText.textContent = t(
+      'ui.printSubmissionDialog.spoolmanDeficitAck',
+      'Start print despite Spoolman filament deficit warning',
+    );
+    spoolmanAckRow.append(spoolmanAckInput, ackText);
+    notices.append(spoolmanAckRow);
+  }
 
   // What the machine can do around this print. Unavailable entries stay on
   // screen, disabled, carrying the printer's own reason: "this printer has no
@@ -174,15 +193,28 @@ export function askPrintSubmission(
       ? 'Start the confirmed file already stored on this printer'
       : 'Store the file and immediately start printing it',
   );
-  if (input.blockers.length > 0) {
-    startButton.disabled = true;
-    startButton.style.opacity = '0.5';
-    startButton.style.cursor = 'not-allowed';
-    startButton.title = t(
-      'ui.printSubmissionDialog.resolveTheFilamentMappingProblems',
-      'Resolve the filament mapping problems above before starting this print',
-    );
+  const updateStartButtonState = () => {
+    const blocked = input.blockers.length > 0;
+    const needsSpoolAck = Boolean(input.requiresSpoolmanConfirmation && !spoolmanAckInput?.checked);
+    startButton.disabled = blocked || needsSpoolAck;
+    startButton.style.opacity = startButton.disabled ? '0.5' : '1';
+    startButton.style.cursor = startButton.disabled ? 'not-allowed' : 'pointer';
+    if (blocked) {
+      startButton.title = t(
+        'ui.printSubmissionDialog.resolveTheFilamentMappingProblems',
+        'Resolve the filament mapping problems above before starting this print',
+      );
+    } else if (needsSpoolAck) {
+      startButton.title = t(
+        'ui.printSubmissionDialog.confirmSpoolmanDeficit',
+        'Confirm the Spoolman filament deficit warning before starting this print',
+      );
+    }
+  };
+  if (spoolmanAckInput) {
+    spoolmanAckInput.onchange = updateStartButtonState;
   }
+  updateStartButtonState();
   actions.append(startButton);
   if (input.mode !== 'stored')
     actions.append(make('Upload only', 'upload', true, 'Store the file without starting a print'));

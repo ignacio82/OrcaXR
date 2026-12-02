@@ -114,6 +114,9 @@ data class DeviceState(
     val connection: String = "",
     val summary: ProjectIntents.PrinterStatusSummary? = null,
     val commands: List<ProjectIntents.PrintJobCommandDescriptor> = emptyList(),
+    val excludeObject: ProjectIntents.ExcludeObjectState? = null,
+    val spoolman: ProjectIntents.SpoolmanInventory? = null,
+    val spoolBindings: Map<Int, Long> = emptyMap(),
 )
 
 private const val TRANSCRIPT_LINES = 200
@@ -306,8 +309,71 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             },
             summary = if (active != null) workspace.summary() else null,
             commands = workspace.session.view.availability,
+            excludeObject = if (active != null) workspace.excludeObjectState() else null,
+            spoolman = state.spoolman,
+            spoolBindings = activeId?.let(::loadSpoolBindings) ?: emptyMap(),
         )
         main.post { state = next }
+    }
+
+    private val spoolPrefs by lazy {
+        getApplication<Application>().getSharedPreferences("orcaxr_spoolman_bindings", Context.MODE_PRIVATE)
+    }
+
+    private fun loadSpoolBindings(printerId: String): Map<Int, Long> {
+        val raw = spoolPrefs.getString("bindings_$printerId", null).orEmpty()
+        if (raw.isBlank()) return emptyMap()
+        val out = LinkedHashMap<Int, Long>()
+        for (pair in raw.split(",")) {
+            val parts = pair.split("=")
+            if (parts.size == 2) {
+                val head = parts[0].toIntOrNull()
+                val spool = parts[1].toLongOrNull()
+                if (head != null && spool != null) out[head] = spool
+            }
+        }
+        return out
+    }
+
+    fun bindHeadToSpool(toolIndex: Int, spoolId: Long?) {
+        val printerId = state.activeId ?: return
+        val next = LinkedHashMap(loadSpoolBindings(printerId))
+        if (spoolId == null) next.remove(toolIndex) else next[toolIndex] = spoolId
+        val encoded = next.entries.joinToString(",") { "${it.key}=${it.value}" }
+        spoolPrefs.edit().putString("bindings_$printerId", encoded).apply()
+        state = state.copy(spoolBindings = next)
+    }
+
+    fun refreshSpoolman() = work {
+        val inv = runCatching { workspace.querySpoolmanInventory().get() }.getOrNull()
+        main.post { state = state.copy(spoolman = inv) }
+    }
+
+    /** Requests operator confirmation to exclude one object from the active Klipper print job. */
+    fun requestExcludeObject(objectName: String) = work {
+        val view = workspace.session.view
+        val epoch = view.generation
+        val snap = (view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val filename = (snap?.filename as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }.orEmpty()
+        if (filename.isBlank()) {
+            main.post { message = "Active print filename is unknown; cannot exclude object." }
+            return@work
+        }
+        askFirst(
+            title = string(R.string.device_exclude_confirm_title, objectName),
+            detail = string(R.string.device_exclude_confirm_detail, objectName, filename),
+            confirm = string(R.string.device_exclude_confirm_action),
+        ) {
+            work {
+                try {
+                    workspace.executeExcludeObject(objectName, epoch, filename).get()
+                    main.post { message = string(R.string.device_exclude_sent, objectName) }
+                } catch (failure: Throwable) {
+                    val msg = unwrapFailure(failure)?.message ?: "Exclude object failed."
+                    main.post { message = msg }
+                }
+            }
+        }
     }
 
     /** Re-reads what may have changed outside the app, such as a permission granted in settings. */
@@ -417,13 +483,34 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
 
     // --- Send --------------------------------------------------------------------------------
 
+    @Volatile private var pendingSendToolWeights: List<ProjectIntents.ToolWeight> = emptyList()
+
     /** Asks the operator; a send that stops waiting (cancelled, its session ended) withdraws the dialog, sending nothing. */
     private fun confirmSend(
         input: ProjectIntents.PrintWorkflowConfirmation,
         withdrawn: CompletableFuture<Unit>,
     ): CompletableFuture<ProjectIntents.PrintWorkflowDecision> {
+        val spoolmanReply = runCatching {
+            val weights = pendingSendToolWeights
+            if (weights.isEmpty()) return@runCatching null
+            val inventory = workspace.querySpoolmanInventory().get()
+            if (!inventory.available) return@runCatching null
+            val activeId = workspace.active?.let { text(it.id) }
+            val bindings = activeId?.let(::loadSpoolBindings).orEmpty()
+                .map { (tool, spool) -> ProjectIntents.SpoolBinding(tool.toLong(), spool) }
+            val extruderCount = maxOf(1L, (weights.maxOfOrNull { it.toolIndex } ?: 0L) + 1L)
+            dev.orcaxr.core.PrinterTools.evaluateSpoolman(
+                ProjectIntents.SpoolmanCheckRequest(
+                    inventory = inventory,
+                    toolWeights = weights,
+                    bindings = bindings,
+                    extruderCount = extruderCount,
+                    safetyMargin = 1.10,
+                ),
+            )
+        }.getOrNull()
         val answer = CompletableFuture<ProjectIntents.PrintWorkflowDecision>()
-        val pending = PendingSend(SendDialogView(input), answer)
+        val pending = PendingSend(SendDialogView(input, spoolmanReply), answer)
         withdrawn.whenComplete { _, _ -> answer.complete(SendDialogView.CANCEL) }
         main.post { if (!answer.isDone) sendConfirmation = pending }
         answer.whenComplete { _, _ -> main.post { if (sendConfirmation === pending) sendConfirmation = null } }
@@ -462,6 +549,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         }
         work {
             val artifact = try {
+                pendingSendToolWeights = runCatching {
+                    val maxScan = minOf(slice.file.length(), 16L * 1024L * 1024L).toInt()
+                    val headTail = if (slice.file.length() <= maxScan) {
+                        slice.file.readBytes()
+                    } else {
+                        java.io.RandomAccessFile(slice.file, "r").use { raf ->
+                            val head = ByteArray(128 * 1024)
+                            val tail = ByteArray(128 * 1024)
+                            val hLen = raf.read(head).coerceAtLeast(0)
+                            raf.seek((raf.length() - tail.size).coerceAtLeast(0L))
+                            val tLen = raf.read(tail).coerceAtLeast(0)
+                            head.copyOf(hLen) + tail.copyOf(tLen)
+                        }
+                    }
+                    dev.orcaxr.core.PrinterTools.artifactToolWeights(headTail)
+                }.getOrDefault(emptyList())
                 PrintJobArtifacts.open(slice.file, slice.filename, slice.plateName, slice.isCurrent)
             } catch (failure: Exception) {
                 val msg = failure.message?.trim()?.ifEmpty { null } ?: failure.javaClass.simpleName

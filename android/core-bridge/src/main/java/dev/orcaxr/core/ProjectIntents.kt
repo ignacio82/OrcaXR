@@ -11938,17 +11938,35 @@ object ProjectIntents {
             w.field("plateId") { writeOptionalId(w, v.plateId) }
         }
     }
-    enum class PrintabilityRemediationKind {EnableSupports,EnableBrim,AdjustSupportAngle,ReduceLayerHeight}
+    enum class PrintabilityRemediationKind {EnableSupports,EnableBrim,AdjustSupportAngle,ReduceLayerHeight,ConfigureSupportInterface}
     private fun readPrintabilityRemediationKind(v: Any): PrintabilityRemediationKind {
-        return when(v) {"enableSupports" -> PrintabilityRemediationKind.EnableSupports;"enableBrim" -> PrintabilityRemediationKind.EnableBrim;"adjustSupportAngle" -> PrintabilityRemediationKind.AdjustSupportAngle;"reduceLayerHeight" -> PrintabilityRemediationKind.ReduceLayerHeight; else -> throw InvalidProjectIntent()}
+        return when(v) {"enableSupports" -> PrintabilityRemediationKind.EnableSupports;"enableBrim" -> PrintabilityRemediationKind.EnableBrim;"adjustSupportAngle" -> PrintabilityRemediationKind.AdjustSupportAngle;"reduceLayerHeight" -> PrintabilityRemediationKind.ReduceLayerHeight;"configureSupportInterface" -> PrintabilityRemediationKind.ConfigureSupportInterface; else -> throw InvalidProjectIntent()}
     }
     private fun writePrintabilityRemediationKind(w: ProjectIntentWriter, v: PrintabilityRemediationKind) {
-        w.literal(when(v) {PrintabilityRemediationKind.EnableSupports -> "enableSupports";PrintabilityRemediationKind.EnableBrim -> "enableBrim";PrintabilityRemediationKind.AdjustSupportAngle -> "adjustSupportAngle";PrintabilityRemediationKind.ReduceLayerHeight -> "reduceLayerHeight";})
+        w.literal(when(v) {PrintabilityRemediationKind.EnableSupports -> "enableSupports";PrintabilityRemediationKind.EnableBrim -> "enableBrim";PrintabilityRemediationKind.AdjustSupportAngle -> "adjustSupportAngle";PrintabilityRemediationKind.ReduceLayerHeight -> "reduceLayerHeight";PrintabilityRemediationKind.ConfigureSupportInterface -> "configureSupportInterface";})
     }
-    data class PrintabilityRemediation(val kind: PrintabilityRemediationKind, val settingKey: List<Int>, val recommendedValue: List<Int>, val title: List<Int>, val reason: List<Int>)
+    data class PrintabilitySettingOverride(val settingKey: List<Int>, val value: List<Int>)
+    private fun readPrintabilitySettingOverride(v: Any): PrintabilitySettingOverride {
+        val obj = ProjectIntentJson.fields(v, setOf("settingKey", "value"), false)
+        return PrintabilitySettingOverride(readEditText(obj.get("settingKey")), readEditText(obj.get("value")))
+    }
+    private fun writePrintabilitySettingOverride(w: ProjectIntentWriter, v: PrintabilitySettingOverride) {
+        w.obj {
+            w.field("settingKey") { writeEditText(w, v.settingKey) }
+            w.field("value") { writeEditText(w, v.value) }
+        }
+    }
+    private fun readPrintabilitySettingOverrides(v: Any): List<PrintabilitySettingOverride> {
+        val array = ProjectIntentJson.list(v, 0, 16)
+        return List(array.length()) { readPrintabilitySettingOverride(array.get(it)) }
+    }
+    private fun writePrintabilitySettingOverrides(w: ProjectIntentWriter, v: List<PrintabilitySettingOverride>) {
+        w.array(v, 0, 16) { writePrintabilitySettingOverride(w, it) }
+    }
+    data class PrintabilityRemediation(val kind: PrintabilityRemediationKind, val settingKey: List<Int>, val recommendedValue: List<Int>, val title: List<Int>, val reason: List<Int>, val targetObjectId: OptionalId, val extruderSlot: OptionalCounter, val requiresWipeTower: Boolean, val overrides: List<PrintabilitySettingOverride>)
     private fun readPrintabilityRemediation(v: Any): PrintabilityRemediation {
-        val obj = ProjectIntentJson.fields(v, setOf("kind", "settingKey", "recommendedValue", "title", "reason"), false)
-        return PrintabilityRemediation(readPrintabilityRemediationKind(obj.get("kind")), readEditText(obj.get("settingKey")), readEditText(obj.get("recommendedValue")), readEditText(obj.get("title")), readEditText(obj.get("reason")))
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "settingKey", "recommendedValue", "title", "reason", "targetObjectId", "extruderSlot", "requiresWipeTower", "overrides"), false)
+        return PrintabilityRemediation(readPrintabilityRemediationKind(obj.get("kind")), readEditText(obj.get("settingKey")), readEditText(obj.get("recommendedValue")), readEditText(obj.get("title")), readEditText(obj.get("reason")), readOptionalId(obj.get("targetObjectId")), readOptionalCounter(obj.get("extruderSlot")), readFlag(obj.get("requiresWipeTower")), readPrintabilitySettingOverrides(obj.get("overrides")))
     }
     private fun writePrintabilityRemediation(w: ProjectIntentWriter, v: PrintabilityRemediation) {
         w.obj {
@@ -11957,6 +11975,10 @@ object ProjectIntents {
             w.field("recommendedValue") { writeEditText(w, v.recommendedValue) }
             w.field("title") { writeEditText(w, v.title) }
             w.field("reason") { writeEditText(w, v.reason) }
+            w.field("targetObjectId") { writeOptionalId(w, v.targetObjectId) }
+            w.field("extruderSlot") { writeOptionalCounter(w, v.extruderSlot) }
+            w.field("requiresWipeTower") { writeFlag(w, v.requiresWipeTower) }
+            w.field("overrides") { writePrintabilitySettingOverrides(w, v.overrides) }
         }
     }
     private fun readPrintabilityRemediations(v: Any): List<PrintabilityRemediation> {
@@ -12033,6 +12055,389 @@ object ProjectIntents {
             is PrintabilityReport.Summary -> w.field("summary") { writePrintabilitySummary(w, v.value) }
             is PrintabilityReport.Refused -> w.field("refused") { writePrintabilityAuditRefusal(w, v.value) }
         } }
+    }
+    data class PrintabilityRiskOverlayRequest(val plateId: OptionalId)
+    private fun readPrintabilityRiskOverlayRequest(v: Any): PrintabilityRiskOverlayRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId"), false)
+        return PrintabilityRiskOverlayRequest(readOptionalId(obj.get("plateId")))
+    }
+    private fun writePrintabilityRiskOverlayRequest(w: ProjectIntentWriter, v: PrintabilityRiskOverlayRequest) {
+        w.obj {
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+        }
+    }
+    data class PrintabilityVolumeMaskEntry(val plateId: List<Int>, val instanceId: List<Int>, val objectId: List<Int>, val volumeId: List<Int>, val revision: Long, val facetCount: Long, val maskOffset: Long, val maskLength: Long, val maskHash: List<Int>)
+    private fun readPrintabilityVolumeMaskEntry(v: Any): PrintabilityVolumeMaskEntry {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "instanceId", "objectId", "volumeId", "revision", "facetCount", "maskOffset", "maskLength", "maskHash"), false)
+        return PrintabilityVolumeMaskEntry(readId(obj.get("plateId")), readId(obj.get("instanceId")), readId(obj.get("objectId")), readId(obj.get("volumeId")), readCounter(obj.get("revision")), readCounter(obj.get("facetCount")), readCounter(obj.get("maskOffset")), readCounter(obj.get("maskLength")), readEditText(obj.get("maskHash")))
+    }
+    private fun writePrintabilityVolumeMaskEntry(w: ProjectIntentWriter, v: PrintabilityVolumeMaskEntry) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("instanceId") { writeId(w, v.instanceId) }
+            w.field("objectId") { writeId(w, v.objectId) }
+            w.field("volumeId") { writeId(w, v.volumeId) }
+            w.field("revision") { writeCounter(w, v.revision) }
+            w.field("facetCount") { writeCounter(w, v.facetCount) }
+            w.field("maskOffset") { writeCounter(w, v.maskOffset) }
+            w.field("maskLength") { writeCounter(w, v.maskLength) }
+            w.field("maskHash") { writeEditText(w, v.maskHash) }
+        }
+    }
+    private fun readPrintabilityVolumeMaskEntries(v: Any): List<PrintabilityVolumeMaskEntry> {
+        val array = ProjectIntentJson.list(v, 0, 2048)
+        return List(array.length()) { readPrintabilityVolumeMaskEntry(array.get(it)) }
+    }
+    private fun writePrintabilityVolumeMaskEntries(w: ProjectIntentWriter, v: List<PrintabilityVolumeMaskEntry>) {
+        w.array(v, 0, 2048) { writePrintabilityVolumeMaskEntry(w, it) }
+    }
+    data class PrintabilityRiskOverlaySummary(val plateId: List<Int>, val revision: Long, val totalFacets: Long, val entries: List<PrintabilityVolumeMaskEntry>)
+    private fun readPrintabilityRiskOverlaySummary(v: Any): PrintabilityRiskOverlaySummary {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "revision", "totalFacets", "entries"), false)
+        return PrintabilityRiskOverlaySummary(readId(obj.get("plateId")), readCounter(obj.get("revision")), readCounter(obj.get("totalFacets")), readPrintabilityVolumeMaskEntries(obj.get("entries")))
+    }
+    private fun writePrintabilityRiskOverlaySummary(w: ProjectIntentWriter, v: PrintabilityRiskOverlaySummary) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("revision") { writeCounter(w, v.revision) }
+            w.field("totalFacets") { writeCounter(w, v.totalFacets) }
+            w.field("entries") { writePrintabilityVolumeMaskEntries(w, v.entries) }
+        }
+    }
+    sealed interface PrintabilityRiskOverlayReply {
+        data class Ready(val value: ProjectIntents.PrintabilityRiskOverlaySummary) : PrintabilityRiskOverlayReply
+        data class Refused(val value: ProjectIntents.PrintabilityAuditRefusal) : PrintabilityRiskOverlayReply
+    }
+    private fun readPrintabilityRiskOverlayReply(v: Any): PrintabilityRiskOverlayReply {
+        val obj = ProjectIntentJson.fields(v, setOf("ready", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "ready" -> PrintabilityRiskOverlayReply.Ready(readPrintabilityRiskOverlaySummary(obj.get(key)))
+            "refused" -> PrintabilityRiskOverlayReply.Refused(readPrintabilityAuditRefusal(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writePrintabilityRiskOverlayReply(w: ProjectIntentWriter, v: PrintabilityRiskOverlayReply) {
+        w.obj { when(v) {
+            is PrintabilityRiskOverlayReply.Ready -> w.field("ready") { writePrintabilityRiskOverlaySummary(w, v.value) }
+            is PrintabilityRiskOverlayReply.Refused -> w.field("refused") { writePrintabilityAuditRefusal(w, v.value) }
+        } }
+    }
+    data class BestOrientationRequest(val instanceId: List<Int>, val plateId: OptionalId)
+    private fun readBestOrientationRequest(v: Any): BestOrientationRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("instanceId", "plateId"), false)
+        return BestOrientationRequest(readId(obj.get("instanceId")), readOptionalId(obj.get("plateId")))
+    }
+    private fun writeBestOrientationRequest(w: ProjectIntentWriter, v: BestOrientationRequest) {
+        w.obj {
+            w.field("instanceId") { writeId(w, v.instanceId) }
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+        }
+    }
+    data class OrientationCandidate(val rank: Long, val label: List<Int>, val rotation: List<Double>, val translationMm: List<Double>, val overhangAreaMm2: Double, val severeOverhangPercent: Double, val bedContactAreaMm2: Double, val heightMm: Double, val supportReductionPercent: Double, val bedContactGainMm2: Double, val heightDeltaMm: Double, val score: Double, val alreadyOptimal: Boolean)
+    private fun readOrientationCandidate(v: Any): OrientationCandidate {
+        val obj = ProjectIntentJson.fields(v, setOf("rank", "label", "rotation", "translationMm", "overhangAreaMm2", "severeOverhangPercent", "bedContactAreaMm2", "heightMm", "supportReductionPercent", "bedContactGainMm2", "heightDeltaMm", "score", "alreadyOptimal"), false)
+        return OrientationCandidate(readCounter(obj.get("rank")), readEditText(obj.get("label")), readRotation(obj.get("rotation")), readVector(obj.get("translationMm")), readFinite(obj.get("overhangAreaMm2")), readFinite(obj.get("severeOverhangPercent")), readFinite(obj.get("bedContactAreaMm2")), readFinite(obj.get("heightMm")), readFinite(obj.get("supportReductionPercent")), readFinite(obj.get("bedContactGainMm2")), readFinite(obj.get("heightDeltaMm")), readFinite(obj.get("score")), readFlag(obj.get("alreadyOptimal")))
+    }
+    private fun writeOrientationCandidate(w: ProjectIntentWriter, v: OrientationCandidate) {
+        w.obj {
+            w.field("rank") { writeCounter(w, v.rank) }
+            w.field("label") { writeEditText(w, v.label) }
+            w.field("rotation") { writeRotation(w, v.rotation) }
+            w.field("translationMm") { writeVector(w, v.translationMm) }
+            w.field("overhangAreaMm2") { writeFinite(w, v.overhangAreaMm2) }
+            w.field("severeOverhangPercent") { writeFinite(w, v.severeOverhangPercent) }
+            w.field("bedContactAreaMm2") { writeFinite(w, v.bedContactAreaMm2) }
+            w.field("heightMm") { writeFinite(w, v.heightMm) }
+            w.field("supportReductionPercent") { writeFinite(w, v.supportReductionPercent) }
+            w.field("bedContactGainMm2") { writeFinite(w, v.bedContactGainMm2) }
+            w.field("heightDeltaMm") { writeFinite(w, v.heightDeltaMm) }
+            w.field("score") { writeFinite(w, v.score) }
+            w.field("alreadyOptimal") { writeFlag(w, v.alreadyOptimal) }
+        }
+    }
+    private fun readOrientationCandidates(v: Any): List<OrientationCandidate> {
+        val array = ProjectIntentJson.list(v, 0, 4)
+        return List(array.length()) { readOrientationCandidate(array.get(it)) }
+    }
+    private fun writeOrientationCandidates(w: ProjectIntentWriter, v: List<OrientationCandidate>) {
+        w.array(v, 0, 4) { writeOrientationCandidate(w, it) }
+    }
+    data class BestOrientationSummary(val plateId: List<Int>, val instanceId: List<Int>, val objectId: List<Int>, val baselineOverhangAreaMm2: Double, val baselineBedContactAreaMm2: Double, val baselineHeightMm: Double, val hasLayerRangeWarning: Boolean, val warningMessage: OptionalText, val candidates: List<OrientationCandidate>)
+    private fun readBestOrientationSummary(v: Any): BestOrientationSummary {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "instanceId", "objectId", "baselineOverhangAreaMm2", "baselineBedContactAreaMm2", "baselineHeightMm", "hasLayerRangeWarning", "warningMessage", "candidates"), false)
+        return BestOrientationSummary(readId(obj.get("plateId")), readId(obj.get("instanceId")), readId(obj.get("objectId")), readFinite(obj.get("baselineOverhangAreaMm2")), readFinite(obj.get("baselineBedContactAreaMm2")), readFinite(obj.get("baselineHeightMm")), readFlag(obj.get("hasLayerRangeWarning")), readOptionalText(obj.get("warningMessage")), readOrientationCandidates(obj.get("candidates")))
+    }
+    private fun writeBestOrientationSummary(w: ProjectIntentWriter, v: BestOrientationSummary) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("instanceId") { writeId(w, v.instanceId) }
+            w.field("objectId") { writeId(w, v.objectId) }
+            w.field("baselineOverhangAreaMm2") { writeFinite(w, v.baselineOverhangAreaMm2) }
+            w.field("baselineBedContactAreaMm2") { writeFinite(w, v.baselineBedContactAreaMm2) }
+            w.field("baselineHeightMm") { writeFinite(w, v.baselineHeightMm) }
+            w.field("hasLayerRangeWarning") { writeFlag(w, v.hasLayerRangeWarning) }
+            w.field("warningMessage") { writeOptionalText(w, v.warningMessage) }
+            w.field("candidates") { writeOrientationCandidates(w, v.candidates) }
+        }
+    }
+    sealed interface BestOrientationReply {
+        data class Ready(val value: ProjectIntents.BestOrientationSummary) : BestOrientationReply
+        data class Refused(val value: ProjectIntents.PrintabilityAuditRefusal) : BestOrientationReply
+    }
+    private fun readBestOrientationReply(v: Any): BestOrientationReply {
+        val obj = ProjectIntentJson.fields(v, setOf("ready", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "ready" -> BestOrientationReply.Ready(readBestOrientationSummary(obj.get(key)))
+            "refused" -> BestOrientationReply.Refused(readPrintabilityAuditRefusal(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeBestOrientationReply(w: ProjectIntentWriter, v: BestOrientationReply) {
+        w.obj { when(v) {
+            is BestOrientationReply.Ready -> w.field("ready") { writeBestOrientationSummary(w, v.value) }
+            is BestOrientationReply.Refused -> w.field("refused") { writePrintabilityAuditRefusal(w, v.value) }
+        } }
+    }
+    private fun readExcludeObjectPoint(v: Any): List<Double> {
+        val array = ProjectIntentJson.list(v, 2, 2)
+        return List(array.length()) { readFinite(array.get(it)) }
+    }
+    private fun writeExcludeObjectPoint(w: ProjectIntentWriter, v: List<Double>) {
+        w.array(v, 2, 2) { writeFinite(w, it) }
+    }
+    sealed interface OptionalExcludeObjectPoint {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalExcludeObjectPoint
+        data class Value(val value: List<Double>) : OptionalExcludeObjectPoint
+    }
+    private fun readOptionalExcludeObjectPoint(v: Any): OptionalExcludeObjectPoint {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalExcludeObjectPoint.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalExcludeObjectPoint.Value(readExcludeObjectPoint(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalExcludeObjectPoint(w: ProjectIntentWriter, v: OptionalExcludeObjectPoint) {
+        w.obj { when(v) {
+            is OptionalExcludeObjectPoint.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalExcludeObjectPoint.Value -> w.field("value") { writeExcludeObjectPoint(w, v.value) }
+        } }
+    }
+    private fun readExcludeObjectPolygon(v: Any): List<List<Double>> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readExcludeObjectPoint(array.get(it)) }
+    }
+    private fun writeExcludeObjectPolygon(w: ProjectIntentWriter, v: List<List<Double>>) {
+        w.array(v, 0, 64) { writeExcludeObjectPoint(w, it) }
+    }
+    data class ExcludeObjectItem(val name: List<Int>, val center: OptionalExcludeObjectPoint, val polygon: List<List<Double>>, val excluded: Boolean, val current: Boolean)
+    private fun readExcludeObjectItem(v: Any): ExcludeObjectItem {
+        val obj = ProjectIntentJson.fields(v, setOf("name", "center", "polygon", "excluded", "current"), false)
+        return ExcludeObjectItem(readEditText(obj.get("name")), readOptionalExcludeObjectPoint(obj.get("center")), readExcludeObjectPolygon(obj.get("polygon")), readFlag(obj.get("excluded")), readFlag(obj.get("current")))
+    }
+    private fun writeExcludeObjectItem(w: ProjectIntentWriter, v: ExcludeObjectItem) {
+        w.obj {
+            w.field("name") { writeEditText(w, v.name) }
+            w.field("center") { writeOptionalExcludeObjectPoint(w, v.center) }
+            w.field("polygon") { writeExcludeObjectPolygon(w, v.polygon) }
+            w.field("excluded") { writeFlag(w, v.excluded) }
+            w.field("current") { writeFlag(w, v.current) }
+        }
+    }
+    private fun readExcludeObjectItems(v: Any): List<ExcludeObjectItem> {
+        val array = ProjectIntentJson.list(v, 0, 128)
+        return List(array.length()) { readExcludeObjectItem(array.get(it)) }
+    }
+    private fun writeExcludeObjectItems(w: ProjectIntentWriter, v: List<ExcludeObjectItem>) {
+        w.array(v, 0, 128) { writeExcludeObjectItem(w, it) }
+    }
+    data class ExcludeObjectState(val available: Boolean, val currentObject: OptionalText, val hint: OptionalText, val objects: List<ExcludeObjectItem>)
+    private fun readExcludeObjectState(v: Any): ExcludeObjectState {
+        val obj = ProjectIntentJson.fields(v, setOf("available", "currentObject", "hint", "objects"), false)
+        return ExcludeObjectState(readFlag(obj.get("available")), readOptionalText(obj.get("currentObject")), readOptionalText(obj.get("hint")), readExcludeObjectItems(obj.get("objects")))
+    }
+    private fun writeExcludeObjectState(w: ProjectIntentWriter, v: ExcludeObjectState) {
+        w.obj {
+            w.field("available") { writeFlag(w, v.available) }
+            w.field("currentObject") { writeOptionalText(w, v.currentObject) }
+            w.field("hint") { writeOptionalText(w, v.hint) }
+            w.field("objects") { writeExcludeObjectItems(w, v.objects) }
+        }
+    }
+    data class ExcludeObjectCommandRequest(val printerEpoch: Long, val jobFilename: OptionalText, val objectName: List<Int>, val observedState: ExcludeObjectState, val observedFilename: OptionalText, val active: Boolean)
+    private fun readExcludeObjectCommandRequest(v: Any): ExcludeObjectCommandRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("printerEpoch", "jobFilename", "objectName", "observedState", "observedFilename", "active"), false)
+        return ExcludeObjectCommandRequest(readCounter(obj.get("printerEpoch")), readOptionalText(obj.get("jobFilename")), readEditText(obj.get("objectName")), readExcludeObjectState(obj.get("observedState")), readOptionalText(obj.get("observedFilename")), readFlag(obj.get("active")))
+    }
+    private fun writeExcludeObjectCommandRequest(w: ProjectIntentWriter, v: ExcludeObjectCommandRequest) {
+        w.obj {
+            w.field("printerEpoch") { writeCounter(w, v.printerEpoch) }
+            w.field("jobFilename") { writeOptionalText(w, v.jobFilename) }
+            w.field("objectName") { writeEditText(w, v.objectName) }
+            w.field("observedState") { writeExcludeObjectState(w, v.observedState) }
+            w.field("observedFilename") { writeOptionalText(w, v.observedFilename) }
+            w.field("active") { writeFlag(w, v.active) }
+        }
+    }
+    data class ExcludeObjectCommandSend(val path: List<Int>, val method: List<Int>, val operation: List<Int>, val gcode: List<Int>, val objectName: List<Int>, val printerEpoch: Long, val jobFilename: List<Int>)
+    private fun readExcludeObjectCommandSend(v: Any): ExcludeObjectCommandSend {
+        val obj = ProjectIntentJson.fields(v, setOf("path", "method", "operation", "gcode", "objectName", "printerEpoch", "jobFilename"), false)
+        return ExcludeObjectCommandSend(readEditText(obj.get("path")), readEditText(obj.get("method")), readEditText(obj.get("operation")), readEditText(obj.get("gcode")), readEditText(obj.get("objectName")), readCounter(obj.get("printerEpoch")), readEditText(obj.get("jobFilename")))
+    }
+    private fun writeExcludeObjectCommandSend(w: ProjectIntentWriter, v: ExcludeObjectCommandSend) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+            w.field("method") { writeEditText(w, v.method) }
+            w.field("operation") { writeEditText(w, v.operation) }
+            w.field("gcode") { writeEditText(w, v.gcode) }
+            w.field("objectName") { writeEditText(w, v.objectName) }
+            w.field("printerEpoch") { writeCounter(w, v.printerEpoch) }
+            w.field("jobFilename") { writeEditText(w, v.jobFilename) }
+        }
+    }
+    sealed interface ExcludeObjectCommandPlan {
+        data class Send(val value: ProjectIntents.ExcludeObjectCommandSend) : ExcludeObjectCommandPlan
+        data class Refused(val value: ProjectIntents.PrintJobCommandRefusal) : ExcludeObjectCommandPlan
+    }
+    private fun readExcludeObjectCommandPlan(v: Any): ExcludeObjectCommandPlan {
+        val obj = ProjectIntentJson.fields(v, setOf("send", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "send" -> ExcludeObjectCommandPlan.Send(readExcludeObjectCommandSend(obj.get(key)))
+            "refused" -> ExcludeObjectCommandPlan.Refused(readPrintJobCommandRefusal(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeExcludeObjectCommandPlan(w: ProjectIntentWriter, v: ExcludeObjectCommandPlan) {
+        w.obj { when(v) {
+            is ExcludeObjectCommandPlan.Send -> w.field("send") { writeExcludeObjectCommandSend(w, v.value) }
+            is ExcludeObjectCommandPlan.Refused -> w.field("refused") { writePrintJobCommandRefusal(w, v.value) }
+        } }
+    }
+    data class ToolWeight(val toolIndex: Long, val weightG: Double)
+    private fun readToolWeight(v: Any): ToolWeight {
+        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "weightG"), false)
+        return ToolWeight(readCounter(obj.get("toolIndex")), readFinite(obj.get("weightG")))
+    }
+    private fun writeToolWeight(w: ProjectIntentWriter, v: ToolWeight) {
+        w.obj {
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("weightG") { writeFinite(w, v.weightG) }
+        }
+    }
+    private fun readToolWeights(v: Any): List<ToolWeight> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readToolWeight(array.get(it)) }
+    }
+    private fun writeToolWeights(w: ProjectIntentWriter, v: List<ToolWeight>) {
+        w.array(v, 0, 64) { writeToolWeight(w, it) }
+    }
+    data class SpoolBinding(val toolIndex: Long, val spoolId: Long)
+    private fun readSpoolBinding(v: Any): SpoolBinding {
+        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "spoolId"), false)
+        return SpoolBinding(readCounter(obj.get("toolIndex")), readCounter(obj.get("spoolId")))
+    }
+    private fun writeSpoolBinding(w: ProjectIntentWriter, v: SpoolBinding) {
+        w.obj {
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("spoolId") { writeCounter(w, v.spoolId) }
+        }
+    }
+    private fun readSpoolBindings(v: Any): List<SpoolBinding> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSpoolBinding(array.get(it)) }
+    }
+    private fun writeSpoolBindings(w: ProjectIntentWriter, v: List<SpoolBinding>) {
+        w.array(v, 0, 64) { writeSpoolBinding(w, it) }
+    }
+    data class SpoolmanSpool(val id: Long, val name: List<Int>, val material: List<Int>, val colorHex: List<Int>, val remainingWeightG: Double, val archived: Boolean)
+    private fun readSpoolmanSpool(v: Any): SpoolmanSpool {
+        val obj = ProjectIntentJson.fields(v, setOf("id", "name", "material", "colorHex", "remainingWeightG", "archived"), false)
+        return SpoolmanSpool(readCounter(obj.get("id")), readEditText(obj.get("name")), readEditText(obj.get("material")), readEditText(obj.get("colorHex")), readFinite(obj.get("remainingWeightG")), readFlag(obj.get("archived")))
+    }
+    private fun writeSpoolmanSpool(w: ProjectIntentWriter, v: SpoolmanSpool) {
+        w.obj {
+            w.field("id") { writeCounter(w, v.id) }
+            w.field("name") { writeEditText(w, v.name) }
+            w.field("material") { writeEditText(w, v.material) }
+            w.field("colorHex") { writeEditText(w, v.colorHex) }
+            w.field("remainingWeightG") { writeFinite(w, v.remainingWeightG) }
+            w.field("archived") { writeFlag(w, v.archived) }
+        }
+    }
+    private fun readSpoolmanSpools(v: Any): List<SpoolmanSpool> {
+        val array = ProjectIntentJson.list(v, 0, 512)
+        return List(array.length()) { readSpoolmanSpool(array.get(it)) }
+    }
+    private fun writeSpoolmanSpools(w: ProjectIntentWriter, v: List<SpoolmanSpool>) {
+        w.array(v, 0, 512) { writeSpoolmanSpool(w, it) }
+    }
+    data class SpoolmanInventory(val available: Boolean, val activeSpoolId: OptionalCounter, val spools: List<SpoolmanSpool>)
+    private fun readSpoolmanInventory(v: Any): SpoolmanInventory {
+        val obj = ProjectIntentJson.fields(v, setOf("available", "activeSpoolId", "spools"), false)
+        return SpoolmanInventory(readFlag(obj.get("available")), readOptionalCounter(obj.get("activeSpoolId")), readSpoolmanSpools(obj.get("spools")))
+    }
+    private fun writeSpoolmanInventory(w: ProjectIntentWriter, v: SpoolmanInventory) {
+        w.obj {
+            w.field("available") { writeFlag(w, v.available) }
+            w.field("activeSpoolId") { writeOptionalCounter(w, v.activeSpoolId) }
+            w.field("spools") { writeSpoolmanSpools(w, v.spools) }
+        }
+    }
+    data class SpoolmanCheckRequest(val inventory: SpoolmanInventory, val toolWeights: List<ToolWeight>, val bindings: List<SpoolBinding>, val extruderCount: Long, val safetyMargin: Double)
+    private fun readSpoolmanCheckRequest(v: Any): SpoolmanCheckRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("inventory", "toolWeights", "bindings", "extruderCount", "safetyMargin"), false)
+        return SpoolmanCheckRequest(readSpoolmanInventory(obj.get("inventory")), readToolWeights(obj.get("toolWeights")), readSpoolBindings(obj.get("bindings")), readCounter(obj.get("extruderCount")), readFinite(obj.get("safetyMargin")))
+    }
+    private fun writeSpoolmanCheckRequest(w: ProjectIntentWriter, v: SpoolmanCheckRequest) {
+        w.obj {
+            w.field("inventory") { writeSpoolmanInventory(w, v.inventory) }
+            w.field("toolWeights") { writeToolWeights(w, v.toolWeights) }
+            w.field("bindings") { writeSpoolBindings(w, v.bindings) }
+            w.field("extruderCount") { writeCounter(w, v.extruderCount) }
+            w.field("safetyMargin") { writeFinite(w, v.safetyMargin) }
+        }
+    }
+    enum class SpoolmanWarningKind {Deficit,UnmappedHead,ArchivedSpool,MissingSpool}
+    private fun readSpoolmanWarningKind(v: Any): SpoolmanWarningKind {
+        return when(v) {"deficit" -> SpoolmanWarningKind.Deficit;"unmappedHead" -> SpoolmanWarningKind.UnmappedHead;"archivedSpool" -> SpoolmanWarningKind.ArchivedSpool;"missingSpool" -> SpoolmanWarningKind.MissingSpool; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSpoolmanWarningKind(w: ProjectIntentWriter, v: SpoolmanWarningKind) {
+        w.literal(when(v) {SpoolmanWarningKind.Deficit -> "deficit";SpoolmanWarningKind.UnmappedHead -> "unmappedHead";SpoolmanWarningKind.ArchivedSpool -> "archivedSpool";SpoolmanWarningKind.MissingSpool -> "missingSpool";})
+    }
+    data class SpoolmanWarning(val kind: SpoolmanWarningKind, val toolIndex: Long, val spoolId: OptionalCounter, val spoolName: OptionalText, val material: OptionalText, val requiredWeightG: Double, val remainingWeightG: OptionalFinite, val message: List<Int>)
+    private fun readSpoolmanWarning(v: Any): SpoolmanWarning {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "toolIndex", "spoolId", "spoolName", "material", "requiredWeightG", "remainingWeightG", "message"), false)
+        return SpoolmanWarning(readSpoolmanWarningKind(obj.get("kind")), readCounter(obj.get("toolIndex")), readOptionalCounter(obj.get("spoolId")), readOptionalText(obj.get("spoolName")), readOptionalText(obj.get("material")), readFinite(obj.get("requiredWeightG")), readOptionalFinite(obj.get("remainingWeightG")), readEditText(obj.get("message")))
+    }
+    private fun writeSpoolmanWarning(w: ProjectIntentWriter, v: SpoolmanWarning) {
+        w.obj {
+            w.field("kind") { writeSpoolmanWarningKind(w, v.kind) }
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("spoolId") { writeOptionalCounter(w, v.spoolId) }
+            w.field("spoolName") { writeOptionalText(w, v.spoolName) }
+            w.field("material") { writeOptionalText(w, v.material) }
+            w.field("requiredWeightG") { writeFinite(w, v.requiredWeightG) }
+            w.field("remainingWeightG") { writeOptionalFinite(w, v.remainingWeightG) }
+            w.field("message") { writeEditText(w, v.message) }
+        }
+    }
+    private fun readSpoolmanWarnings(v: Any): List<SpoolmanWarning> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSpoolmanWarning(array.get(it)) }
+    }
+    private fun writeSpoolmanWarnings(w: ProjectIntentWriter, v: List<SpoolmanWarning>) {
+        w.array(v, 0, 64) { writeSpoolmanWarning(w, it) }
+    }
+    data class SpoolmanCheckReply(val warnings: List<SpoolmanWarning>, val requiresConfirmation: Boolean)
+    private fun readSpoolmanCheckReply(v: Any): SpoolmanCheckReply {
+        val obj = ProjectIntentJson.fields(v, setOf("warnings", "requiresConfirmation"), false)
+        return SpoolmanCheckReply(readSpoolmanWarnings(obj.get("warnings")), readFlag(obj.get("requiresConfirmation")))
+    }
+    private fun writeSpoolmanCheckReply(w: ProjectIntentWriter, v: SpoolmanCheckReply) {
+        w.obj {
+            w.field("warnings") { writeSpoolmanWarnings(w, v.warnings) }
+            w.field("requiresConfirmation") { writeFlag(w, v.requiresConfirmation) }
+        }
     }
     fun decodeIntent(text: String): Intent = readIntent(ProjectIntentJson.parse(text))
     fun encodeIntent(value: Intent): String = ProjectIntentWriter().also { writeIntent(it, value) }.finish()
@@ -12596,4 +13001,26 @@ object ProjectIntents {
     fun encodePrintabilityAuditRequest(value: PrintabilityAuditRequest): String = ProjectIntentWriter().also { writePrintabilityAuditRequest(it, value) }.finish()
     fun decodePrintabilityReport(text: String): PrintabilityReport = readPrintabilityReport(ProjectIntentJson.parse(text))
     fun encodePrintabilityReport(value: PrintabilityReport): String = ProjectIntentWriter().also { writePrintabilityReport(it, value) }.finish()
+    fun decodePrintabilityRiskOverlayRequest(text: String): PrintabilityRiskOverlayRequest = readPrintabilityRiskOverlayRequest(ProjectIntentJson.parse(text))
+    fun encodePrintabilityRiskOverlayRequest(value: PrintabilityRiskOverlayRequest): String = ProjectIntentWriter().also { writePrintabilityRiskOverlayRequest(it, value) }.finish()
+    fun decodePrintabilityRiskOverlayReply(text: String): PrintabilityRiskOverlayReply = readPrintabilityRiskOverlayReply(ProjectIntentJson.parse(text, BULK))
+    fun encodePrintabilityRiskOverlayReply(value: PrintabilityRiskOverlayReply): String = ProjectIntentWriter(BULK).also { writePrintabilityRiskOverlayReply(it, value) }.finish()
+    fun decodeBestOrientationRequest(text: String): BestOrientationRequest = readBestOrientationRequest(ProjectIntentJson.parse(text))
+    fun encodeBestOrientationRequest(value: BestOrientationRequest): String = ProjectIntentWriter().also { writeBestOrientationRequest(it, value) }.finish()
+    fun decodeBestOrientationReply(text: String): BestOrientationReply = readBestOrientationReply(ProjectIntentJson.parse(text, BULK))
+    fun encodeBestOrientationReply(value: BestOrientationReply): String = ProjectIntentWriter(BULK).also { writeBestOrientationReply(it, value) }.finish()
+    fun decodeExcludeObjectState(text: String): ExcludeObjectState = readExcludeObjectState(ProjectIntentJson.parse(text, BULK))
+    fun encodeExcludeObjectState(value: ExcludeObjectState): String = ProjectIntentWriter(BULK).also { writeExcludeObjectState(it, value) }.finish()
+    fun decodeExcludeObjectCommandRequest(text: String): ExcludeObjectCommandRequest = readExcludeObjectCommandRequest(ProjectIntentJson.parse(text, BULK))
+    fun encodeExcludeObjectCommandRequest(value: ExcludeObjectCommandRequest): String = ProjectIntentWriter(BULK).also { writeExcludeObjectCommandRequest(it, value) }.finish()
+    fun decodeExcludeObjectCommandPlan(text: String): ExcludeObjectCommandPlan = readExcludeObjectCommandPlan(ProjectIntentJson.parse(text))
+    fun encodeExcludeObjectCommandPlan(value: ExcludeObjectCommandPlan): String = ProjectIntentWriter().also { writeExcludeObjectCommandPlan(it, value) }.finish()
+    fun decodeToolWeights(text: String): List<ToolWeight> = readToolWeights(ProjectIntentJson.parse(text))
+    fun encodeToolWeights(value: List<ToolWeight>): String = ProjectIntentWriter().also { writeToolWeights(it, value) }.finish()
+    fun decodeSpoolmanInventory(text: String): SpoolmanInventory = readSpoolmanInventory(ProjectIntentJson.parse(text, BULK))
+    fun encodeSpoolmanInventory(value: SpoolmanInventory): String = ProjectIntentWriter(BULK).also { writeSpoolmanInventory(it, value) }.finish()
+    fun decodeSpoolmanCheckRequest(text: String): SpoolmanCheckRequest = readSpoolmanCheckRequest(ProjectIntentJson.parse(text, BULK))
+    fun encodeSpoolmanCheckRequest(value: SpoolmanCheckRequest): String = ProjectIntentWriter(BULK).also { writeSpoolmanCheckRequest(it, value) }.finish()
+    fun decodeSpoolmanCheckReply(text: String): SpoolmanCheckReply = readSpoolmanCheckReply(ProjectIntentJson.parse(text))
+    fun encodeSpoolmanCheckReply(value: SpoolmanCheckReply): String = ProjectIntentWriter().also { writeSpoolmanCheckReply(it, value) }.finish()
 }

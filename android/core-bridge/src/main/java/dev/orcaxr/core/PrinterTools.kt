@@ -8,6 +8,16 @@ object PrinterTools {
         ProjectIntents.decodeFilamentSlotsReply(NativeProject.filamentSlots(text))
     fun mapping(request: ProjectIntents.ToolMappingRequest): ProjectIntents.ToolMappingReport =
         ProjectIntents.decodeToolMappingReport(NativeProject.toolMapping(ProjectIntents.encodeToolMappingRequest(request)))
+    fun parseExcludeObjectState(text: String): ProjectIntents.ExcludeObjectState =
+        ProjectIntents.decodeExcludeObjectState(NativeProject.parseExcludeObjectState(text))
+    fun planExcludeObject(request: ProjectIntents.ExcludeObjectCommandRequest): ProjectIntents.ExcludeObjectCommandPlan =
+        ProjectIntents.decodeExcludeObjectCommandPlan(NativeProject.planExcludeObject(ProjectIntents.encodeExcludeObjectCommandRequest(request)))
+    fun artifactToolWeights(bytes: ByteArray): List<ProjectIntents.ToolWeight> =
+        ProjectIntents.decodeToolWeights(NativeProject.artifactToolWeights(bytes))
+    fun parseSpoolmanInventory(statusText: String, spoolsText: String): ProjectIntents.SpoolmanInventory =
+        ProjectIntents.decodeSpoolmanInventory(NativeProject.parseSpoolmanInventory(statusText, spoolsText))
+    fun evaluateSpoolman(request: ProjectIntents.SpoolmanCheckRequest): ProjectIntents.SpoolmanCheckReply =
+        ProjectIntents.decodeSpoolmanCheckReply(NativeProject.evaluateSpoolman(ProjectIntents.encodeSpoolmanCheckRequest(request)))
 }
 
 /** Which tools a sliced artifact selects and the filament it declares, read

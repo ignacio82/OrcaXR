@@ -43,6 +43,8 @@ export interface PrintWorkflowConfirmation {
   readonly toolSummary: string;
   readonly blockers: readonly string[];
   readonly warnings: readonly string[];
+  readonly spoolmanWarnings?: readonly string[];
+  readonly requiresSpoolmanConfirmation?: boolean;
   readonly startOptions: readonly PrintStartOption[];
   readonly overwrite: PrintUploadPlan['overwrite'] & { readonly filename: string };
 }

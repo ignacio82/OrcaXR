@@ -264,6 +264,89 @@ object PrintSettingsTools {
                                 "recommended_value" to utf16(r.recommendedValue),
                                 "title" to utf16(r.title),
                                 "reason" to utf16(r.reason),
+                                "target_object_id" to (r.targetObjectId as? ProjectIntents.OptionalId.Value)?.let { utf16(it.value) },
+                                "extruder_slot" to (r.extruderSlot as? ProjectIntents.OptionalCounter.Value)?.value,
+                                "requires_wipe_tower" to r.requiresWipeTower,
+                                "overrides" to r.overrides.map { ov ->
+                                    mapOf(
+                                        "setting_key" to utf16(ov.settingKey),
+                                        "value" to utf16(ov.value),
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    McpToolResult.text(McpJson.stringify(payload, indent = 2))
+                }
+            }
+        }
+
+        registry.registerTool(
+            name = "suggest_best_orientation",
+            description = "Evaluate ranked candidate orientations for an object instance on the build plate (support reduction %, bed contact gain, height delta, and layer-range warnings).",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "instance_id" to mapOf(
+                        "type" to "string",
+                        "description" to "Instance ID to evaluate; defaults to the first selected or first instance on the active plate.",
+                    ),
+                    "plate_id" to mapOf(
+                        "type" to "string",
+                        "description" to "Optional plate ID; defaults to the active build plate.",
+                    ),
+                ),
+                "additionalProperties" to false,
+            ),
+        ) { args ->
+            val project = context.project
+                ?: return@registerTool McpToolResult.error("Project workspace is not available.")
+            val workspace = project.workspace
+            val plateId = (args["plate_id"] as? String)?.takeIf { it.isNotBlank() }
+            val firstRowInstance = project.view.rows
+                .asSequence()
+                .mapNotNull { (it.entity as? ProjectIntents.OptionalObjectTreeEntity.Value)?.value as? ProjectIntents.ObjectTreeEntity.Instance }
+                .firstOrNull()
+                ?.let { utf16(it.value) }
+            val instanceId = (args["instance_id"] as? String)?.takeIf { it.isNotBlank() }
+                ?: project.view.selection.instances.firstOrNull()
+                ?: firstRowInstance
+                ?: return@registerTool McpToolResult.error("No object instance available on the active plate.")
+
+            val reply = try {
+                withContext(Dispatchers.IO) { workspace.suggestBestOrientations(instanceId, plateId).get() }
+            } catch (t: Throwable) {
+                return@registerTool McpToolResult.error("Failed to evaluate orientations: ${t.message}")
+            }
+            when (reply) {
+                is ProjectIntents.BestOrientationReply.Refused ->
+                    McpToolResult.error(utf16(reply.value.message))
+                is ProjectIntents.BestOrientationReply.Ready -> {
+                    val s = reply.value
+                    val payload = mapOf(
+                        "plate_id" to utf16(s.plateId),
+                        "instance_id" to utf16(s.instanceId),
+                        "object_id" to utf16(s.objectId),
+                        "baseline_overhang_area_mm2" to s.baselineOverhangAreaMm2,
+                        "baseline_bed_contact_area_mm2" to s.baselineBedContactAreaMm2,
+                        "baseline_height_mm" to s.baselineHeightMm,
+                        "has_layer_range_warning" to s.hasLayerRangeWarning,
+                        "warning_message" to (s.warningMessage as? ProjectIntents.OptionalText.Value)?.let { utf16(it.value) },
+                        "candidates" to s.candidates.map { c ->
+                            mapOf(
+                                "rank" to c.rank,
+                                "label" to utf16(c.label),
+                                "rotation" to c.rotation,
+                                "translation_mm" to c.translationMm,
+                                "overhang_area_mm2" to c.overhangAreaMm2,
+                                "severe_overhang_percent" to c.severeOverhangPercent,
+                                "bed_contact_area_mm2" to c.bedContactAreaMm2,
+                                "height_mm" to c.heightMm,
+                                "support_reduction_percent" to c.supportReductionPercent,
+                                "bed_contact_gain_mm2" to c.bedContactGainMm2,
+                                "height_delta_mm" to c.heightDeltaMm,
+                                "score" to c.score,
+                                "already_optimal" to c.alreadyOptimal,
                             )
                         },
                     )

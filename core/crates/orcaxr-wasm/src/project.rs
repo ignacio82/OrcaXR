@@ -702,6 +702,42 @@ impl ProjectSession {
             .map_err(|_| error("disposed"))?;
         wire::encode_printability_report(&reply).map_err(|_| error("output_limit"))
     }
+    /// Computes per-instance, per-volume exact `1:1` facet risk bitmasks for
+    /// 3D heat-map rendering: a `PrintabilityRiskOverlayRequest`; returns a
+    /// `ProjectPrintabilityOverlay` carrying the reply JSON and raw mask bytes.
+    pub fn audit_printability_overlay(
+        &self,
+        request: &str,
+    ) -> Result<ProjectPrintabilityOverlay, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_printability_risk_overlay_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let (reply, bytes) = self
+            .inner
+            .audit_printability_overlay(&request)
+            .map_err(|_| error("disposed"))?;
+        let reply_json = wire::encode_printability_risk_overlay_reply(&reply)
+            .map_err(|_| error("output_limit"))?;
+        Ok(ProjectPrintabilityOverlay { reply_json, bytes })
+    }
+    /// Evaluates ranked orientation candidates for one object instance:
+    /// a `BestOrientationRequest`; returns a `BestOrientationReply`.
+    pub fn suggest_best_orientations(&self, request: &str) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_best_orientation_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .suggest_best_orientations(&request)
+            .map_err(|_| error("disposed"))?;
+        wire::encode_best_orientation_reply(&reply).map_err(|_| error("output_limit"))
+    }
     /// Whether a part is embossed text or an SVG part: a `DrawnPartRequest`;
     /// returns a `DrawnPartReply`.
     pub fn drawn_part(&self, request: &str) -> Result<String, JsValue> {
@@ -2183,5 +2219,22 @@ impl ProjectPreflight {
             self.inner.used_filament(index(position)?),
             wire::encode_preflight_entity,
         )
+    }
+}
+
+/// Owned per-instance printability risk bitmask overlay returned by
+/// `ProjectSession::audit_printability_overlay`.
+#[wasm_bindgen]
+pub struct ProjectPrintabilityOverlay {
+    reply_json: String,
+    bytes: Vec<u8>,
+}
+#[wasm_bindgen]
+impl ProjectPrintabilityOverlay {
+    pub fn reply(&self) -> String {
+        self.reply_json.clone()
+    }
+    pub fn bytes(&self) -> Vec<u8> {
+        self.bytes.clone()
     }
 }

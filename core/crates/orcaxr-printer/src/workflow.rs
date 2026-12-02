@@ -420,6 +420,8 @@ struct Facts {
     slots: Option<Vec<wire::MoonrakerFilamentSlot>>,
     options: Vec<wire::PrintStartOption>,
     file_management: bool,
+    #[allow(dead_code)]
+    spoolman: Option<wire::SpoolmanInventory>,
 }
 /// `readFacts`: readiness (unless the caller just read it), loaded slots and
 /// capabilities, asked together; a question that fails is answered "unknown".
@@ -467,11 +469,34 @@ async fn read_facts(flow: &Flow, readiness: Option<wire::PrintReadiness>) -> Fac
         &report.components,
         wire::OptionalTextList::Value(components) if components.contains(&t("file_manager"))
     );
+    let has_spoolman = matches!(
+        &report.components,
+        wire::OptionalTextList::Value(components) if components.contains(&t("spoolman"))
+    );
+    let spoolman = if has_spoolman {
+        let mut sm_replies = flow
+            .all(vec![
+                get("/server/spoolman/status", "spoolman_status"),
+                get(
+                    "/server/spoolman/proxy?request_method=GET&path=%2Fv1%2Fspool%3Fallow_archived%3Dfalse",
+                    "spoolman_spools",
+                ),
+            ])
+            .await
+            .into_iter();
+        let status_val = sm_replies.next().and_then(Result::ok);
+        let spools_val = sm_replies.next().and_then(Result::ok);
+        let inv = tools::parse_spoolman_inventory_values(status_val.as_ref(), spools_val.as_ref());
+        inv.available.then_some(inv)
+    } else {
+        None
+    };
     Facts {
         readiness,
         slots,
         options: prep::start_options(&report),
         file_management,
+        spoolman,
     }
 }
 

@@ -77,6 +77,19 @@ export function projectPlateArchiveForSlice(
  */
 const PLATE_NON_PRINT_KEYS = new Set(['plater_id', 'plater_name', 'locked', 'printable']);
 
+function configFlavor(config: Readonly<Record<string, unknown>> | undefined): string | null {
+  if (!config) return null;
+  const raw = config.gcode_flavor;
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  return typeof val === 'string' ? val.trim().toLowerCase() : null;
+}
+
+function hasExplicitKey(config: Readonly<Record<string, unknown>> | undefined, key: string): boolean {
+  if (!config) return false;
+  const value = config[key];
+  return value !== undefined && value !== null;
+}
+
 export function platePrintOverrides(
   archive: Pick<CanonicalProjectSliceSnapshot, 'state'>,
   plateId: PlateId,
@@ -87,6 +100,20 @@ export function platePrintOverrides(
   for (const [key, value] of Object.entries(plate.config)) {
     if (PLATE_NON_PRINT_KEYS.has(key) || value === undefined || value === null) continue;
     overrides[key] = Array.isArray(value) ? value.map((entry) => String(entry)).join(',') : String(value);
+  }
+  const flavor =
+    configFlavor(plate.config) ??
+    configFlavor(archive.state.config) ??
+    configFlavor(archive.state.settingsBaseConfig);
+  if (flavor === 'klipper') {
+    const explicit =
+      hasExplicitKey(overrides, 'exclude_object') ||
+      hasExplicitKey(archive.state.config, 'exclude_object') ||
+      hasExplicitKey(archive.state.settingsBaseConfig, 'exclude_object') ||
+      plate.objects.some((obj) => hasExplicitKey(obj.config, 'exclude_object'));
+    if (!explicit) {
+      overrides.exclude_object = '1';
+    }
   }
   return Object.freeze(overrides);
 }

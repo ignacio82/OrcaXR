@@ -1109,29 +1109,136 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     override fun auditPrintability(plateId: String?): CompletableFuture<ProjectIntents.PrintabilityReport> =
         started.thenCompose { it.auditPrintability(plateId) }
 
+    override fun suggestBestOrientations(
+        instanceId: String,
+        plateId: String?,
+    ): CompletableFuture<ProjectIntents.BestOrientationReply> =
+        started.thenCompose { it.suggestBestOrientations(instanceId, plateId) }
+
+    override fun applyOrientationCandidate(
+        instanceId: String,
+        candidate: ProjectIntents.OrientationCandidate,
+    ): CompletableFuture<Unit> =
+        started.thenCompose { workspace ->
+            workspace.setInstancePose(
+                instanceId = instanceId,
+                rotation = candidate.rotation,
+                translationMm = candidate.translationMm,
+            )
+        }
+
+    override val printabilityHeatmapEnabled: Boolean
+        get() = overhangOn
+
+    override fun setPrintabilityHeatmap(enabled: Boolean) {
+        if (overhangOn == enabled) {
+            if (enabled) refreshPrintabilityHeatmap()
+            return
+        }
+        overhangOn = enabled
+        if (enabled) {
+            refreshPrintabilityHeatmap()
+        } else {
+            printabilityHeatmapMasks = emptyMap()
+        }
+    }
+
+    fun refreshPrintabilityHeatmap() {
+        if (!overhangOn) {
+            printabilityHeatmapMasks = emptyMap()
+            return
+        }
+        val plateId = view.activePlate?.id
+        started.thenCompose { it.auditPrintabilityOverlay(plateId) }.whenComplete { result, error ->
+            if (error != null || result == null) return@whenComplete
+            val masks = when (val reply = result.reply) {
+                is ProjectIntents.PrintabilityRiskOverlayReply.Ready -> {
+                    val map = LinkedHashMap<Pair<String, String>, dev.orcaxr.renderer.PrintabilityMaskData>()
+                    for (entry in reply.value.entries) {
+                        val instId = String(CharArray(entry.instanceId.size) { entry.instanceId[it].toChar() })
+                        val volId = String(CharArray(entry.volumeId.size) { entry.volumeId[it].toChar() })
+                        val hash = String(CharArray(entry.maskHash.size) { entry.maskHash[it].toChar() })
+                        val start = entry.maskOffset.toInt().coerceIn(0, result.bytes.size)
+                        val end = (entry.maskOffset + entry.maskLength).toInt().coerceIn(start, result.bytes.size)
+                        val flags = result.bytes.copyOfRange(start, end)
+                        map[instId to volId] = dev.orcaxr.renderer.PrintabilityMaskData(
+                            instanceId = instId,
+                            volumeId = volId,
+                            revision = entry.revision,
+                            maskHash = hash,
+                            flags = flags,
+                        )
+                    }
+                    map
+                }
+                is ProjectIntents.PrintabilityRiskOverlayReply.Refused -> emptyMap()
+            }
+            main.post {
+                if (overhangOn) {
+                    printabilityHeatmapMasks = masks
+                }
+            }
+        }
+    }
+
     override fun applyPrintabilityRemediation(remediation: ProjectIntents.PrintabilityRemediation): CompletableFuture<Boolean> =
         started.thenCompose { workspace ->
             fun decode(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
-            val key = decode(remediation.settingKey)
-            val value = decode(remediation.recommendedValue)
-            workspace.projectSettingsOverrideSnapshot().thenCompose { snapshot ->
-                var nextOverrides = ProcessSettings.withValue(snapshot.overridesJson, key, value)
-                if (remediation.kind == ProjectIntents.PrintabilityRemediationKind.EnableSupports) {
-                    nextOverrides = ProcessSettings.withValue(
-                        nextOverrides,
-                        ProcessSettings.KEY_SUPPORT_TYPE,
-                        ProcessSettings.SUPPORT_TYPE_TREE_AUTO,
+            val overridesList = if (remediation.overrides.isNotEmpty()) {
+                remediation.overrides.map { decode(it.settingKey) to decode(it.value) }
+            } else {
+                listOf(decode(remediation.settingKey) to decode(remediation.recommendedValue))
+            }
+            val targetObjectId = (remediation.targetObjectId as? ProjectIntents.OptionalId.Value)
+                ?.let { decode(it.value) }
+                ?.ifEmpty { null }
+
+            val settingsFuture: CompletableFuture<Unit> = if (targetObjectId != null) {
+                workspace.objectSettingsOverrideSnapshot(targetObjectId).thenCompose { snapshot ->
+                    var nextOverrides = snapshot.overridesJson
+                    for ((k, v) in overridesList) {
+                        nextOverrides = ProcessSettings.withValue(nextOverrides, k, v)
+                    }
+                    workspace.applyObjectScopedOverrides(
+                        objectId = targetObjectId,
+                        overridesJson = nextOverrides,
+                        sourceRevision = snapshot.sourceRevision,
+                        sourceHash = snapshot.sourceHash,
                     )
                 }
-                workspace.applyProjectSettingsOverrides(
-                    inheritedConfigJson = snapshot.inheritedConfigJson,
-                    overridesJson = nextOverrides,
-                    sourceRevision = snapshot.sourceRevision,
-                    sourceHash = snapshot.sourceHash,
-                ).thenApply {
-                    refreshPrintSettings()
-                    true
+            } else {
+                workspace.projectSettingsOverrideSnapshot().thenCompose { snapshot ->
+                    var nextOverrides = snapshot.overridesJson
+                    for ((k, v) in overridesList) {
+                        nextOverrides = ProcessSettings.withValue(nextOverrides, k, v)
+                    }
+                    if (remediation.kind == ProjectIntents.PrintabilityRemediationKind.EnableSupports) {
+                        nextOverrides = ProcessSettings.withValue(
+                            nextOverrides,
+                            ProcessSettings.KEY_SUPPORT_TYPE,
+                            ProcessSettings.SUPPORT_TYPE_TREE_AUTO,
+                        )
+                    }
+                    workspace.applyProjectSettingsOverrides(
+                        inheritedConfigJson = snapshot.inheritedConfigJson,
+                        overridesJson = nextOverrides,
+                        sourceRevision = snapshot.sourceRevision,
+                        sourceHash = snapshot.sourceHash,
+                    )
                 }
+            }
+
+            val finalFuture = if (remediation.requiresWipeTower) {
+                settingsFuture.thenCompose {
+                    workspace.autoPlaceWipeTower(fromProfile = false).handle { _, _ -> Unit }
+                }
+            } else {
+                settingsFuture
+            }
+            finalFuture.thenApply {
+                refreshPrintSettings()
+                if (overhangOn) refreshPrintabilityHeatmap()
+                true
             }
         }
 
@@ -1245,7 +1352,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             "view_show_wireframe" -> wireframeOn = !wireframeOn
             "view_show_printable_box" -> printableBoxOn = !printableBoxOn
             "view_show_labels" -> labelsOn = !labelsOn
-            "view_show_overhang" -> overhangOn = !overhangOn
+            "view_show_overhang" -> setPrintabilityHeatmap(!overhangOn)
             "view_show_navigator" -> navigatorOn = !navigatorOn
             "view_show_outline" -> outlineOn = !outlineOn
             "view_perspective_toggle" -> perspectiveOn = !perspectiveOn
@@ -1412,6 +1519,8 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     var labelsOn by mutableStateOf(true)
         private set
     var overhangOn by mutableStateOf(false)
+        private set
+    var printabilityHeatmapMasks by mutableStateOf<Map<Pair<String, String>, dev.orcaxr.renderer.PrintabilityMaskData>>(emptyMap())
         private set
     var navigatorOn by mutableStateOf(true)
         private set

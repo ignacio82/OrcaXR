@@ -1,5 +1,10 @@
 import type { PrintJobCommand, PrintJobCommandDescriptor } from '../../printer/PrintJobControl';
-import { describePrintJobState, formatDuration, type PrintJobSnapshot } from '../../printer/PrintJobStatus';
+import {
+  describePrintJobState,
+  formatDuration,
+  type ExcludeObjectState,
+  type PrintJobSnapshot,
+} from '../../printer/PrintJobStatus';
 import { t } from '../../l10n/t';
 
 export interface PrintJobPanelAdapter {
@@ -7,8 +12,11 @@ export interface PrintJobPanelAdapter {
   getSnapshot(): PrintJobSnapshot | null;
   /** What the printer's reported state currently permits. */
   getCommands(): readonly PrintJobCommandDescriptor[];
+  /** Optional live Klipper `exclude_object` state for mid-print object cancellation. */
+  getExcludeObject?(): ExcludeObjectState | null;
   subscribe(listener: () => void): () => void;
   onCommand(command: PrintJobCommand): void | Promise<void>;
+  onExcludeObject?(objectName: string): void | Promise<void>;
 }
 
 /**
@@ -28,6 +36,7 @@ export class PrintJobPanel {
   private headline?: HTMLElement;
   private progressBar?: HTMLElement;
   private progressLabel?: HTMLElement;
+  private excludeBox?: HTMLElement;
 
   constructor(
     private readonly container: HTMLElement,
@@ -77,13 +86,18 @@ export class PrintJobPanel {
       controls.appendChild(button);
     }
 
-    root.append(headline, progress, progressLabel, fields, controls);
+    const excludeBox = document.createElement('div');
+    excludeBox.dataset.printJobExcludeObjects = 'true';
+    excludeBox.style.cssText = 'display:none;flex-direction:column;gap:4px;margin-top:4px;';
+
+    root.append(headline, progress, progressLabel, fields, controls, excludeBox);
     this.container.replaceChildren(root);
     this.root = root;
     this.headline = headline;
     this.progressBar = bar;
     this.progressLabel = progressLabel;
     this.fields = fields;
+    this.excludeBox = excludeBox;
     this.unsubscribe = this.adapter.subscribe(() => this.render());
     this.render();
   }
@@ -153,6 +167,50 @@ export class PrintJobPanel {
       button.setAttribute('aria-disabled', String(!allowed));
       button.title = allowed ? (descriptor?.label ?? command) : (descriptor?.reason ?? 'Connect to a printer first.');
       button.style.opacity = allowed ? '1' : '0.55';
+    }
+
+    if (this.excludeBox) {
+      const eo = snapshot ? (this.adapter.getExcludeObject?.() ?? null) : null;
+      const activePrint = snapshot?.state === 'printing' || snapshot?.state === 'paused';
+      if (!eo || !activePrint) {
+        this.excludeBox.style.display = 'none';
+        this.excludeBox.replaceChildren();
+      } else if (!eo.available) {
+        this.excludeBox.style.display = 'flex';
+        const hint = this.container.ownerDocument.createElement('p');
+        hint.style.cssText = 'margin:0;font-size:11px;color:var(--oxr-text-muted);';
+        hint.textContent = eo.hint ?? '';
+        this.excludeBox.replaceChildren(hint);
+      } else if (eo.objects.length > 0) {
+        this.excludeBox.style.display = 'flex';
+        const doc = this.container.ownerDocument;
+        const nodes: HTMLElement[] = [];
+        const heading = doc.createElement('p');
+        heading.style.cssText = 'margin:0;font-size:12px;font-weight:600;';
+        heading.textContent = t('ui.printJobPanel.excludeObjectHeading', 'Exclude object (Klipper)');
+        nodes.push(heading);
+        for (const obj of eo.objects) {
+          const row = doc.createElement('div');
+          row.dataset.excludeObjectRow = obj.name;
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;';
+          const label = doc.createElement('span');
+          const status = obj.excluded ? 'Excluded' : obj.current ? 'Printing' : 'Active';
+          label.textContent = `${obj.name} · ${status}`;
+          const btn = doc.createElement('button');
+          btn.type = 'button';
+          btn.className = 'action-btn';
+          btn.dataset.excludeObjectAction = obj.name;
+          btn.textContent = t('ui.printJobPanel.excludeAction', 'Exclude');
+          btn.disabled = obj.excluded || !this.adapter.onExcludeObject;
+          btn.onclick = () => void this.adapter.onExcludeObject?.(obj.name);
+          row.append(label, btn);
+          nodes.push(row);
+        }
+        this.excludeBox.replaceChildren(...nodes);
+      } else {
+        this.excludeBox.style.display = 'none';
+        this.excludeBox.replaceChildren();
+      }
     }
   }
 }

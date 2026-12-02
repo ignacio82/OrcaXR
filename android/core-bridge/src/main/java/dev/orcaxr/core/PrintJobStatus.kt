@@ -21,4 +21,7 @@ class PrintJobStatus internal constructor(handle: Long) : ProjectHandle(handle) 
     fun snapshot(): ProjectIntents.PrintJobSnapshot = read {
         ProjectIntents.decodePrintJobSnapshot(NativeProject.printJobStatusSnapshot(it))
     }
+    fun excludeObject(): ProjectIntents.ExcludeObjectState = read {
+        ProjectIntents.decodeExcludeObjectState(NativeProject.printJobStatusExcludeObject(it))
+    }
 }

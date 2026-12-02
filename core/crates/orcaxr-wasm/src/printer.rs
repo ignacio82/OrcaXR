@@ -50,6 +50,65 @@ impl PrintJobStatus {
     pub fn snapshot(&self) -> Result<String, JsValue> {
         encoded(self.inner.snapshot())
     }
+    pub fn exclude_object(&self) -> Result<String, JsValue> {
+        wire::encode_exclude_object_state(&self.inner.exclude_object())
+            .map_err(|_| error("output_limit"))
+    }
+}
+
+/// Parses a `/printer/objects/query` reply into an `ExcludeObjectState`.
+#[wasm_bindgen]
+pub fn parse_exclude_object_state(text: &str) -> Result<String, JsValue> {
+    if text.len() > orcaxr_printer::status::LIMITS.bytes {
+        return Err(error("input_limit"));
+    }
+    wire::encode_exclude_object_state(&orcaxr_printer::status::parse_exclude_object_state(text))
+        .map_err(|_| error("output_limit"))
+}
+
+/// Validates and plans a guarded `EXCLUDE_OBJECT` command: an
+/// `ExcludeObjectCommandRequest`; returns an `ExcludeObjectCommandPlan`.
+#[wasm_bindgen]
+pub fn plan_exclude_object(request: &str) -> Result<String, JsValue> {
+    if request.len() > wire::BULK.bytes {
+        return Err(error("input_limit"));
+    }
+    let request = wire::decode_exclude_object_command_request(request)
+        .map_err(|_| error("invalid_request"))?;
+    wire::encode_exclude_object_command_plan(&control::plan_exclude_object(&request))
+        .map_err(|_| error("output_limit"))
+}
+
+/// Extracts per-tool filament weights (`ToolWeights`) from sliced G-code bytes.
+#[wasm_bindgen]
+pub fn artifact_tool_weights(bytes: &[u8]) -> Result<String, JsValue> {
+    wire::encode_tool_weights(&tools::artifact_tool_weights(bytes))
+        .map_err(|_| error("output_limit"))
+}
+
+/// Parses Moonraker `/server/spoolman/status` and `/server/spoolman/proxy`
+/// replies into a `SpoolmanInventory`.
+#[wasm_bindgen]
+pub fn parse_spoolman_inventory(status_text: &str, spools_text: &str) -> Result<String, JsValue> {
+    if status_text.len() > orcaxr_printer::status::LIMITS.bytes
+        || spools_text.len() > orcaxr_printer::status::LIMITS.bytes
+    {
+        return Err(error("input_limit"));
+    }
+    wire::encode_spoolman_inventory(&tools::parse_spoolman_inventory(status_text, spools_text))
+        .map_err(|_| error("output_limit"))
+}
+
+/// Evaluates Spoolman filament sufficiency (`SpoolmanCheckRequest` → `SpoolmanCheckReply`).
+#[wasm_bindgen]
+pub fn evaluate_spoolman(request: &str) -> Result<String, JsValue> {
+    if request.len() > wire::BULK.bytes {
+        return Err(error("input_limit"));
+    }
+    let request =
+        wire::decode_spoolman_check_request(request).map_err(|_| error("invalid_request"))?;
+    wire::encode_spoolman_check_reply(&tools::evaluate_spoolman(&request))
+        .map_err(|_| error("output_limit"))
 }
 
 fn exchange<T, R>(
@@ -467,6 +526,10 @@ impl PrinterSession {
     /// The `PrinterSessionView`: generation, snapshot and availability.
     pub fn view(&self) -> Result<String, JsValue> {
         wire::encode_printer_session_view(&self.inner.view()).map_err(|_| error("output_limit"))
+    }
+    pub fn exclude_object(&self) -> Result<String, JsValue> {
+        wire::encode_exclude_object_state(&self.inner.exclude_object())
+            .map_err(|_| error("output_limit"))
     }
     /// A command's wire name; the `PrintJobIntentReply`.
     pub fn capture_intent(&mut self, command: &str) -> Result<String, JsValue> {

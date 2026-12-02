@@ -1225,6 +1225,13 @@ impl PrinterSession {
     pub fn snapshot(&self) -> Option<wire::PrintJobSnapshot> {
         lock(&self.shared).snapshot.clone()
     }
+    /// Projects Klipper's `exclude_object` state accumulated in this session's
+    /// live `JobStatus` model.
+    pub fn exclude_object(&self) -> wire::ExcludeObjectState {
+        let model = lock(&self.shared).model.clone();
+        let state = lock(&model).exclude_object();
+        state
+    }
     /// The commands the session would accept now, each with the reason it
     /// would not.
     pub fn availability(&self) -> Vec<wire::PrintJobCommandDescriptor> {

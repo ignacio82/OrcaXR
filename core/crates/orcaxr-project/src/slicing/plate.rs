@@ -176,6 +176,29 @@ pub fn project_plate<P: TimestampPolicy>(
 /// the prototype setter and a string creates no property (no engine setting
 /// has that name). Keys are in UTF-16 order; the browser's object keeps
 /// insertion order, which a JSON map on the wire does not carry.
+fn config_has_non_null(map: &crate::model::ConfigMap, key: &[u16]) -> bool {
+    match map.value() {
+        Value::Object(entries) => matches!(entries.get(key), Some(v) if !matches!(v, Value::Null)),
+        _ => false,
+    }
+}
+
+fn config_flavor(map: &crate::model::ConfigMap, key: &[u16]) -> Option<String> {
+    let Value::Object(entries) = map.value() else {
+        return None;
+    };
+    let val = entries.get(key)?;
+    let units = match val {
+        Value::String(s) => s.as_slice(),
+        Value::Array(items) => match items.first()? {
+            Value::String(s) => s.as_slice(),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(String::from_utf16_lossy(units).trim().to_ascii_lowercase())
+}
+
 pub fn plate_print_overrides(
     state: &ProjectState,
     plate_id: &PlateId,
@@ -207,6 +230,31 @@ pub fn plate_print_overrides(
             other => value_to_string(other),
         };
         overrides.insert(key.clone(), text);
+    }
+    let flavor_key: Vec<u16> = "gcode_flavor".encode_utf16().collect();
+    let exclude_key: Vec<u16> = "exclude_object".encode_utf16().collect();
+    let flavor = config_flavor(&plate.config, &flavor_key)
+        .or_else(|| config_flavor(&state.config, &flavor_key))
+        .or_else(|| {
+            state
+                .settings_base_config
+                .as_ref()
+                .and_then(|base| config_flavor(base, &flavor_key))
+        });
+    if flavor.as_deref() == Some("klipper") {
+        let explicit = overrides.contains_key(&exclude_key)
+            || config_has_non_null(&state.config, &exclude_key)
+            || state
+                .settings_base_config
+                .as_ref()
+                .is_some_and(|base| config_has_non_null(base, &exclude_key))
+            || plate
+                .objects
+                .iter()
+                .any(|obj| config_has_non_null(&obj.config, &exclude_key));
+        if !explicit {
+            overrides.insert(exclude_key, "1".encode_utf16().collect());
+        }
     }
     overrides
 }

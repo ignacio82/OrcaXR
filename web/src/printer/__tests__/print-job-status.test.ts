@@ -146,6 +146,7 @@ test('formats durations and declares exactly the objects it subscribes to', () =
   assert.equal(formatDuration(3_840), '1h 04m');
   assert.deepEqual(Object.keys(PRINT_JOB_OBJECTS).sort(), [
     'display_status',
+    'exclude_object',
     'extruder',
     'heater_bed',
     'print_stats',

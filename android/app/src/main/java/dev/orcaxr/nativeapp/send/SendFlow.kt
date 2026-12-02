@@ -147,11 +147,16 @@ data class SendOption(
  * with the printer's reason), the explicit exact-name choice, and two separate
  * buttons — storing and starting are never one action with a checkbox.
  */
-class SendDialogView(val input: ProjectIntents.PrintWorkflowConfirmation) {
+class SendDialogView(
+    val input: ProjectIntents.PrintWorkflowConfirmation,
+    val spoolmanReply: ProjectIntents.SpoolmanCheckReply? = null,
+) {
     val stored = input.stored
     val title = if (stored) "Start stored file" else "Send to printer"
     val blockers = input.blockers.map(::text)
-    val warnings = input.warnings.map(::text)
+    val spoolmanWarnings = spoolmanReply?.warnings?.map { text(it.message) }.orEmpty()
+    val requiresSpoolmanConfirmation = spoolmanReply?.requiresConfirmation == true
+    val warnings = input.warnings.map(::text) + spoolmanWarnings
     val options = input.startOptions.map { option ->
         SendOption(
             option.id, text(option.label), text(if (option.available) option.detail else option.reason), option.available,

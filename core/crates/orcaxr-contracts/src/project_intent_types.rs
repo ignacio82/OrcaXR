@@ -16293,6 +16293,7 @@ pub enum PrintabilityRemediationKind {
     EnableBrim,
     AdjustSupportAngle,
     ReduceLayerHeight,
+    ConfigureSupportInterface,
 }
 fn read_printability_remediation_kind(
     v: &Value,
@@ -16302,8 +16303,35 @@ fn read_printability_remediation_kind(
         Some("enableBrim") => Ok(PrintabilityRemediationKind::EnableBrim),
         Some("adjustSupportAngle") => Ok(PrintabilityRemediationKind::AdjustSupportAngle),
         Some("reduceLayerHeight") => Ok(PrintabilityRemediationKind::ReduceLayerHeight),
+        Some("configureSupportInterface") => {
+            Ok(PrintabilityRemediationKind::ConfigureSupportInterface)
+        }
         _ => Err(InvalidIntent),
     }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilitySettingOverride {
+    pub setting_key: EditText,
+    pub value: EditText,
+}
+fn read_printability_setting_override(
+    v: &Value,
+) -> Result<PrintabilitySettingOverride, InvalidIntent> {
+    let object = fields(v, &["settingKey", "value"], false)?;
+    Ok(PrintabilitySettingOverride {
+        setting_key: read_edit_text(&object["settingKey"])?,
+        value: read_edit_text(&object["value"])?,
+    })
+}
+pub type PrintabilitySettingOverrides = Vec<PrintabilitySettingOverride>;
+fn read_printability_setting_overrides(
+    v: &Value,
+) -> Result<PrintabilitySettingOverrides, InvalidIntent> {
+    list(v, 0, 16)?
+        .iter()
+        .map(read_printability_setting_override)
+        .collect()
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -16313,11 +16341,25 @@ pub struct PrintabilityRemediation {
     pub recommended_value: EditText,
     pub title: EditText,
     pub reason: EditText,
+    pub target_object_id: OptionalId,
+    pub extruder_slot: OptionalCounter,
+    pub requires_wipe_tower: Flag,
+    pub overrides: PrintabilitySettingOverrides,
 }
 fn read_printability_remediation(v: &Value) -> Result<PrintabilityRemediation, InvalidIntent> {
     let object = fields(
         v,
-        &["kind", "settingKey", "recommendedValue", "title", "reason"],
+        &[
+            "kind",
+            "settingKey",
+            "recommendedValue",
+            "title",
+            "reason",
+            "targetObjectId",
+            "extruderSlot",
+            "requiresWipeTower",
+            "overrides",
+        ],
         false,
     )?;
     Ok(PrintabilityRemediation {
@@ -16326,6 +16368,10 @@ fn read_printability_remediation(v: &Value) -> Result<PrintabilityRemediation, I
         recommended_value: read_edit_text(&object["recommendedValue"])?,
         title: read_edit_text(&object["title"])?,
         reason: read_edit_text(&object["reason"])?,
+        target_object_id: read_optional_id(&object["targetObjectId"])?,
+        extruder_slot: read_optional_counter(&object["extruderSlot"])?,
+        requires_wipe_tower: read_flag(&object["requiresWipeTower"])?,
+        overrides: read_printability_setting_overrides(&object["overrides"])?,
     })
 }
 pub type PrintabilityRemediations = Vec<PrintabilityRemediation>;
@@ -16466,6 +16512,595 @@ fn read_printability_report(v: &Value) -> Result<PrintabilityReport, InvalidInte
         )),
         _ => Err(InvalidIntent),
     }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityRiskOverlayRequest {
+    pub plate_id: OptionalId,
+}
+fn read_printability_risk_overlay_request(
+    v: &Value,
+) -> Result<PrintabilityRiskOverlayRequest, InvalidIntent> {
+    let object = fields(v, &["plateId"], false)?;
+    Ok(PrintabilityRiskOverlayRequest {
+        plate_id: read_optional_id(&object["plateId"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityVolumeMaskEntry {
+    pub plate_id: Id,
+    pub instance_id: Id,
+    pub object_id: Id,
+    pub volume_id: Id,
+    pub revision: Counter,
+    pub facet_count: Counter,
+    pub mask_offset: Counter,
+    pub mask_length: Counter,
+    pub mask_hash: EditText,
+}
+fn read_printability_volume_mask_entry(
+    v: &Value,
+) -> Result<PrintabilityVolumeMaskEntry, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "plateId",
+            "instanceId",
+            "objectId",
+            "volumeId",
+            "revision",
+            "facetCount",
+            "maskOffset",
+            "maskLength",
+            "maskHash",
+        ],
+        false,
+    )?;
+    Ok(PrintabilityVolumeMaskEntry {
+        plate_id: read_id(&object["plateId"])?,
+        instance_id: read_id(&object["instanceId"])?,
+        object_id: read_id(&object["objectId"])?,
+        volume_id: read_id(&object["volumeId"])?,
+        revision: read_counter(&object["revision"])?,
+        facet_count: read_counter(&object["facetCount"])?,
+        mask_offset: read_counter(&object["maskOffset"])?,
+        mask_length: read_counter(&object["maskLength"])?,
+        mask_hash: read_edit_text(&object["maskHash"])?,
+    })
+}
+pub type PrintabilityVolumeMaskEntries = Vec<PrintabilityVolumeMaskEntry>;
+fn read_printability_volume_mask_entries(
+    v: &Value,
+) -> Result<PrintabilityVolumeMaskEntries, InvalidIntent> {
+    list(v, 0, 2048)?
+        .iter()
+        .map(read_printability_volume_mask_entry)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintabilityRiskOverlaySummary {
+    pub plate_id: Id,
+    pub revision: Counter,
+    pub total_facets: Counter,
+    pub entries: PrintabilityVolumeMaskEntries,
+}
+fn read_printability_risk_overlay_summary(
+    v: &Value,
+) -> Result<PrintabilityRiskOverlaySummary, InvalidIntent> {
+    let object = fields(v, &["plateId", "revision", "totalFacets", "entries"], false)?;
+    Ok(PrintabilityRiskOverlaySummary {
+        plate_id: read_id(&object["plateId"])?,
+        revision: read_counter(&object["revision"])?,
+        total_facets: read_counter(&object["totalFacets"])?,
+        entries: read_printability_volume_mask_entries(&object["entries"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrintabilityRiskOverlayReply {
+    Ready(PrintabilityRiskOverlaySummary),
+    Refused(PrintabilityAuditRefusal),
+}
+fn read_printability_risk_overlay_reply(
+    v: &Value,
+) -> Result<PrintabilityRiskOverlayReply, InvalidIntent> {
+    let object = fields(v, &["ready", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "ready" => Ok(PrintabilityRiskOverlayReply::Ready(
+            read_printability_risk_overlay_summary(value)?,
+        )),
+        "refused" => Ok(PrintabilityRiskOverlayReply::Refused(
+            read_printability_audit_refusal(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BestOrientationRequest {
+    pub instance_id: Id,
+    pub plate_id: OptionalId,
+}
+fn read_best_orientation_request(v: &Value) -> Result<BestOrientationRequest, InvalidIntent> {
+    let object = fields(v, &["instanceId", "plateId"], false)?;
+    Ok(BestOrientationRequest {
+        instance_id: read_id(&object["instanceId"])?,
+        plate_id: read_optional_id(&object["plateId"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrientationCandidate {
+    pub rank: Counter,
+    pub label: EditText,
+    pub rotation: Rotation,
+    pub translation_mm: Vector,
+    pub overhang_area_mm2: Finite,
+    pub severe_overhang_percent: Finite,
+    pub bed_contact_area_mm2: Finite,
+    pub height_mm: Finite,
+    pub support_reduction_percent: Finite,
+    pub bed_contact_gain_mm2: Finite,
+    pub height_delta_mm: Finite,
+    pub score: Finite,
+    pub already_optimal: Flag,
+}
+fn read_orientation_candidate(v: &Value) -> Result<OrientationCandidate, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "rank",
+            "label",
+            "rotation",
+            "translationMm",
+            "overhangAreaMm2",
+            "severeOverhangPercent",
+            "bedContactAreaMm2",
+            "heightMm",
+            "supportReductionPercent",
+            "bedContactGainMm2",
+            "heightDeltaMm",
+            "score",
+            "alreadyOptimal",
+        ],
+        false,
+    )?;
+    Ok(OrientationCandidate {
+        rank: read_counter(&object["rank"])?,
+        label: read_edit_text(&object["label"])?,
+        rotation: read_rotation(&object["rotation"])?,
+        translation_mm: read_vector(&object["translationMm"])?,
+        overhang_area_mm2: read_finite(&object["overhangAreaMm2"])?,
+        severe_overhang_percent: read_finite(&object["severeOverhangPercent"])?,
+        bed_contact_area_mm2: read_finite(&object["bedContactAreaMm2"])?,
+        height_mm: read_finite(&object["heightMm"])?,
+        support_reduction_percent: read_finite(&object["supportReductionPercent"])?,
+        bed_contact_gain_mm2: read_finite(&object["bedContactGainMm2"])?,
+        height_delta_mm: read_finite(&object["heightDeltaMm"])?,
+        score: read_finite(&object["score"])?,
+        already_optimal: read_flag(&object["alreadyOptimal"])?,
+    })
+}
+pub type OrientationCandidates = Vec<OrientationCandidate>;
+fn read_orientation_candidates(v: &Value) -> Result<OrientationCandidates, InvalidIntent> {
+    list(v, 0, 4)?
+        .iter()
+        .map(read_orientation_candidate)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BestOrientationSummary {
+    pub plate_id: Id,
+    pub instance_id: Id,
+    pub object_id: Id,
+    pub baseline_overhang_area_mm2: Finite,
+    pub baseline_bed_contact_area_mm2: Finite,
+    pub baseline_height_mm: Finite,
+    pub has_layer_range_warning: Flag,
+    pub warning_message: OptionalText,
+    pub candidates: OrientationCandidates,
+}
+fn read_best_orientation_summary(v: &Value) -> Result<BestOrientationSummary, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "plateId",
+            "instanceId",
+            "objectId",
+            "baselineOverhangAreaMm2",
+            "baselineBedContactAreaMm2",
+            "baselineHeightMm",
+            "hasLayerRangeWarning",
+            "warningMessage",
+            "candidates",
+        ],
+        false,
+    )?;
+    Ok(BestOrientationSummary {
+        plate_id: read_id(&object["plateId"])?,
+        instance_id: read_id(&object["instanceId"])?,
+        object_id: read_id(&object["objectId"])?,
+        baseline_overhang_area_mm2: read_finite(&object["baselineOverhangAreaMm2"])?,
+        baseline_bed_contact_area_mm2: read_finite(&object["baselineBedContactAreaMm2"])?,
+        baseline_height_mm: read_finite(&object["baselineHeightMm"])?,
+        has_layer_range_warning: read_flag(&object["hasLayerRangeWarning"])?,
+        warning_message: read_optional_text(&object["warningMessage"])?,
+        candidates: read_orientation_candidates(&object["candidates"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BestOrientationReply {
+    Ready(BestOrientationSummary),
+    Refused(PrintabilityAuditRefusal),
+}
+fn read_best_orientation_reply(v: &Value) -> Result<BestOrientationReply, InvalidIntent> {
+    let object = fields(v, &["ready", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "ready" => Ok(BestOrientationReply::Ready(read_best_orientation_summary(
+            value,
+        )?)),
+        "refused" => Ok(BestOrientationReply::Refused(
+            read_printability_audit_refusal(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+pub type ExcludeObjectPoint = Vec<Finite>;
+fn read_exclude_object_point(v: &Value) -> Result<ExcludeObjectPoint, InvalidIntent> {
+    list(v, 2, 2)?.iter().map(read_finite).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalExcludeObjectPoint {
+    Absent(Empty),
+    Value(ExcludeObjectPoint),
+}
+fn read_optional_exclude_object_point(
+    v: &Value,
+) -> Result<OptionalExcludeObjectPoint, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalExcludeObjectPoint::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalExcludeObjectPoint::Value(
+            read_exclude_object_point(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+pub type ExcludeObjectPolygon = Vec<ExcludeObjectPoint>;
+fn read_exclude_object_polygon(v: &Value) -> Result<ExcludeObjectPolygon, InvalidIntent> {
+    list(v, 0, 64)?
+        .iter()
+        .map(read_exclude_object_point)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludeObjectItem {
+    pub name: EditText,
+    pub center: OptionalExcludeObjectPoint,
+    pub polygon: ExcludeObjectPolygon,
+    pub excluded: Flag,
+    pub current: Flag,
+}
+fn read_exclude_object_item(v: &Value) -> Result<ExcludeObjectItem, InvalidIntent> {
+    let object = fields(
+        v,
+        &["name", "center", "polygon", "excluded", "current"],
+        false,
+    )?;
+    Ok(ExcludeObjectItem {
+        name: read_edit_text(&object["name"])?,
+        center: read_optional_exclude_object_point(&object["center"])?,
+        polygon: read_exclude_object_polygon(&object["polygon"])?,
+        excluded: read_flag(&object["excluded"])?,
+        current: read_flag(&object["current"])?,
+    })
+}
+pub type ExcludeObjectItems = Vec<ExcludeObjectItem>;
+fn read_exclude_object_items(v: &Value) -> Result<ExcludeObjectItems, InvalidIntent> {
+    list(v, 0, 128)?
+        .iter()
+        .map(read_exclude_object_item)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludeObjectState {
+    pub available: Flag,
+    pub current_object: OptionalText,
+    pub hint: OptionalText,
+    pub objects: ExcludeObjectItems,
+}
+fn read_exclude_object_state(v: &Value) -> Result<ExcludeObjectState, InvalidIntent> {
+    let object = fields(v, &["available", "currentObject", "hint", "objects"], false)?;
+    Ok(ExcludeObjectState {
+        available: read_flag(&object["available"])?,
+        current_object: read_optional_text(&object["currentObject"])?,
+        hint: read_optional_text(&object["hint"])?,
+        objects: read_exclude_object_items(&object["objects"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludeObjectCommandRequest {
+    pub printer_epoch: Counter,
+    pub job_filename: OptionalText,
+    pub object_name: EditText,
+    pub observed_state: ExcludeObjectState,
+    pub observed_filename: OptionalText,
+    pub active: Flag,
+}
+fn read_exclude_object_command_request(
+    v: &Value,
+) -> Result<ExcludeObjectCommandRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "printerEpoch",
+            "jobFilename",
+            "objectName",
+            "observedState",
+            "observedFilename",
+            "active",
+        ],
+        false,
+    )?;
+    Ok(ExcludeObjectCommandRequest {
+        printer_epoch: read_counter(&object["printerEpoch"])?,
+        job_filename: read_optional_text(&object["jobFilename"])?,
+        object_name: read_edit_text(&object["objectName"])?,
+        observed_state: read_exclude_object_state(&object["observedState"])?,
+        observed_filename: read_optional_text(&object["observedFilename"])?,
+        active: read_flag(&object["active"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludeObjectCommandSend {
+    pub path: EditText,
+    pub method: EditText,
+    pub operation: EditText,
+    pub gcode: EditText,
+    pub object_name: EditText,
+    pub printer_epoch: Counter,
+    pub job_filename: EditText,
+}
+fn read_exclude_object_command_send(v: &Value) -> Result<ExcludeObjectCommandSend, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "path",
+            "method",
+            "operation",
+            "gcode",
+            "objectName",
+            "printerEpoch",
+            "jobFilename",
+        ],
+        false,
+    )?;
+    Ok(ExcludeObjectCommandSend {
+        path: read_edit_text(&object["path"])?,
+        method: read_edit_text(&object["method"])?,
+        operation: read_edit_text(&object["operation"])?,
+        gcode: read_edit_text(&object["gcode"])?,
+        object_name: read_edit_text(&object["objectName"])?,
+        printer_epoch: read_counter(&object["printerEpoch"])?,
+        job_filename: read_edit_text(&object["jobFilename"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExcludeObjectCommandPlan {
+    Send(ExcludeObjectCommandSend),
+    Refused(PrintJobCommandRefusal),
+}
+fn read_exclude_object_command_plan(v: &Value) -> Result<ExcludeObjectCommandPlan, InvalidIntent> {
+    let object = fields(v, &["send", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "send" => Ok(ExcludeObjectCommandPlan::Send(
+            read_exclude_object_command_send(value)?,
+        )),
+        "refused" => Ok(ExcludeObjectCommandPlan::Refused(
+            read_print_job_command_refusal(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolWeight {
+    pub tool_index: Counter,
+    pub weight_g: Finite,
+}
+fn read_tool_weight(v: &Value) -> Result<ToolWeight, InvalidIntent> {
+    let object = fields(v, &["toolIndex", "weightG"], false)?;
+    Ok(ToolWeight {
+        tool_index: read_counter(&object["toolIndex"])?,
+        weight_g: read_finite(&object["weightG"])?,
+    })
+}
+pub type ToolWeights = Vec<ToolWeight>;
+fn read_tool_weights(v: &Value) -> Result<ToolWeights, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_tool_weight).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolBinding {
+    pub tool_index: Counter,
+    pub spool_id: Counter,
+}
+fn read_spool_binding(v: &Value) -> Result<SpoolBinding, InvalidIntent> {
+    let object = fields(v, &["toolIndex", "spoolId"], false)?;
+    Ok(SpoolBinding {
+        tool_index: read_counter(&object["toolIndex"])?,
+        spool_id: read_counter(&object["spoolId"])?,
+    })
+}
+pub type SpoolBindings = Vec<SpoolBinding>;
+fn read_spool_bindings(v: &Value) -> Result<SpoolBindings, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_spool_binding).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanSpool {
+    pub id: Counter,
+    pub name: EditText,
+    pub material: EditText,
+    pub color_hex: EditText,
+    pub remaining_weight_g: Finite,
+    pub archived: Flag,
+}
+fn read_spoolman_spool(v: &Value) -> Result<SpoolmanSpool, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "id",
+            "name",
+            "material",
+            "colorHex",
+            "remainingWeightG",
+            "archived",
+        ],
+        false,
+    )?;
+    Ok(SpoolmanSpool {
+        id: read_counter(&object["id"])?,
+        name: read_edit_text(&object["name"])?,
+        material: read_edit_text(&object["material"])?,
+        color_hex: read_edit_text(&object["colorHex"])?,
+        remaining_weight_g: read_finite(&object["remainingWeightG"])?,
+        archived: read_flag(&object["archived"])?,
+    })
+}
+pub type SpoolmanSpools = Vec<SpoolmanSpool>;
+fn read_spoolman_spools(v: &Value) -> Result<SpoolmanSpools, InvalidIntent> {
+    list(v, 0, 512)?.iter().map(read_spoolman_spool).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanInventory {
+    pub available: Flag,
+    pub active_spool_id: OptionalCounter,
+    pub spools: SpoolmanSpools,
+}
+fn read_spoolman_inventory(v: &Value) -> Result<SpoolmanInventory, InvalidIntent> {
+    let object = fields(v, &["available", "activeSpoolId", "spools"], false)?;
+    Ok(SpoolmanInventory {
+        available: read_flag(&object["available"])?,
+        active_spool_id: read_optional_counter(&object["activeSpoolId"])?,
+        spools: read_spoolman_spools(&object["spools"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanCheckRequest {
+    pub inventory: SpoolmanInventory,
+    pub tool_weights: ToolWeights,
+    pub bindings: SpoolBindings,
+    pub extruder_count: Counter,
+    pub safety_margin: Finite,
+}
+fn read_spoolman_check_request(v: &Value) -> Result<SpoolmanCheckRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "inventory",
+            "toolWeights",
+            "bindings",
+            "extruderCount",
+            "safetyMargin",
+        ],
+        false,
+    )?;
+    Ok(SpoolmanCheckRequest {
+        inventory: read_spoolman_inventory(&object["inventory"])?,
+        tool_weights: read_tool_weights(&object["toolWeights"])?,
+        bindings: read_spool_bindings(&object["bindings"])?,
+        extruder_count: read_counter(&object["extruderCount"])?,
+        safety_margin: read_finite(&object["safetyMargin"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SpoolmanWarningKind {
+    Deficit,
+    UnmappedHead,
+    ArchivedSpool,
+    MissingSpool,
+}
+fn read_spoolman_warning_kind(v: &Value) -> Result<SpoolmanWarningKind, InvalidIntent> {
+    match v.as_str() {
+        Some("deficit") => Ok(SpoolmanWarningKind::Deficit),
+        Some("unmappedHead") => Ok(SpoolmanWarningKind::UnmappedHead),
+        Some("archivedSpool") => Ok(SpoolmanWarningKind::ArchivedSpool),
+        Some("missingSpool") => Ok(SpoolmanWarningKind::MissingSpool),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanWarning {
+    pub kind: SpoolmanWarningKind,
+    pub tool_index: Counter,
+    pub spool_id: OptionalCounter,
+    pub spool_name: OptionalText,
+    pub material: OptionalText,
+    pub required_weight_g: Finite,
+    pub remaining_weight_g: OptionalFinite,
+    pub message: EditText,
+}
+fn read_spoolman_warning(v: &Value) -> Result<SpoolmanWarning, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "kind",
+            "toolIndex",
+            "spoolId",
+            "spoolName",
+            "material",
+            "requiredWeightG",
+            "remainingWeightG",
+            "message",
+        ],
+        false,
+    )?;
+    Ok(SpoolmanWarning {
+        kind: read_spoolman_warning_kind(&object["kind"])?,
+        tool_index: read_counter(&object["toolIndex"])?,
+        spool_id: read_optional_counter(&object["spoolId"])?,
+        spool_name: read_optional_text(&object["spoolName"])?,
+        material: read_optional_text(&object["material"])?,
+        required_weight_g: read_finite(&object["requiredWeightG"])?,
+        remaining_weight_g: read_optional_finite(&object["remainingWeightG"])?,
+        message: read_edit_text(&object["message"])?,
+    })
+}
+pub type SpoolmanWarnings = Vec<SpoolmanWarning>;
+fn read_spoolman_warnings(v: &Value) -> Result<SpoolmanWarnings, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_spoolman_warning).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanCheckReply {
+    pub warnings: SpoolmanWarnings,
+    pub requires_confirmation: Flag,
+}
+fn read_spoolman_check_reply(v: &Value) -> Result<SpoolmanCheckReply, InvalidIntent> {
+    let object = fields(v, &["warnings", "requiresConfirmation"], false)?;
+    Ok(SpoolmanCheckReply {
+        warnings: read_spoolman_warnings(&object["warnings"])?,
+        requires_confirmation: read_flag(&object["requiresConfirmation"])?,
+    })
 }
 pub fn decode_intent(text: &str) -> Result<Intent, InvalidIntent> {
     read_intent(&super::project_intents::parse(text)?)
@@ -19113,5 +19748,117 @@ pub fn decode_printability_report(text: &str) -> Result<PrintabilityReport, Inva
 pub fn encode_printability_report(value: &PrintabilityReport) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_printability_report(&text)?;
+    Ok(text)
+}
+pub fn decode_printability_risk_overlay_request(
+    text: &str,
+) -> Result<PrintabilityRiskOverlayRequest, InvalidIntent> {
+    read_printability_risk_overlay_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_printability_risk_overlay_request(
+    value: &PrintabilityRiskOverlayRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_printability_risk_overlay_request(&text)?;
+    Ok(text)
+}
+pub fn decode_printability_risk_overlay_reply(
+    text: &str,
+) -> Result<PrintabilityRiskOverlayReply, InvalidIntent> {
+    read_printability_risk_overlay_reply(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_printability_risk_overlay_reply(
+    value: &PrintabilityRiskOverlayReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_printability_risk_overlay_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_best_orientation_request(
+    text: &str,
+) -> Result<BestOrientationRequest, InvalidIntent> {
+    read_best_orientation_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_best_orientation_request(
+    value: &BestOrientationRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_best_orientation_request(&text)?;
+    Ok(text)
+}
+pub fn decode_best_orientation_reply(text: &str) -> Result<BestOrientationReply, InvalidIntent> {
+    read_best_orientation_reply(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_best_orientation_reply(
+    value: &BestOrientationReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_best_orientation_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_exclude_object_state(text: &str) -> Result<ExcludeObjectState, InvalidIntent> {
+    read_exclude_object_state(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_exclude_object_state(value: &ExcludeObjectState) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_exclude_object_state(&text)?;
+    Ok(text)
+}
+pub fn decode_exclude_object_command_request(
+    text: &str,
+) -> Result<ExcludeObjectCommandRequest, InvalidIntent> {
+    read_exclude_object_command_request(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_exclude_object_command_request(
+    value: &ExcludeObjectCommandRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_exclude_object_command_request(&text)?;
+    Ok(text)
+}
+pub fn decode_exclude_object_command_plan(
+    text: &str,
+) -> Result<ExcludeObjectCommandPlan, InvalidIntent> {
+    read_exclude_object_command_plan(&super::project_intents::parse(text)?)
+}
+pub fn encode_exclude_object_command_plan(
+    value: &ExcludeObjectCommandPlan,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_exclude_object_command_plan(&text)?;
+    Ok(text)
+}
+pub fn decode_tool_weights(text: &str) -> Result<ToolWeights, InvalidIntent> {
+    read_tool_weights(&super::project_intents::parse(text)?)
+}
+pub fn encode_tool_weights(value: &ToolWeights) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_tool_weights(&text)?;
+    Ok(text)
+}
+pub fn decode_spoolman_inventory(text: &str) -> Result<SpoolmanInventory, InvalidIntent> {
+    read_spoolman_inventory(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_spoolman_inventory(value: &SpoolmanInventory) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_spoolman_inventory(&text)?;
+    Ok(text)
+}
+pub fn decode_spoolman_check_request(text: &str) -> Result<SpoolmanCheckRequest, InvalidIntent> {
+    read_spoolman_check_request(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_spoolman_check_request(
+    value: &SpoolmanCheckRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_spoolman_check_request(&text)?;
+    Ok(text)
+}
+pub fn decode_spoolman_check_reply(text: &str) -> Result<SpoolmanCheckReply, InvalidIntent> {
+    read_spoolman_check_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_spoolman_check_reply(value: &SpoolmanCheckReply) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_spoolman_check_reply(&text)?;
     Ok(text)
 }

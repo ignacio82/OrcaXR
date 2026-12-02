@@ -1286,10 +1286,16 @@ are fixture-specific evidence, not device-independent performance guarantees.
 - `./scripts/quality.sh` is the clean-clone repository gate. Web-only changes
   must at minimum pass `npm --prefix web run quality`; do not weaken a failing
   check or claim broad parity before P12.6 is independently verified.
-- Deterministic geometry printability analysis (`orcaxr_project::printability`)
-  and canonical `Auxiliaries/` attachment CRUD live in the shared Rust project
-  core and bind through `contracts/project-intents.json` to WASM and JNI;
-  remediation suggestions execute through standard guarded settings intents.
-  Snapmaker OrcaSlicer `v2.3.5` (`761718a5eaf6f52b818af236653f3807d091a613`)
-  is the pinned engine baseline across Web WASM, Node/WASM, server CLI, parity
-  extraction, generated settings schemas, and dual-ABI Android native libraries.
+- Deterministic geometry printability analysis (`orcaxr_project::printability`:
+  audit, per-instance `1:1` risk heat-map bitmasks, top-3 orientation ranking,
+  and object-scoped multi-material support-interface remediation) and canonical
+  `Auxiliaries/` attachment CRUD live in the shared Rust project core and bind
+  through `contracts/project-intents.json` to WASM and JNI; remediation
+  suggestions execute through standard guarded settings intents (`SetScopedOverrides`
+  for `object_id` scope). Klipper `exclude_object = "1"` defaults materialize in
+  `plate_print_overrides` / `platePrintOverrides` without mutating `preflight.rs`,
+  and multi-plate queue state lives in external `PlateQueueStore` ledgers outside
+  `ProjectState`/`semanticHash`. Snapmaker OrcaSlicer `v2.3.5`
+  (`761718a5eaf6f52b818af236653f3807d091a613`) is the pinned engine baseline
+  across Web WASM, Node/WASM, server CLI, parity extraction, generated settings
+  schemas, and dual-ABI Android native libraries.

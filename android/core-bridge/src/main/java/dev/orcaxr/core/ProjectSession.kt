@@ -3,6 +3,16 @@ package dev.orcaxr.core
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicLong
 
+/** Binary + metadata result from [ProjectSession.auditPrintabilityOverlay]. */
+data class PrintabilityOverlayResult(
+    val reply: ProjectIntents.PrintabilityRiskOverlayReply,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is PrintabilityOverlayResult && reply == other.reply && bytes.contentEquals(other.bytes))
+    override fun hashCode(): Int = 31 * reply.hashCode() + bytes.contentHashCode()
+}
+
 /** Shared lifetime rule for native project captures. Calls run on an owned
  * background executor. close() may run concurrently, never waits for work,
  * and discards a late result after releasing any newly returned native handle.
@@ -279,6 +289,43 @@ class ProjectSession internal constructor(handle: Long) : ProjectHandle(handle) 
     /** Deterministic geometry printability audit over the active or requested build plate. */
     fun auditPrintability(request: ProjectIntents.PrintabilityAuditRequest): ProjectIntents.PrintabilityReport = read {
         ProjectIntents.decodePrintabilityReport(NativeProject.sessionAuditPrintability(it, ProjectIntents.encodePrintabilityAuditRequest(request)))
+    }
+    /** Per-instance, per-volume exact 1:1 facet risk bitmasks for 3D heat-map rendering. */
+    fun auditPrintabilityOverlay(request: ProjectIntents.PrintabilityRiskOverlayRequest): PrintabilityOverlayResult = read { handle ->
+        val overlayHandle = NativeProject.sessionAuditPrintabilityOverlay(
+            handle,
+            ProjectIntents.encodePrintabilityRiskOverlayRequest(request),
+        )
+        try {
+            val reply = ProjectIntents.decodePrintabilityRiskOverlayReply(
+                NativeProject.printabilityOverlayReply(overlayHandle),
+            )
+            val bytes = when (reply) {
+                is ProjectIntents.PrintabilityRiskOverlayReply.Ready -> {
+                    val total = reply.value.totalFacets.toInt().coerceAtLeast(0)
+                    val out = ByteArray(total)
+                    var offset = 0
+                    while (offset < total) {
+                        val count = minOf(ProjectHost.MAX_CHUNK_BYTES, total - offset)
+                        val chunk = NativeProject.printabilityOverlayBytes(overlayHandle, offset.toLong(), count.toLong())
+                        chunk.copyInto(out, offset)
+                        offset += chunk.size
+                        if (chunk.isEmpty()) break
+                    }
+                    out
+                }
+                is ProjectIntents.PrintabilityRiskOverlayReply.Refused -> ByteArray(0)
+            }
+            PrintabilityOverlayResult(reply, bytes)
+        } finally {
+            NativeProject.close(overlayHandle)
+        }
+    }
+    /** Ranked orientation candidates for one object instance. */
+    fun suggestBestOrientations(request: ProjectIntents.BestOrientationRequest): ProjectIntents.BestOrientationReply = read {
+        ProjectIntents.decodeBestOrientationReply(
+            NativeProject.sessionSuggestBestOrientations(it, ProjectIntents.encodeBestOrientationRequest(request)),
+        )
     }
     /** Whether a part is embossed text, an SVG part, either or neither: what
      * the Emboss and SVG part tools ask of the selected part before re-cutting

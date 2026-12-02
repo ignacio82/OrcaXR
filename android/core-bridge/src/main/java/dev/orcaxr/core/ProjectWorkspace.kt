@@ -2073,6 +2073,42 @@ class ProjectWorkspace(
         session.auditPrintability(ProjectIntents.PrintabilityAuditRequest(plate))
     }
 
+    /** Evaluates per-instance, per-volume exact 1:1 facet risk bitmasks for heat-map visualization. */
+    fun auditPrintabilityOverlay(plateId: String? = null): CompletableFuture<PrintabilityOverlayResult> = inspect { session ->
+        val plate = plateId?.let { ProjectIntents.OptionalId.Value(units(it)) }
+            ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+        session.auditPrintabilityOverlay(ProjectIntents.PrintabilityRiskOverlayRequest(plate))
+    }
+
+    /** Evaluates ranked orientation candidates for one object instance. */
+    fun suggestBestOrientations(instanceId: String, plateId: String? = null): CompletableFuture<ProjectIntents.BestOrientationReply> = inspect { session ->
+        val plate = plateId?.let { ProjectIntents.OptionalId.Value(units(it)) }
+            ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+        session.suggestBestOrientations(ProjectIntents.BestOrientationRequest(units(instanceId), plate))
+    }
+
+    /** Applies an explicit canonical pose (`rotation`, `translationMm`) to one instance as a single undoable edit. */
+    fun setInstancePose(
+        instanceId: String,
+        rotation: List<Double>,
+        translationMm: List<Double>,
+        scale: List<Double> = listOf(1.0, 1.0, 1.0),
+    ): CompletableFuture<Unit> = later {
+        execute(
+            ProjectIntents.Command.SetInstanceTransform(
+                ProjectIntents.SetInstanceTransform(
+                    instanceId = units(instanceId),
+                    transform = ProjectIntents.Transform(
+                        translationMm = translationMm,
+                        rotation = rotation,
+                        scale = scale,
+                    ),
+                    gestureId = emptyList(),
+                ),
+            ),
+        )
+    }
+
     /** Exports the raw bytes of one `Auxiliaries/` file by relative package path. */
     fun exportAuxiliaryBytes(path: String): CompletableFuture<ByteArray> = inspect { session ->
         session.exportAuxiliary(ProjectIntents.AuxiliaryExportRequest(units(path)))
@@ -3568,6 +3604,43 @@ class ProjectWorkspace(
                 inheritedConfigJson = units(inheritedConfigJson),
                 overridesJson = units(overridesJson),
             )
+        )
+        return execute(command)
+    }
+
+    /** Reads one object's current scoped settings override snapshot. */
+    fun objectSettingsOverrideSnapshot(objectId: String): CompletableFuture<ProjectSettingsOverrideSnapshot> = inspect { session ->
+        session.snapshot().use { snapshot ->
+            val result = snapshot.settingsSnapshot(
+                ProjectIntents.SettingsTargetRequest(
+                    ProjectIntents.SettingsTarget.Object(ProjectIntents.ObjectTarget(units(objectId))),
+                ),
+            )
+            val snap = (result as? ProjectIntents.SettingsSnapshotResult.Snapshot)?.value
+                ?: throw ProjectFailure("Failed to read object settings snapshot")
+            ProjectSettingsOverrideSnapshot(
+                inheritedConfigJson = text(snap.inheritedConfigJson),
+                overridesJson = text(snap.overridesJson),
+                effectiveConfigJson = text(snap.effectiveConfigJson),
+                sourceRevision = snap.sourceRevision,
+                sourceHash = text(snap.sourceHash),
+            )
+        }
+    }
+
+    /** Commits updated object-scoped settings overrides under the state's guard (`SetScopedOverrides`). */
+    fun applyObjectScopedOverrides(
+        objectId: String,
+        overridesJson: String,
+        sourceRevision: Long,
+        sourceHash: String,
+    ): CompletableFuture<Unit> {
+        val command = ProjectIntents.Command.SetScopedOverrides(
+            ProjectIntents.SetScopedOverrides(
+                guard = ProjectIntents.SettingsGuard(sourceRevision, units(sourceHash)),
+                target = ProjectIntents.ScopedTarget.Object(ProjectIntents.ObjectTarget(units(objectId))),
+                overridesJson = units(overridesJson),
+            ),
         )
         return execute(command)
     }

@@ -527,6 +527,40 @@ impl<P: TimestampPolicy> ProjectSession<P> {
             request,
         ))
     }
+    /// Per-instance, per-volume exact `1:1` facet risk bitmasks for 3D
+    /// printability heat-map overlays (`PrintabilityRiskOverlayRequest` →
+    /// `(PrintabilityRiskOverlayReply, Vec<u8>)`).
+    pub fn audit_printability_overlay(
+        &self,
+        request: &wire::PrintabilityRiskOverlayRequest,
+    ) -> Result<(wire::PrintabilityRiskOverlayReply, Vec<u8>), wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let snapshot = self.bus.snapshot();
+        Ok(crate::printability::audit_risk_overlay_wire(
+            snapshot.state(),
+            self.bus.assets(),
+            snapshot.revision(),
+            request,
+        ))
+    }
+    /// Ranked orientation candidates for one object instance using coplanar
+    /// normal clustering + exact `1.0 mm`-grid printability evaluation on the
+    /// top survivors (`BestOrientationRequest` → `BestOrientationReply`).
+    pub fn suggest_best_orientations(
+        &self,
+        request: &wire::BestOrientationRequest,
+    ) -> Result<wire::BestOrientationReply, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        Ok(crate::printability::suggest_orientations_wire(
+            self.bus.snapshot().state(),
+            self.bus.assets(),
+            request,
+        ))
+    }
     /// Whether a part is embossed text, an SVG part, either or neither: what
     /// the Emboss and SVG part tools ask of the selected part before re-cutting
     /// it (`DrawnPartRequest` → `DrawnPartReply`). An unknown part is refused.

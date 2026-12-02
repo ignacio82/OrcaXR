@@ -48,10 +48,11 @@ export const PRINT_JOB_OBJECTS: MoonrakerObjectSubscription = Object.freeze({
   display_status: null,
   extruder: null,
   heater_bed: null,
+  exclude_object: null,
 });
 
 export const PRINT_JOB_QUERY_PATH =
-  '/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed';
+  '/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed&exclude_object';
 
 const EMPTY_SNAPSHOT: PrintJobSnapshot = Object.freeze({ state: 'unknown', updatedAtMs: 0 });
 
@@ -61,12 +62,36 @@ const EMPTY_SNAPSHOT: PrintJobSnapshot = Object.freeze({ state: 'unknown', updat
  * snapshot. Patches are partial by design — Moonraker sends only what changed —
  * so the accumulator, not the projection, is the thing that must be merged.
  */
+export interface ExcludeObjectItem {
+  readonly name: string;
+  readonly center?: readonly [number, number];
+  readonly polygon: readonly (readonly [number, number])[];
+  readonly excluded: boolean;
+  readonly current: boolean;
+}
+
+export interface ExcludeObjectState {
+  readonly available: boolean;
+  readonly currentObject?: string;
+  readonly hint?: string;
+  readonly objects: readonly ExcludeObjectItem[];
+}
+
+const MAX_EXCLUDE_OBJECTS = 128;
+const MAX_EXCLUDE_POLYGON_POINTS = 64;
+const EXCLUDE_OBJECT_HINT =
+  'Add [exclude_object] to printer.cfg and enable exclude_object in slicer settings to cancel individual objects mid-print.';
+
 export class PrintJobStatusModel {
   private raw: Record<string, Record<string, unknown>> = Object.create(null) as Record<string, Record<string, unknown>>;
   private current: PrintJobSnapshot = EMPTY_SNAPSHOT;
 
   get snapshot(): PrintJobSnapshot {
     return this.current;
+  }
+
+  get excludeObject(): ExcludeObjectState {
+    return projectExcludeObjectState(this.raw);
   }
 
   reset(): PrintJobSnapshot {
@@ -110,6 +135,64 @@ export function projectPrintJobSnapshot(
   nowMs = Date.now(),
 ): PrintJobSnapshot {
   return projectSnapshot(status, nowMs);
+}
+
+function parsePoint2(value: unknown): readonly [number, number] | undefined {
+  if (!Array.isArray(value) || value.length < 2) return undefined;
+  const x = value[0];
+  const y = value[1];
+  return typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y)
+    ? Object.freeze([x, y] as const)
+    : undefined;
+}
+
+/** Project Klipper's `exclude_object` status object with bounded object & polygon counts. */
+export function projectExcludeObjectState(
+  raw: Readonly<Record<string, Record<string, unknown>>>,
+): ExcludeObjectState {
+  const eo = raw.exclude_object;
+  if (!isRecord(eo)) {
+    return Object.freeze({
+      available: false,
+      hint: EXCLUDE_OBJECT_HINT,
+      objects: Object.freeze([]),
+    });
+  }
+  const currentObject = typeof eo.current_object === 'string' && eo.current_object.length > 0 ? eo.current_object : undefined;
+  const excludedSet = new Set<string>();
+  if (Array.isArray(eo.excluded_objects)) {
+    for (const item of eo.excluded_objects.slice(0, MAX_EXCLUDE_OBJECTS)) {
+      if (typeof item === 'string' && item.length > 0) excludedSet.add(item);
+    }
+  }
+  const objects: ExcludeObjectItem[] = [];
+  if (Array.isArray(eo.objects)) {
+    for (const item of eo.objects.slice(0, MAX_EXCLUDE_OBJECTS)) {
+      if (!isRecord(item) || typeof item.name !== 'string' || item.name.length === 0) continue;
+      const center = parsePoint2(item.center);
+      const polygon: (readonly [number, number])[] = [];
+      if (Array.isArray(item.polygon)) {
+        for (const pt of item.polygon.slice(0, MAX_EXCLUDE_POLYGON_POINTS)) {
+          const parsed = parsePoint2(pt);
+          if (parsed) polygon.push(parsed);
+        }
+      }
+      objects.push(
+        Object.freeze({
+          name: item.name,
+          ...(center ? { center } : {}),
+          polygon: Object.freeze(polygon),
+          excluded: excludedSet.has(item.name),
+          current: currentObject === item.name,
+        }),
+      );
+    }
+  }
+  return Object.freeze({
+    available: true,
+    ...(currentObject ? { currentObject } : {}),
+    objects: Object.freeze(objects),
+  });
 }
 
 function projectSnapshot(raw: Readonly<Record<string, Record<string, unknown>>>, nowMs: number): PrintJobSnapshot {

@@ -2439,6 +2439,39 @@
     },
     "project_aux_open": {
       "key": "ui.projectSummaryPanel.open"
+    },
+    "prepare_printability_title": {
+      "key": "ui.printabilityCard.title"
+    },
+    "prepare_printability_check": {
+      "key": "ui.printabilityCard.check"
+    },
+    "prepare_printability_checking": {
+      "key": "ui.printabilityCard.checking"
+    },
+    "prepare_printability_heatmap_on": {
+      "key": "ui.printabilityCard.heatmapOn"
+    },
+    "prepare_printability_heatmap_off": {
+      "key": "ui.printabilityCard.heatmapOff"
+    },
+    "prepare_orient_suggest": {
+      "key": "ui.printabilityCard.suggestOrient"
+    },
+    "prepare_orient_checking": {
+      "key": "ui.printabilityCard.evaluatingOrient"
+    },
+    "prepare_orient_apply": {
+      "key": "ui.printabilityCard.applyPose"
+    },
+    "prepare_orient_optimal": {
+      "key": "ui.printabilityCard.optimal"
+    },
+    "device_exclude_action": {
+      "key": "ui.printJobPanel.excludeAction"
+    },
+    "send_spoolman_deficit_ack": {
+      "key": "ui.printSubmissionDialog.spoolmanDeficitAck"
     }
   },
   "english": [
@@ -2976,12 +3009,18 @@
     "cut_apply",
     "cut_preview",
     "cut_confirm_clear_paint",
-    "prepare_printability_title",
-    "prepare_printability_check",
-    "prepare_printability_checking",
     "prepare_printability_metrics",
     "prepare_printability_remediations",
     "prepare_printability_empty_hint",
+    "device_exclude_objects_heading",
+    "device_exclude_status_active",
+    "device_exclude_status_printing",
+    "device_exclude_status_excluded",
+    "device_exclude_confirm_title",
+    "device_exclude_confirm_detail",
+    "device_exclude_confirm_action",
+    "device_exclude_sent",
+    "send_spoolman_upload_only_hint",
     "ai_suggest_printability",
     "xr_action_printer_monitor",
     "xr_printer_monitor_title",
