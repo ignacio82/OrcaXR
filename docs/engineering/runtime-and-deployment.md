@@ -253,10 +253,16 @@ or secrets. Keep the abuse tests green when adding an endpoint or runner.
 An optional opt-in file continuity dropbox (`ORCAXR_DROPBOX=1`, disabled `404`
 by default) exposes `POST /api/dropbox` (authenticated via `ORCAXR_SERVER_TOKEN`
 / same-origin policy, rate-limited, streaming multipart up to `maxUploadBytes`,
-clamped `ttlMs <= 120_000`) and single-use `GET /api/dropbox/:id` (exempt from
-`ORCAXR_SERVER_TOKEN` only when presenting a matching active `X-OrcaXR-Dropbox-Token`
-or `Bearer` claim token verified in constant time; auto-deletes temporary storage
-on single download, TTL expiry, or server shutdown).
+clamped `ttlMs <= 120_000`), authenticated `GET /api/dropbox/latest` (1-click
+metadata pickup for paired devices; never exempt from `ORCAXR_SERVER_TOKEN`),
+and single-use `GET /api/dropbox/:id` (authorized either by matching active
+`X-OrcaXR-Dropbox-Token` / `Bearer` claim token in constant time or by valid
+`ORCAXR_SERVER_TOKEN` / same-origin auth; auto-deletes temporary storage on
+single download, TTL expiry, or server shutdown). Both Web (`DropboxClient.ts`
+in `ProjectSummaryPanel`) and Android (`DropboxClient.kt` in `ProjectScreen`,
+using `LocalNetworkAccess.gate` + `LanTransportPolicy.cleartextGuard` + no
+redirects) support 1-click paired send/receive and copyable `orcaxr-dropbox:v1`
+transfer codes.
 
 Native output is private until the process exits successfully and its regular,
 nonempty, bounded file passes validation. Nonzero/signaled exit, timeout, or

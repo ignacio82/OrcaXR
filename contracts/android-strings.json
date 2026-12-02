@@ -2440,6 +2440,40 @@
     "project_aux_open": {
       "key": "ui.projectSummaryPanel.open"
     },
+    "project_dropbox_heading": {
+      "key": "ui.projectSummaryPanel.deviceContinuity"
+    },
+    "project_dropbox_send": {
+      "key": "ui.projectSummaryPanel.sendToDevice"
+    },
+    "project_dropbox_receive": {
+      "key": "ui.projectSummaryPanel.receiveFromServer"
+    },
+    "project_dropbox_claim_code": {
+      "key": "ui.projectSummaryPanel.claimCode"
+    },
+    "project_dropbox_copy_code": {
+      "key": "ui.projectSummaryPanel.copyTransferCode"
+    },
+    "project_dropbox_code_copied": {
+      "key": "ui.projectSummaryPanel.transferCodeCopied"
+    },
+    "project_dropbox_claim_prompt": {
+      "key": "ui.projectSummaryPanel.claimCodePrompt"
+    },
+    "project_dropbox_sent": {
+      "key": "ui.projectSummaryPanel.sentToServer",
+      "arguments": [
+        "filename",
+        "seconds"
+      ]
+    },
+    "project_dropbox_received": {
+      "key": "ui.projectSummaryPanel.receivedFromServer",
+      "arguments": [
+        "filename"
+      ]
+    },
     "prepare_printability_title": {
       "key": "ui.printabilityCard.title"
     },
@@ -3046,7 +3080,9 @@
     "send_live_pause_action",
     "send_live_stop_tracking",
     "send_keep_live_update",
-    "send_keep_live_update_detail"
+    "send_keep_live_update_detail",
+    "project_dropbox_ready_hint",
+    "project_dropbox_claim_placeholder"
   ],
   "kotlin": [
     {

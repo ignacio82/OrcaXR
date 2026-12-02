@@ -714,6 +714,107 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         shareRequest = null
     }
 
+    /** Most recent /api/dropbox upload receipt, kept briefly so the operator can copy its transfer code. */
+    var lastDropboxTransfer by mutableStateOf<DropboxUploadResult?>(null)
+        private set
+
+    private val dropboxClient by lazy {
+        DropboxClient(localNetwork = dev.orcaxr.core.AndroidLocalNetwork.permission(getApplication()))
+    }
+
+    fun clearDropboxTransfer() {
+        lastDropboxTransfer = null
+    }
+
+    /** Exports a read-only .3mf snapshot and uploads it to the paired OrcaXR server's /api/dropbox route. */
+    fun sendToDropbox(endpoint: String, serverToken: String) = work {
+        val context = getApplication<Application>()
+        val name = workspace.view.name.ifBlank { "Untitled project" }.replace(UNSAFE_NAME, "_").take(100) + ".3mf"
+        val dir = File(context.cacheDir, "dropbox").apply { mkdirs() }
+        val tmp = File(dir, "upload_${System.currentTimeMillis()}.3mf")
+        try {
+            workspace.export(object : ProjectDocumentOutput {
+                override fun openOutput() = tmp.outputStream()
+            }).await()
+            val receipt = dropboxClient.upload(endpoint, serverToken, tmp, name)
+            val ttlSec = ((receipt.expiresAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(1L)
+            main.post {
+                lastDropboxTransfer = receipt
+                message = context.getString(R.string.project_dropbox_sent, receipt.filename, ttlSec.toString())
+            }
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** 1-tap pickup of the newest pending project from the paired OrcaXR server's /api/dropbox/latest route. */
+    fun receiveLatestFromDropbox(endpoint: String, serverToken: String) = unlessDirty {
+        work {
+            val pending = dropboxClient.latest(endpoint, serverToken)
+            if (pending == null) {
+                main.post { message = "No pending project transfer on the server right now." }
+                return@work
+            }
+            openDropboxTransfer(
+                endpoint = endpoint,
+                id = pending.id,
+                serverToken = serverToken,
+                claimToken = "",
+                fallbackFilename = pending.filename,
+            )
+        }
+    }
+
+    /** Claims a single-use transfer from a pasted transfer code (`orcaxr-dropbox:v1|...` or `id:token`). */
+    fun receiveDropboxWithCode(rawCode: String, fallbackEndpoint: String, serverToken: String) = unlessDirty {
+        work {
+            val parsed = DropboxClient.parseTransferCode(rawCode, fallbackEndpoint)
+            openDropboxTransfer(
+                endpoint = parsed.endpoint,
+                id = parsed.id,
+                serverToken = serverToken,
+                claimToken = parsed.token,
+                fallbackFilename = "project.3mf",
+            )
+        }
+    }
+
+    private fun openDropboxTransfer(
+        endpoint: String,
+        id: String,
+        serverToken: String,
+        claimToken: String,
+        fallbackFilename: String,
+    ) {
+        val context = getApplication<Application>()
+        val dir = File(context.cacheDir, "dropbox").apply { mkdirs() }
+        val tmp = File(dir, "download_${System.currentTimeMillis()}.3mf")
+        try {
+            val downloaded = dropboxClient.download(
+                endpoint = endpoint,
+                id = id,
+                targetFile = tmp,
+                serverToken = serverToken,
+                claimToken = claimToken,
+                fallbackFilename = fallbackFilename,
+            )
+            workspace.open(
+                object : ProjectDocumentInput {
+                    override val reportedLength: Long? get() = downloaded.file.length()
+                    override fun openInput() = downloaded.file.inputStream()
+                },
+                downloaded.filename,
+            ).await()
+            main.post { projectReplaced() }
+            profiles.opened(workspace)
+            savedUri = null
+            hold(null)
+            main.post { message = context.getString(R.string.project_dropbox_received, downloaded.filename) }
+        } finally {
+            tmp.delete()
+        }
+    }
+
     private fun showImportPreview(filename: String, candidate: ProjectActorImport) {
         val preview = JSONObject(candidate.preview)
         val notices = buildList {

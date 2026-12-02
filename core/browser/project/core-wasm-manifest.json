@@ -5,7 +5,7 @@
     "project"
   ],
   "inputs": {
-    "contracts/android-strings.json": "115c668c770bbc01e7be47389dad09157b6af133b2620fde418a75986c5e2dfb",
+    "contracts/android-strings.json": "7ee531ac2b9c539f9e8b265481a785d3e61c6272734cfb1a1089a39f8b5cc9ca",
     "contracts/calibration-definitions.json": "6d5fdb97c3f3237b83c4977a7cb75a24931d7e01d70a7c085847d715f9a7e101",
     "contracts/core-protocol.json": "63e7ed821d0da12f863004109a41f5dbfd00b73a2c29584ae2b3a3a6b1320f7a",
     "contracts/gcode-buffer.json": "237797f7310f4eb9cd1fe14bedc5c1bce31e2b2fb7b6995056c98da975c7f716",

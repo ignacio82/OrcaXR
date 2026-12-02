@@ -1433,4 +1433,15 @@
     <string name="send_live_stop_tracking">Stop tracking</string>
     <string name="send_keep_live_update">Keep Live Update while printing</string>
     <string name="send_keep_live_update_detail">Shows lock-screen progress, layer, temperatures, and a Pause shortcut without keeping wake locks held.</string>
+    <string name="project_dropbox_heading">Device continuity</string>
+    <string name="project_dropbox_send">Send to device</string>
+    <string name="project_dropbox_receive">Receive from server</string>
+    <string name="project_dropbox_claim_code">Claim code…</string>
+    <string name="project_dropbox_copy_code">Copy transfer code</string>
+    <string name="project_dropbox_code_copied">Transfer code copied to clipboard.</string>
+    <string name="project_dropbox_claim_prompt">Paste the transfer code from your other device:</string>
+    <string name="project_dropbox_ready_hint">Ready on server for single-use pickup (expires in 120 s).</string>
+    <string name="project_dropbox_claim_placeholder">Transfer code</string>
+    <string name="project_dropbox_sent">Ready on server: %1$s (%2$ss). Tap Receive on your device or copy the code.</string>
+    <string name="project_dropbox_received">Received %1$s from server.</string>
 </resources>

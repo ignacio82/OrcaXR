@@ -32,6 +32,13 @@ export interface ProjectSummarySnapshot {
   readonly auxiliaries?: readonly AuxiliarySummaryRow[];
 }
 
+export interface DropboxTransferSummary {
+  readonly filename: string;
+  readonly bytes: number;
+  readonly expiresAt: number;
+  readonly transferCode: string;
+}
+
 export interface ProjectSummaryPort {
   read(): ProjectSummarySnapshot;
   subscribe(listener: () => void): () => void;
@@ -39,6 +46,10 @@ export interface ProjectSummaryPort {
   openProject(): void;
   /** Registry-routed. */
   saveProject(): void;
+  /** Optional 1-click continuity handoff via paired OrcaXR server (/api/dropbox). */
+  sendToDropbox?(): Promise<DropboxTransferSummary>;
+  receiveLatestFromDropbox?(): Promise<string>;
+  receiveDropboxWithCode?(code: string): Promise<string>;
   /** Registry-routed. */
   importAuxiliary?(): void;
   /** Registry-routed. */
@@ -56,6 +67,10 @@ const MAX_RECENT_ROWS = 6;
 export class ProjectSummaryPanel {
   private root?: HTMLElement;
   private facts?: HTMLElement;
+  private dropboxStatus?: HTMLElement;
+  private dropboxCopyBtn?: HTMLButtonElement;
+  private lastTransferCode?: string;
+  private dropboxBusy = false;
   private auxiliariesList?: HTMLElement;
   private recentList?: HTMLElement;
   private unsubscribe?: () => void;
@@ -102,6 +117,170 @@ export class ProjectSummaryPanel {
     save.addEventListener('click', () => this.port.saveProject());
     actions.append(open, save);
     root.appendChild(actions);
+
+    if (this.port.sendToDropbox || this.port.receiveLatestFromDropbox || this.port.receiveDropboxWithCode) {
+      const continuityHeading = doc.createElement('h3');
+      continuityHeading.className = 'insp-kicker';
+      continuityHeading.textContent = t('ui.projectSummaryPanel.deviceContinuity', 'Device continuity');
+      continuityHeading.style.cssText = 'margin:6px 0 0;';
+      root.appendChild(continuityHeading);
+
+      const continuityToolbar = doc.createElement('div');
+      continuityToolbar.dataset.projectSummaryDropbox = 'true';
+      continuityToolbar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+
+      const dropboxStatus = doc.createElement('div');
+      dropboxStatus.dataset.projectSummaryDropboxStatus = 'true';
+      dropboxStatus.style.cssText = 'font-size:11.5px;color:var(--oxr-text-muted);display:none;';
+
+      const copyBtn = doc.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'action-btn';
+      copyBtn.dataset.projectSummaryDropboxCopy = 'true';
+      copyBtn.style.cssText = 'width:auto;display:none;';
+      copyBtn.textContent = t('ui.projectSummaryPanel.copyTransferCode', 'Copy transfer code');
+      copyBtn.addEventListener('click', () => {
+        const code = this.lastTransferCode;
+        if (!code) return;
+        const nav = doc.defaultView?.navigator;
+        if (nav?.clipboard?.writeText) {
+          void nav.clipboard.writeText(code).then(
+            () => {
+              dropboxStatus.textContent = t(
+                'ui.projectSummaryPanel.transferCodeCopied',
+                'Transfer code copied to clipboard.',
+              );
+              dropboxStatus.style.display = 'block';
+            },
+            () => {
+              doc.defaultView?.prompt(
+                t('ui.projectSummaryPanel.copyTransferCodePrompt', 'Copy this transfer code:'),
+                code,
+              );
+            },
+          );
+        } else {
+          doc.defaultView?.prompt(
+            t('ui.projectSummaryPanel.copyTransferCodePrompt', 'Copy this transfer code:'),
+            code,
+          );
+        }
+      });
+
+      const showDropboxStatus = (message: string, isError = false) => {
+        dropboxStatus.textContent = message;
+        dropboxStatus.style.color = isError ? 'var(--oxr-danger, #ef4444)' : 'var(--oxr-text-muted)';
+        dropboxStatus.style.display = 'block';
+      };
+
+      if (this.port.sendToDropbox) {
+        const sendBtn = doc.createElement('button');
+        sendBtn.type = 'button';
+        sendBtn.className = 'action-btn';
+        sendBtn.dataset.projectSummaryDropboxSend = 'true';
+        sendBtn.style.cssText = 'width:auto;';
+        sendBtn.textContent = t('ui.projectSummaryPanel.sendToDevice', 'Send to device');
+        sendBtn.addEventListener('click', () => {
+          if (this.dropboxBusy || !this.port.sendToDropbox) return;
+          this.dropboxBusy = true;
+          sendBtn.disabled = true;
+          copyBtn.style.display = 'none';
+          showDropboxStatus(t('ui.projectSummaryPanel.sendingToServer', 'Uploading project to server…'));
+          void this.port
+            .sendToDropbox()
+            .then((result) => {
+              this.lastTransferCode = result.transferCode;
+              const ttlSec = Math.max(1, Math.round((result.expiresAt - Date.now()) / 1000));
+              copyBtn.style.display = 'inline-flex';
+              showDropboxStatus(
+                t(
+                  'ui.projectSummaryPanel.sentToServer',
+                  'Ready on server: {filename} ({seconds}s). Tap Receive on your device or copy the code.',
+                  { filename: result.filename, seconds: String(ttlSec) },
+                ),
+              );
+            })
+            .catch((error) => {
+              showDropboxStatus((error as Error).message, true);
+            })
+            .finally(() => {
+              this.dropboxBusy = false;
+              sendBtn.disabled = false;
+            });
+        });
+        continuityToolbar.appendChild(sendBtn);
+      }
+
+      if (this.port.receiveLatestFromDropbox) {
+        const receiveBtn = doc.createElement('button');
+        receiveBtn.type = 'button';
+        receiveBtn.className = 'action-btn';
+        receiveBtn.dataset.projectSummaryDropboxReceive = 'true';
+        receiveBtn.style.cssText = 'width:auto;';
+        receiveBtn.textContent = t('ui.projectSummaryPanel.receiveFromServer', 'Receive from server');
+        receiveBtn.addEventListener('click', () => {
+          if (this.dropboxBusy || !this.port.receiveLatestFromDropbox) return;
+          this.dropboxBusy = true;
+          receiveBtn.disabled = true;
+          showDropboxStatus(t('ui.projectSummaryPanel.receivingFromServer', 'Checking server dropbox…'));
+          void this.port
+            .receiveLatestFromDropbox()
+            .then((filename) => {
+              showDropboxStatus(
+                t('ui.projectSummaryPanel.receivedFromServer', 'Received {filename} from server.', { filename }),
+              );
+            })
+            .catch((error) => {
+              showDropboxStatus((error as Error).message, true);
+            })
+            .finally(() => {
+              this.dropboxBusy = false;
+              receiveBtn.disabled = false;
+            });
+        });
+        continuityToolbar.appendChild(receiveBtn);
+      }
+
+      if (this.port.receiveDropboxWithCode) {
+        const claimBtn = doc.createElement('button');
+        claimBtn.type = 'button';
+        claimBtn.className = 'action-btn';
+        claimBtn.dataset.projectSummaryDropboxClaim = 'true';
+        claimBtn.style.cssText = 'width:auto;';
+        claimBtn.textContent = t('ui.projectSummaryPanel.claimCode', 'Claim code…');
+        claimBtn.addEventListener('click', () => {
+          if (this.dropboxBusy || !this.port.receiveDropboxWithCode) return;
+          const entered = doc.defaultView?.prompt(
+            t('ui.projectSummaryPanel.claimCodePrompt', 'Paste the transfer code from your other device:'),
+            '',
+          );
+          if (!entered || !entered.trim()) return;
+          this.dropboxBusy = true;
+          claimBtn.disabled = true;
+          showDropboxStatus(t('ui.projectSummaryPanel.receivingFromServer', 'Checking server dropbox…'));
+          void this.port
+            .receiveDropboxWithCode(entered.trim())
+            .then((filename) => {
+              showDropboxStatus(
+                t('ui.projectSummaryPanel.receivedFromServer', 'Received {filename} from server.', { filename }),
+              );
+            })
+            .catch((error) => {
+              showDropboxStatus((error as Error).message, true);
+            })
+            .finally(() => {
+              this.dropboxBusy = false;
+              claimBtn.disabled = false;
+            });
+        });
+        continuityToolbar.appendChild(claimBtn);
+      }
+
+      continuityToolbar.appendChild(copyBtn);
+      root.append(continuityToolbar, dropboxStatus);
+      this.dropboxStatus = dropboxStatus;
+      this.dropboxCopyBtn = copyBtn;
+    }
 
     const auxHeading = doc.createElement('h3');
     auxHeading.className = 'insp-kicker';
@@ -164,6 +343,8 @@ export class ProjectSummaryPanel {
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    this.dropboxStatus = undefined;
+    this.dropboxCopyBtn = undefined;
     this.root?.remove();
     this.root = undefined;
   }

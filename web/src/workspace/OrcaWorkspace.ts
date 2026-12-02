@@ -9488,6 +9488,21 @@ export class OrcaWorkspace extends xb.Script {
       this.setStatus(`${t('workspace.orcaWorkspace.export3mfFailed', 'Export 3MF failed')}: ${message}`);
     }
   }
+  /** Export a read-only canonical .3mf snapshot without clearing dirty state (used by device continuity handoff). */
+  public async exportProjectArchiveBytes(): Promise<{
+    readonly bytes: Uint8Array;
+    readonly filename: string;
+    readonly mediaType: string;
+  }> {
+    await this.editsSettled();
+    const snapshot = await this.canonicalProject.serializeProjectSnapshot(undefined, { purpose: 'manual' });
+    return {
+      bytes: snapshot.serialized.bytes,
+      filename: snapshot.serialized.suggestedFilename,
+      mediaType: snapshot.serialized.mediaType,
+    };
+  }
+
   // --- Save / Open Project (Orca File → Save / Open Project) -----------
   /** Save the project as a downloadable OrcaXR .3mf (File → Save Project). */
   public async saveProject(): Promise<void> {

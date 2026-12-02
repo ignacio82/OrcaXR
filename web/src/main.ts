@@ -115,6 +115,12 @@ import {
 import { GcodePreviewPanel, type GcodePreviewPanelAdapter } from './ui/dom/GcodePreviewPanel';
 import { PreviewScrubber } from './ui/dom/PreviewScrubber';
 import { ProjectSummaryPanel } from './ui/dom/ProjectSummaryPanel';
+import {
+  downloadFromDropbox,
+  fetchLatestDropbox,
+  parseDropboxTransferCode,
+  uploadToDropbox,
+} from './net/DropboxClient';
 import { WorkspaceViews, type WorkspaceViewId } from './ui/dom/WorkspaceViews';
 import { hydrateIcons } from './ui/icons';
 import { PaintPanel } from './ui/dom/PaintPanel';
@@ -4211,6 +4217,52 @@ function setupDomUI(
         void registry
           .invoke('file_save_project', 'dom-inspector', actionCtx, uiState.get())
           .catch((error) => console.error('[orcaxr] save-project action failed:', error));
+      },
+      sendToDropbox: async () => {
+        const endpoint = SlicerClient.getExternalSlicerUrl() || window.location.origin;
+        const exported = await workspace.exportProjectArchiveBytes();
+        const result = await uploadToDropbox(endpoint, exported.bytes, exported.filename, {
+          authHeaders: SlicerClient.externalAuthHeaders(),
+        });
+        statusText.textContent = t('app.main.dropboxSent', 'Sent {filename} to server dropbox.', {
+          filename: result.filename,
+        });
+        return result;
+      },
+      receiveLatestFromDropbox: async () => {
+        const endpoint = SlicerClient.getExternalSlicerUrl() || window.location.origin;
+        const authHeaders = SlicerClient.externalAuthHeaders();
+        const pending = await fetchLatestDropbox(endpoint, { authHeaders });
+        if (!pending) {
+          throw new Error('No pending project transfer on the server right now.');
+        }
+        const downloaded = await downloadFromDropbox(endpoint, pending.id, {
+          authHeaders,
+          fallbackFilename: pending.filename,
+        });
+        const copy = new Uint8Array(downloaded.bytes.byteLength);
+        copy.set(downloaded.bytes);
+        const file = new File([copy], downloaded.filename, { type: downloaded.contentType });
+        await intakeFiles([file]);
+        statusText.textContent = t('app.main.dropboxLoaded', 'Loaded {filename} from server dropbox.', {
+          filename: downloaded.filename,
+        });
+        return downloaded.filename;
+      },
+      receiveDropboxWithCode: async (rawCode: string) => {
+        const fallbackEndpoint = SlicerClient.getExternalSlicerUrl() || window.location.origin;
+        const parsed = parseDropboxTransferCode(rawCode, fallbackEndpoint);
+        const downloaded = await downloadFromDropbox(parsed.endpoint, parsed.id, {
+          claimToken: parsed.token,
+        });
+        const copy = new Uint8Array(downloaded.bytes.byteLength);
+        copy.set(downloaded.bytes);
+        const file = new File([copy], downloaded.filename, { type: downloaded.contentType });
+        await intakeFiles([file]);
+        statusText.textContent = t('app.main.dropboxLoaded', 'Loaded {filename} from server dropbox.', {
+          filename: downloaded.filename,
+        });
+        return downloaded.filename;
       },
     });
     surfaces.own(projectSummary);

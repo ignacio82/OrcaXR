@@ -1140,6 +1140,53 @@ test("opt-in /api/dropbox supports single-use scoped claim token transfer, TTL e
     assert.equal(bigRes.status, 413);
     assert.equal((await bigRes.json()).error.code, "UPLOAD_LIMIT");
     assert.equal((await fs.readdir(uploadDir)).length, 0);
+
+    // 9. Paired 1-click flow: GET /api/dropbox/latest requires server auth and returns newest pending item,
+    //    and paired client with server bearer token can claim GET /api/dropbox/:id directly in 1 click.
+    const unauthLatest = await fetch(`${instance.url}/api/dropbox/latest`);
+    assert.equal(unauthLatest.status, 401);
+
+    const emptyLatest = await fetch(`${instance.url}/api/dropbox/latest`, {
+      headers: { Authorization: `Bearer ${serverToken}` },
+    });
+    assert.equal(emptyLatest.status, 200);
+    assert.deepEqual(await emptyLatest.json(), { pending: null });
+
+    const pairedForm = new FormData();
+    pairedForm.set("file", new Blob([payload]), "paired_plate.3mf");
+    const pairedPost = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serverToken}` },
+      body: pairedForm,
+    });
+    assert.equal(pairedPost.status, 201);
+    const pairedMeta = await pairedPost.json();
+
+    const latestRes = await fetch(`${instance.url}/api/dropbox/latest`, {
+      headers: { Authorization: `Bearer ${serverToken}` },
+    });
+    assert.equal(latestRes.status, 200);
+    const latestJson = await latestRes.json();
+    assert.equal(latestJson.pending.id, pairedMeta.id);
+    assert.equal(latestJson.pending.filename, "paired_plate.3mf");
+    assert.equal(latestJson.pending.bytes, payload.length);
+    assert.equal(latestJson.pending.token, undefined);
+
+    const pairedDownload = await fetch(
+      `${instance.url}/api/dropbox/${latestJson.pending.id}`,
+      {
+        headers: { Authorization: `Bearer ${serverToken}` },
+      },
+    );
+    assert.equal(pairedDownload.status, 200);
+    assert.deepEqual(Buffer.from(await pairedDownload.arrayBuffer()), payload);
+
+    const afterClaimLatest = await fetch(`${instance.url}/api/dropbox/latest`, {
+      headers: { Authorization: `Bearer ${serverToken}` },
+    });
+    assert.equal(afterClaimLatest.status, 200);
+    assert.deepEqual(await afterClaimLatest.json(), { pending: null });
+    assert.equal((await fs.readdir(uploadDir)).length, 0);
   } finally {
     await instance.close();
     await fs.rm(uploadDir, { recursive: true, force: true });

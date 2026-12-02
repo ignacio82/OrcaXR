@@ -164,6 +164,9 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
         }
     }
     var renaming by remember { mutableStateOf<Renaming?>(null) }
+    var claimingDropbox by remember { mutableStateOf(false) }
+    var dropboxCodeDraft by remember { mutableStateOf("") }
+    val transferCopiedMsg = stringResource(R.string.project_dropbox_code_copied)
     // The column's width decides whether a setting's name and control share a line.
     var widthDp by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -197,6 +200,65 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                     OutlinedButton(onClick = openPalette, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
                         Icon(painterResource(OrcaActionGlyphs.search), contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.palette_open), Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        }
+        item {
+            val enabled = view.ready && !model.busy
+            val endpoint = prepare.state.connection.endpoint
+            val serverToken = prepare.state.token
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.project_dropbox_heading),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { model.sendToDropbox(endpoint, serverToken) },
+                        enabled = enabled,
+                    ) { Text(stringResource(R.string.project_dropbox_send)) }
+                    OutlinedButton(
+                        onClick = { model.receiveLatestFromDropbox(endpoint, serverToken) },
+                        enabled = enabled,
+                    ) { Text(stringResource(R.string.project_dropbox_receive)) }
+                    OutlinedButton(
+                        onClick = {
+                            dropboxCodeDraft = ""
+                            claimingDropbox = true
+                        },
+                        enabled = enabled,
+                    ) { Text(stringResource(R.string.project_dropbox_claim_code)) }
+                }
+                model.lastDropboxTransfer?.let { receipt ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(receipt.filename, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    stringResource(R.string.project_dropbox_ready_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    clipboard?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("OrcaXR transfer code", receipt.transferCode),
+                                    )
+                                    model.reportMessage(transferCopiedMsg)
+                                },
+                            ) { Text(stringResource(R.string.project_dropbox_copy_code)) }
+                            TextButton(onClick = model::clearDropboxTransfer) {
+                                Text(stringResource(R.string.device_dismiss))
+                            }
+                        }
                     }
                 }
             }
@@ -391,6 +453,43 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                 }
             },
             dismissButton = { TextButton(onClick = { model.answerImport(false) }) { Text(stringResource(R.string.device_cancel)) } },
+        )
+    }
+    if (claimingDropbox) {
+        AlertDialog(
+            onDismissRequest = { claimingDropbox = false },
+            title = { Text(stringResource(R.string.project_dropbox_claim_code)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.project_dropbox_claim_prompt), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = dropboxCodeDraft,
+                        onValueChange = { dropboxCodeDraft = it },
+                        label = { Text(stringResource(R.string.project_dropbox_claim_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val code = dropboxCodeDraft.trim()
+                        claimingDropbox = false
+                        if (code.isNotEmpty()) {
+                            model.receiveDropboxWithCode(
+                                rawCode = code,
+                                fallbackEndpoint = prepare.state.connection.endpoint,
+                                serverToken = prepare.state.token,
+                            )
+                        }
+                    },
+                    enabled = dropboxCodeDraft.isNotBlank(),
+                ) { Text(stringResource(R.string.project_dropbox_receive)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { claimingDropbox = false }) { Text(stringResource(R.string.device_cancel)) }
+            },
         )
     }
 }

@@ -1270,6 +1270,7 @@ export function createSlicerService(options = {}) {
           filename.toLowerCase().endsWith(".3mf")
             ? "application/vnd.ms-package.3dmanufacturing-3dpackaging"
             : "application/octet-stream",
+        createdAt: Date.now(),
         expiresAt,
         timer,
         streaming: false,
@@ -1282,6 +1283,40 @@ export function createSlicerService(options = {}) {
         filename,
         bytes: req.file.size,
         expiresAt,
+      });
+    }),
+  );
+
+  // Authenticated 1-click discovery of the newest pending transfer on this paired server.
+  // Never exempt from ORCAXR_SERVER_TOKEN / same-origin auth.
+  app.get(
+    "/api/dropbox/latest",
+    asyncRoute(async (req, res) => {
+      if (!config.dropboxEnabled) {
+        throw new HttpError(404, "NOT_FOUND", "No such endpoint.");
+      }
+      const now = Date.now();
+      let newest = null;
+      for (const [id, item] of dropboxItems.entries()) {
+        if (now >= item.expiresAt) {
+          void removeDropboxItem(id);
+          continue;
+        }
+        if (item.streaming) continue;
+        if (!newest || item.createdAt >= newest.createdAt) {
+          newest = item;
+        }
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        pending: newest
+          ? {
+              id: newest.id,
+              filename: newest.filename,
+              bytes: newest.bytes,
+              expiresAt: newest.expiresAt,
+            }
+          : null,
       });
     }),
   );
@@ -1310,14 +1345,22 @@ export function createSlicerService(options = {}) {
         );
       }
       const provided = extractDropboxClaimToken(req);
-      if (!provided) {
-        throw new HttpError(
-          401,
-          "AUTH_REQUIRED",
-          "A valid dropbox claim token is required.",
-        );
-      }
-      if (!req.dropboxClaimVerified && !dropboxClaimMatches(item, provided)) {
+      const claimValid =
+        Boolean(req.dropboxClaimVerified) ||
+        (Boolean(provided) && dropboxClaimMatches(item, provided));
+      const serverAuthorized =
+        (!config.authRequired && !provided) ||
+        (config.trustSameOrigin && isSameOriginRequest(req, config)) ||
+        (Boolean(config.token) &&
+          bearerTokenMatches(req.get("authorization"), config.token));
+      if (!claimValid && !serverAuthorized) {
+        if (!provided) {
+          throw new HttpError(
+            401,
+            "AUTH_REQUIRED",
+            "A valid dropbox claim token is required.",
+          );
+        }
         throw new HttpError(
           403,
           "INVALID_DROPBOX_TOKEN",
