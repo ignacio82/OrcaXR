@@ -341,6 +341,20 @@ internal fun Connection(state: DeviceState, model: DeviceModel) {
                 }
             }
             if (state.connected) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = state.keepLiveUpdateWhilePrinting,
+                            role = Role.Switch,
+                            onValueChange = model::setKeepLiveUpdateWhilePrinting,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Switch(checked = state.keepLiveUpdateWhilePrinting, onCheckedChange = null)
+                    Text(stringResource(R.string.send_keep_live_update), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                }
                 ExcludeObjectSection(state.excludeObject, model)
             }
         }

@@ -52,20 +52,16 @@ import dev.orcaxr.core.PrinterDirectory
 import dev.orcaxr.nativeapp.MainActivity
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.device.PreferencesTextStore
+import dev.orcaxr.nativeapp.send.ActivePrintMonitorRepo
 import dev.orcaxr.nativeapp.theme.OrcaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+    private val http get() = ActivePrintMonitorRepo.httpClient
 
     private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
 

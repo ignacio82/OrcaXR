@@ -20,6 +20,7 @@ import java.io.FileNotFoundException
 class SharedProjects : ContentProvider() {
     companion object {
         private const val FOLDER = "shared"
+        const val MIME_3MF = "application/vnd.ms-package.3dmanufacturing-3dpackaging"
 
         fun folder(context: Context): File = File(context.cacheDir, FOLDER)
         fun authority(context: Context) = "${context.packageName}.shared"
@@ -52,7 +53,7 @@ class SharedProjects : ContentProvider() {
         }
     }
 
-    override fun getType(uri: Uri): String? = file(uri)?.let { "model/3mf" }
+    override fun getType(uri: Uri): String? = file(uri)?.let { MIME_3MF }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0

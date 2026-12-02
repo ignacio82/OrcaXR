@@ -703,7 +703,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             override fun openOutput() = file.outputStream()
         }).await()
         val uri = SharedProjects.uri(context, file)
-        val send = Intent(Intent.ACTION_SEND).setType("model/3mf").putExtra(Intent.EXTRA_STREAM, uri)
+        val send = Intent(Intent.ACTION_SEND).setType(SharedProjects.MIME_3MF).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // The grant travels with the clip, so the chosen app may read the copy once.
         send.clipData = ClipData.newRawUri(name, uri)

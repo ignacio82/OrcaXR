@@ -117,6 +117,7 @@ data class DeviceState(
     val excludeObject: ProjectIntents.ExcludeObjectState? = null,
     val spoolman: ProjectIntents.SpoolmanInventory? = null,
     val spoolBindings: Map<Int, Long> = emptyMap(),
+    val keepLiveUpdateWhilePrinting: Boolean = true,
 )
 
 private const val TRANSCRIPT_LINES = 200
@@ -312,8 +313,67 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             excludeObject = if (active != null) workspace.excludeObjectState() else null,
             spoolman = state.spoolman,
             spoolBindings = activeId?.let(::loadSpoolBindings) ?: emptyMap(),
+            keepLiveUpdateWhilePrinting = keepLiveUpdateWhilePrinting(),
         )
         main.post { state = next }
+    }
+
+    private val monitorPrefs by lazy {
+        getApplication<Application>().getSharedPreferences("orcaxr_print_monitor", Context.MODE_PRIVATE)
+    }
+
+    fun keepLiveUpdateWhilePrinting(): Boolean =
+        monitorPrefs.getBoolean("keep_live_update", true)
+
+    fun setKeepLiveUpdateWhilePrinting(enabled: Boolean) {
+        monitorPrefs.edit().putBoolean("keep_live_update", enabled).apply()
+        main.post { state = state.copy(keepLiveUpdateWhilePrinting = enabled) }
+        if (!enabled) {
+            PrintSendService.stopMonitor(app)
+        } else {
+            work {
+                val active = workspace.active ?: return@work
+                val connected = workspace.session.state is ProjectIntents.MoonrakerConnectionState.Connected
+                if (connected) {
+                    PrintSendService.startMonitor(
+                        context = app,
+                        printerId = text(active.id),
+                        printerName = text(active.name),
+                        printerHost = text(active.host),
+                        printerPort = active.port.toInt(),
+                        filename = "",
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Deep-link entry point from Lock-Screen Live Update or Cover Widget Pause button:
+     * selects [printerId] if provided, connects if needed, and opens the Pause confirmation dialog.
+     */
+    fun requestPauseConfirmation(printerId: String?) = work {
+        if (!printerId.isNullOrEmpty()) {
+            val currentId = workspace.active?.let { text(it.id) }
+            if (currentId != printerId) {
+                workspace.activate(printerId)
+            }
+        }
+        val active = workspace.active ?: return@work
+        val isConnected = workspace.session.state is ProjectIntents.MoonrakerConnectionState.Connected
+        if (isConnected) {
+            command(ProjectIntents.PrintJobCommand.Pause)
+        } else {
+            workspace.connect().whenComplete { _, err ->
+                if (err == null) {
+                    work {
+                        if (workspace.active?.let { text(it.id) } == text(active.id)) {
+                            command(ProjectIntents.PrintJobCommand.Pause)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private val spoolPrefs by lazy {
@@ -541,10 +601,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         PrintSendService.start(app, printerLabel, slice.filename)
         PrintSendService.onCancel = { cancelSend() }
         sendState = SendState(busy = true)
-        val finish = { status: String ->
+        val finish = { status: String, startMonitorFor: Pair<ProjectIntents.PrinterEntry, String>? ->
             stopPrepareTicker()
-            PrintSendService.stop(app)
             PrintSendService.onCancel = null
+            if (startMonitorFor != null && keepLiveUpdateWhilePrinting()) {
+                val (printer, startedFile) = startMonitorFor
+                PrintSendService.startMonitor(
+                    context = app,
+                    printerId = text(printer.id),
+                    printerName = text(printer.name),
+                    printerHost = text(printer.host),
+                    printerPort = printer.port.toInt(),
+                    filename = startedFile,
+                )
+            } else {
+                PrintSendService.stop(app)
+            }
             main.post { sendState = SendState(status = status) }
         }
         work {
@@ -569,7 +641,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             } catch (failure: Exception) {
                 val msg = failure.message?.trim()?.ifEmpty { null } ?: failure.javaClass.simpleName
                 android.util.Log.e("OrcaXRSend", "Opening artifact failed: $msg", failure)
-                finish(SendWords.failed(msg))
+                finish(SendWords.failed(msg), null)
                 return@work
             }
             val progress = PrintSendProgress(
@@ -641,7 +713,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     else -> SendWords.result(result)
                 }
                 dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Send completed: $finishStatus")
-                finish(finishStatus)
+                val monitorTarget = if (cause == null && result != null && result.startedPrint) {
+                    workspace.active?.let { active -> active to text(result.path).ifEmpty { slice.filename } }
+                } else {
+                    null
+                }
+                finish(finishStatus, monitorTarget)
             }
         }
     }
@@ -944,7 +1021,9 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         stopPrepareTicker()
-        PrintSendService.stop(app)
+        if (!PrintSendService.monitoringActive) {
+            PrintSendService.stop(app)
+        }
         PrintSendService.onCancel = null
         worker.execute {
             listening?.close()

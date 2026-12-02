@@ -573,6 +573,43 @@ export function createSlicerService(options = {}) {
       engine === "wasm" ? runWasmSlice(context) : runCliSlice(context));
   const app = express();
   const jobs = new Map();
+  const dropboxItems = new Map();
+  const sha256Digest = (value) =>
+    crypto.createHash("sha256").update(String(value), "utf8").digest();
+  const extractDropboxClaimToken = (req) => {
+    const header = req.get("x-orcaxr-dropbox-token")?.trim();
+    if (header) return header;
+    const auth = req.get("authorization");
+    if (typeof auth === "string") {
+      const match = /^Bearer\s+(\S+)$/i.exec(auth.trim());
+      if (match) return match[1];
+    }
+    return "";
+  };
+  const dropboxClaimMatches = (item, provided) => {
+    if (!item || !provided) return false;
+    const providedDigest = sha256Digest(provided);
+    return (
+      providedDigest.length === item.tokenHash.length &&
+      crypto.timingSafeEqual(providedDigest, item.tokenHash)
+    );
+  };
+  const sanitizeDropboxFilename = (raw) => {
+    const base = path
+      .basename(String(raw || "project.3mf").replace(/\\/g, "/"))
+      .replace(/[\x00-\x1f\x7f"\\]/g, "_")
+      .trim();
+    return (base || "project.3mf").slice(0, 128);
+  };
+  const removeDropboxItem = async (id) => {
+    const item = dropboxItems.get(id);
+    if (!item) return;
+    dropboxItems.delete(id);
+    clearTimeout(item.timer);
+    if (!item.streaming) {
+      await fs.unlink(item.filePath).catch(() => {});
+    }
+  };
   const scheduler = new Scheduler(config.maxConcurrentJobs, (...args) =>
     logger.error(...args),
   );
@@ -688,11 +725,17 @@ export function createSlicerService(options = {}) {
         callback(null, {
           origin: true,
           methods: ["GET", "POST", "DELETE", "OPTIONS"],
-          allowedHeaders: ["Authorization", "Content-Type"],
+          allowedHeaders: [
+            "Authorization",
+            "Content-Type",
+            "X-OrcaXR-Dropbox-Token",
+          ],
           exposedHeaders: [
             "X-OrcaXR-Job-Id",
             "X-OrcaXR-Gcode-SHA256",
             "X-OrcaXR-Gcode-Bytes",
+            "X-OrcaXR-Dropbox-Id",
+            "Content-Disposition",
           ],
           credentials: false,
           maxAge: 600,
@@ -712,6 +755,22 @@ export function createSlicerService(options = {}) {
     if (req.method === "OPTIONS" || !config.authRequired) return next();
     if (config.trustSameOrigin && isSameOriginRequest(req, config))
       return next();
+    // Scoped transfer claim exemption: GET /api/dropbox/:id is exempt from ORCAXR_SERVER_TOKEN
+    // ONLY when the opt-in dropbox is enabled and the request carries a valid active claim token for :id.
+    if (config.dropboxEnabled && req.method === "GET") {
+      const dropboxMatch = /^\/api\/dropbox\/([0-9a-f]{32})$/.exec(req.path);
+      if (dropboxMatch) {
+        const item = dropboxItems.get(dropboxMatch[1]);
+        if (
+          item &&
+          Date.now() < item.expiresAt &&
+          dropboxClaimMatches(item, extractDropboxClaimToken(req))
+        ) {
+          req.dropboxClaimVerified = true;
+          return next();
+        }
+      }
+    }
     if (!bearerTokenMatches(req.get("authorization"), config.token)) {
       res.setHeader("WWW-Authenticate", 'Bearer realm="OrcaXR slicer"');
       return sendError(
@@ -1143,6 +1202,151 @@ export function createSlicerService(options = {}) {
     }),
   );
 
+  // Optional short-lived authenticated file dropbox (desktop browser <-> Android .3mf continuity).
+  const dropboxUpload = multer({
+    dest: options.uploadDirectory ?? os.tmpdir(),
+    limits: {
+      fileSize: config.maxUploadBytes,
+      files: 1,
+      fields: 2,
+      fieldSize: 1024,
+      parts: 4,
+    },
+  });
+
+  app.post(
+    "/api/dropbox",
+    createRateMiddleware(sliceLimiter, config),
+    (req, res, next) => {
+      if (!config.dropboxEnabled) {
+        return sendError(
+          res,
+          new HttpError(404, "NOT_FOUND", "No such endpoint."),
+        );
+      }
+      next();
+    },
+    dropboxUpload.single("file"),
+    asyncRoute(async (req, res) => {
+      if (!req.file) {
+        throw new HttpError(
+          400,
+          "MISSING_FILE",
+          'A multipart "file" part is required.',
+        );
+      }
+      if (dropboxItems.size >= config.dropboxMaxItems) {
+        await cleanupPaths(req.file.path);
+        throw new HttpError(
+          429,
+          "DROPBOX_FULL",
+          "The temporary transfer dropbox is full; try again shortly.",
+        );
+      }
+      const requestedTtlRaw = req.body?.ttlMs;
+      const requestedTtl =
+        requestedTtlRaw !== undefined && /^\d+$/.test(String(requestedTtlRaw))
+          ? Number(requestedTtlRaw)
+          : config.dropboxMaxTtlMs;
+      const ttlMs = Math.max(
+        100,
+        Math.min(config.dropboxMaxTtlMs, Math.min(120_000, requestedTtl)),
+      );
+      const id = crypto.randomBytes(16).toString("hex");
+      const token = crypto.randomBytes(32).toString("hex");
+      const filename = sanitizeDropboxFilename(req.file.originalname);
+      const expiresAt = Date.now() + ttlMs;
+      const timer = setTimeout(() => {
+        void removeDropboxItem(id);
+      }, ttlMs);
+      timer.unref();
+      dropboxItems.set(id, {
+        id,
+        tokenHash: sha256Digest(token),
+        filePath: req.file.path,
+        filename,
+        bytes: req.file.size,
+        contentType:
+          filename.toLowerCase().endsWith(".3mf")
+            ? "application/vnd.ms-package.3dmanufacturing-3dpackaging"
+            : "application/octet-stream",
+        expiresAt,
+        timer,
+        streaming: false,
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-OrcaXR-Dropbox-Id", id);
+      res.status(201).json({
+        id,
+        token,
+        filename,
+        bytes: req.file.size,
+        expiresAt,
+      });
+    }),
+  );
+
+  app.get(
+    "/api/dropbox/:id",
+    asyncRoute(async (req, res) => {
+      if (!config.dropboxEnabled) {
+        throw new HttpError(404, "NOT_FOUND", "No such endpoint.");
+      }
+      const id = String(req.params.id || "");
+      if (!/^[0-9a-f]{32}$/.test(id)) {
+        throw new HttpError(
+          404,
+          "DROPBOX_NOT_FOUND",
+          "Transfer not found or expired.",
+        );
+      }
+      const item = dropboxItems.get(id);
+      if (!item || Date.now() >= item.expiresAt) {
+        if (item) await removeDropboxItem(id);
+        throw new HttpError(
+          404,
+          "DROPBOX_NOT_FOUND",
+          "Transfer not found or expired.",
+        );
+      }
+      const provided = extractDropboxClaimToken(req);
+      if (!provided) {
+        throw new HttpError(
+          401,
+          "AUTH_REQUIRED",
+          "A valid dropbox claim token is required.",
+        );
+      }
+      if (!req.dropboxClaimVerified && !dropboxClaimMatches(item, provided)) {
+        throw new HttpError(
+          403,
+          "INVALID_DROPBOX_TOKEN",
+          "The dropbox claim token is invalid.",
+        );
+      }
+      // Single-use claim: detach immediately before streaming so no second reader can claim it.
+      dropboxItems.delete(id);
+      clearTimeout(item.timer);
+      item.streaming = true;
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-OrcaXR-Dropbox-Id", item.id);
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${item.filename}"`,
+      );
+      res.type(item.contentType);
+      try {
+        await new Promise((resolve, reject) =>
+          res.sendFile(item.filePath, { dotfiles: "allow" }, (error) =>
+            error ? reject(error) : resolve(),
+          ),
+        );
+      } finally {
+        await cleanupPaths(item.filePath);
+      }
+    }),
+  );
+
   app.use(async (error, req, res, next) => {
     if (req.file?.path) await cleanupPaths(req.file.path);
     req.releaseAdmission?.();
@@ -1248,6 +1452,9 @@ export function createSlicerService(options = {}) {
       [...jobs.values()].map((job) => job.completion).filter(Boolean),
     );
     await Promise.allSettled([...jobs.values()].map((job) => removeJob(job)));
+    await Promise.allSettled(
+      [...dropboxItems.keys()].map((id) => removeDropboxItem(id)),
+    );
   };
 
   return { app, config, engine, jobs, scheduler, shutdown, start };

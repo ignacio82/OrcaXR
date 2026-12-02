@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,9 +53,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,6 +131,8 @@ fun PreviewScreen(
     model: PreviewModel,
     modifier: Modifier = Modifier,
     panelWidth: Dp? = null,
+    hingeSpacer: Dp = 0.dp,
+    topViewportHeight: Dp? = null,
     bed: WorkspaceBed = WorkspaceBed.DEFAULT,
     project: ProjectModel? = null,
     prepare: PrepareModel? = null,
@@ -210,15 +216,24 @@ fun PreviewScreen(
     val described = status(state)
     val cameras = if (renderer != null) ViewDescription.cameraActions(renderer::show) else emptyList()
 
-    val view = @Composable { place: Modifier ->
-        Box(place) {
+    val currentLabel by rememberUpdatedState(label)
+    val currentDescribed by rememberUpdatedState(described)
+    val currentCameras by rememberUpdatedState(cameras)
+    val previewSurface = remember(renderer) {
+        movableContentOf<Modifier> { surfaceMod ->
             if (renderer != null) {
                 AndroidView(
                     factory = { ctx -> PreviewSurface(ctx).also(renderer::attach) },
-                    modifier = Modifier.fillMaxSize(),
-                    update = { surface -> ViewDescription.describe(surface, label, described, cameras) },
+                    modifier = surfaceMod,
+                    update = { surface -> ViewDescription.describe(surface, currentLabel, currentDescribed, currentCameras) },
                 )
             }
+        }
+    }
+
+    val view = @Composable { place: Modifier ->
+        Box(place) {
+            previewSurface(Modifier.fillMaxSize())
             // Floating Quick-Action Pill over the 3D toolpath viewport
             if (hasSlice) {
                 Surface(
@@ -595,11 +610,18 @@ fun PreviewScreen(
             if (panelWidth != null) {
                 Row(modifier) {
                     controls(Modifier.width(panelWidth).fillMaxHeight())
+                    if (hingeSpacer > 0.dp) Spacer(Modifier.width(hingeSpacer))
                     view(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(modifier) {
-                    view(Modifier.fillMaxWidth().weight(1f))
+                    val topMod = if (topViewportHeight != null) {
+                        Modifier.fillMaxWidth().height(topViewportHeight)
+                    } else {
+                        Modifier.fillMaxWidth().weight(1f)
+                    }
+                    view(topMod)
+                    if (hingeSpacer > 0.dp) Spacer(Modifier.height(hingeSpacer))
                     controls(Modifier.fillMaxWidth().weight(1f))
                 }
             }

@@ -3033,7 +3033,20 @@
     "xr_tabletop_metrics",
     "xr_tabletop_rotate_left",
     "xr_tabletop_rotate_right",
-    "xr_tabletop_close"
+    "xr_tabletop_close",
+    "send_live_channel",
+    "send_live_preparing",
+    "send_live_connecting",
+    "send_live_heating",
+    "send_live_paused",
+    "send_live_complete",
+    "send_live_cancelled",
+    "send_live_error",
+    "send_live_layer_short",
+    "send_live_pause_action",
+    "send_live_stop_tracking",
+    "send_keep_live_update",
+    "send_keep_live_update_detail"
   ],
   "kotlin": [
     {

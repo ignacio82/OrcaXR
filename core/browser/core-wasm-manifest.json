@@ -5,7 +5,7 @@
     "gcode"
   ],
   "inputs": {
-    "contracts/android-strings.json": "b0de59ce26c3095e7e8a406c2cbd2bd7da1939934cd605c0d211ee6c1b842751",
+    "contracts/android-strings.json": "115c668c770bbc01e7be47389dad09157b6af133b2620fde418a75986c5e2dfb",
     "contracts/calibration-definitions.json": "6d5fdb97c3f3237b83c4977a7cb75a24931d7e01d70a7c085847d715f9a7e101",
     "contracts/core-protocol.json": "63e7ed821d0da12f863004109a41f5dbfd00b73a2c29584ae2b3a3a6b1320f7a",
     "contracts/gcode-buffer.json": "237797f7310f4eb9cd1fe14bedc5c1bce31e2b2fb7b6995056c98da975c7f716",
@@ -13,7 +13,7 @@
     "contracts/gcode-preview.json": "2b4135fe1989495e51e40038d2af98fa90d77261403ef3a347acc6f9ff8e2668",
     "contracts/gcode-requests.json": "17a7f24c34c347bfc902c91dd5dd52e370090a1a2ac9abd4c34ed3cb913f57fa",
     "contracts/gcode-view-buffer.json": "ab3e178016528e1268717587e1753756da58b9af4253d2d7556f3f50b73dada5",
-    "contracts/generated/migration-inventory.json": "0e8c9503e1f4f7bdf3ad72f720ae3779745cc7e71acd8ba95b60e1c9afd3d704",
+    "contracts/generated/migration-inventory.json": "02408b79b0e0494806257a19c185cf4db488622044984d60beb4cf5811c4a377",
     "contracts/opc-lowercase.json": "3b1ac9fb9776d3b8114ac2dfbf26a705dffd911eebb6b40ebd5049345fc1303b",
     "contracts/package.json": "0cc1bbbf03a3aa99c73fae9f3d52a1b0118eaae49bb6c9e76612ae5a7d47d85d",
     "contracts/pinned-engine-provenance.json": "aa2b5880795f1fdb264125e8b15bb5d4b7d9fddd6807f238f71795e258cad213",

@@ -980,3 +980,168 @@ test("trusted proxy rate-limits by Tailscale-User-Login header", async () => {
     await instance.close();
   }
 });
+
+test("dropbox route is disabled by default (404) when ORCAXR_DROPBOX is unset", async () => {
+  const instance = await fixture();
+  try {
+    const form = new FormData();
+    form.set("file", new Blob([valid3mf()]), "project.3mf");
+    const postRes = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      body: form,
+    });
+    assert.equal(postRes.status, 404);
+
+    const getRes = await fetch(
+      `${instance.url}/api/dropbox/${"a".repeat(32)}`,
+    );
+    assert.equal(getRes.status, 404);
+  } finally {
+    await instance.close();
+  }
+});
+
+test("opt-in /api/dropbox supports single-use scoped claim token transfer, TTL expiry, CORS headers, and size limits", async () => {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "orcaxr-dropbox-"));
+  const serverToken = "server-secret-" + "s".repeat(32);
+  const instance = await fixture({
+    uploadDirectory: uploadDir,
+    config: {
+      authRequired: true,
+      trustMode: "token",
+      token: serverToken,
+      dropboxEnabled: true,
+      dropboxMaxTtlMs: 120_000,
+      maxUploadBytes: 64 * 1024,
+    },
+  });
+
+  try {
+    const payload = valid3mf();
+
+    // 1. CORS preflight permits X-OrcaXR-Dropbox-Token
+    const preflight = await fetch(`${instance.url}/api/dropbox`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://127.0.0.1:5173",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "X-OrcaXR-Dropbox-Token",
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.match(
+      preflight.headers.get("access-control-allow-headers") ?? "",
+      /X-OrcaXR-Dropbox-Token/i,
+    );
+
+    // 2. POST /api/dropbox requires server bearer token when authRequired
+    const unauthForm = new FormData();
+    unauthForm.set("file", new Blob([payload]), "plate.3mf");
+    const unauthPost = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      body: unauthForm,
+    });
+    assert.equal(unauthPost.status, 401);
+
+    // 3. Authenticated POST deposits the .3mf and returns a scoped single-use claim token
+    const uploadForm = new FormData();
+    uploadForm.set("file", new Blob([payload]), "benchy.3mf");
+    uploadForm.set("ttlMs", "999999"); // clamped to <= 120_000
+    const beforePost = Date.now();
+    const postRes = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serverToken}` },
+      body: uploadForm,
+    });
+    assert.equal(postRes.status, 201);
+    const meta = await postRes.json();
+    assert.match(meta.id, /^[0-9a-f]{32}$/);
+    assert.match(meta.token, /^[0-9a-f]{64}$/);
+    assert.equal(meta.filename, "benchy.3mf");
+    assert.equal(meta.bytes, payload.length);
+    assert.ok(meta.expiresAt <= beforePost + 125_000);
+
+    // 4. Wrong or missing claim token on GET is refused without consuming the item
+    const missingToken = await fetch(`${instance.url}/api/dropbox/${meta.id}`);
+    assert.equal(missingToken.status, 401);
+    const wrongToken = await fetch(`${instance.url}/api/dropbox/${meta.id}`, {
+      headers: { "X-OrcaXR-Dropbox-Token": "0".repeat(64) },
+    });
+    assert.equal(wrongToken.status, 401);
+
+    // 5. Valid claim token downloads WITHOUT needing ORCAXR_SERVER_TOKEN (scoped exemption)
+    const getRes = await fetch(`${instance.url}/api/dropbox/${meta.id}`, {
+      headers: { "X-OrcaXR-Dropbox-Token": meta.token },
+    });
+    assert.equal(getRes.status, 200);
+    assert.equal(
+      getRes.headers.get("content-disposition"),
+      'attachment; filename="benchy.3mf"',
+    );
+    const downloaded = Buffer.from(await getRes.arrayBuffer());
+    assert.deepEqual(downloaded, payload);
+
+    // 6. Single-use: second GET fails closed (401 without server token; 404 with server token) and temp file is deleted
+    const secondGetClaimOnly = await fetch(
+      `${instance.url}/api/dropbox/${meta.id}`,
+      {
+        headers: { "X-OrcaXR-Dropbox-Token": meta.token },
+      },
+    );
+    assert.equal(secondGetClaimOnly.status, 401);
+    const secondGetWithServerToken = await fetch(
+      `${instance.url}/api/dropbox/${meta.id}`,
+      {
+        headers: {
+          Authorization: `Bearer ${serverToken}`,
+          "X-OrcaXR-Dropbox-Token": meta.token,
+        },
+      },
+    );
+    assert.equal(secondGetWithServerToken.status, 404);
+    assert.equal((await fs.readdir(uploadDir)).length, 0);
+
+    // 7. TTL expiration deletes temp file and fails closed (401 claim-only, 404 with server token)
+    const ttlForm = new FormData();
+    ttlForm.set("file", new Blob([payload]), "short.3mf");
+    ttlForm.set("ttlMs", "150");
+    const ttlPost = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serverToken}` },
+      body: ttlForm,
+    });
+    assert.equal(ttlPost.status, 201);
+    const ttlMeta = await ttlPost.json();
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    const expiredClaimOnly = await fetch(
+      `${instance.url}/api/dropbox/${ttlMeta.id}`,
+      {
+        headers: { Authorization: `Bearer ${ttlMeta.token}` },
+      },
+    );
+    assert.equal(expiredClaimOnly.status, 401);
+    const expiredWithServerToken = await fetch(
+      `${instance.url}/api/dropbox/${ttlMeta.id}`,
+      {
+        headers: { Authorization: `Bearer ${serverToken}` },
+      },
+    );
+    assert.equal(expiredWithServerToken.status, 404);
+    assert.equal((await fs.readdir(uploadDir)).length, 0);
+
+    // 8. Oversized upload exceeding maxUploadBytes is rejected with 413 UPLOAD_LIMIT
+    const bigForm = new FormData();
+    bigForm.set("file", new Blob([Buffer.alloc(80 * 1024, 1)]), "huge.3mf");
+    const bigRes = await fetch(`${instance.url}/api/dropbox`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serverToken}` },
+      body: bigForm,
+    });
+    assert.equal(bigRes.status, 413);
+    assert.equal((await bigRes.json()).error.code, "UPLOAD_LIMIT");
+    assert.equal((await fs.readdir(uploadDir)).length, 0);
+  } finally {
+    await instance.close();
+    await fs.rm(uploadDir, { recursive: true, force: true });
+  }
+});

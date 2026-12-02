@@ -38,7 +38,12 @@ import dev.orcaxr.core.ProjectIntents
  * cancels; nothing is sent unless a button says so.
  */
 @Composable
-fun SendDialog(view: SendDialogView, onDecide: (ProjectIntents.PrintWorkflowDecision) -> Unit) {
+fun SendDialog(
+    view: SendDialogView,
+    onDecide: (ProjectIntents.PrintWorkflowDecision) -> Unit,
+    keepLiveUpdate: Boolean = true,
+    onKeepLiveUpdateChanged: ((Boolean) -> Unit)? = null,
+) {
     var overwrite by remember(view) { mutableStateOf(false) }
     var spoolmanAcknowledged by remember(view) { mutableStateOf(false) }
     var chosen by remember(view) { mutableStateOf(view.options.filter { it.checked }.map { it.id }.toSet()) }
@@ -78,6 +83,15 @@ fun SendDialog(view: SendDialogView, onDecide: (ProjectIntents.PrintWorkflowDeci
                 }
                 view.overwriteLabel?.let { label ->
                     Choice(checked = overwrite && view.overwriteAllowed, enabled = view.overwriteAllowed, label = label, detail = null) { overwrite = it }
+                }
+                if (onKeepLiveUpdateChanged != null) {
+                    Choice(
+                        checked = keepLiveUpdate,
+                        enabled = true,
+                        label = androidx.compose.ui.res.stringResource(dev.orcaxr.nativeapp.R.string.send_keep_live_update),
+                        detail = androidx.compose.ui.res.stringResource(dev.orcaxr.nativeapp.R.string.send_keep_live_update_detail),
+                        onChange = onKeepLiveUpdateChanged,
+                    )
                 }
             }
         },

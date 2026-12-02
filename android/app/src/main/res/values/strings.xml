@@ -1420,4 +1420,17 @@
     <string name="xr_tabletop_rotate_left">Rotate tabletop left</string>
     <string name="xr_tabletop_rotate_right">Rotate tabletop right</string>
     <string name="xr_tabletop_close">Close 1:1 tabletop preview</string>
+    <string name="send_live_channel">Active print live updates</string>
+    <string name="send_live_preparing">Preparing to send…</string>
+    <string name="send_live_connecting">Checking printer status…</string>
+    <string name="send_live_heating">Heating</string>
+    <string name="send_live_paused">Paused</string>
+    <string name="send_live_complete">Complete</string>
+    <string name="send_live_cancelled">Cancelled</string>
+    <string name="send_live_error">Printer error</string>
+    <string name="send_live_layer_short">Layer %1$s</string>
+    <string name="send_live_pause_action">Pause print</string>
+    <string name="send_live_stop_tracking">Stop tracking</string>
+    <string name="send_keep_live_update">Keep Live Update while printing</string>
+    <string name="send_keep_live_update_detail">Shows lock-screen progress, layer, temperatures, and a Pause shortcut without keeping wake locks held.</string>
 </resources>

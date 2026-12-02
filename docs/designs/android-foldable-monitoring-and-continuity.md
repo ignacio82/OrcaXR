@@ -1,8 +1,8 @@
 # Track 4: Android Foldable Dual-Pane UX, Extended `PrintSendService` Monitoring & File Continuity
 
 *   **Author:** ignacio
-*   **Status:** Proposed
-*   **Date:** 2026-11-29
+*   **Status:** Implemented (automated verification passed; physical Pixel 11 Pro Fold & Galaxy XR hardware gates open)
+*   **Date:** 2026-11-29 (Implemented 2026-12-02)
 *   **Parent Roadmap:** [`roadmap.md`](roadmap.md)
 
 --------------------------------------------------------------------------------
@@ -112,11 +112,12 @@ Improve Android mobile/foldable ergonomics and local device-to-device continuity
 
 ### Verification Plan
 
-*   **Android Contracts, Lint & JVM Tests**:
-    *   `node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/android-strings.mjs`
-    *   `(cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug -Porcaxr.localEngine=none --dependency-verification strict)` (or packaged local engine build when engine artifacts are present)
-*   **Server Integration Tests**:
-    *   `node server/server.unit.test.mjs && node server/server.integration.test.mjs`
+*   **Android Contracts, Lint & JVM Tests (Verified 2026-12-02)**:
+    *   `node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/android-strings.mjs` — Passed (`804` of `1376` resources mapped, `19` languages, `0` refused).
+    *   `(cd android && ./gradlew :core-bridge:testDebugUnitTest :renderer-api:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --dependency-verification strict --no-daemon --console=plain)` — Passed (`ShellLayoutTest`, `SpatialUiLayoutTest`, `ActivePrintMonitorRepoTest`, `DropIntakeTest`, zero lint errors, R8 release build + `lintVitalRelease` clean, strict dependency verification against `verification-metadata.xml` including `androidx.window:window:1.5.1`).
+    *   `python3 tools/cross-platform/verify-artifacts.py --wasm --project-wasm --printer-wasm --apk android/app/build/outputs/apk/debug/app-debug.apk` and `--apk android/app/build/outputs/apk/release/app-release-unsigned.apk` — Passed (`26` native libraries, both ABIs, source identity, 16 KB alignment).
+*   **Server Integration Tests (Verified 2026-12-02)**:
+    *   `node --test server/server.unit.test.mjs server/server.integration.test.mjs` — Passed (`41/41`, including opt-in `ORCAXR_DROPBOX=1` single-use scoped claim token, `ORCAXR_SERVER_TOKEN` exemption only for valid active claim, CORS `X-OrcaXR-Dropbox-Token` preflight, TTL auto-delete, and `413 UPLOAD_LIMIT`).
 *   **Physical Hardware Qualification Gates (Remain Unchecked Until Executed)**:
     *   - [ ] **Google Pixel 11 Pro Fold (`yogi`)**: Verify `BookHorizontalSplit` / `TabletopVerticalSplit` layout transitions keep `FilamentScene` intact without black frames, `Notification.ProgressStyle` Live Update renders on lock screen and Pause deep-links to confirmation, cover-screen widget displays thumbnail + progress + layer + temps + Pause, and Quick Share delivers `.3mf` to Galaxy XR without error.
     *   - [ ] **Samsung Galaxy XR (`SM-I610`)**: Verify incoming Quick Share `.3mf` launches via `DropIntake` without error, and optional `server/server.js` `/api/dropbox` download opens in browser & XR sessions.

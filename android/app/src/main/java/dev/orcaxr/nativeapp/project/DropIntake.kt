@@ -104,6 +104,7 @@ object DropIntake {
     /** Types providers report, for an extension the browser does not know. */
     private val MIME_KINDS = mapOf(
         "model/3mf" to Kind.Project,
+        "application/vnd.ms-package.3dmanufacturing-3dpackaging" to Kind.Project,
         "application/vnd.ms-package.3dmanufacturing-3dmodel+xml" to Kind.Project,
         "application/3mf" to Kind.Project,
         "application/x-3mf" to Kind.Project,

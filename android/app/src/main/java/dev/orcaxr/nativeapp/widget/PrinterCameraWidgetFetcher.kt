@@ -14,20 +14,18 @@ import dev.orcaxr.core.PrinterDirectory
 import dev.orcaxr.nativeapp.MainActivity
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.device.PreferencesTextStore
-import okhttp3.OkHttpClient
+import dev.orcaxr.nativeapp.send.ActivePrintMonitorRepo
+import dev.orcaxr.nativeapp.send.ActivePrintTelemetry
 import okhttp3.Request
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 object PrinterCameraWidgetFetcher {
     private val worker = Executors.newSingleThreadExecutor()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+    private val http get() = ActivePrintMonitorRepo.httpClient
 
     private const val MAX_IMAGE_WIDTH = 800
     private const val MAX_IMAGE_HEIGHT = 600
+    private const val PAUSE_REQUEST_CODE_OFFSET = 100_000
 
     fun fetchAndUpdateAsync(context: Context, appWidgetId: Int) {
         val app = context.applicationContext
@@ -97,37 +95,39 @@ object PrinterCameraWidgetFetcher {
         val apiKey = AppCredentialVault.shared(context).current.printerApiKeys
             .firstOrNull { text(it.key) == config.printerId }?.let { text(it.secret) }
 
+        // Unified Moonraker status fetch (progress %, layer, temps) via LanTransportPolicy-guarded HTTP client.
+        val telemetry = runCatching {
+            ActivePrintMonitorRepo.queryStatus(config.printerHost, config.printerPort, apiKey)
+        }.getOrNull()
+
         var rotDegrees = 0
         var flipH = false
         var flipV = false
 
         // Resolve snapshot URL
         val snapshotUrl = config.cameraSnapshotUrl
-        val candidateUrls = if (!snapshotUrl.isNullOrEmpty()) {
-            PrinterCameraDiscovery.resolveCandidateUrls(config.printerHost, config.printerPort, snapshotUrl)
-        } else {
-            val webcams = PrinterCameraDiscovery.queryWebcams(http, config.printerHost, config.printerPort, apiKey)
-            val matched = webcams.firstOrNull { it.uid == config.cameraUid }
-                ?: webcams.firstOrNull { it.enabled && it.snapshotUrl.isNotEmpty() }
-            if (matched != null) {
-                rotDegrees = matched.rotation
-                flipH = matched.flipHorizontal
-                flipV = matched.flipVertical
-                PrinterCameraWidgetPrefs.saveConfig(
-                    context,
-                    appWidgetId,
-                    config.copy(cameraSnapshotUrl = matched.snapshotUrl, cameraName = matched.name),
-                )
-                PrinterCameraDiscovery.resolveCandidateUrls(config.printerHost, config.printerPort, matched.snapshotUrl)
+        val candidateUrls = runCatching {
+            if (!snapshotUrl.isNullOrEmpty()) {
+                PrinterCameraDiscovery.resolveCandidateUrls(config.printerHost, config.printerPort, snapshotUrl)
             } else {
-                emptyList()
+                val webcams = PrinterCameraDiscovery.queryWebcams(http, config.printerHost, config.printerPort, apiKey)
+                val matched = webcams.firstOrNull { it.uid == config.cameraUid }
+                    ?: webcams.firstOrNull { it.enabled && it.snapshotUrl.isNotEmpty() }
+                if (matched != null) {
+                    rotDegrees = matched.rotation
+                    flipH = matched.flipHorizontal
+                    flipV = matched.flipVertical
+                    PrinterCameraWidgetPrefs.saveConfig(
+                        context,
+                        appWidgetId,
+                        config.copy(cameraSnapshotUrl = matched.snapshotUrl, cameraName = matched.name),
+                    )
+                    PrinterCameraDiscovery.resolveCandidateUrls(config.printerHost, config.printerPort, matched.snapshotUrl)
+                } else {
+                    emptyList()
+                }
             }
-        }
-
-        if (candidateUrls.isEmpty()) {
-            showError(context, appWidgetId, context.getString(R.string.widget_camera_no_cameras))
-            return
-        }
+        }.getOrDefault(emptyList())
 
         var imageBytes: ByteArray? = null
         var lastError: Exception? = null
@@ -143,46 +143,90 @@ object PrinterCameraWidgetFetcher {
                 if (!apiKey.isNullOrBlank()) {
                     builder.header("X-Api-Key", apiKey.trim())
                 }
-                val response = http.newCall(builder.build()).execute()
-                if (response.isSuccessful) {
-                    val bytes = response.body?.bytes()
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        imageBytes = bytes
-                        break
+                http.newCall(builder.build()).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val bytes = response.body?.bytes()
+                        if (bytes != null && bytes.isNotEmpty()) {
+                            imageBytes = bytes
+                        }
                     }
                 }
+                if (imageBytes != null) break
             } catch (e: Exception) {
                 lastError = e
             }
         }
 
-        if (imageBytes == null) {
-            showError(context, appWidgetId, lastError?.message ?: context.getString(R.string.widget_camera_error))
-            return
-        }
-
-        val bitmap = decodeSampledBitmap(imageBytes, MAX_IMAGE_WIDTH, MAX_IMAGE_HEIGHT, rotDegrees, flipH, flipV)
-        if (bitmap == null) {
-            showError(context, appWidgetId, context.getString(R.string.widget_camera_error))
+        val bitmap = imageBytes?.let { decodeSampledBitmap(it, MAX_IMAGE_WIDTH, MAX_IMAGE_HEIGHT, rotDegrees, flipH, flipV) }
+        if (bitmap == null && telemetry == null) {
+            val reason = if (candidateUrls.isEmpty()) {
+                context.getString(R.string.widget_camera_no_cameras)
+            } else {
+                lastError?.message ?: context.getString(R.string.widget_camera_error)
+            }
+            showError(context, appWidgetId, reason)
             return
         }
 
         val views = RemoteViews(context.packageName, R.layout.widget_printer_camera)
         views.setViewVisibility(R.id.widget_progress, View.GONE)
-        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
-        views.setViewVisibility(R.id.widget_camera_image, View.VISIBLE)
-        views.setImageViewBitmap(R.id.widget_camera_image, bitmap)
+        if (bitmap != null) {
+            views.setViewVisibility(R.id.widget_placeholder, View.GONE)
+            views.setViewVisibility(R.id.widget_camera_image, View.VISIBLE)
+            views.setImageViewBitmap(R.id.widget_camera_image, bitmap)
+        } else {
+            views.setViewVisibility(R.id.widget_camera_image, View.GONE)
+            views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
+            views.setTextViewText(R.id.widget_placeholder_text, context.getString(R.string.widget_camera_no_cameras))
+        }
+
         val title = if (config.cameraName.isNotEmpty()) {
             "${config.printerName} · ${config.cameraName}"
         } else {
             config.printerName
         }
         views.setTextViewText(R.id.widget_title, title)
-        views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_camera_updated_just_now))
-
-        setupIntents(context, appWidgetId, config.printerId, views)
+        bindTelemetry(context, views, telemetry)
+        setupIntents(context, appWidgetId, config.printerId, views, showPause = telemetry?.state == "printing")
         PrinterCameraWidgetPrefs.saveLastUpdated(context, appWidgetId, System.currentTimeMillis())
         manager.updateAppWidget(appWidgetId, views)
+    }
+
+    private fun bindTelemetry(context: Context, views: RemoteViews, telemetry: ActivePrintTelemetry?) {
+        if (telemetry == null) {
+            views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_camera_updated_just_now))
+            views.setViewVisibility(R.id.widget_telemetry_bar, View.GONE)
+            return
+        }
+
+        val subtitle = when {
+            telemetry.filename.isNotEmpty() -> telemetry.filename
+            telemetry.isHeating -> context.getString(R.string.send_live_heating)
+            telemetry.state == "paused" -> context.getString(R.string.send_live_paused)
+            telemetry.state == "complete" -> context.getString(R.string.send_live_complete)
+            telemetry.state == "cancelled" -> context.getString(R.string.send_live_cancelled)
+            telemetry.state == "error" -> context.getString(R.string.send_live_error)
+            else -> context.getString(R.string.widget_camera_updated_just_now)
+        }
+        views.setTextViewText(R.id.widget_subtitle, subtitle)
+
+        val primaryParts = buildList {
+            if (telemetry.isHeating) {
+                add(context.getString(R.string.send_live_heating))
+            } else if (telemetry.isActive || telemetry.state == "complete") {
+                add("${telemetry.progressPercent}%")
+            } else {
+                add(telemetry.state.replaceFirstChar { it.uppercase() })
+            }
+            telemetry.formatLayer()?.let { add(context.getString(R.string.send_live_layer_short, it)) }
+            telemetry.formatEta()?.let { add(it) }
+        }
+        val temps = telemetry.formatTemps().orEmpty()
+
+        views.setViewVisibility(R.id.widget_telemetry_bar, View.VISIBLE)
+        views.setProgressBar(R.id.widget_print_progress_bar, 100, telemetry.progressPercent, false)
+        views.setTextViewText(R.id.widget_telemetry_primary, primaryParts.joinToString(" · "))
+        views.setTextViewText(R.id.widget_telemetry_temps, temps)
     }
 
     private fun decodeSampledBitmap(
@@ -230,7 +274,13 @@ object PrinterCameraWidgetFetcher {
         return transformed
     }
 
-    private fun setupIntents(context: Context, appWidgetId: Int, printerId: String, views: RemoteViews) {
+    private fun setupIntents(
+        context: Context,
+        appWidgetId: Int,
+        printerId: String,
+        views: RemoteViews,
+        showPause: Boolean = false,
+    ) {
         val refreshIntent = Intent(context, PrinterCameraWidgetProvider::class.java).apply {
             action = PrinterCameraWidgetProvider.ACTION_REFRESH
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -242,6 +292,25 @@ object PrinterCameraWidgetFetcher {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending)
+
+        if (showPause && printerId.isNotEmpty()) {
+            val pauseIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_NAV_AREA, "device")
+                putExtra(MainActivity.EXTRA_PRINTER_ID, printerId)
+                putExtra(MainActivity.EXTRA_PAUSE_CONFIRM, true)
+            }
+            val pausePending = PendingIntent.getActivity(
+                context,
+                PAUSE_REQUEST_CODE_OFFSET + appWidgetId,
+                pauseIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            views.setViewVisibility(R.id.widget_btn_pause, View.VISIBLE)
+            views.setOnClickPendingIntent(R.id.widget_btn_pause, pausePending)
+        } else {
+            views.setViewVisibility(R.id.widget_btn_pause, View.GONE)
+        }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -257,6 +326,7 @@ object PrinterCameraWidgetFetcher {
         )
         views.setOnClickPendingIntent(R.id.widget_camera_image, openPending)
         views.setOnClickPendingIntent(R.id.widget_placeholder, openPending)
+        views.setOnClickPendingIntent(R.id.widget_telemetry_bar, openPending)
     }
 
     private fun showEmpty(context: Context, appWidgetId: Int) {
@@ -264,6 +334,8 @@ object PrinterCameraWidgetFetcher {
         val views = RemoteViews(context.packageName, R.layout.widget_printer_camera)
         views.setViewVisibility(R.id.widget_progress, View.GONE)
         views.setViewVisibility(R.id.widget_camera_image, View.GONE)
+        views.setViewVisibility(R.id.widget_telemetry_bar, View.GONE)
+        views.setViewVisibility(R.id.widget_btn_pause, View.GONE)
         views.setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
         views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_camera_name))
         views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_camera_no_printers))
@@ -287,10 +359,11 @@ object PrinterCameraWidgetFetcher {
         val manager = AppWidgetManager.getInstance(context)
         val views = RemoteViews(context.packageName, R.layout.widget_printer_camera)
         views.setViewVisibility(R.id.widget_progress, View.GONE)
+        views.setViewVisibility(R.id.widget_btn_pause, View.GONE)
         views.setTextViewText(R.id.widget_subtitle, message)
         views.setTextViewText(R.id.widget_placeholder_text, message)
         val config = PrinterCameraWidgetPrefs.loadConfig(context, appWidgetId)
-        setupIntents(context, appWidgetId, config?.printerId ?: "", views)
+        setupIntents(context, appWidgetId, config?.printerId ?: "", views, showPause = false)
         manager.partiallyUpdateAppWidget(appWidgetId, views)
     }
 }

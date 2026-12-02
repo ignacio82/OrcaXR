@@ -278,6 +278,17 @@ export function loadServerConfig(env = process.env) {
     ),
     maxQueuedJobs: integerFromEnv(env, "ORCAXR_MAX_QUEUED_JOBS", 4, 0, 256),
     maxStoredJobs: integerFromEnv(env, "ORCAXR_MAX_STORED_JOBS", 12, 1, 512),
+    dropboxEnabled:
+      env.ORCAXR_DROPBOX === "1" ||
+      env.ORCAXR_DROPBOX?.trim().toLowerCase() === "true",
+    dropboxMaxTtlMs: integerFromEnv(
+      env,
+      "ORCAXR_DROPBOX_MAX_TTL_MS",
+      120_000,
+      100,
+      120_000,
+    ),
+    dropboxMaxItems: integerFromEnv(env, "ORCAXR_DROPBOX_MAX_ITEMS", 16, 1, 256),
     sliceTimeoutMs: integerFromEnv(
       env,
       "ORCAXR_SLICE_TIMEOUT_MS",

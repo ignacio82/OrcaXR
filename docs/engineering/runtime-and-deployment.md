@@ -250,6 +250,13 @@ owned Linux process groups are cancelled before releasing their worker slots,
 completed jobs expire, and logs
 record only bounded error class/code—not engine messages that may contain paths
 or secrets. Keep the abuse tests green when adding an endpoint or runner.
+An optional opt-in file continuity dropbox (`ORCAXR_DROPBOX=1`, disabled `404`
+by default) exposes `POST /api/dropbox` (authenticated via `ORCAXR_SERVER_TOKEN`
+/ same-origin policy, rate-limited, streaming multipart up to `maxUploadBytes`,
+clamped `ttlMs <= 120_000`) and single-use `GET /api/dropbox/:id` (exempt from
+`ORCAXR_SERVER_TOKEN` only when presenting a matching active `X-OrcaXR-Dropbox-Token`
+or `Bearer` claim token verified in constant time; auto-deletes temporary storage
+on single download, TTL expiry, or server shutdown).
 
 Native output is private until the process exits successfully and its regular,
 nonempty, bounded file passes validation. Nonzero/signaled exit, timeout, or

@@ -106,6 +106,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.window)
     implementation(libs.androidx.xr.scenecore)
     implementation(libs.androidx.xr.compose)
     // On-device LLM: LiteRT-LM (Gemma 4 / Gemma 3 / Gemma 2 with OpenAPI tools) and ML Kit GenAI (Google AICore / Gemini Nano on Tensor TPU)

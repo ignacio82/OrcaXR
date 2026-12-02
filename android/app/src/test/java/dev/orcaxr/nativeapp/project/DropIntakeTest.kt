@@ -40,6 +40,7 @@ class DropIntakeTest {
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate", "model/3mf"))
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate.3mf.bak", "model/3mf"))
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml"))
+        assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate", "application/vnd.ms-package.3dmanufacturing-3dpackaging"))
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate", "application/3mf"))
         assertEquals(DropIntake.Kind.Project, DropIntake.kind("plate", "application/x-3mf"))
         assertEquals(DropIntake.Kind.Model, DropIntake.kind("cube", "MODEL/STL; charset=binary"))

@@ -58,6 +58,18 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/widget_btn_pause"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_media_pause"
+            android:contentDescription="@string/send_live_pause_action"
+            android:tint="#F59E0B"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/widget_btn_refresh"
             android:layout_width="32dp"
             android:layout_height="32dp"
@@ -124,4 +136,53 @@
             android:layout_margin="8dp"
             android:visibility="gone" />
     </FrameLayout>
+
+    <!-- Unified Moonraker telemetry footer (progress %, layer, temps) -->
+    <LinearLayout
+        android:id="@+id/widget_telemetry_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="6dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/widget_print_progress_bar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="#009688"
+            android:progressBackgroundTint="#3F3F46" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="4dp">
+
+            <TextView
+                android:id="@+id/widget_telemetry_primary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#F4F4F5"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/widget_telemetry_temps"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:textColor="#A1A1AA"
+                android:textSize="11sp"
+                android:singleLine="true" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

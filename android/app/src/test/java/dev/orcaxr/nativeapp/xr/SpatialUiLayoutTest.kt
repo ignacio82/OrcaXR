@@ -132,4 +132,34 @@ class SpatialUiLayoutTest {
         assertEquals(96f, dev.orcaxr.nativeapp.xr.ui.SpatialTabletopLayout.BadgeHeight.value, 0.01f)
         assertEquals(1.0f, dev.orcaxr.nativeapp.xr.ui.SpatialTabletopLayout.TRUE_METRIC_SCALE, 0.0001f)
     }
+
+    @Test
+    fun verifiesFoldablePostureTransitionsKeepFlatDevicesUnchanged() {
+        val flatMedium = dev.orcaxr.nativeapp.shell.ShellLayout.of(
+            widthDp = 760,
+            area = dev.orcaxr.nativeapp.shell.ShellArea.Device,
+            posture = dev.orcaxr.nativeapp.shell.FoldingPosture.Flat,
+        )
+        assertNull(flatMedium.viewport)
+        assertEquals(0, flatMedium.hingeSpacerDp)
+
+        val book = dev.orcaxr.nativeapp.shell.ShellLayout.of(
+            widthDp = 760,
+            area = dev.orcaxr.nativeapp.shell.ShellArea.Device,
+            posture = dev.orcaxr.nativeapp.shell.FoldingPosture.BookHorizontalSplit(380, 396),
+        )
+        assertEquals(dev.orcaxr.nativeapp.shell.Viewport.Camera, book.viewport)
+        assertEquals(dev.orcaxr.nativeapp.shell.SplitOrientation.Horizontal, book.splitOrientation)
+        assertEquals(16, book.hingeSpacerDp)
+
+        val tabletop = dev.orcaxr.nativeapp.shell.ShellLayout.of(
+            widthDp = 760,
+            area = dev.orcaxr.nativeapp.shell.ShellArea.Prepare,
+            posture = dev.orcaxr.nativeapp.shell.FoldingPosture.TabletopVerticalSplit(340, 358),
+        )
+        assertEquals(dev.orcaxr.nativeapp.shell.Viewport.Workspace, tabletop.viewport)
+        assertEquals(dev.orcaxr.nativeapp.shell.SplitOrientation.Vertical, tabletop.splitOrientation)
+        assertEquals(18, tabletop.hingeSpacerDp)
+        assertEquals(340, tabletop.topPaneHeightDp)
+    }
 }

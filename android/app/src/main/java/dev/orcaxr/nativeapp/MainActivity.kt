@@ -28,10 +28,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -48,6 +51,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +67,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -73,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import dev.orcaxr.core.CoreCompatibility
 import dev.orcaxr.core.DocumentOwners
 import dev.orcaxr.core.ProjectActionState
+import dev.orcaxr.nativeapp.device.CameraTab
 import dev.orcaxr.nativeapp.device.DeviceModel
 import dev.orcaxr.nativeapp.device.DeviceScreen
 import dev.orcaxr.nativeapp.prepare.FollowSlicing
@@ -114,12 +122,14 @@ import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import dev.orcaxr.nativeapp.theme.MotionPreference
 import dev.orcaxr.nativeapp.theme.OrcaMotionScope
+import dev.orcaxr.nativeapp.shell.FoldingPosture
 import dev.orcaxr.nativeapp.shell.Navigation
 import dev.orcaxr.nativeapp.shell.ShellArea
 import dev.orcaxr.nativeapp.shell.ShellBar
 import dev.orcaxr.nativeapp.shell.ShellDestination
 import dev.orcaxr.nativeapp.shell.ShellLayout
 import dev.orcaxr.nativeapp.shell.ShellRail
+import dev.orcaxr.nativeapp.shell.SplitOrientation
 import dev.orcaxr.nativeapp.shell.Viewport
 import dev.orcaxr.nativeapp.theme.LocalThemeSwitch
 import dev.orcaxr.nativeapp.theme.OrcaTheme
@@ -265,17 +275,22 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_NAV_AREA = "dev.orcaxr.nativeapp.NAV_AREA"
         const val EXTRA_PRINTER_ID = "dev.orcaxr.nativeapp.PRINTER_ID"
         const val EXTRA_DEVICE_TAB = "dev.orcaxr.nativeapp.DEVICE_TAB"
+        const val EXTRA_PAUSE_CONFIRM = "dev.orcaxr.nativeapp.PAUSE_CONFIRM"
     }
 
     /** Opens a handed-over document here — or, when another window already holds it, brings that
      * window forward instead (a window opened just for it then closes): one writer per document. */
     private fun handle(intent: Intent?, created: Boolean) {
-        if (intent?.getStringExtra(EXTRA_NAV_AREA) == "device") {
+        val pauseConfirm = intent?.getBooleanExtra(EXTRA_PAUSE_CONFIRM, false) == true
+        if (intent?.getStringExtra(EXTRA_NAV_AREA) == "device" || pauseConfirm) {
             area = R.string.nav_device
-            intent.getStringExtra(EXTRA_PRINTER_ID)?.let { printerId ->
-                if (printerId.isNotEmpty()) device.activate(printerId)
+            val printerId = intent?.getStringExtra(EXTRA_PRINTER_ID)
+            if (pauseConfirm) {
+                device.requestPauseConfirmation(printerId)
+            } else if (!printerId.isNullOrEmpty()) {
+                device.activate(printerId)
             }
-            if (intent.getStringExtra(EXTRA_DEVICE_TAB) == "camera") {
+            if (intent?.getStringExtra(EXTRA_DEVICE_TAB) == "camera") {
                 device.requestedTab = dev.orcaxr.nativeapp.device.DeviceTab.Camera
             }
         }
@@ -349,7 +364,13 @@ class MainActivity : ComponentActivity() {
         null
     }
 
+    override fun onStart() {
+        super.onStart()
+        dev.orcaxr.nativeapp.send.PrintSendService.setUiForeground(true)
+    }
+
     override fun onStop() {
+        dev.orcaxr.nativeapp.send.PrintSendService.setUiForeground(false)
         super.onStop()
         // The system may end the app once it is out of sight, and a window closed or swiped
         // away finishes it without asking: keep unsaved work now (not what was just discarded).
@@ -717,7 +738,45 @@ class MainActivity : ComponentActivity() {
                 LocalActionStates provides remember { { action: ProjectActionState -> actionState(action) } },
             ) { OrcaMotionScope(reduceMotion) { FocusVisibleTheme {
                 val ready = state == R.string.workspace_development
-                val layout = ShellLayout.of(LocalWindowInfo.current.containerDpSize.width.value.toInt(), shellArea(area))
+                val windowLayoutInfo by remember(this) {
+                    WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this)
+                }.collectAsState(initial = null)
+                val density = LocalDensity.current
+                val posture = remember(windowLayoutInfo, density) {
+                    val fold = windowLayoutInfo?.displayFeatures
+                        ?.filterIsInstance<FoldingFeature>()
+                        ?.firstOrNull { it.isSeparating }
+                    if (fold == null) {
+                        FoldingPosture.Flat
+                    } else {
+                        val bounds = fold.bounds
+                        with(density) {
+                            when (fold.orientation) {
+                                FoldingFeature.Orientation.VERTICAL -> FoldingPosture.BookHorizontalSplit(
+                                    hingeLeftDp = bounds.left.toDp().value.toInt(),
+                                    hingeRightDp = bounds.right.toDp().value.toInt(),
+                                )
+                                FoldingFeature.Orientation.HORIZONTAL -> FoldingPosture.TabletopVerticalSplit(
+                                    hingeTopDp = bounds.top.toDp().value.toInt(),
+                                    hingeBottomDp = bounds.bottom.toDp().value.toInt(),
+                                )
+                                else -> FoldingPosture.Flat
+                            }
+                        }
+                    }
+                }
+                val layout = ShellLayout.of(
+                    LocalWindowInfo.current.containerDpSize.width.value.toInt(),
+                    shellArea(area),
+                    posture,
+                )
+                // Hoisted above navigation/posture branches so folding/unfolding reparents FilamentScene
+                // without destroying its SurfaceView, SwapChain, or GPU buffers.
+                val workspaceView = remember(project) {
+                    movableContentOf<Modifier> { workspaceMod ->
+                        WorkspaceScreen(project, workspaceMod)
+                    }
+                }
                 val inFullSpace = xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
                 workspaceShown = if (inFullSpace) {
                     area == R.string.nav_workspace || area == R.string.nav_prepare || area == R.string.nav_project
@@ -821,17 +880,24 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxSize().then(padding)) {
                                     // The Scaffold's padding already keeps it clear of the system bars.
                                     ShellRail(AREAS, area, { area = it })
-                                    Work(layout, Modifier.weight(1f).fillMaxHeight())
+                                    Work(layout, workspaceView, Modifier.weight(1f).fillMaxHeight())
                                 }
                             } else {
-                                Work(layout, Modifier.fillMaxSize().then(padding))
+                                Work(layout, workspaceView, Modifier.fillMaxSize().then(padding))
                             }
                         }
                     }
                     if (over) DropPrompt()
                 }
                 // A send's confirmation waits above whichever area is shown: the operator may have moved on.
-                device.sendConfirmation?.let { pending -> SendDialog(pending.view, device::answerSend) }
+                device.sendConfirmation?.let { pending ->
+                    SendDialog(
+                        view = pending.view,
+                        onDecide = device::answerSend,
+                        keepLiveUpdate = device.state.keepLiveUpdateWhilePrinting,
+                        onKeepLiveUpdateChanged = device::setKeepLiveUpdateWhilePrinting,
+                    )
+                }
                 // The command palette, over whichever area is shown, once the app is ready.
                 if (palette && ready) {
                     // What the palette's Slice and Send are judged by, kept current while it is open, whichever area shows.
@@ -926,29 +992,91 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The work area: the shown area alone, or its panel at the start beside the [ShellLayout.viewport]. */
+    /** The work area: the shown area alone, or its panel beside/below [ShellLayout.viewport] with hinge clearance. */
     @Composable
-    private fun Work(layout: ShellLayout, modifier: Modifier) {
-        val panel = Modifier.width(layout.panelWidthDp.dp).fillMaxHeight()
+    private fun Work(
+        layout: ShellLayout,
+        workspaceView: @Composable (Modifier) -> Unit,
+        modifier: Modifier,
+    ) {
+        val hinge = layout.hingeSpacerDp.dp
+        val isVerticalSplit = layout.splitOrientation == SplitOrientation.Vertical
         when (layout.viewport) {
-            // One arrangement for every area beside the plate, so moving between them keeps its view.
-            Viewport.Workspace -> Row(modifier) {
-                when (area) {
-                    R.string.nav_project -> ProjectScreen(project, prepare, panel)
-                    else -> PrepareScreen(prepare, project, device, panel)
+            // One arrangement for every area beside/below the plate, so moving between them or folding keeps its view.
+            Viewport.Workspace -> if (isVerticalSplit) {
+                Column(modifier) {
+                    val topMod = if (layout.topPaneHeightDp > 0) {
+                        Modifier.fillMaxWidth().height(layout.topPaneHeightDp.dp)
+                    } else {
+                        Modifier.fillMaxWidth().weight(1f)
+                    }
+                    workspaceView(topMod)
+                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.height(hinge))
+                    val bottomMod = Modifier.fillMaxWidth().weight(1f)
+                    when (area) {
+                        R.string.nav_project -> ProjectScreen(project, prepare, bottomMod)
+                        else -> PrepareScreen(prepare, project, device, bottomMod)
+                    }
                 }
-                WorkspaceScreen(project, Modifier.weight(1f).fillMaxHeight())
+            } else {
+                Row(modifier) {
+                    val panel = Modifier.width(layout.panelWidthDp.dp).fillMaxHeight()
+                    when (area) {
+                        R.string.nav_project -> ProjectScreen(project, prepare, panel)
+                        else -> PrepareScreen(prepare, project, device, panel)
+                    }
+                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.width(hinge))
+                    workspaceView(Modifier.weight(1f).fillMaxHeight())
+                }
             }
-            Viewport.Toolpath -> PreviewScreen(
-                model = preview,
-                modifier = modifier,
-                panelWidth = layout.panelWidthDp.dp,
-                bed = project.view.bed,
-                project = project,
-                prepare = prepare,
-                device = device,
-                onNavigateToArea = { area = it },
-            )
+            Viewport.Toolpath -> if (isVerticalSplit) {
+                PreviewScreen(
+                    model = preview,
+                    modifier = modifier,
+                    panelWidth = null,
+                    hingeSpacer = hinge,
+                    topViewportHeight = layout.topPaneHeightDp.takeIf { it > 0 }?.dp,
+                    bed = project.view.bed,
+                    project = project,
+                    prepare = prepare,
+                    device = device,
+                    onNavigateToArea = { area = it },
+                )
+            } else {
+                PreviewScreen(
+                    model = preview,
+                    modifier = modifier,
+                    panelWidth = layout.panelWidthDp.dp,
+                    hingeSpacer = hinge,
+                    bed = project.view.bed,
+                    project = project,
+                    prepare = prepare,
+                    device = device,
+                    onNavigateToArea = { area = it },
+                )
+            }
+            Viewport.Camera -> if (isVerticalSplit) {
+                Column(modifier) {
+                    val topMod = if (layout.topPaneHeightDp > 0) {
+                        Modifier.fillMaxWidth().height(layout.topPaneHeightDp.dp)
+                    } else {
+                        Modifier.fillMaxWidth().weight(1f)
+                    }
+                    Box(topMod.padding(16.dp)) {
+                        CameraTab(device)
+                    }
+                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.height(hinge))
+                    DeviceScreen(device, Modifier.fillMaxWidth().weight(1f))
+                }
+            } else {
+                Row(modifier) {
+                    DeviceScreen(device, Modifier.width(layout.panelWidthDp.dp).fillMaxHeight())
+                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.width(hinge))
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(16.dp)) {
+                        CameraTab(device)
+                    }
+                }
+            }
             null -> when (area) {
                 R.string.nav_device -> DeviceScreen(device, modifier)
                 R.string.nav_project -> ProjectScreen(project, prepare, modifier)
@@ -962,7 +1090,7 @@ class MainActivity : ComponentActivity() {
                     device = device,
                     onNavigateToArea = { area = it },
                 )
-                else -> WorkspaceScreen(project, modifier)
+                else -> workspaceView(modifier)
             }
         }
     }
