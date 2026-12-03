@@ -31,13 +31,24 @@ assert "FAILURES" not in instrumentation and "INSTRUMENTATION_FAILED" not in ins
 (output / "jni-instrumentation.txt").write_text(instrumentation + "\n")
 print("Real JNI instrumentation passed", flush=True)
 adb("install", "-r", str(app_apk))
+subprocess.run(["adb", "-s", args.serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["adb", "-s", args.serial, "shell", "wm", "dismiss-keyguard"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for cycle in range(3):
     adb("shell", "am", "force-stop", "dev.orcaxr.nativeapp")
     launch = adb("shell", "am", "start", "-W", "-n", "dev.orcaxr.nativeapp/.MainActivity")
-    for attempt in range(10):
-        adb("shell", "uiautomator", "dump", "/data/local/tmp/orcaxr-core-smoke.xml")
-        encoded_layout = adb("shell", "cat", "/data/local/tmp/orcaxr-core-smoke.xml")
-        layout = ET.fromstring(encoded_layout)
+    encoded_layout = ""
+    for attempt in range(20):
+        try:
+            adb("shell", "rm", "-f", "/data/local/tmp/orcaxr-core-smoke.xml")
+            dump = adb("shell", "uiautomator", "dump", "/data/local/tmp/orcaxr-core-smoke.xml")
+            if "dumped to:" not in dump:
+                time.sleep(1.0)
+                continue
+            encoded_layout = adb("shell", "cat", "/data/local/tmp/orcaxr-core-smoke.xml")
+            layout = ET.fromstring(encoded_layout)
+        except (subprocess.CalledProcessError, ET.ParseError):
+            time.sleep(1.0)
+            continue
         texts = {node.get("text") for node in layout.iter("node")}
         if "Import a model in the Project area to see it here." in texts:
             break
