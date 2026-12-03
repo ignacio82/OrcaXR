@@ -32,6 +32,7 @@ class PrinterCameraWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         for (appWidgetId in appWidgetIds) {
+            PrinterCameraWidgetFetcher.forgetWidget(appWidgetId)
             PrinterCameraWidgetPrefs.deleteConfig(context, appWidgetId)
         }
     }

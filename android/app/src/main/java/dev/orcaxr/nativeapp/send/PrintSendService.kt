@@ -263,6 +263,10 @@ class PrintSendService : Service() {
             ActivePrintMonitorRepo.queryStatus(printerHost, printerPort, apiKey)
         }.getOrNull()
 
+        val isInteractive = runCatching {
+            getSystemService(PowerManager::class.java)?.isInteractive ?: false
+        }.getOrDefault(false)
+
         if (telemetry == null) {
             consecutiveErrors++
             if (consecutiveErrors >= ActivePrintMonitorRepo.MAX_CONSECUTIVE_ERRORS) {
@@ -278,6 +282,14 @@ class PrintSendService : Service() {
                 getSystemService(NotificationManager::class.java)
                     ?.notify(NOTIFICATION_ID, monitorNotification(telemetry))
             }
+            runCatching {
+                dev.orcaxr.nativeapp.widget.PrinterCameraWidgetFetcher.pushTelemetry(
+                    context = applicationContext,
+                    printerId = printerId,
+                    telemetry = telemetry,
+                    isInteractive = isInteractive,
+                )
+            }
             if (telemetry.isTerminal) {
                 val firstSeen = terminalSeenAtMs ?: now.also { terminalSeenAtMs = it }
                 if (now - firstSeen >= ActivePrintMonitorRepo.TERMINAL_SHUTDOWN_GRACE_MS) {
@@ -289,9 +301,6 @@ class PrintSendService : Service() {
             }
         }
 
-        val isInteractive = runCatching {
-            getSystemService(PowerManager::class.java)?.isInteractive ?: false
-        }.getOrDefault(false)
         val nextDelay = ActivePrintMonitorRepo.resolvePollIntervalMs(
             isInteractive = isInteractive,
             uiForeground = uiForeground,

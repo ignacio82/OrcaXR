@@ -1,7 +1,13 @@
 // Commit a verified Rust WASM/glue pair so normal web builds need no Rust SDK.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -164,6 +170,32 @@ for (const [path, expected] of Object.entries(products)) {
       Buffer.from(expected),
       `Packaged core drift: ${path}`,
     );
+}
+const publicParent = resolve(root, `web/public/${publicPrefix}`);
+const staleSets = readdirSync(publicParent, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      /^[0-9a-f]{64}$/.test(entry.name) &&
+      entry.name !== setId,
+  )
+  .map((entry) => entry.name)
+  .sort();
+if (writing) {
+  for (const stale of staleSets) {
+    rmSync(resolve(publicParent, stale), { recursive: true, force: true });
+  }
+  if (staleSets.length > 0) {
+    console.log(
+      `Pruned ${staleSets.length} stale ${kind} browser core set(s) under web/public/${publicPrefix}`,
+    );
+  }
+} else {
+  assert.deepEqual(
+    staleSets,
+    [],
+    `Stale ${kind} browser core set(s) under web/public/${publicPrefix}: ${staleSets.join(", ")}; run package-browser-core.mjs --write`,
+  );
 }
 console.log(
   `Verified ${kind} browser core set ${setId.slice(0, 12)} (${asset.wasm.bytes} WASM bytes)`,

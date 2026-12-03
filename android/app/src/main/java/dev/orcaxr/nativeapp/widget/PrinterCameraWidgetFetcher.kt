@@ -2,6 +2,7 @@ package dev.orcaxr.nativeapp.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -17,15 +18,96 @@ import dev.orcaxr.nativeapp.device.PreferencesTextStore
 import dev.orcaxr.nativeapp.send.ActivePrintMonitorRepo
 import dev.orcaxr.nativeapp.send.ActivePrintTelemetry
 import okhttp3.Request
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/**
+ * Pure decision policy for pushing live [ActivePrintTelemetry] from
+ * [dev.orcaxr.nativeapp.send.PrintSendService] into cover/home-screen widgets
+ * without extra Moonraker status requests or background camera wakeups.
+ */
+internal object WidgetTelemetrySyncPolicy {
+    /** Minimum interval between automatic cover-widget thumbnail refreshes while screen is awake. */
+    const val THUMBNAIL_REFRESH_INTERVAL_MS = 60_000L
+
+    fun fingerprint(telemetry: ActivePrintTelemetry): String = listOf(
+        telemetry.state,
+        telemetry.filename,
+        telemetry.progressPercent.toString(),
+        telemetry.currentLayer?.toString().orEmpty(),
+        telemetry.totalLayers?.toString().orEmpty(),
+        telemetry.nozzleC?.roundToInt()?.toString().orEmpty(),
+        telemetry.nozzleTargetC?.roundToInt()?.toString().orEmpty(),
+        telemetry.bedC?.roundToInt()?.toString().orEmpty(),
+        telemetry.bedTargetC?.roundToInt()?.toString().orEmpty(),
+        telemetry.estimatedRemainingS?.let { (it + 30L) / 60L }?.toString().orEmpty(),
+        telemetry.isHeating.toString(),
+    ).joinToString("|")
+
+    fun shouldPush(previousFingerprint: String?, current: ActivePrintTelemetry): Boolean =
+        previousFingerprint != fingerprint(current)
+
+    /** Refreshes camera JPEG only when screen is awake and the previous frame is stale. */
+    fun shouldRefreshThumbnail(
+        lastUpdatedMs: Long,
+        nowMs: Long,
+        isInteractive: Boolean,
+        telemetry: ActivePrintTelemetry,
+    ): Boolean {
+        if (!isInteractive || !telemetry.isActive) return false
+        return lastUpdatedMs <= 0L || (nowMs - lastUpdatedMs) >= THUMBNAIL_REFRESH_INTERVAL_MS
+    }
+}
 
 object PrinterCameraWidgetFetcher {
     private val worker = Executors.newSingleThreadExecutor()
     private val http get() = ActivePrintMonitorRepo.httpClient
+    private val lastPushedFingerprints = ConcurrentHashMap<Int, String>()
 
     private const val MAX_IMAGE_WIDTH = 800
     private const val MAX_IMAGE_HEIGHT = 600
     private const val PAUSE_REQUEST_CODE_OFFSET = 100_000
+
+    /**
+     * Pushes already-fetched [telemetry] from [dev.orcaxr.nativeapp.send.PrintSendService]
+     * directly into every matching cover/home-screen widget with zero extra status HTTP calls.
+     * Uses [AppWidgetManager.partiallyUpdateAppWidget] so the existing webcam bitmap stays intact,
+     * and optionally schedules a throttled thumbnail refresh only when [isInteractive] is true.
+     */
+    fun pushTelemetry(
+        context: Context,
+        printerId: String,
+        telemetry: ActivePrintTelemetry,
+        isInteractive: Boolean,
+    ) {
+        if (printerId.isBlank()) return
+        val app = context.applicationContext
+        val manager = AppWidgetManager.getInstance(app) ?: return
+        val ids = manager.getAppWidgetIds(ComponentName(app, PrinterCameraWidgetProvider::class.java))
+        if (ids.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val fp = WidgetTelemetrySyncPolicy.fingerprint(telemetry)
+        for (appWidgetId in ids) {
+            val config = PrinterCameraWidgetPrefs.loadConfig(app, appWidgetId) ?: continue
+            if (config.printerId != printerId) continue
+            if (WidgetTelemetrySyncPolicy.shouldPush(lastPushedFingerprints[appWidgetId], telemetry)) {
+                lastPushedFingerprints[appWidgetId] = fp
+                val views = RemoteViews(app.packageName, R.layout.widget_printer_camera)
+                bindTelemetry(app, views, telemetry)
+                setupIntents(app, appWidgetId, config.printerId, views, showPause = telemetry.state == "printing")
+                manager.partiallyUpdateAppWidget(appWidgetId, views)
+            }
+            val lastThumbMs = PrinterCameraWidgetPrefs.getLastUpdated(app, appWidgetId)
+            if (WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(lastThumbMs, now, isInteractive, telemetry)) {
+                fetchAndUpdateAsync(app, appWidgetId)
+            }
+        }
+    }
+
+    fun forgetWidget(appWidgetId: Int) {
+        lastPushedFingerprints.remove(appWidgetId)
+    }
 
     fun fetchAndUpdateAsync(context: Context, appWidgetId: Int) {
         val app = context.applicationContext
@@ -187,6 +269,9 @@ object PrinterCameraWidgetFetcher {
         }
         views.setTextViewText(R.id.widget_title, title)
         bindTelemetry(context, views, telemetry)
+        if (telemetry != null) {
+            lastPushedFingerprints[appWidgetId] = WidgetTelemetrySyncPolicy.fingerprint(telemetry)
+        }
         setupIntents(context, appWidgetId, config.printerId, views, showPause = telemetry?.state == "printing")
         PrinterCameraWidgetPrefs.saveLastUpdated(context, appWidgetId, System.currentTimeMillis())
         manager.updateAppWidget(appWidgetId, views)
