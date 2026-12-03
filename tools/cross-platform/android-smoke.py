@@ -50,7 +50,15 @@ for cycle in range(3):
             time.sleep(1.0)
             continue
         texts = {node.get("text") for node in layout.iter("node")}
-        if "Import a model in the Project area to see it here." in texts:
+        descs = {node.get("content-desc") for node in layout.iter("node")}
+        if "Unable to open this workspace. Please reinstall the application." in texts:
+            (output / "failed-startup.xml").write_text(encoded_layout)
+            (output / "failed-startup.txt").write_text(launch + "\n" + adb("logcat", "-d", "-t", "200", "-s", "AndroidRuntime", "ActivityTaskManager"))
+            raise AssertionError("Native shell reported workspace_unavailable")
+        if (
+            "Import a model in the Project area to see it here." in texts
+            or {"Build plate", "Save Project", "Undo"}.issubset(descs)
+        ):
             break
         time.sleep(0.5)
     else:

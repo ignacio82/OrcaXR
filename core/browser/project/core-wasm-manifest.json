@@ -559,7 +559,7 @@
     "tools/cross-platform/android-roles-smoke.py": "b88378f664299c0924105d417ce7c55f1d6c27696d5994a9d040d264004db11f",
     "tools/cross-platform/android-send-smoke.py": "5200d4348b3475b41c88037bfd77e06845f27e153a817f43e770af3f1878f8cd",
     "tools/cross-platform/android-settings-smoke.py": "899c6c242e8307a2878b2798093caf61dc664e1d571734c09b59592ac9127747",
-    "tools/cross-platform/android-smoke.py": "e73b310a896e5720e1614be268c7aac39ddb014d46a9652c87307f31e3699db2",
+    "tools/cross-platform/android-smoke.py": "bde4b5ee72c25d2d9b8efac2d78593fa65cc4779d92c2f2dea5036d78333d7cd",
     "tools/cross-platform/android-wipetower-smoke.py": "a5147d2b761e20b33419a9a85633be3b3d091106074b1abf8f90c6a1ebb97948",
     "tools/cross-platform/artifacts.py": "e6addc1df707757faf498ea6d1dca298f065038546958a0cee46d5e46205e8fd",
     "tools/cross-platform/build-android.py": "28f80643b01f0ef59c6e1cd645d80eb67742417d3ab218a0d6b5ad6cd0d1891e",

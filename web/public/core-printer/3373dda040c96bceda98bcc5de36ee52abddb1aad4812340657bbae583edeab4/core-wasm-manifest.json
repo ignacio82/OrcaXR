@@ -2,7 +2,7 @@
   "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
   "defaultFeatures": false,
   "features": [
-    "project"
+    "printer"
   ],
   "inputs": {
     "contracts/android-strings.json": "3f602a799106a0a636e5d65a49b5148af7ca8ebb056068638cc042a88cf9760c",
@@ -559,7 +559,7 @@
     "tools/cross-platform/android-roles-smoke.py": "b88378f664299c0924105d417ce7c55f1d6c27696d5994a9d040d264004db11f",
     "tools/cross-platform/android-send-smoke.py": "5200d4348b3475b41c88037bfd77e06845f27e153a817f43e770af3f1878f8cd",
     "tools/cross-platform/android-settings-smoke.py": "899c6c242e8307a2878b2798093caf61dc664e1d571734c09b59592ac9127747",
-    "tools/cross-platform/android-smoke.py": "e73b310a896e5720e1614be268c7aac39ddb014d46a9652c87307f31e3699db2",
+    "tools/cross-platform/android-smoke.py": "bde4b5ee72c25d2d9b8efac2d78593fa65cc4779d92c2f2dea5036d78333d7cd",
     "tools/cross-platform/android-wipetower-smoke.py": "a5147d2b761e20b33419a9a85633be3b3d091106074b1abf8f90c6a1ebb97948",
     "tools/cross-platform/artifacts.py": "e6addc1df707757faf498ea6d1dca298f065038546958a0cee46d5e46205e8fd",
     "tools/cross-platform/build-android.py": "28f80643b01f0ef59c6e1cd645d80eb67742417d3ab218a0d6b5ad6cd0d1891e",
@@ -570,12 +570,12 @@
     "tools/cross-platform/test-zip-write.py": "af58df31f97dc99c8c644c4e820878265d9ebf5a0d2a0d622b00b63b11b5a2a0",
     "tools/cross-platform/verify-artifacts.py": "b36cc1f552ffa7cda6b08df1b03d930ec6ced25307a3b7717b1001f7f1260cc2"
   },
-  "kind": "browser-project-wasm",
+  "kind": "browser-printer-wasm",
   "outputs": {
-    "orcaxr_core.d.ts": "cd9e1a4c80a42d6c8da35d05e4e3b0c29504c4bb4589604fb737f2c495838b10",
-    "orcaxr_core.js": "fba8fcf771aa9045c4ade12df2296a63fe60581542478cc2523725811cba74f3",
-    "orcaxr_core_bg.wasm": "1b94b593218236204962fc121fbcb4c4dc29dad979948c3cfc9e81b0b94d6ce4",
-    "orcaxr_core_bg.wasm.d.ts": "31e460926e1829a786692c16ae240c771c266ba57246958a02bc1b12a900a6ef"
+    "orcaxr_core.d.ts": "df6bc62af761894ad16ef6de42a360ad1ac92f7c3c3871dddc0f6017ac037c73",
+    "orcaxr_core.js": "2c695aaa847b702400242c316ace90237bda8d8425782de13125eb5a49a34eb6",
+    "orcaxr_core_bg.wasm": "8897a83aa59d54438df2f68065f9c43f645c52667578f36e60939bd342ba91f1",
+    "orcaxr_core_bg.wasm.d.ts": "d6c517722e91959601d8fadbee8287a771c20bde55e9b5e09ef5a0d4e3a708fd"
   },
   "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "schemaVersion": 1,
