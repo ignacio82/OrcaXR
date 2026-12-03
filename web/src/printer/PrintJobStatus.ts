@@ -147,9 +147,7 @@ function parsePoint2(value: unknown): readonly [number, number] | undefined {
 }
 
 /** Project Klipper's `exclude_object` status object with bounded object & polygon counts. */
-export function projectExcludeObjectState(
-  raw: Readonly<Record<string, Record<string, unknown>>>,
-): ExcludeObjectState {
+export function projectExcludeObjectState(raw: Readonly<Record<string, Record<string, unknown>>>): ExcludeObjectState {
   const eo = raw.exclude_object;
   if (!isRecord(eo)) {
     return Object.freeze({
@@ -158,7 +156,8 @@ export function projectExcludeObjectState(
       objects: Object.freeze([]),
     });
   }
-  const currentObject = typeof eo.current_object === 'string' && eo.current_object.length > 0 ? eo.current_object : undefined;
+  const currentObject =
+    typeof eo.current_object === 'string' && eo.current_object.length > 0 ? eo.current_object : undefined;
   const excludedSet = new Set<string>();
   if (Array.isArray(eo.excluded_objects)) {
     for (const item of eo.excluded_objects.slice(0, MAX_EXCLUDE_OBJECTS)) {

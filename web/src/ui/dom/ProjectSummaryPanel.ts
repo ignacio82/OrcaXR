@@ -160,10 +160,7 @@ export class ProjectSummaryPanel {
             },
           );
         } else {
-          doc.defaultView?.prompt(
-            t('ui.projectSummaryPanel.copyTransferCodePrompt', 'Copy this transfer code:'),
-            code,
-          );
+          doc.defaultView?.prompt(t('ui.projectSummaryPanel.copyTransferCodePrompt', 'Copy this transfer code:'), code);
         }
       });
 
@@ -378,10 +375,7 @@ export class ProjectSummaryPanel {
       const entries = snapshot.auxiliaries ?? [];
       if (entries.length === 0) {
         const emptyAux = doc.createElement('li');
-        emptyAux.textContent = t(
-          'ui.projectSummaryPanel.noAuxiliaryAttachmentsYet',
-          'No auxiliary attachments yet.',
-        );
+        emptyAux.textContent = t('ui.projectSummaryPanel.noAuxiliaryAttachmentsYet', 'No auxiliary attachments yet.');
         emptyAux.style.cssText = 'color:var(--oxr-text-muted);font-size:12px;';
         this.auxiliariesList.appendChild(emptyAux);
       } else {

@@ -4,6 +4,10 @@
 //! constraints. It never consults a renderer projection and never mutates or
 //! silently substitutes project intent. Issue codes, IDs, messages, actions and
 //! ordering are the browser's; `slice-preflight-vectors.json` pins them.
+use super::sparse_remap::{
+    SINGLE_EXTRUDER_REMAP_DETAIL_CODE, SINGLE_EXTRUDER_REMAP_HELP, SparseSingleExtruderRemap,
+    find_single_extruder_sparse_remap, sparse_single_extruder_remap_warning,
+};
 use crate::{
     assets::AssetSnapshot,
     filaments::compatibility::{self, Decision},
@@ -836,7 +840,7 @@ fn run(
     check_overlaps(&mut issues, &bounded, tolerance);
     let used = collect_used_filaments(plate);
     check_engine_capacity(&mut issues, state, constraints.printer.as_ref());
-    let used_physical = check_filaments(&mut issues, state, &used, constraints);
+    let used_physical = check_filaments(&mut issues, state, plate, &used, constraints);
     check_wipe_tower(&mut issues, state, plate, constraints, &used_physical);
     check_custom_gcode(&mut issues, state, plate, constraints);
     check(&mut cancelled)?;
@@ -1220,6 +1224,7 @@ fn tools(count: f64) -> &'static str {
 fn check_filaments(
     issues: &mut Vec<Issue>,
     state: &ProjectState,
+    plate: &ProjectPlate,
     used: &Ordered<Vec<u16>>,
     constraints: &Constraints,
 ) -> Ordered<PhysicalFilamentId> {
@@ -1338,6 +1343,11 @@ fn check_filaments(
             .detail(Text::from_utf8("printer")),
         );
     }
+    let sparse_remap = constraints
+        .printer
+        .as_ref()
+        .filter(|p| p.physical_tool_count == 1.0)
+        .and_then(|_| find_single_extruder_sparse_remap(state, plate));
     for id in &used_physical.items {
         let Some(filament) = physical_by_id(id.as_utf16()) else {
             continue;
@@ -1363,9 +1373,23 @@ fn check_filaments(
                 .detail(s("filament-tool-").n(filament.tool_id.get()).text()),
             );
         }
-        check_physical_tool_range(issues, filament, &entity, constraints.printer.as_ref());
-        if let Some(tool) = constraints.tool(filament.tool_id.get()) {
-            check_physical_filament(issues, filament, &entity, tool);
+        let remapped = sparse_remap
+            .as_ref()
+            .filter(|r| r.filament_id == filament.id);
+        check_physical_tool_range(
+            issues,
+            filament,
+            &entity,
+            constraints.printer.as_ref(),
+            remapped,
+        );
+        let effective_tool_id = if remapped.is_some() {
+            0.0
+        } else {
+            filament.tool_id.get()
+        };
+        if let Some(tool) = constraints.tool(effective_tool_id) {
+            check_physical_filament(issues, filament, &entity, tool, effective_tool_id);
         }
     }
     used_physical
@@ -1391,16 +1415,48 @@ fn disabled_filament(entity: &SelectionRef, name: &Text) -> Draft {
 }
 
 /// `region_config_from_model_volume` clamps an extruder past the printer's
-/// tools back to the first tool: a silent single-tool print. Refuse it.
+/// tools back to the first tool: a silent single-tool print. Refuse it unless
+/// the plate uses strictly one physical filament on a single-extruder printer,
+/// in which case one-plate slice projection explicitly remaps it to tool 1
+/// while preserving its settings and discloses the remap as a warning.
 fn check_physical_tool_range(
     issues: &mut Vec<Issue>,
     filament: &PhysicalFilament,
     entity: &SelectionRef,
     printer: Option<&PrinterCapability>,
+    sparse_remap: Option<&SparseSingleExtruderRemap>,
 ) {
     let Some(printer) = printer else { return };
     let tool = filament.tool_id.get();
     if tool < printer.physical_tool_count {
+        return;
+    }
+    if let Some(remap) = sparse_remap {
+        add(
+            issues,
+            Draft {
+                help: SINGLE_EXTRUDER_REMAP_HELP,
+                ..Draft::error(
+                    Code::FilamentToolOutOfRange,
+                    sparse_single_extruder_remap_warning(remap),
+                    vec![entity.clone()],
+                    vec![
+                        action(
+                            ActionId::ChooseFilament,
+                            "Reassign to a declared tool",
+                            Some(entity),
+                        ),
+                        action(
+                            ActionId::ChooseProfile,
+                            "Choose a printer with more tools",
+                            None,
+                        ),
+                    ],
+                )
+            }
+            .detail(Text::from_utf8(SINGLE_EXTRUDER_REMAP_DETAIL_CODE))
+            .warning(),
+        );
         return;
     }
     add(
@@ -1665,8 +1721,9 @@ fn check_physical_filament(
     filament: &PhysicalFilament,
     entity: &SelectionRef,
     constraint: &ToolConstraints,
+    effective_tool_id: f64,
 ) {
-    let tool = filament.tool_id.get() + 1.0;
+    let tool = effective_tool_id + 1.0;
     if let (Some(actual), Some(expected)) = (
         filament.nozzle_diameter_mm.map(|n| n.get()),
         constraint.nozzle_diameter_mm,

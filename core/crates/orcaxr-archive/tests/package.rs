@@ -95,7 +95,7 @@ fn auxiliaries_files_and_empty_folders_round_trip_through_3mf_package() {
     use orcaxr_contracts::project_intent_types as wire;
     use orcaxr_project::{
         assets::AssetRepository,
-        auxiliaries::{export_auxiliary, list_auxiliaries, MAX_AUXILIARY_TOTAL_BYTES},
+        auxiliaries::{MAX_AUXILIARY_TOTAL_BYTES, export_auxiliary, list_auxiliaries},
         export::ExportCapture,
         history::HistoryOptions,
         ingress::{ProjectInputLimits, json::JsonLimits},
@@ -115,11 +115,7 @@ fn auxiliaries_files_and_empty_folders_round_trip_through_3mf_package() {
         )
     }
     const NONCE: [u32; 4] = [0, 1, 2147483648, 4294967295];
-    fn run<P: TimestampPolicy>(
-        session: &mut ProjectSession<P>,
-        seq: &mut u64,
-        op: Json,
-    ) -> Json {
+    fn run<P: TimestampPolicy>(session: &mut ProjectSession<P>, seq: &mut u64, op: Json) -> Json {
         *seq += 1;
         let sub = session.submit(
             &json!({"protocolVersion":1,"generation":NONCE,"requestId":seq,"operation":op})
@@ -234,8 +230,10 @@ fn auxiliaries_files_and_empty_folders_round_trip_through_3mf_package() {
     .unwrap();
 
     let zip_bytes = output.into_inner();
-    let mut archive =
-        Archive::open(Cursor::new(zip_bytes.clone()), ZipLimits::default(), || false).unwrap();
+    let mut archive = Archive::open(Cursor::new(zip_bytes.clone()), ZipLimits::default(), || {
+        false
+    })
+    .unwrap();
     let guide_idx = (0..archive.entries().len())
         .find(|&i| archive.entries()[i].path() == "Auxiliaries/Docs/Guide.pdf")
         .expect("Auxiliaries/Docs/Guide.pdf missing from 3MF zip");
@@ -271,11 +269,13 @@ fn auxiliaries_files_and_empty_folders_round_trip_through_3mf_package() {
         settings: p.settings,
         opc: p.opc,
     };
-    let reopen_archive = Archive::open(Cursor::new(zip_bytes), ZipLimits::default(), || false).unwrap();
-    let completed = CanonicalArchiveSource::decode(reopen_archive, input_limits, &mut utc(), || false)
-        .unwrap()
-        .complete(complete_limits, &mut utc(), || false)
-        .unwrap();
+    let reopen_archive =
+        Archive::open(Cursor::new(zip_bytes), ZipLimits::default(), || false).unwrap();
+    let completed =
+        CanonicalArchiveSource::decode(reopen_archive, input_limits, &mut utc(), || false)
+            .unwrap()
+            .complete(complete_limits, &mut utc(), || false)
+            .unwrap();
     let mut reopen_repo = AssetRepository::new();
     for desc in completed.project().state().source_assets.iter() {
         reopen_repo

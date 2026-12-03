@@ -409,10 +409,7 @@ impl CapturedCommand {
             out.write_all(b"[\"importAuxiliary\",")?;
             Value::String(request.path.clone()).write_canonical(&mut &mut *out)?;
             out.write_all(b",")?;
-            asset
-                .lease()
-                .descriptor()
-                .write_canonical(&mut &mut *out)?;
+            asset.lease().descriptor().write_canonical(&mut &mut *out)?;
             out.write_all(b"]")
         })?;
         Ok(Self::with_assets(

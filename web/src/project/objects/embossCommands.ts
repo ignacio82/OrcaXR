@@ -9,7 +9,13 @@
 import type { AssetPayload, AssetRepository } from '../assets';
 import { canonicalStringify, cloneJson, cloneProjectState } from '../domain/canonical';
 import { isStableEntityId, type AssetId, type IdSource, type ObjectId, type VolumeId } from '../domain/ids';
-import { emptyFacetAnnotations, type ProjectState, type ProjectVolume, type Transform, type Vec3 } from '../domain/model';
+import {
+  emptyFacetAnnotations,
+  type ProjectState,
+  type ProjectVolume,
+  type Transform,
+  type Vec3,
+} from '../domain/model';
 import { findVolume } from '../domain/selectors';
 import type { CommandContext, ProjectCommand } from '../history/command';
 import { decodeIndexedMeshAsset, encodeIndexedMeshAsset } from '../meshCodec';
@@ -65,9 +71,7 @@ export function collectEmbossSurfaceTriangles(
     const flip = det < 0;
     const transformed: Vec3[] = [];
     for (let i = 0; i < decoded.positions.length; i += 3) {
-      transformed.push(
-        applyMatrix([decoded.positions[i], decoded.positions[i + 1], decoded.positions[i + 2]], matrix),
-      );
+      transformed.push(applyMatrix([decoded.positions[i], decoded.positions[i + 1], decoded.positions[i + 2]], matrix));
     }
     for (let i = 0; i < decoded.indices.length; i += 3) {
       const a = transformed[decoded.indices[i]];

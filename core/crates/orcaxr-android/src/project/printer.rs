@@ -111,10 +111,7 @@ pub(super) fn parse_exclude_object_state(
     let json = wire::encode_exclude_object_state(&eo).map_err(|_| "output_limit")?;
     string(env, json)
 }
-pub(super) fn plan_exclude_object(
-    env: &mut JNIEnv<'_>,
-    request: JString<'_>,
-) -> Result<jstring> {
+pub(super) fn plan_exclude_object(env: &mut JNIEnv<'_>, request: JString<'_>) -> Result<jstring> {
     let text = bounded_text(env, &request, wire::BULK.bytes)?;
     let req = wire::decode_exclude_object_command_request(&text).map_err(|_| "invalid_request")?;
     let plan = control::plan_exclude_object(&req);

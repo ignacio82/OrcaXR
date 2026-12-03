@@ -16,6 +16,13 @@ import { inspectFullSpectrumCompatibility } from '../filaments/fullSpectrumCompa
 import { computeCanonicalInstanceBounds, type CanonicalBounds3 } from '../objects/bounds';
 import { wipeTowerFootprint } from '../objects/wipeTowerPlacement';
 import type { SelectionRef } from '../selection';
+import {
+  findSingleExtruderSparseRemap,
+  SINGLE_EXTRUDER_REMAP_DETAIL_CODE,
+  SINGLE_EXTRUDER_REMAP_HELP,
+  sparseSingleExtruderRemapWarning,
+  type SparseSingleExtruderRemap,
+} from './sparseRemap';
 import type { CanonicalProjectSliceSnapshot } from './types';
 
 export const PINNED_SLICE_PREFLIGHT_SOURCE = Object.freeze({
@@ -318,7 +325,7 @@ export function runCanonicalSlicePreflight(request: CanonicalSlicePreflightReque
   checkPotentialOverlaps(issues, bounded, request.constraints?.geometryToleranceMm ?? DEFAULT_GEOMETRY_TOLERANCE_MM);
   const usedFilaments = collectUsedFilaments(plate);
   checkEngineFilamentCapacity(issues, request.state, request.constraints?.printer);
-  const usedPhysicalComponents = checkFilaments(issues, request.state, usedFilaments, request.constraints);
+  const usedPhysicalComponents = checkFilaments(issues, request.state, plate, usedFilaments, request.constraints);
   checkWipeTower(issues, request.state, plate, request.constraints, usedPhysicalComponents);
   checkCustomGcode(
     issues,
@@ -438,6 +445,7 @@ function collectUsedFilaments(plate: ProjectPlate): Set<FilamentId> {
 function checkFilaments(
   issues: SlicePreflightIssue[],
   state: ProjectState,
+  plate: ProjectPlate,
   usedIds: ReadonlySet<FilamentId>,
   constraints: SlicePreflightConstraints | undefined,
 ): ReadonlySet<PhysicalFilamentId> {
@@ -513,6 +521,9 @@ function checkFilaments(
     }
   }
 
+  const sparseRemap =
+    constraints?.printer?.physicalToolCount === 1 ? findSingleExtruderSparseRemap(state, plate) : undefined;
+
   for (const physicalId of usedPhysical) {
     const filament = physicalById.get(physicalId);
     if (!filament) continue;
@@ -528,8 +539,10 @@ function checkFilaments(
         actions: [{ id: 'choose-profile', label: 'Choose an attested filament profile', entity }],
       });
     }
-    checkPhysicalToolRange(issues, filament, entity, constraints?.printer);
-    checkPhysicalFilament(issues, filament, entity, constraints?.tools?.[filament.toolId]);
+    const remapped = sparseRemap?.filamentId === filament.id ? sparseRemap : undefined;
+    checkPhysicalToolRange(issues, filament, entity, constraints?.printer, remapped);
+    const effectiveToolId = remapped ? 0 : filament.toolId;
+    checkPhysicalFilament(issues, filament, entity, constraints?.tools?.[effectiveToolId], effectiveToolId);
   }
   return usedPhysical;
 }
@@ -537,15 +550,34 @@ function checkFilaments(
 /**
  * `region_config_from_model_volume` clamps any per-object extruder above
  * `filament_diameter.size()` back to the first tool, which turns a correctly
- * assigned multicolor plate into a silent single-tool print. Refuse it instead.
+ * assigned multicolor plate into a silent single-tool print. Refuse it unless
+ * the plate uses strictly one physical filament on a single-extruder printer,
+ * in which case one-plate slice projection explicitly remaps it to tool 1
+ * while preserving its settings and discloses the remap as a warning.
  */
 function checkPhysicalToolRange(
   issues: SlicePreflightIssue[],
   filament: PhysicalFilament,
   entity: SelectionRef,
   printer: PrinterCapabilityConstraints | undefined,
+  sparseRemap: SparseSingleExtruderRemap | undefined,
 ): void {
   if (!printer || filament.toolId < printer.physicalToolCount) return;
+  if (sparseRemap) {
+    addIssue(issues, {
+      code: 'filament-tool-out-of-range',
+      detailCode: SINGLE_EXTRUDER_REMAP_DETAIL_CODE,
+      severity: 'warning',
+      message: sparseSingleExtruderRemapWarning(sparseRemap),
+      help: SINGLE_EXTRUDER_REMAP_HELP,
+      entities: [entity],
+      actions: [
+        { id: 'choose-filament', label: 'Reassign to a declared tool', entity },
+        { id: 'choose-profile', label: 'Choose a printer with more tools' },
+      ],
+    });
+    return;
+  }
   addIssue(issues, {
     code: 'filament-tool-out-of-range',
     severity: 'error',
@@ -733,6 +765,7 @@ function checkPhysicalFilament(
   filament: PhysicalFilament,
   entity: SelectionRef,
   constraint: ToolFilamentConstraints | undefined,
+  effectiveToolId: number = filament.toolId,
 ): void {
   if (!constraint) return;
   if (
@@ -745,7 +778,7 @@ function checkPhysicalFilament(
       severity: 'error',
       message:
         `${filament.name} targets a ${filament.nozzleDiameterMm} mm nozzle, but tool ` +
-        `${filament.toolId + 1} is configured for ${constraint.nozzleDiameterMm} mm.`,
+        `${effectiveToolId + 1} is configured for ${constraint.nozzleDiameterMm} mm.`,
       help: PREFLIGHT_HELP,
       entities: [entity],
       actions: [{ id: 'choose-profile', label: 'Choose a compatible filament profile', entity }],
@@ -760,7 +793,7 @@ function checkPhysicalFilament(
     addIssue(issues, {
       code: 'unsupported-filament-material',
       severity: 'error',
-      message: `${filament.material || filament.name} is not supported on tool ${filament.toolId + 1}.`,
+      message: `${filament.material || filament.name} is not supported on tool ${effectiveToolId + 1}.`,
       help: PREFLIGHT_HELP,
       entities: [entity],
       actions: [{ id: 'choose-filament', label: 'Choose a supported material', entity }],

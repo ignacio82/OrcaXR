@@ -339,7 +339,11 @@ export function extrudeGroupedContours(
       for (const contour of glyph) all.push(contour);
     }
     const shapes = offsetShapes(groupContoursIntoShapes(all), options.boldnessMm);
-    const caps: { points: readonly (readonly [number, number])[]; tris: readonly [number, number, number][]; zSamples: (number | undefined)[] }[] = [];
+    const caps: {
+      points: readonly (readonly [number, number])[];
+      tris: readonly [number, number, number][];
+      zSamples: (number | undefined)[];
+    }[] = [];
     const hits: { xy: readonly [number, number]; z: number }[] = [];
     for (const shape of shapes) {
       const { points, tris } = capMesh2d(shape.outer, shape.holes, MAX_SURFACE_EDGE_MM);
@@ -585,7 +589,10 @@ function offsetContour(contour: Contour, signedOffset: number): Contour | undefi
     if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) <= 1e-9) continue;
     ring.push([p[0], p[1]]);
   }
-  while (ring.length >= 2 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) <= 1e-9) {
+  while (
+    ring.length >= 2 &&
+    Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) <= 1e-9
+  ) {
     ring.pop();
   }
   const n = ring.length;

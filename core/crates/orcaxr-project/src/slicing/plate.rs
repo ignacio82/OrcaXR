@@ -3,6 +3,10 @@
 //! project an engine that always loads plate zero slices for one plate, and
 //! the print configuration that plate overrides, as engine wire strings.
 //! `plate-projection-vectors.json` pins both against the browser.
+use super::sparse_remap::{
+    SparseSingleExtruderRemapNotice, apply_single_extruder_sparse_remap,
+    find_single_extruder_sparse_remap, is_single_extruder_project_state,
+};
 use crate::{
     ids::{AssetId, PlateId},
     js_math::convert::value_to_string,
@@ -21,6 +25,16 @@ use std::{
 /// configuration, and refused by the engine.
 pub const PLATE_NON_PRINT_KEYS: [&str; 4] = ["plater_id", "plater_name", "locked", "printable"];
 
+/// Options for [`project_plate_with_options`].
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ProjectionOptions {
+    /// Explicit target physical tool count. When `Some(1.0)`, a plate using
+    /// strictly one physical filament on a non-zero tool slot is remapped to
+    /// tool 0 (`T0`). When `None`, single-extruder targets are inferred only
+    /// when `nozzle_diameter` declares strictly one physical extruder.
+    pub physical_tool_count: Option<f64>,
+}
+
 /// A plate projected for slicing: the source project's guard stays with the
 /// caller, separate from this projected state's own fingerprint.
 #[derive(Debug, Clone)]
@@ -29,6 +43,8 @@ pub struct PlateProjection {
     pub project: ValidatedProject,
     /// The source assets it keeps, in descriptor order: the payloads the archive carries.
     pub assets: Vec<AssetId>,
+    /// Set when single-extruder sparse-slot remap moved a non-zero slot to tool 0 (`T0`).
+    pub sparse_filament_remap: Option<SparseSingleExtruderRemapNotice>,
 }
 impl PlateProjection {
     pub fn source_hash(&self) -> &str {
@@ -109,6 +125,23 @@ pub fn project_plate<P: TimestampPolicy>(
     has_payload: impl Fn(&AssetId) -> bool,
     timestamps: &mut P,
 ) -> Result<PlateProjection, ProjectionError<P::Error>> {
+    project_plate_with_options(
+        state,
+        plate_id,
+        ProjectionOptions::default(),
+        has_payload,
+        timestamps,
+    )
+}
+
+/// [`project_plate`] with explicit target printer options.
+pub fn project_plate_with_options<P: TimestampPolicy>(
+    state: &ProjectState,
+    plate_id: &PlateId,
+    options: ProjectionOptions,
+    has_payload: impl Fn(&AssetId) -> bool,
+    timestamps: &mut P,
+) -> Result<PlateProjection, ProjectionError<P::Error>> {
     let source = find_plate(state, plate_id).ok_or(ProjectionError::UnknownPlate)?;
     if !source.printable {
         return Err(ProjectionError::PlateNotPrintable);
@@ -116,7 +149,6 @@ pub fn project_plate<P: TimestampPolicy>(
     let mut plate = source.clone();
     plate.order = Number::new(0.0).expect("zero is a project number");
     let mut next = state.clone();
-    next.plates = vec![Arc::new(plate)].into();
     next.active_plate_id = plate_id.clone();
     next.custom_gcode = state
         .custom_gcode
@@ -134,6 +166,19 @@ pub fn project_plate<P: TimestampPolicy>(
         .cloned()
         .collect();
     next.extension_blobs = Arc::from([]);
+
+    let single_extruder = match options.physical_tool_count {
+        Some(count) => count == 1.0,
+        None => is_single_extruder_project_state(&next),
+    };
+    let sparse_filament_remap = if single_extruder {
+        find_single_extruder_sparse_remap(&next, &plate)
+            .map(|remap| apply_single_extruder_sparse_remap(&mut next, &mut plate, &remap))
+    } else {
+        None
+    };
+
+    next.plates = vec![Arc::new(plate)].into();
     let referenced: BTreeSet<AssetId> = next
         .plates
         .iter()
@@ -165,7 +210,11 @@ pub fn project_plate<P: TimestampPolicy>(
         AdmissionError::Timestamp(error) => ProjectionError::Timestamp(error),
         AdmissionError::Invalid(report) => ProjectionError::Invalid(report),
     })?;
-    Ok(PlateProjection { project, assets })
+    Ok(PlateProjection {
+        project,
+        assets,
+        sparse_filament_remap,
+    })
 }
 
 /// `platePrintOverrides`: the keys `plate_id`'s config overrides, as the

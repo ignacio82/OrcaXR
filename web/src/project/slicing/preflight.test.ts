@@ -640,4 +640,78 @@ test('leaves an undeclared printer capability unevaluated instead of guessing', 
   );
 });
 
+test('allows a sparse single-filament plate on a single-extruder printer with a remap warning and tool-1 hardware checks', () => {
+  const { fixture, state, assets } = harness();
+  state.printer.toolCount = 4;
+  const slot2Id = entityId<'physical-filament'>('import:preflight:physical-slot-2');
+  state.filaments.physical.push({
+    ...state.filaments.physical[1],
+    id: slot2Id,
+    name: 'Green PLA',
+    toolId: 2,
+    material: 'PLA',
+    color: '#00FF00',
+    nozzleDiameterMm: 0.4,
+    config: {
+      filament_type: 'PLA',
+      nozzle_temperature: 215,
+      nozzle_temperature_initial_layer: 220,
+    },
+  });
+  const obj = state.plates[0].objects[0];
+  obj.filamentId = slot2Id;
+  delete obj.volumes[0].filamentId;
+  obj.volumes[0].annotations.color = [];
+  obj.layerRanges = [];
+
+  const allowed = runCanonicalSlicePreflight({
+    state,
+    assets,
+    plateId: fixture.ids.plate,
+    constraints: {
+      buildVolume,
+      printer: { physicalToolCount: 1 },
+      tools: [
+        { nozzleDiameterMm: 0.4, supportedMaterials: ['PLA'], minHotendTemperatureC: 190, maxHotendTemperatureC: 240 },
+      ],
+    },
+  });
+  assert.equal(allowed.canSlice, true);
+  assert.equal(allowed.blockingCount, 0);
+  const remap = allowed.issues.find((issue) => issue.code === 'filament-tool-out-of-range');
+  assert.ok(remap, 'expected a non-blocking remap disclosure warning');
+  assert.equal(remap.severity, 'warning');
+  assert.equal(remap.detailCode, 'single-extruder-remap');
+  assert.match(remap.message, /remap it to tool 1/);
+
+  // Tool 1 hardware safety constraints still block incompatible nozzle/material/temperature.
+  const unsafe = runCanonicalSlicePreflight({
+    state,
+    assets,
+    plateId: fixture.ids.plate,
+    constraints: {
+      buildVolume,
+      printer: { physicalToolCount: 1 },
+      tools: [
+        { nozzleDiameterMm: 0.6, supportedMaterials: ['PETG'], minHotendTemperatureC: 230, maxHotendTemperatureC: 260 },
+      ],
+    },
+  });
+  assert.equal(unsafe.canSlice, false);
+  const codes = new Set(unsafe.issues.map((issue) => issue.code));
+  assert.equal(codes.has('filament-nozzle-mismatch'), true);
+  assert.equal(codes.has('unsupported-filament-material'), true);
+  assert.equal(codes.has('filament-temperature-out-of-range'), true);
+
+  // Multi-tool printers (physicalToolCount >= 2) still refuse out-of-range tool slots.
+  const multiTool = runCanonicalSlicePreflight({
+    state,
+    assets,
+    plateId: fixture.ids.plate,
+    constraints: { buildVolume, printer: { physicalToolCount: 2 } },
+  });
+  assert.equal(multiTool.canSlice, false);
+  assert.equal(multiTool.issues.find((issue) => issue.code === 'filament-tool-out-of-range')?.severity, 'error');
+});
+
 console.log(`\nCanonical slice preflight: ${passed} tests passed.`);

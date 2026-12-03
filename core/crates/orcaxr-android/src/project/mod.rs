@@ -43,7 +43,9 @@ use fresh::*;
 use jni::{
     JNIEnv,
     objects::{JByteArray, JCharArray, JClass, JDoubleArray, JLongArray, JObject, JString},
-    sys::{jboolean, jbyteArray, jcharArray, jdouble, jdoubleArray, jint, jlong, jobjectArray, jstring},
+    sys::{
+        jboolean, jbyteArray, jcharArray, jdouble, jdoubleArray, jint, jlong, jobjectArray, jstring,
+    },
 };
 use library::*;
 use model::*;
@@ -108,10 +110,7 @@ enum Record {
     Reply(Response),
     Effects(Vec<DomainEvent>),
     Bytes(Vec<u8>),
-    PrintabilityOverlay {
-        reply_json: String,
-        bytes: Vec<u8>,
-    },
+    PrintabilityOverlay { reply_json: String, bytes: Vec<u8> },
     SelectionInput(SelectionInput),
     QueryNode(QueryNode),
     QueryList(QueryList),

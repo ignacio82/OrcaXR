@@ -59,8 +59,18 @@ export type SessionWorkerRequest =
   | { readonly kind: 'exchange'; readonly incarnation: number; readonly id: number; readonly text: string }
   | { readonly kind: 'checkpoint'; readonly incarnation: number; readonly id: number }
   | { readonly kind: 'auditPrintability'; readonly incarnation: number; readonly id: number; readonly text: string }
-  | { readonly kind: 'auditPrintabilityOverlay'; readonly incarnation: number; readonly id: number; readonly text: string }
-  | { readonly kind: 'suggestBestOrientations'; readonly incarnation: number; readonly id: number; readonly text: string };
+  | {
+      readonly kind: 'auditPrintabilityOverlay';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'suggestBestOrientations';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    };
 
 export type SessionWorkerReply =
   | { readonly kind: 'opened'; readonly incarnation: number; readonly id: number }
@@ -80,7 +90,12 @@ export type SessionWorkerReply =
       readonly text: string;
       readonly bytes: Uint8Array;
     }
-  | { readonly kind: 'suggestBestOrientations'; readonly incarnation: number; readonly id: number; readonly text: string }
+  | {
+      readonly kind: 'suggestBestOrientations';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
   | { readonly kind: 'failed'; readonly incarnation: number; readonly message: string };
 
 /** The browser's end of one worker. `listen` is called once; the worker's

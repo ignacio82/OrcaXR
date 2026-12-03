@@ -28,7 +28,10 @@ void test('formats and parses full transfer codes and id:token shorthand', () =>
 
   assert.throws(() => parseDropboxTransferCode(`${SAMPLE_ID}:${SAMPLE_TOKEN}`, ''), /Configure an external/);
   assert.throws(() => parseDropboxTransferCode('bad-code'), /Unrecognized/);
-  assert.throws(() => parseDropboxTransferCode(`${DROPBOX_CODE_PREFIX}|ftp://bad|${SAMPLE_ID}|${SAMPLE_TOKEN}`), /invalid server URL/i);
+  assert.throws(
+    () => parseDropboxTransferCode(`${DROPBOX_CODE_PREFIX}|ftp://bad|${SAMPLE_ID}|${SAMPLE_TOKEN}`),
+    /invalid server URL/i,
+  );
 });
 
 void test('uploads, checks latest, and downloads with claim token or server bearer auth', async () => {

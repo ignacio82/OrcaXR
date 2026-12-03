@@ -260,8 +260,11 @@ fn geometry_merge_3mf_imports_objects() {
         .state()
         .plates
         .iter()
-        .flat_map(|p| p.objects.iter().map(|o| String::from_utf16_lossy(o.name.units())))
+        .flat_map(|p| {
+            p.objects
+                .iter()
+                .map(|o| String::from_utf16_lossy(o.name.units()))
+        })
         .collect();
     assert!(!objects.is_empty());
 }
-

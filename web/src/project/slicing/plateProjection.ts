@@ -3,7 +3,23 @@ import { cloneJson, cloneProjectState, deepFreeze, projectFingerprint } from '..
 import type { AssetId, PlateId } from '../domain/ids';
 import { assertValidProjectState } from '../domain/validation';
 import type { ProjectArchiveSnapshot } from '../ports';
+import {
+  applySingleExtruderSparseRemap,
+  findSingleExtruderSparseRemap,
+  isSingleExtruderProjectState,
+  type SparseSingleExtruderRemapNotice,
+} from './sparseRemap';
 import type { CanonicalProjectSliceGuard, CanonicalProjectSliceSnapshot } from './types';
+
+export interface PlateProjectionOptions {
+  /**
+   * Explicit target physical tool count. When `1`, a plate using strictly one
+   * physical filament on a non-zero tool slot is remapped to tool 0 (`T0`).
+   * When omitted, single-extruder targets are inferred only when the project's
+   * declared `nozzle_diameter` names strictly one physical extruder.
+   */
+  readonly physicalToolCount?: number;
+}
 
 export interface PlateArchiveProjection {
   readonly plateId: PlateId;
@@ -11,6 +27,8 @@ export interface PlateArchiveProjection {
   readonly source: CanonicalProjectSliceGuard;
   /** One-plate canonical bundle. Its sourceHash identifies the projected state. */
   readonly archive: ProjectArchiveSnapshot;
+  /** Set when single-extruder sparse-slot remap moved a non-zero slot to tool 0 (`T0`). */
+  readonly sparseFilamentRemap?: SparseSingleExtruderRemapNotice;
 }
 
 /**
@@ -21,6 +39,7 @@ export interface PlateArchiveProjection {
 export function projectPlateArchiveForSlice(
   snapshot: CanonicalProjectSliceSnapshot,
   plateId: PlateId,
+  options?: PlateProjectionOptions,
 ): PlateArchiveProjection {
   const state = cloneProjectState(snapshot.state);
   const plate = state.plates.find((candidate) => candidate.id === plateId);
@@ -39,6 +58,16 @@ export function projectPlateArchiveForSlice(
   // In particular, a preserved model_settings.config must not replace the
   // freshly generated one-plate metadata.
   state.extensionBlobs = [];
+
+  const singleExtruder =
+    options?.physicalToolCount !== undefined ? options.physicalToolCount === 1 : isSingleExtruderProjectState(state);
+  let sparseFilamentRemap: SparseSingleExtruderRemapNotice | undefined;
+  if (singleExtruder) {
+    const remap = findSingleExtruderSparseRemap(state, plate);
+    if (remap) {
+      sparseFilamentRemap = applySingleExtruderSparseRemap(state, plate, remap);
+    }
+  }
 
   const referencedAssets = collectReferencedAssets(state);
   state.sourceAssets = state.sourceAssets.filter((descriptor) => referencedAssets.has(descriptor.id));
@@ -65,6 +94,7 @@ export function projectPlateArchiveForSlice(
       sourceAssetHash: snapshot.sourceAssetHash,
     },
     archive,
+    ...(sparseFilamentRemap ? { sparseFilamentRemap } : {}),
   };
 }
 
@@ -102,9 +132,7 @@ export function platePrintOverrides(
     overrides[key] = Array.isArray(value) ? value.map((entry) => String(entry)).join(',') : String(value);
   }
   const flavor =
-    configFlavor(plate.config) ??
-    configFlavor(archive.state.config) ??
-    configFlavor(archive.state.settingsBaseConfig);
+    configFlavor(plate.config) ?? configFlavor(archive.state.config) ?? configFlavor(archive.state.settingsBaseConfig);
   if (flavor === 'klipper') {
     const explicit =
       hasExplicitKey(overrides, 'exclude_object') ||

@@ -100,23 +100,17 @@ fn bridge_mesh() -> (Vec<f64>, Vec<u32>) {
     }
     // Helper vertices on the top span seam z=10 for clean non-T caps: (0, 10) and (30, 10).
     // Front cap helpers: 16=(0,0,10), 17=(30,0,10); Back cap helpers: 18=(0,10,10), 19=(30,10,10).
-    positions.extend_from_slice(&[0.0, 0.0, 10.0]);   // 16
-    positions.extend_from_slice(&[30.0, 0.0, 10.0]);  // 17
-    positions.extend_from_slice(&[0.0, 10.0, 10.0]);  // 18
+    positions.extend_from_slice(&[0.0, 0.0, 10.0]); // 16
+    positions.extend_from_slice(&[30.0, 0.0, 10.0]); // 17
+    positions.extend_from_slice(&[0.0, 10.0, 10.0]); // 18
     positions.extend_from_slice(&[30.0, 10.0, 10.0]); // 19
 
     let mut indices = Vec::new();
     // Front face (y=0, normal -Y): left leg [0,1,2,16], right leg [4,5,17,3], top [16,17,6,7].
-    indices.extend_from_slice(&[
-        0, 1, 2, 0, 2, 16,
-        4, 5, 17, 4, 17, 3,
-        16, 17, 6, 16, 6, 7,
-    ]);
+    indices.extend_from_slice(&[0, 1, 2, 0, 2, 16, 4, 5, 17, 4, 17, 3, 16, 17, 6, 16, 6, 7]);
     // Back face (y=10, normal +Y): reversed winding.
     indices.extend_from_slice(&[
-        8, 10, 9, 8, 18, 10,
-        12, 19, 13, 12, 11, 19,
-        18, 14, 19, 18, 15, 14,
+        8, 10, 9, 8, 18, 10, 12, 19, 13, 12, 11, 19, 18, 14, 19, 18, 15, 14,
     ]);
     // Side walls around the XZ perimeter extruded from y=0 to y=10.
     // Perimeter segments in order (including the z=10 vertices 16/17 so edge meshes match):
@@ -137,7 +131,13 @@ fn bridge_mesh() -> (Vec<f64>, Vec<u32>) {
 }
 
 /// Watertight subdivided rectangular box with at least `min_triangles` facets.
-fn subdivided_box_mesh(nx: usize, ny: usize, width: f64, depth: f64, height: f64) -> (Vec<f64>, Vec<u32>) {
+fn subdivided_box_mesh(
+    nx: usize,
+    ny: usize,
+    width: f64,
+    depth: f64,
+    height: f64,
+) -> (Vec<f64>, Vec<u32>) {
     let cols = nx + 1;
     let rows = ny + 1;
     let ring_perim = 2 * (nx + ny);
@@ -402,17 +402,17 @@ fn bridge_overhang_detects_span_and_recommends_supports_until_enabled() {
     assert_eq!(summary.floating_part_count, 0);
     assert!(summary.overhang_over_bed_area_mm2 >= 199.0);
     assert!(summary.severe_overhang_percent > 0.0);
-    assert!(summary.max_bridge_span_mm >= 18.0, "bridge span = {}", summary.max_bridge_span_mm);
+    assert!(
+        summary.max_bridge_span_mm >= 18.0,
+        "bridge span = {}",
+        summary.max_bridge_span_mm
+    );
     assert!(!summary.support_enabled);
     assert!(!summary.ready_to_slice);
-    assert!(
-        summary
-            .remediations
-            .iter()
-            .any(|r| r.kind == wire::PrintabilityRemediationKind::EnableSupports
-                && utf16_string(&r.setting_key) == "enable_support"
-                && utf16_string(&r.recommended_value) == "1")
-    );
+    assert!(summary.remediations.iter().any(|r| r.kind
+        == wire::PrintabilityRemediationKind::EnableSupports
+        && utf16_string(&r.setting_key) == "enable_support"
+        && utf16_string(&r.recommended_value) == "1"));
 
     let with_supports = build_session(
         vec![("import:asset:bridge", pos, idx)],
@@ -530,14 +530,10 @@ fn thin_wall_recommends_finer_layer_height() {
     let summary = audit(&session);
     assert!(summary.thin_feature_count > 0);
     assert!(summary.min_feature_thickness_mm <= 0.6);
-    assert!(
-        summary
-            .remediations
-            .iter()
-            .any(|r| r.kind == wire::PrintabilityRemediationKind::ReduceLayerHeight
-                && utf16_string(&r.setting_key) == "layer_height"
-                && utf16_string(&r.recommended_value) == "0.16")
-    );
+    assert!(summary.remediations.iter().any(|r| r.kind
+        == wire::PrintabilityRemediationKind::ReduceLayerHeight
+        && utf16_string(&r.setting_key) == "layer_height"
+        && utf16_string(&r.recommended_value) == "0.16"));
 }
 
 #[test]
@@ -590,7 +586,9 @@ fn risk_overlay_emits_1to1_bitmasks_including_degenerate_facets_and_per_instance
 
     let mut assets = AssetRepository::new();
     let (desc_json, payload) = encode_mesh("import:asset:bridge_deg", pos, idx);
-    assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+    assets
+        .put(&parse(&desc_json.to_string()).unwrap(), &payload)
+        .unwrap();
 
     let state_json = json!({
         "schemaVersion": 1,
@@ -682,7 +680,10 @@ fn risk_overlay_emits_1to1_bitmasks_including_degenerate_facets_and_per_instance
         SelectionStore::default(),
         assets,
         utc(),
-        HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+        HistoryOptions {
+            max_entries: 16,
+            max_estimated_bytes: 8 * 1024 * 1024,
+        },
         NONCE,
     )
     .unwrap();
@@ -703,13 +704,19 @@ fn risk_overlay_emits_1to1_bitmasks_including_degenerate_facets_and_per_instance
     let e1 = &summary.entries[1];
     assert_eq!(e0.facet_count as usize, tris);
     assert_eq!(e1.facet_count as usize, tris);
-    assert_ne!(e0.mask_hash, e1.mask_hash, "distinct instances must have distinct mask hashes");
+    assert_ne!(
+        e0.mask_hash, e1.mask_hash,
+        "distinct instances must have distinct mask hashes"
+    );
 
     let m0 = &bytes[e0.mask_offset as usize..(e0.mask_offset + e0.mask_length) as usize];
     let m1 = &bytes[e1.mask_offset as usize..(e1.mask_offset + e1.mask_length) as usize];
     assert_eq!(m0[tris - 1], RISK_NONE, "degenerate facet must map to 0x00");
     assert_eq!(m1[tris - 1], RISK_NONE, "degenerate facet must map to 0x00");
-    assert!(m0.iter().any(|&b| (b & RISK_OVERHANG) != 0 && (b & RISK_SEVERE_OVERHANG) != 0));
+    assert!(
+        m0.iter()
+            .any(|&b| (b & RISK_OVERHANG) != 0 && (b & RISK_SEVERE_OVERHANG) != 0)
+    );
     assert!(m0.iter().any(|&b| (b & RISK_LONG_BRIDGE) != 0));
     assert!(m0.iter().all(|&b| (b & RISK_FLOATING) == 0));
     assert!(m1[..tris - 1].iter().all(|&b| (b & RISK_FLOATING) != 0));
@@ -728,7 +735,9 @@ fn suggest_best_orientations_ranks_overhanging_t_shape_and_flags_layer_ranges() 
 
     let mut assets = AssetRepository::new();
     let (desc_json, payload) = encode_mesh("import:asset:tshape", pos, idx);
-    assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+    assets
+        .put(&parse(&desc_json.to_string()).unwrap(), &payload)
+        .unwrap();
 
     let state_json = json!({
         "schemaVersion": 1,
@@ -814,14 +823,19 @@ fn suggest_best_orientations_ranks_overhanging_t_shape_and_flags_layer_ranges() 
         SelectionStore::default(),
         assets,
         utc(),
-        HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+        HistoryOptions {
+            max_entries: 16,
+            max_estimated_bytes: 8 * 1024 * 1024,
+        },
         NONCE,
     )
     .unwrap();
 
     let reply = session
         .suggest_best_orientations(&wire::BestOrientationRequest {
-            instance_id: "11111111-1111-4111-8111-000000000001".encode_utf16().collect(),
+            instance_id: "11111111-1111-4111-8111-000000000001"
+                .encode_utf16()
+                .collect(),
             plate_id: wire::OptionalId::Absent(wire::Empty {}),
         })
         .unwrap();
@@ -829,12 +843,23 @@ fn suggest_best_orientations_ranks_overhanging_t_shape_and_flags_layer_ranges() 
         panic!("expected Ready orientation candidates");
     };
     assert!(summary.has_layer_range_warning);
-    assert!(matches!(summary.warning_message, wire::OptionalText::Value(_)));
+    assert!(matches!(
+        summary.warning_message,
+        wire::OptionalText::Value(_)
+    ));
     assert!(!summary.candidates.is_empty() && summary.candidates.len() <= 3);
     let best = &summary.candidates[0];
     assert_eq!(best.rank, 1);
-    assert!(best.support_reduction_percent >= 80.0, "got {}", best.support_reduction_percent);
-    assert!(best.bed_contact_gain_mm2 >= 700.0, "got {}", best.bed_contact_gain_mm2);
+    assert!(
+        best.support_reduction_percent >= 80.0,
+        "got {}",
+        best.support_reduction_percent
+    );
+    assert!(
+        best.bed_contact_gain_mm2 >= 700.0,
+        "got {}",
+        best.bed_contact_gain_mm2
+    );
     assert!(!best.already_optimal);
 
     // Zero-denominator cube check: already optimal with 0% support reduction.
@@ -853,7 +878,9 @@ fn suggest_best_orientations_ranks_overhanging_t_shape_and_flags_layer_ranges() 
     );
     let cube_reply = cube_session
         .suggest_best_orientations(&wire::BestOrientationRequest {
-            instance_id: "11111111-1111-4111-8111-000000000001".encode_utf16().collect(),
+            instance_id: "11111111-1111-4111-8111-000000000001"
+                .encode_utf16()
+                .collect(),
             plate_id: wire::OptionalId::Absent(wire::Empty {}),
         })
         .unwrap();
@@ -873,7 +900,9 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
     let run_with_filaments = |filaments_json: serde_json::Value| -> wire::PrintabilitySummary {
         let mut assets = AssetRepository::new();
         let (desc_json, payload) = encode_mesh("import:asset:bridge", pos.clone(), idx.clone());
-        assets.put(&parse(&desc_json.to_string()).unwrap(), &payload).unwrap();
+        assets
+            .put(&parse(&desc_json.to_string()).unwrap(), &payload)
+            .unwrap();
 
         let state_json = json!({
             "schemaVersion": 1,
@@ -944,7 +973,10 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
             SelectionStore::default(),
             assets,
             utc(),
-            HistoryOptions { max_entries: 16, max_estimated_bytes: 8 * 1024 * 1024 },
+            HistoryOptions {
+                max_entries: 16,
+                max_estimated_bytes: 8 * 1024 * 1024,
+            },
             NONCE,
         )
         .unwrap();
@@ -981,7 +1013,11 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
     assert_eq!(iface.extruder_slot, wire::OptionalCounter::Value(2));
     assert_eq!(
         iface.target_object_id,
-        wire::OptionalId::Value("60c4270b-c049-442a-8313-7564f4cad7ce".encode_utf16().collect())
+        wire::OptionalId::Value(
+            "60c4270b-c049-442a-8313-7564f4cad7ce"
+                .encode_utf16()
+                .collect()
+        )
     );
     let keys: Vec<(String, String)> = iface
         .overrides

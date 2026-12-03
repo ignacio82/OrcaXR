@@ -1,7 +1,7 @@
 use super::types::{
-    CalibrationJobDefinition, CalibrationJobPrerequisites, CalibrationJobRequest,
-    CalibrationParameterValue, CalibrationResultField, CALIBRATION_JOB_DEFINITION_VERSION,
-    CALIBRATION_JOB_SCHEMA_VERSION,
+    CALIBRATION_JOB_DEFINITION_VERSION, CALIBRATION_JOB_SCHEMA_VERSION, CalibrationJobDefinition,
+    CalibrationJobPrerequisites, CalibrationJobRequest, CalibrationParameterValue,
+    CalibrationResultField,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,7 +25,9 @@ pub fn canonical_json(value: &Value) -> Result<String, String> {
     let raw = serde_json::to_string(value).map_err(|e| e.to_string())?;
     let canonical = orcaxr_contracts::canonical::parse(&raw).map_err(|e| format!("{:?}", e))?;
     let mut out = Vec::new();
-    canonical.write_canonical(&mut out).map_err(|e| e.to_string())?;
+    canonical
+        .write_canonical(&mut out)
+        .map_err(|e| e.to_string())?;
     String::from_utf8(out).map_err(|e| e.to_string())
 }
 
@@ -184,14 +186,20 @@ fn looks_host(s: &str) -> bool {
     while i < bytes.len() {
         if bytes[i].is_ascii_digit() {
             let start = i;
-            while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.' || bytes[i] == b':') {
+            while i < bytes.len()
+                && (bytes[i].is_ascii_digit() || bytes[i] == b'.' || bytes[i] == b':')
+            {
                 i += 1;
             }
             let part = &s[start..i];
             let dot_count = part.chars().filter(|c| *c == '.').count();
             if dot_count == 3 {
                 let segments: Vec<&str> = part.split(':').next().unwrap_or("").split('.').collect();
-                if segments.len() == 4 && segments.iter().all(|seg| !seg.is_empty() && seg.len() <= 3 && seg.chars().all(|c| c.is_ascii_digit())) {
+                if segments.len() == 4
+                    && segments.iter().all(|seg| {
+                        !seg.is_empty() && seg.len() <= 3 && seg.chars().all(|c| c.is_ascii_digit())
+                    })
+                {
                     return true;
                 }
             }
@@ -252,8 +260,11 @@ pub fn record_calibration_run(
     entry: &CalibrationRunEntry,
 ) -> Result<CalibrationRecord, Vec<CalibrationHistoryIssue>> {
     let mut issues = Vec::new();
-    let defined: BTreeMap<&str, &CalibrationResultField> =
-        method.result_fields.iter().map(|f| (f.key.as_str(), f)).collect();
+    let defined: BTreeMap<&str, &CalibrationResultField> = method
+        .result_fields
+        .iter()
+        .map(|f| (f.key.as_str(), f))
+        .collect();
     let mut measured = BTreeMap::new();
 
     for (index, measurement) in entry.measurements.iter().enumerate() {
@@ -264,7 +275,10 @@ pub fn record_calibration_run(
                 issues.push(issue(
                     "unknown-measurement",
                     &path,
-                    &format!("{} defines no result field {:?}.", method.label, measurement.key),
+                    &format!(
+                        "{} defines no result field {:?}.",
+                        method.label, measurement.key
+                    ),
                     "error",
                 ));
                 continue;
@@ -274,13 +288,23 @@ pub fn record_calibration_run(
         match &measurement.value {
             Value::Number(n) => {
                 if !n.as_f64().is_some_and(|f| f.is_finite()) {
-                    issues.push(issue("invalid-record", &path, "A measured value must be finite.", "error"));
+                    issues.push(issue(
+                        "invalid-record",
+                        &path,
+                        "A measured value must be finite.",
+                        "error",
+                    ));
                     continue;
                 }
             }
             Value::String(s) => {
                 if s.trim().is_empty() {
-                    issues.push(issue("invalid-record", &path, "A measured value must not be empty.", "error"));
+                    issues.push(issue(
+                        "invalid-record",
+                        &path,
+                        "A measured value must not be empty.",
+                        "error",
+                    ));
                     continue;
                 }
             }
@@ -330,7 +354,12 @@ pub fn record_calibration_run(
     }
 
     if entry.operator.trim().is_empty() {
-        issues.push(issue("invalid-record", "$.operator", "A record names who took the measurement.", "error"));
+        issues.push(issue(
+            "invalid-record",
+            "$.operator",
+            "A record names who took the measurement.",
+            "error",
+        ));
     }
 
     let val_payload = serde_json::to_value(entry).unwrap_or(Value::Null);
@@ -389,7 +418,11 @@ pub fn record_calibration_run(
         measurements: measurements_vec,
         chosen,
         applied_preset: entry.applied_preset.clone(),
-        note: entry.note.as_deref().map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
+        note: entry
+            .note
+            .as_deref()
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty()),
         id,
     })
 }
@@ -427,18 +460,36 @@ pub fn assess_calibration_applicability(
     let rec_conds = [
         ("printerModel", record.conditions.printer_model.as_str()),
         ("firmwareFlavor", record.conditions.firmware_flavor.as_str()),
-        ("firmwareVersion", record.conditions.firmware_version.as_str()),
-        ("nozzleDiameterMm", &crate::js_math::convert::number_to_string(record.conditions.nozzle_diameter_mm)),
-        ("filamentMaterial", record.conditions.filament_material.as_str()),
-        ("filamentPresetHash", record.conditions.filament_preset_hash.as_str()),
-        ("processPresetHash", record.conditions.process_preset_hash.as_str()),
+        (
+            "firmwareVersion",
+            record.conditions.firmware_version.as_str(),
+        ),
+        (
+            "nozzleDiameterMm",
+            &crate::js_math::convert::number_to_string(record.conditions.nozzle_diameter_mm),
+        ),
+        (
+            "filamentMaterial",
+            record.conditions.filament_material.as_str(),
+        ),
+        (
+            "filamentPresetHash",
+            record.conditions.filament_preset_hash.as_str(),
+        ),
+        (
+            "processPresetHash",
+            record.conditions.process_preset_hash.as_str(),
+        ),
     ];
 
     let cur_conds = [
         ("printerModel", current.printer_model.as_str()),
         ("firmwareFlavor", current.firmware_flavor.as_str()),
         ("firmwareVersion", current.firmware_version.as_str()),
-        ("nozzleDiameterMm", &crate::js_math::convert::number_to_string(current.nozzle_diameter_mm)),
+        (
+            "nozzleDiameterMm",
+            &crate::js_math::convert::number_to_string(current.nozzle_diameter_mm),
+        ),
         ("filamentMaterial", current.filament_material.as_str()),
         ("filamentPresetHash", current.filament_preset_hash.as_str()),
         ("processPresetHash", current.process_preset_hash.as_str()),
@@ -473,7 +524,10 @@ pub fn assess_calibration_applicability(
         issues.push(issue(
             "condition-mismatch",
             &format!("$.conditions.{}", m.field),
-            &format!("Measured with {} {}; now {}.", m.field, m.recorded, m.current),
+            &format!(
+                "Measured with {} {}; now {}.",
+                m.field, m.recorded, m.current
+            ),
             "warning",
         ));
     }
@@ -515,7 +569,10 @@ pub struct CalibrationComparison {
     pub caveats: Vec<String>,
 }
 
-pub fn compare_calibration_records(left: &CalibrationRecord, right: &CalibrationRecord) -> CalibrationComparison {
+pub fn compare_calibration_records(
+    left: &CalibrationRecord,
+    right: &CalibrationRecord,
+) -> CalibrationComparison {
     let same_method = left.method.definition_id == right.method.definition_id;
     let applicability = assess_calibration_applicability(left, &right.conditions);
     let condition_differences = applicability.mismatches;
@@ -543,8 +600,16 @@ pub fn compare_calibration_records(left: &CalibrationRecord, right: &Calibration
         }
     }
 
-    let left_meas: BTreeMap<&str, &Value> = left.measurements.iter().map(|m| (m.key.as_str(), &m.value)).collect();
-    let right_meas: BTreeMap<&str, &Value> = right.measurements.iter().map(|m| (m.key.as_str(), &m.value)).collect();
+    let left_meas: BTreeMap<&str, &Value> = left
+        .measurements
+        .iter()
+        .map(|m| (m.key.as_str(), &m.value))
+        .collect();
+    let right_meas: BTreeMap<&str, &Value> = right
+        .measurements
+        .iter()
+        .map(|m| (m.key.as_str(), &m.value))
+        .collect();
     let mut meas_keys_set = HashSet::new();
     for k in left_meas.keys() {
         meas_keys_set.insert(k.to_string());
@@ -581,7 +646,10 @@ pub fn compare_calibration_records(left: &CalibrationRecord, right: &Calibration
 
     let mut caveats = Vec::new();
     if !same_method {
-        caveats.push("These runs used different calibration methods, so their numbers are not comparable.".to_string());
+        caveats.push(
+            "These runs used different calibration methods, so their numbers are not comparable."
+                .to_string(),
+        );
     } else if left.method.fingerprint != right.method.fingerprint {
         caveats.push("The method changed between these runs, so identical numbers may not mean identical geometry.".to_string());
     }
@@ -656,7 +724,9 @@ pub fn calibration_rerun_request(
 
 fn sort_records(mut records: Vec<CalibrationRecord>) -> Vec<CalibrationRecord> {
     records.sort_by(|a, b| {
-        b.recorded_at.cmp(&a.recorded_at).then_with(|| a.id.cmp(&b.id))
+        b.recorded_at
+            .cmp(&a.recorded_at)
+            .then_with(|| a.id.cmp(&b.id))
     });
     records
 }
@@ -683,31 +753,60 @@ pub fn import_calibration_history(
     text: &str,
 ) -> Result<Vec<CalibrationRecord>, Vec<CalibrationHistoryIssue>> {
     let parsed: Value = serde_json::from_str(text).map_err(|e| {
-        vec![issue("invalid-payload", "$", &format!("Not valid JSON: {e}"), "error")]
+        vec![issue(
+            "invalid-payload",
+            "$",
+            &format!("Not valid JSON: {e}"),
+            "error",
+        )]
     })?;
 
     let obj = match parsed.as_object() {
         Some(o) => o,
-        None => return Err(vec![issue("invalid-payload", "$.format", "Not a calibration history export.", "error")]),
+        None => {
+            return Err(vec![issue(
+                "invalid-payload",
+                "$.format",
+                "Not a calibration history export.",
+                "error",
+            )]);
+        }
     };
 
     if obj.get("format").and_then(|v| v.as_str()) != Some(CALIBRATION_HISTORY_FORMAT) {
-        return Err(vec![issue("invalid-payload", "$.format", "Not a calibration history export.", "error")]);
+        return Err(vec![issue(
+            "invalid-payload",
+            "$.format",
+            "Not a calibration history export.",
+            "error",
+        )]);
     }
 
-    let version = obj.get("schemaVersion").and_then(|v| v.as_u64()).unwrap_or(0);
+    let version = obj
+        .get("schemaVersion")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
     if version != 0 && version != CALIBRATION_HISTORY_SCHEMA_VERSION as u64 {
         return Err(vec![issue(
             "unsupported-schema",
             "$.schemaVersion",
-            &format!("Schema version {version} is not readable by this build (expected {CALIBRATION_HISTORY_SCHEMA_VERSION} or 0)."),
+            &format!(
+                "Schema version {version} is not readable by this build (expected {CALIBRATION_HISTORY_SCHEMA_VERSION} or 0)."
+            ),
             "error",
         )]);
     }
 
     let records_val = match obj.get("records").and_then(|v| v.as_array()) {
         Some(arr) => arr,
-        None => return Err(vec![issue("invalid-payload", "$.records", "records must be an array.", "error")]),
+        None => {
+            return Err(vec![issue(
+                "invalid-payload",
+                "$.records",
+                "records must be an array.",
+                "error",
+            )]);
+        }
     };
 
     let mut records: Vec<CalibrationRecord> = Vec::new();
@@ -716,12 +815,20 @@ pub fn import_calibration_history(
         match serde_json::from_value::<CalibrationRecord>(entry.clone()) {
             Ok(rec) => records.push(rec),
             Err(e) => {
-                return Err(vec![issue("invalid-payload", &path, &format!("Invalid record: {e}"), "error")]);
+                return Err(vec![issue(
+                    "invalid-payload",
+                    &path,
+                    &format!("Invalid record: {e}"),
+                    "error",
+                )]);
             }
         }
     }
 
-    let secrets = find_secrets_in_payload(&serde_json::to_value(&records).unwrap_or(Value::Null), "$.records");
+    let secrets = find_secrets_in_payload(
+        &serde_json::to_value(&records).unwrap_or(Value::Null),
+        "$.records",
+    );
     if secrets.iter().any(|s| s.severity == "error") {
         return Err(secrets);
     }

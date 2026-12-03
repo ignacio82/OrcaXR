@@ -758,6 +758,85 @@ for (const [name, first, second] of [
   });
 }
 
+// Single-extruder sparse-slot auto-remap.
+{
+  const sparse = () => {
+    const h = harness();
+    h.state.printer.toolCount = 4;
+    h.state.filaments.physical.push({
+      ...h.state.filaments.physical[1],
+      id: "import:preflight:physical2",
+      name: "Green PLA",
+      toolId: 2,
+      material: "PLA",
+      color: "#00FF00",
+      nozzleDiameterMm: 0.4,
+      config: {
+        filament_type: "PLA",
+        nozzle_temperature: 215,
+        nozzle_temperature_initial_layer: 220,
+      },
+    });
+    const obj = h.state.plates[0].objects[0];
+    obj.filamentId = "import:preflight:physical2";
+    delete obj.volumes[0].filamentId;
+    obj.volumes[0].annotations.color = [];
+    obj.layerRanges = [];
+    return h;
+  };
+  run("sparse-single-extruder-remap-pass", sparse(), undefined, {
+    buildVolume,
+    printer: { physicalToolCount: 1 },
+    tools: [
+      {
+        nozzleDiameterMm: 0.4,
+        supportedMaterials: ["PLA"],
+        minHotendTemperatureC: 190,
+        maxHotendTemperatureC: 240,
+      },
+    ],
+  });
+  run("sparse-single-extruder-remap-tool0-safety", sparse(), undefined, {
+    buildVolume,
+    printer: { physicalToolCount: 1 },
+    tools: [
+      {
+        nozzleDiameterMm: 0.6,
+        supportedMaterials: ["PETG"],
+        minHotendTemperatureC: 230,
+        maxHotendTemperatureC: 260,
+      },
+    ],
+  });
+  {
+    const h = sparse();
+    const first = h.state.plates[0].objects[0];
+    const unassigned = structuredClone(first);
+    unassigned.id = "import:preflight:unassigned-obj";
+    unassigned.name = "Unassigned Cube";
+    delete unassigned.filamentId;
+    unassigned.volumes = first.volumes.map((v, i) => {
+      const copy = structuredClone(v);
+      copy.id = `import:preflight:unassigned-vol-${i}`;
+      delete copy.filamentId;
+      return copy;
+    });
+    unassigned.instances = first.instances.map((inst, i) => ({
+      ...structuredClone(inst),
+      id: `import:preflight:unassigned-inst-${i}`,
+    }));
+    h.state.plates[0].objects.push(unassigned);
+    run("sparse-single-extruder-unassigned-refused", h, undefined, {
+      buildVolume,
+      printer: { physicalToolCount: 1 },
+    });
+  }
+  run("sparse-multi-tool-printer-refused", sparse(), undefined, {
+    buildVolume,
+    printer: { physicalToolCount: 2 },
+  });
+}
+
 const result = (c) => (c.resultJson ? JSON.parse(c.resultJson) : undefined);
 const codes = [
   ...new Set(cases.flatMap((c) => result(c)?.issues.map((i) => i.code) ?? [])),
@@ -810,6 +889,7 @@ const errors = [
 const sources = [
   "tools/cross-platform/slice-preflight-vectors.mjs",
   "web/src/project/slicing/preflight.ts",
+  "web/src/project/slicing/sparseRemap.ts",
   "web/src/project/filaments/fullSpectrumCompatibility.ts",
   "web/src/project/objects/wipeTowerPlacement.ts",
   "web/src/project/objects/bounds.ts",

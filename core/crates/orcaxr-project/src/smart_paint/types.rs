@@ -15,10 +15,7 @@ pub const AI_PAINT_PROPOSAL_VERSION: u32 = 1;
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SmartPaintShape {
     #[serde(rename = "box")]
-    Box {
-        min: [f64; 3],
-        max: [f64; 3],
-    },
+    Box { min: [f64; 3], max: [f64; 3] },
     #[serde(rename = "direction")]
     Direction {
         axis: [f64; 3],

@@ -4,16 +4,7 @@
  * same controller releases. Controllers remain independent.
  */
 export type SceneToolMode =
-  | 'none'
-  | 'move'
-  | 'rotate'
-  | 'scale'
-  | 'lay-on-face'
-  | 'measure'
-  | 'brim-ears'
-  | 'paint'
-  | 'cut'
-  | 'vlh';
+  'none' | 'move' | 'rotate' | 'scale' | 'lay-on-face' | 'measure' | 'brim-ears' | 'paint' | 'cut' | 'vlh';
 
 export interface SceneGestureSnapshot {
   readonly starts: number;

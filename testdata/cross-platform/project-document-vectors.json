@@ -5,7 +5,7 @@
     "web/src/project/session.ts": "2a18e6bc7429afd10e6e9d706f681f300b2f911b75b9e5816ecc40356220b8f9",
     "web/src/project/assets.ts": "a3fa56557a1447e70cf2121828915360b7d93a2a575433a9d15889561beacbdc",
     "web/src/project/history/commandBus.ts": "1ceb7e35e92ab0cdc18db529c3ad3f487edac2b3a25f42545abad925a541e86c",
-    "testdata/cross-platform/project-clipboard-vectors.json": "d92361ce81db666afdee28d91bc3ca13d681068ebf5347a29ba367811c479e06",
+    "testdata/cross-platform/project-clipboard-vectors.json": "d227f7a9fafea3952908d60f2cca4d70d3822c5ccef56043058fa37c59a815f9",
     "testdata/cross-platform/project-model-vectors.json": "675b2b9b273c64bf856f590fa371abcbee55f1e38bce01facaa42bce2bf2acd6"
   },
   "documents": [

@@ -292,7 +292,11 @@ export class ImportAuxiliaryCommand implements ProjectCommand {
     readonly removedAsset?: RemovedAuxiliaryAsset;
   };
 
-  constructor(path: string, asset: AssetPayload, options: { readonly label?: string; readonly blobId?: ExtensionBlobId } = {}) {
+  constructor(
+    path: string,
+    asset: AssetPayload,
+    options: { readonly label?: string; readonly blobId?: ExtensionBlobId } = {},
+  ) {
     this.path = normalizeAuxiliaryPath(path);
     this.asset = {
       descriptor: cloneJson(asset.descriptor),
@@ -300,7 +304,8 @@ export class ImportAuxiliaryCommand implements ProjectCommand {
     };
     this.blobId = options.blobId;
     const trimmed = options.label?.trim();
-    this.label = trimmed && trimmed.length > 0 ? trimmed : `Import auxiliary ${this.path.slice(this.path.lastIndexOf('/') + 1)}`;
+    this.label =
+      trimmed && trimmed.length > 0 ? trimmed : `Import auxiliary ${this.path.slice(this.path.lastIndexOf('/') + 1)}`;
   }
 
   apply(context: CommandContext): void {

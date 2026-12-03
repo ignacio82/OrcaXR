@@ -80,7 +80,8 @@ export class PrintabilityCard {
     const root = doc.createElement('section');
     root.dataset.printabilityCard = 'true';
     root.setAttribute('aria-label', t('ui.printabilityCard.title', 'Printability Audit'));
-    root.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--oxr-stroke);border-radius:10px;';
+    root.style.cssText =
+      'display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--oxr-stroke);border-radius:10px;';
 
     const header = doc.createElement('div');
     header.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;';

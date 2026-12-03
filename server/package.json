@@ -19,6 +19,6 @@
   "dependencies": {
     "cors": "2.8.6",
     "express": "5.2.1",
-    "multer": "2.4.0"
+    "multer": "^2.5.0"
   }
 }

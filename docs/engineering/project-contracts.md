@@ -1212,7 +1212,22 @@ are fixture-specific evidence, not device-independent performance guarantees.
   `MAXIMUM_FILAMENT_NUMBER` (64), the pinned material compatibility matrix, and
   the `Print::validate()` prime-tower preconditions (relative E required, ooze
   prevention incompatible with single-extruder multi-material, mismatched
-  nozzle/filament diameters a warning and not a stop).
+  nozzle/filament diameters a warning and not a stop). One bounded exception is
+  **single-extruder sparse-slot auto-remap** (`web/src/project/slicing/sparseRemap.ts`,
+  `core/crates/orcaxr-project/src/slicing/sparse_remap.rs`): when a target declares
+  strictly one physical extruder (`physicalToolCount === 1` in preflight, or a
+  single positive `nozzle_diameter` in one-plate projection) and the plate uses
+  strictly one physical filament at `toolId >= 1` — with zero unassigned model
+  volumes, zero mixed/FullSpectrum filaments, zero conflicting 1-based slot config
+  overrides (`wall_filament`, `support_interface_filament`, etc.), zero conflicting
+  plate layer events, and zero non-printable objects referencing other filaments —
+  preflight downgrades `filament-tool-out-of-range` to a non-blocking disclosure
+  warning (`detailCode: 'single-extruder-remap'`) while still enforcing tool-1
+  nozzle/material/temperature safety checks, and `projectPlateArchiveForSlice` /
+  `project_plate` remaps that sole filament to tool 0 (`T0` / slot 1) while
+  preserving its identity, color, material, and every per-filament vector setting
+  without mutating the canonical multi-plate project. Multi-extruder targets
+  (e.g. Snapmaker U1) and multi-filament plates are never remapped.
 - **A consumed 3MF metadata entry must not also be preserved as an opaque blob.**
   On import, `Metadata/model_settings.config` and `Metadata/project_settings.config`
   are parsed into canonical state, so the canonical writer owns them from then

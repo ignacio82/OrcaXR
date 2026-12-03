@@ -308,8 +308,16 @@ fn prepared(
         let i0 = decoded.indices[t * 3] as usize;
         let i1 = decoded.indices[t * 3 + 1] as usize;
         let i2 = decoded.indices[t * 3 + 2] as usize;
-        let p = [local_positions[i0], local_positions[i1], local_positions[i2]];
-        let w = [world_positions[i0], world_positions[i1], world_positions[i2]];
+        let p = [
+            local_positions[i0],
+            local_positions[i1],
+            local_positions[i2],
+        ];
+        let w = [
+            world_positions[i0],
+            world_positions[i1],
+            world_positions[i2],
+        ];
         let d = [signed_dists[i0], signed_dists[i1], signed_dists[i2]];
 
         let tri_min = d[0].min(d[1]).min(d[2]);
@@ -434,7 +442,12 @@ fn prepared(
     };
 
     let source_transform = wire::Transform {
-        translation_mm: volume.transform.translation_mm.iter().map(|v| v.get()).collect(),
+        translation_mm: volume
+            .transform
+            .translation_mm
+            .iter()
+            .map(|v| v.get())
+            .collect(),
         rotation: volume.transform.rotation.iter().map(|v| v.get()).collect(),
         scale: volume.transform.scale.iter().map(|v| v.get()).collect(),
     };
@@ -735,10 +748,7 @@ fn clip_triangle(pts: &[[f64; 3]; 3], dists: &[f64; 3], keep_positive: bool) -> 
     out
 }
 
-fn intersect_triangle_plane(
-    pts: &[[f64; 3]; 3],
-    dists: &[f64; 3],
-) -> Option<([f64; 3], [f64; 3])> {
+fn intersect_triangle_plane(pts: &[[f64; 3]; 3], dists: &[f64; 3]) -> Option<([f64; 3], [f64; 3])> {
     let eps = 1e-7;
     let mut crossings: Vec<([f64; 3], bool)> = Vec::new();
     for i in 0..3 {
@@ -945,55 +955,52 @@ fn add_connector_geometry(
     let r_female = 0.5 * conn.size_mm + conn.tolerance_mm;
     let h_female = conn.depth_mm + conn.tolerance_mm;
 
-    let add_prism = |builder: &mut MeshBuilder,
-                     radius: f64,
-                     height: f64,
-                     dir_sign: f64,
-                     outward: bool| {
-        let r_top = radius * snap_scale;
-        let top_center = [
-            base_center[0] + dir_sign * height * plane_normal[0],
-            base_center[1] + dir_sign * height * plane_normal[1],
-            base_center[2] + dir_sign * height * plane_normal[2],
-        ];
-        let mut ring_base = Vec::with_capacity(sides);
-        let mut ring_top = Vec::with_capacity(sides);
-        for i in 0..sides {
-            let angle = (2.0 * std::f64::consts::PI * (i as f64)) / (sides as f64);
-            let ca = js_math::cos(angle);
-            let sa = js_math::sin(angle);
-            let b_world = [
-                base_center[0] + radius * (ca * u_axis[0] + sa * v_axis[0]),
-                base_center[1] + radius * (ca * u_axis[1] + sa * v_axis[1]),
-                base_center[2] + radius * (ca * u_axis[2] + sa * v_axis[2]),
+    let add_prism =
+        |builder: &mut MeshBuilder, radius: f64, height: f64, dir_sign: f64, outward: bool| {
+            let r_top = radius * snap_scale;
+            let top_center = [
+                base_center[0] + dir_sign * height * plane_normal[0],
+                base_center[1] + dir_sign * height * plane_normal[1],
+                base_center[2] + dir_sign * height * plane_normal[2],
             ];
-            let t_world = [
-                top_center[0] + r_top * (ca * u_axis[0] + sa * v_axis[0]),
-                top_center[1] + r_top * (ca * u_axis[1] + sa * v_axis[1]),
-                top_center[2] + r_top * (ca * u_axis[2] + sa * v_axis[2]),
-            ];
-            ring_base.push(to_local(b_world));
-            ring_top.push(to_local(t_world));
-        }
-        let top_c_local = to_local(top_center);
-        let flip = (dir_sign > 0.0) != outward;
-        for i in 0..sides {
-            let j = (i + 1) % sides;
-            let b0 = ring_base[i];
-            let b1 = ring_base[j];
-            let t0 = ring_top[i];
-            let t1 = ring_top[j];
-            if flip {
-                builder.add_triangle(b0, t0, b1);
-                builder.add_triangle(b1, t0, t1);
-                builder.add_triangle(top_c_local, t1, t0);
-            } else {
-                builder.add_triangle(b0, b1, t0);
-                builder.add_triangle(b1, t1, t0);
-                builder.add_triangle(top_c_local, t0, t1);
+            let mut ring_base = Vec::with_capacity(sides);
+            let mut ring_top = Vec::with_capacity(sides);
+            for i in 0..sides {
+                let angle = (2.0 * std::f64::consts::PI * (i as f64)) / (sides as f64);
+                let ca = js_math::cos(angle);
+                let sa = js_math::sin(angle);
+                let b_world = [
+                    base_center[0] + radius * (ca * u_axis[0] + sa * v_axis[0]),
+                    base_center[1] + radius * (ca * u_axis[1] + sa * v_axis[1]),
+                    base_center[2] + radius * (ca * u_axis[2] + sa * v_axis[2]),
+                ];
+                let t_world = [
+                    top_center[0] + r_top * (ca * u_axis[0] + sa * v_axis[0]),
+                    top_center[1] + r_top * (ca * u_axis[1] + sa * v_axis[1]),
+                    top_center[2] + r_top * (ca * u_axis[2] + sa * v_axis[2]),
+                ];
+                ring_base.push(to_local(b_world));
+                ring_top.push(to_local(t_world));
             }
-        }
-    };
+            let top_c_local = to_local(top_center);
+            let flip = (dir_sign > 0.0) != outward;
+            for i in 0..sides {
+                let j = (i + 1) % sides;
+                let b0 = ring_base[i];
+                let b1 = ring_base[j];
+                let t0 = ring_top[i];
+                let t1 = ring_top[j];
+                if flip {
+                    builder.add_triangle(b0, t0, b1);
+                    builder.add_triangle(b1, t0, t1);
+                    builder.add_triangle(top_c_local, t1, t0);
+                } else {
+                    builder.add_triangle(b0, b1, t0);
+                    builder.add_triangle(b1, t1, t0);
+                    builder.add_triangle(top_c_local, t0, t1);
+                }
+            }
+        };
 
     match conn.kind {
         wire::CutConnectorKind::Plug | wire::CutConnectorKind::Snap => {

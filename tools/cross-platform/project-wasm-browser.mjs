@@ -1121,7 +1121,7 @@ try {
   assert.deepEqual(result.printerDirectoryAnswers, [37, 25, 160, 60, 44, 41, 15]);
   assert.deepEqual(result.rememberedCredentialsAnswers, [79, 63]);
   assert.deepEqual(result.externalSlicerAnswers, [72, 230, 156, 247, 196, 44, 49, 102]);
-  assert.deepEqual(result.plateProjectionAnswers, [16, 3, 19]);
+  assert.deepEqual(result.plateProjectionAnswers, [20, 3, 23]);
   // Catalog profiles chosen and turned into the project's slicing configuration,
   // filament slot edits and the slots captured projects describe.
   assert.deepEqual(result.slicingConfigurationAnswers, [377, 27, 43, 43, 46, 96, 27]);

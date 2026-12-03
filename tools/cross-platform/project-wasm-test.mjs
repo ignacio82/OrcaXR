@@ -361,7 +361,7 @@ if (isMainThread) {
     // polls, cancellations, artifacts and whether a download is fetched again.
     assert.deepEqual(result.externalSlicerAnswers, [72, 230, 156, 247, 196, 44, 49, 102]);
     // One plate for an external slicer: projected, refused, and its overrides.
-    assert.deepEqual(result.plateProjectionAnswers, [16, 3, 19]);
+    assert.deepEqual(result.plateProjectionAnswers, [20, 3, 23]);
     // Catalog profiles chosen and turned into the project's slicing
     // configuration: replies, refusals, session commits, their undos, every
     // commit case (refused and unchanged ones included), filament slot edits

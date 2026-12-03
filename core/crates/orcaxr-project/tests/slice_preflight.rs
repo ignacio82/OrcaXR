@@ -174,7 +174,7 @@ fn preflight_matches_the_browser_reference_issue_for_issue() {
         }
         results += 1;
     }
-    assert_eq!((results, refusals), (64, 12));
+    assert_eq!((results, refusals), (68, 12));
     assert_eq!(
         serde_json::to_value(&codes).unwrap(),
         f["codes"],

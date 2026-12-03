@@ -332,7 +332,10 @@ export function checkAuxiliaryPathCollision(
   }
 }
 
-export function countDistinctAuxiliaryEntries(state: ProjectState): { readonly entries: number; readonly bytes: number } {
+export function countDistinctAuxiliaryEntries(state: ProjectState): {
+  readonly entries: number;
+  readonly bytes: number;
+} {
   const folders = new Set<string>();
   for (const folder of readAuxiliaryFolders(state)) {
     for (const ancestor of auxiliaryAncestorFolders(folder)) folders.add(ancestor);

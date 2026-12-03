@@ -41,7 +41,11 @@ pub fn flow_patch_ratio(object_name: &str) -> Option<f64> {
         if !val.is_finite() {
             return None;
         }
-        Some(if is_negative { 1.0 - val / 100.0 } else { 1.0 + val / 100.0 })
+        Some(if is_negative {
+            1.0 - val / 100.0
+        } else {
+            1.0 + val / 100.0
+        })
     }
 }
 
@@ -69,17 +73,23 @@ pub fn match_flow_patches(
         let mut candidates = Vec::new();
         for (index, effect) in effects.iter().enumerate() {
             if let Some(val) = effect.value.as_f64()
-                && same_ratio(val, ratio) {
-                    candidates.push((index, effect));
-                }
+                && same_ratio(val, ratio)
+            {
+                candidates.push((index, effect));
+            }
         }
 
         if candidates.is_empty() {
-            problems.push(format!("“{object_name}” wants a flow ratio of {ratio}, which this plan does not contain"));
+            problems.push(format!(
+                "“{object_name}” wants a flow ratio of {ratio}, which this plan does not contain"
+            ));
             continue;
         }
         if candidates.len() > 1 {
-            problems.push(format!("“{object_name}” matches {} effects at {ratio}; the plan is ambiguous", candidates.len()));
+            problems.push(format!(
+                "“{object_name}” matches {} effects at {ratio}; the plan is ambiguous",
+                candidates.len()
+            ));
             continue;
         }
 
@@ -105,7 +115,9 @@ pub fn match_flow_patches(
                 serde_json::Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
-            problems.push(format!("no piece on the plate prints at {val_str}, so that band would be missing"));
+            problems.push(format!(
+                "no piece on the plate prints at {val_str}, so that band would be missing"
+            ));
         }
     }
 

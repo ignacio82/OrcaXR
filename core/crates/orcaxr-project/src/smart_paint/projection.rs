@@ -118,11 +118,7 @@ fn compute_mesh_bounds(vertices: &[[f64; 3]]) -> Result<MeshBounds, SmartPaintPr
         ));
     }
 
-    let span = [
-        max[0] - min[0],
-        max[1] - min[1],
-        max[2] - min[2],
-    ];
+    let span = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
 
     Ok(MeshBounds { min, span })
 }
@@ -161,8 +157,9 @@ fn matches_region(
                 Some(a) => a,
                 None => return false,
             };
-            let dot = (normal[0] * axis_unit[0] + normal[1] * axis_unit[1] + normal[2] * axis_unit[2])
-                .clamp(-1.0, 1.0);
+            let dot =
+                (normal[0] * axis_unit[0] + normal[1] * axis_unit[1] + normal[2] * axis_unit[2])
+                    .clamp(-1.0, 1.0);
             let angle_deg = dot.acos() * 180.0 / PI;
             angle_deg <= *max_angle_deg
         }

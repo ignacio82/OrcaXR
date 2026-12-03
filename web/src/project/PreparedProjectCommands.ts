@@ -80,11 +80,7 @@ import { ReconcileFullSpectrumAutoPairsCommand } from './filaments/autoPairRecon
 import { RecreateModelColorsCommand } from './filaments/recreateModelColors';
 import { SeparateObjectVolumesRequestCommand } from './objects/splitToObjectsCommands';
 import { assertCanonicalSerializable } from './domain/canonical';
-import {
-  CreateAuxiliaryFolderCommand,
-  DeleteAuxiliaryCommand,
-  RenameAuxiliaryCommand,
-} from './auxiliaryCommands';
+import { CreateAuxiliaryFolderCommand, DeleteAuxiliaryCommand, RenameAuxiliaryCommand } from './auxiliaryCommands';
 import { SetProjectSettingsOverridesCommand } from './settingsOverrides';
 import { ConvertVolumeRoleCommand } from './objects/semanticVolumeCommands';
 import { FacetStrokeRequestCommand } from './annotations/FacetAnnotationStrokeCommand';
@@ -551,9 +547,11 @@ function command(value: ProjectCommandWire): ProjectCommand {
     return new RenamePlateCommand(id<'plate'>(value.renamePlate.plateId), text(value.renamePlate.name));
   if ('reorderPlates' in value) return new ReorderPlatesCommand(value.reorderPlates.plateIds.map(id<'plate'>));
   if ('setPlatePrintable' in value)
-    return new SetPlatePrintableCommand(id<'plate'>(value.setPlatePrintable.plateId), value.setPlatePrintable.printable);
-  if ('createAuxiliaryFolder' in value)
-    return new CreateAuxiliaryFolderCommand(text(value.createAuxiliaryFolder.path));
+    return new SetPlatePrintableCommand(
+      id<'plate'>(value.setPlatePrintable.plateId),
+      value.setPlatePrintable.printable,
+    );
+  if ('createAuxiliaryFolder' in value) return new CreateAuxiliaryFolderCommand(text(value.createAuxiliaryFolder.path));
   if ('renameAuxiliary' in value)
     return new RenameAuxiliaryCommand(text(value.renameAuxiliary.path), text(value.renameAuxiliary.newPath));
   return new DeleteAuxiliaryCommand(text(value.deleteAuxiliary.path));

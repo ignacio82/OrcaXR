@@ -730,8 +730,8 @@ impl ProjectSession {
         if request.len() > wire::MAX_BYTES {
             return Err(error("input_limit"));
         }
-        let request = wire::decode_best_orientation_request(request)
-            .map_err(|_| error("invalid_request"))?;
+        let request =
+            wire::decode_best_orientation_request(request).map_err(|_| error("invalid_request"))?;
         let reply = self
             .inner
             .suggest_best_orientations(&request)

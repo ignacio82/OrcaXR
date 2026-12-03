@@ -27,7 +27,8 @@ pub const AUXILIARY_NAMESPACE: &str = "urn:orcaxr:preserved-3mf-entry";
 pub const AUXILIARY_RELATIONSHIP: &str = "orcaxr:preserve-package-entry";
 
 /// `ProjectState::extension_data` field persisting empty `Auxiliaries/` folders.
-pub const AUXILIARY_FOLDERS_KEY: &str = "https://orcaxr.martinez.fyi/3mf/project/1/auxiliary-folders";
+pub const AUXILIARY_FOLDERS_KEY: &str =
+    "https://orcaxr.martinez.fyi/3mf/project/1/auxiliary-folders";
 
 /// Maximum combined auxiliary files and folders permitted per project.
 pub const MAX_AUXILIARY_ENTRIES: usize = 256;
@@ -84,7 +85,9 @@ pub fn normalize_auxiliary_path(units: &[u16]) -> Result<Vec<u16>, Text> {
         return Err(text("Auxiliary path must not be empty"));
     }
     if trimmed[0] == u16::from(b'/') {
-        return Err(text("Auxiliary path must be relative without a leading slash"));
+        return Err(text(
+            "Auxiliary path must be relative without a leading slash",
+        ));
     }
     if *trimmed.last().unwrap() == u16::from(b'/') {
         return Err(text("Auxiliary path must not end with a slash"));
@@ -223,7 +226,11 @@ fn descriptor_for<'a>(
     state: &'a ProjectState,
     asset_id: &AssetId,
 ) -> Option<&'a SourceAssetDescriptor> {
-    state.source_assets.iter().find(|d| d.id == *asset_id).map(|v| &**v)
+    state
+        .source_assets
+        .iter()
+        .find(|d| d.id == *asset_id)
+        .map(|v| &**v)
 }
 
 fn asset_byte_length(state: &ProjectState, assets: &AssetRepository, asset_id: &AssetId) -> u64 {
@@ -353,7 +360,9 @@ pub(crate) fn check_path_collision(
         }
         let lower_blob = path_lower(units);
         if lower_blob == cand_lower {
-            return Err(text("An auxiliary or package file already exists at that path (case-insensitive OPC conflict)"));
+            return Err(text(
+                "An auxiliary or package file already exists at that path (case-insensitive OPC conflict)",
+            ));
         }
         if candidate_is_folder && path_same_or_descendant(&lower_blob, &cand_lower) {
             return Err(text("A file already conflicts with that folder path"));
@@ -431,10 +440,7 @@ pub(crate) fn check_budgets(
     }
     let (existing_entries, mut existing_bytes) = count_distinct_entries(state);
     if let Some(rep) = replacing_file
-        && let Some(blob) = state
-            .extension_blobs
-            .iter()
-            .find(|b| b.path.units() == rep)
+        && let Some(blob) = state.extension_blobs.iter().find(|b| b.path.units() == rep)
         && let Some(desc) = descriptor_for(state, &blob.asset_id)
     {
         existing_bytes = existing_bytes.saturating_sub(desc.byte_length.get().max(0.0) as u64);
@@ -461,7 +467,12 @@ pub(crate) fn allocate_extension_blob_id(
     path: &[u16],
 ) -> Result<ExtensionBlobId, Text> {
     let mut occupied: BTreeSet<Vec<u16>> = BTreeSet::new();
-    occupied.extend(state.extension_blobs.iter().map(|b| b.id.as_utf16().to_vec()));
+    occupied.extend(
+        state
+            .extension_blobs
+            .iter()
+            .map(|b| b.id.as_utf16().to_vec()),
+    );
     let mut raw = Vec::with_capacity(path.len() * 2);
     for &u in path {
         raw.extend_from_slice(&u.to_le_bytes());
@@ -497,20 +508,15 @@ pub(crate) fn build_staged_auxiliary_payload(
         .iter()
         .find(|b| b.path.units() == path.as_slice());
     let replacing = existing_blob.map(|b| b.path.units());
-    check_path_collision(
-        state,
-        &path,
-        false,
-        replacing.map(|r| (r, false)),
-    )?;
+    check_path_collision(state, &path, false, replacing.map(|r| (r, false)))?;
     let new_ancestors = ancestor_folders(&path)
         .into_iter()
         .filter(|anc| {
             !read_folders(state).contains(anc)
-                && !state
-                    .extension_blobs
-                    .iter()
-                    .any(|b| is_under_auxiliaries(b.path.units()) && ancestor_folders(b.path.units()).contains(anc))
+                && !state.extension_blobs.iter().any(|b| {
+                    is_under_auxiliaries(b.path.units())
+                        && ancestor_folders(b.path.units()).contains(anc)
+                })
         })
         .count();
     let additional_entries = if existing_blob.is_some() { 0 } else { 1 } + new_ancestors;
@@ -549,7 +555,9 @@ pub(crate) fn build_staged_auxiliary_payload(
             } else {
                 let mut occupied = BTreeSet::new();
                 occupied.extend(state.source_assets.iter().map(|d| d.id.as_utf16().to_vec()));
-                let digest_hex = digest_str.strip_prefix("fnv1a64:").unwrap_or("0000000000000000");
+                let digest_hex = digest_str
+                    .strip_prefix("fnv1a64:")
+                    .unwrap_or("0000000000000000");
                 let mut chosen = None;
                 for suffix in 0usize..1024 {
                     let candidate = if suffix == 0 {
@@ -621,8 +629,8 @@ mod tests {
     use crate::history::{CommandBus, HistoryOptions};
     use crate::ids::{SeededRandom, UuidIdSource};
     use crate::model::{ProjectData, empty_project};
-    use crate::session::ProjectSession;
     use crate::selection::SelectionStore;
+    use crate::session::ProjectSession;
     use crate::store::ProjectStore;
     use crate::validation::ValidatedProject;
 
@@ -647,14 +655,16 @@ mod tests {
         )
     }
 
-    fn test_session() -> ProjectSession<fn(&[u16]) -> Result<bool, std::convert::Infallible>> {
+    type AlwaysValid = fn(&[u16]) -> Result<bool, std::convert::Infallible>;
+
+    fn test_session() -> ProjectSession<AlwaysValid> {
         let project = test_state(1.0, "Aux Test");
         let validated = validate_state(project);
         let mut session = ProjectSession::new(
             validated,
             SelectionStore::default(),
             AssetRepository::new(),
-            always_valid as fn(&[u16]) -> Result<bool, std::convert::Infallible>,
+            always_valid as AlwaysValid,
             HistoryOptions::default(),
             [1, 2, 3, 4],
         )
@@ -689,7 +699,10 @@ mod tests {
                 "expected rejection for {bad}"
             );
         }
-        assert!(normalize_auxiliary_path(&[u16::from(b'A'), 0xD800, u16::from(b'/'), u16::from(b'x')]).is_err());
+        assert!(
+            normalize_auxiliary_path(&[u16::from(b'A'), 0xD800, u16::from(b'/'), u16::from(b'x')])
+                .is_err()
+        );
 
         let mut session = test_session();
         let bytes = b"%PDF-1.4\nhello\n".to_vec();
@@ -711,11 +724,11 @@ mod tests {
     fn folder_import_rename_delete_undo_redo_and_budgets() {
         let state = test_state(2.0, "Aux Test 2");
         let validated = validate_state(state);
-        let mut bus: CommandBus<crate::commands::PreparedCommand, fn(&[u16]) -> Result<bool, std::convert::Infallible>> = CommandBus::new(
+        let mut bus: CommandBus<crate::commands::PreparedCommand, AlwaysValid> = CommandBus::new(
             ProjectStore::new(validated),
             SelectionStore::default(),
             AssetRepository::new(),
-            always_valid as fn(&[u16]) -> Result<bool, std::convert::Infallible>,
+            always_valid as AlwaysValid,
             HistoryOptions::default(),
         );
 
@@ -727,7 +740,10 @@ mod tests {
         ))
         .unwrap();
         bus.execute(cmd, true).result.unwrap();
-        assert_eq!(read_folders(bus.snapshot().state()), vec![utf16("Auxiliaries/Manuals")]);
+        assert_eq!(
+            read_folders(bus.snapshot().state()),
+            vec![utf16("Auxiliaries/Manuals")]
+        );
 
         // Stage + import binary attachment
         let payload = b"BOM\npart-a,4\n".to_vec();
@@ -797,7 +813,12 @@ mod tests {
         ))
         .unwrap();
         bus.execute(del, true).result.unwrap();
-        assert_eq!(list_auxiliaries(bus.snapshot().state(), bus.assets()).entries.len(), 0);
+        assert_eq!(
+            list_auxiliaries(bus.snapshot().state(), bus.assets())
+                .entries
+                .len(),
+            0
+        );
         assert!(bus.snapshot().state().extension_blobs.is_empty());
 
         bus.undo().result.unwrap();

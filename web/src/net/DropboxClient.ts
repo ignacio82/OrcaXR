@@ -79,7 +79,10 @@ export function parseDropboxTransferCode(raw: string, fallbackEndpoint = ''): Pa
   const colonIdx = trimmed.indexOf(':');
   if (colonIdx > 0) {
     const id = trimmed.slice(0, colonIdx).trim().toLowerCase();
-    const token = trimmed.slice(colonIdx + 1).trim().toLowerCase();
+    const token = trimmed
+      .slice(colonIdx + 1)
+      .trim()
+      .toLowerCase();
     if (DROPBOX_ID_RE.test(id) && DROPBOX_TOKEN_RE.test(token)) {
       const endpoint = normalizeHttpEndpoint(fallbackEndpoint);
       if (!endpoint) {
@@ -246,8 +249,7 @@ export async function downloadFromDropbox(
     response.headers.get('content-disposition'),
     options.fallbackFilename?.trim() || 'project.3mf',
   );
-  const contentType =
-    response.headers.get('content-type') || 'application/vnd.ms-package.3dmanufacturing-3dpackaging';
+  const contentType = response.headers.get('content-type') || 'application/vnd.ms-package.3dmanufacturing-3dpackaging';
   return {
     bytes: new Uint8Array(buffer),
     filename,

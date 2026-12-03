@@ -4,8 +4,8 @@ use orcaxr_contracts::generated::MAX_INPUT_BYTES;
 use orcaxr_contracts::project_intent_types as wire;
 use orcaxr_project::mesh::decode_indexed;
 use orcaxr_project::smart_paint::{
-    build_smart_paint_batch, describe_geometry, parse_proposal, project_proposal,
-    SmartPaintRegionAssignment,
+    SmartPaintRegionAssignment, build_smart_paint_batch, describe_geometry, parse_proposal,
+    project_proposal,
 };
 use serde_json::json;
 
@@ -46,7 +46,10 @@ pub(super) fn smart_paint_describe_geometry(
             .flat_map(|o| o.volumes.iter())
             .find(|v| v.id.as_utf16() == vid_u16.as_slice())
             .ok_or("unknown_volume")?;
-        let lease = session.assets().peek(&volume.source.asset_id).ok_or("invalid_mesh")?;
+        let lease = session
+            .assets()
+            .peek(&volume.source.asset_id)
+            .ok_or("invalid_mesh")?;
         let decoded = decode_indexed(&lease).map_err(|_| "invalid_mesh")?;
         let triangles: Vec<[u32; 3]> = decoded
             .indices
@@ -80,7 +83,10 @@ pub(super) fn smart_paint_project(
             .flat_map(|o| o.volumes.iter())
             .find(|v| v.id.as_utf16() == vid_u16.as_slice())
             .ok_or("unknown_volume")?;
-        let lease = session.assets().peek(&volume.source.asset_id).ok_or("invalid_mesh")?;
+        let lease = session
+            .assets()
+            .peek(&volume.source.asset_id)
+            .ok_or("invalid_mesh")?;
         let decoded = decode_indexed(&lease).map_err(|_| "invalid_mesh")?;
         let triangles: Vec<[u32; 3]> = decoded
             .indices
@@ -93,7 +99,8 @@ pub(super) fn smart_paint_project(
             &triangles,
             &vid_str,
             volume.source.topology_revision.get() as u64,
-        ).map_err(|_| "projection_failed")?;
+        )
+        .map_err(|_| "projection_failed")?;
         serde_json::to_string(&projection).map_err(|_| "output_limit")
     })?;
     string(env, reply)
@@ -127,7 +134,10 @@ pub(super) fn smart_paint_build_batch(
             .flat_map(|o| o.volumes.iter())
             .find(|v| v.id.as_utf16() == vid_u16.as_slice())
             .ok_or("unknown_volume")?;
-        let lease = session.assets().peek(&volume.source.asset_id).ok_or("invalid_mesh")?;
+        let lease = session
+            .assets()
+            .peek(&volume.source.asset_id)
+            .ok_or("invalid_mesh")?;
         let decoded = decode_indexed(&lease).map_err(|_| "invalid_mesh")?;
         let triangles: Vec<[u32; 3]> = decoded
             .indices
@@ -140,7 +150,8 @@ pub(super) fn smart_paint_build_batch(
             &triangles,
             &vid_str,
             volume.source.topology_revision.get() as u64,
-        ).map_err(|_| "projection_failed")?;
+        )
+        .map_err(|_| "projection_failed")?;
         let guard = wire::FacetGuard {
             revision: snapshot.revision(),
             hash: snapshot.hash().encode_utf16().collect(),

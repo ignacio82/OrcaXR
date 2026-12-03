@@ -23,12 +23,10 @@ pub const OBJECTS: [&str; 7] = [
     "exclude_object",
 ];
 /// `PRINT_JOB_QUERY_PATH`.
-pub const QUERY_PATH: &str =
-    "/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed&exclude_object";
+pub const QUERY_PATH: &str = "/printer/objects/query?webhooks&print_stats&virtual_sdcard&display_status&extruder&heater_bed&exclude_object";
 const MAX_EXCLUDE_OBJECTS: usize = 128;
 const MAX_EXCLUDE_POLYGON_POINTS: usize = 64;
-const EXCLUDE_OBJECT_HINT: &str =
-    "Add [exclude_object] to printer.cfg and enable exclude_object in slicer settings to cancel individual objects mid-print.";
+const EXCLUDE_OBJECT_HINT: &str = "Add [exclude_object] to printer.cfg and enable exclude_object in slicer settings to cancel individual objects mid-print.";
 /// Bounds on one reply or event's text. They exceed what the browser
 /// transport admits (2 MiB replies, sockets of 1 Mi UTF-16 units), so any
 /// message the browser reads is read here too.
@@ -311,7 +309,9 @@ fn parse_point2(value: &Value) -> Option<Vec<f64>> {
 }
 
 /// Projects Klipper's `exclude_object` status object from a raw status map.
-pub(crate) fn exclude_object_from_raw(raw: &BTreeMap<Vec<u16>, Record>) -> wire::ExcludeObjectState {
+pub(crate) fn exclude_object_from_raw(
+    raw: &BTreeMap<Vec<u16>, Record>,
+) -> wire::ExcludeObjectState {
     let Some(eo) = raw.get(&units("exclude_object")) else {
         return wire::ExcludeObjectState {
             available: false,

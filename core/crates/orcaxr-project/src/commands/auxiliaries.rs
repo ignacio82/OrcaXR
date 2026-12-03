@@ -71,7 +71,9 @@ fn replace_prefix(full: &[u16], old_prefix: &[u16], new_prefix: &[u16]) -> Optio
 }
 
 impl AuxiliaryCommand {
-    pub(super) fn create_folder(v: wire::CreateAuxiliaryFolder) -> Result<(Text, Self), PreparationError> {
+    pub(super) fn create_folder(
+        v: wire::CreateAuxiliaryFolder,
+    ) -> Result<(Text, Self), PreparationError> {
         let path = normalize_auxiliary_path(&v.path).map_err(PreparationError::Domain)?;
         let label = Text::from_utf8("Create auxiliary folder");
         Ok((
@@ -155,9 +157,7 @@ impl AuxiliaryCommand {
     pub(super) fn estimate(&self) -> io::Result<u64> {
         Ok(match self {
             Self::CreateFolder { path, .. } => (path.len() as u64) * 2 + 128,
-            Self::Rename { path, new_path, .. } => {
-                ((path.len() + new_path.len()) as u64) * 2 + 256
-            }
+            Self::Rename { path, new_path, .. } => ((path.len() + new_path.len()) as u64) * 2 + 256,
             Self::Delete { path, previous } => {
                 let extra = previous.as_ref().map_or(0, |p| {
                     p.removed_assets
@@ -222,7 +222,9 @@ impl AuxiliaryCommand {
                 let has_folder = folders.contains(path)
                     || state.extension_blobs.iter().any(|b| {
                         let u = b.path.units();
-                        is_under_auxiliaries(u) && path_same_or_descendant(u, path) && u != path.as_slice()
+                        is_under_auxiliaries(u)
+                            && path_same_or_descendant(u, path)
+                            && u != path.as_slice()
                     })
                     || folders
                         .iter()
@@ -365,13 +367,8 @@ impl AuxiliaryCommand {
                     .iter()
                     .position(|b| b.path.units() == path.as_slice());
                 let replacing = existing_idx.map(|i| state.extension_blobs[i].path.units());
-                check_path_collision(
-                    &state,
-                    path,
-                    false,
-                    replacing.map(|r| (r, false)),
-                )
-                .map_err(aux_domain)?;
+                check_path_collision(&state, path, false, replacing.map(|r| (r, false)))
+                    .map_err(aux_domain)?;
                 let new_ancestors = ancestor_folders(path)
                     .into_iter()
                     .filter(|anc| {
@@ -391,10 +388,7 @@ impl AuxiliaryCommand {
                 )
                 .map_err(aux_domain)?;
 
-                let existing_desc = state
-                    .source_assets
-                    .iter()
-                    .find(|d| d.id == descriptor.id);
+                let existing_desc = state.source_assets.iter().find(|d| d.id == descriptor.id);
                 let mut added_asset = false;
                 let mut install_lease = false;
                 if let Some(desc) = existing_desc {
@@ -436,35 +430,27 @@ impl AuxiliaryCommand {
                         descriptor.id.clone(),
                     );
                     state.extension_blobs = blobs.into();
-                    if old_blob.asset_id != descriptor.id && !references(&state, &old_blob.asset_id)
-                    {
-                        if let Some(pos) = state
+                    if old_blob.asset_id != descriptor.id
+                        && !references(&state, &old_blob.asset_id)
+                        && let Some(pos) = state
                             .source_assets
                             .iter()
                             .position(|d| d.id == old_blob.asset_id)
-                        {
-                            if let Some(old_lease) = context.assets().peek(&old_blob.asset_id) {
-                                let mut source_assets = state.source_assets.to_vec();
-                                let old_desc = source_assets.remove(pos);
-                                state.source_assets = source_assets.into();
-                                removed_asset = Some((pos, old_desc, old_lease));
-                            }
-                        }
+                        && let Some(old_lease) = context.assets().peek(&old_blob.asset_id)
+                    {
+                        let mut source_assets = state.source_assets.to_vec();
+                        let old_desc = source_assets.remove(pos);
+                        state.source_assets = source_assets.into();
+                        removed_asset = Some((pos, old_desc, old_lease));
                     }
                 } else {
                     let id = match blob_id {
-                        Some(id)
-                            if !state.extension_blobs.iter().any(|b| b.id == *id) =>
-                        {
+                        Some(id) if !state.extension_blobs.iter().any(|b| b.id == *id) => {
                             id.clone()
                         }
                         _ => allocate_extension_blob_id(&state, path).map_err(aux_domain)?,
                     };
-                    blobs.push(make_extension_blob(
-                        id,
-                        path.clone(),
-                        descriptor.id.clone(),
-                    ));
+                    blobs.push(make_extension_blob(id, path.clone(), descriptor.id.clone()));
                     state.extension_blobs = blobs.into();
                 }
 
@@ -558,10 +544,7 @@ impl AuxiliaryCommand {
                     state.source_assets = source_assets.into();
                 }
                 if let Some((pos, old_desc, _)) = &prev.removed_asset
-                    && !state
-                        .source_assets
-                        .iter()
-                        .any(|d| d.id == old_desc.id)
+                    && !state.source_assets.iter().any(|d| d.id == old_desc.id)
                 {
                     let mut source_assets = state.source_assets.to_vec();
                     source_assets.insert((*pos).min(source_assets.len()), old_desc.clone());

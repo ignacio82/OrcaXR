@@ -297,7 +297,10 @@ export class CanonicalSliceJobCoordinator {
       validateSerializedProject(serialized, projection.archive.sourceRevision, projection.archive.sourceHash);
       this.assertFresh(job, archive);
 
-      const serializerWarnings = uniqueWarnings(serialized.warnings ?? []);
+      const serializerWarnings = uniqueWarnings([
+        ...(projection.sparseFilamentRemap ? [projection.sparseFilamentRemap.warning] : []),
+        ...(serialized.warnings ?? []),
+      ]);
       allSerializerWarnings.push(...serializerWarnings);
       const projectBytes = serialized.bytes.slice();
       const inputHash = await this.hasher.digest(projectBytes);

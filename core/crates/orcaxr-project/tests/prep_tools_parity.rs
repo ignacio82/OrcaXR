@@ -39,7 +39,10 @@ fn u16s(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
 }
 
-fn open_fixture_session() -> (ProjectSession<impl TimestampPolicy<Error = ()>>, ProjectState) {
+fn open_fixture_session() -> (
+    ProjectSession<impl TimestampPolicy<Error = ()>>,
+    ProjectState,
+) {
     let f = fixture();
     let state = ProjectState::from_value(parse(f["stateJson"].as_str().unwrap()).unwrap()).unwrap();
     let project =
@@ -149,7 +152,13 @@ fn auto_orient_plans_valid_transform_and_refuses_invalid_selections() {
                 .sum::<f64>()
                 .sqrt();
             assert!((q_norm - 1.0).abs() < 1e-6);
-            assert!(change.transform.translation_mm.iter().all(|v| v.is_finite()));
+            assert!(
+                change
+                    .transform
+                    .translation_mm
+                    .iter()
+                    .all(|v| v.is_finite())
+            );
         }
         wire::PlacementReply::Refused(r) => {
             panic!("Expected AutoOrient plan, got refusal: {:?}", r.code);
@@ -294,8 +303,14 @@ fn planar_cut_splits_to_parts_and_objects_with_connectors_and_undo_redo() {
         .stage_planar_cut(
             &conn_cut,
             &wire::PlanarCutStage {
-                volume_ids: vec![u16s("import:cut:vol-lower-1"), u16s("import:cut:vol-upper-1")],
-                asset_ids: vec![u16s("import:cut:asset-lower-1"), u16s("import:cut:asset-upper-1")],
+                volume_ids: vec![
+                    u16s("import:cut:vol-lower-1"),
+                    u16s("import:cut:vol-upper-1"),
+                ],
+                asset_ids: vec![
+                    u16s("import:cut:asset-lower-1"),
+                    u16s("import:cut:asset-upper-1"),
+                ],
                 objects: wire::OptionalSeparatedObjects::Absent(wire::Empty {}),
             },
         )
@@ -324,11 +339,7 @@ fn planar_cut_splits_to_parts_and_objects_with_connectors_and_undo_redo() {
         asset_fingerprint: u16s(session.assets().bundle_fingerprint()),
         history_revision: session.history_revision(),
     };
-    run_session_op(
-        &mut session,
-        3,
-        wire::SessionOperation::Undo(wire_guard),
-    );
+    run_session_op(&mut session, 3, wire::SessionOperation::Undo(wire_guard));
     assert_eq!(
         session.snapshot().state().plates[0].objects[0]
             .volumes
@@ -355,7 +366,9 @@ fn planar_cut_splits_to_parts_and_objects_with_connectors_and_undo_redo() {
         )
         .unwrap();
     let initial_obj_count = session.snapshot().state().plates[0].objects.len();
-    let inst_count = session.snapshot().state().plates[0].objects[0].instances.len();
+    let inst_count = session.snapshot().state().plates[0].objects[0]
+        .instances
+        .len();
     let new_inst_ids: Vec<Vec<u16>> = (0..inst_count)
         .map(|i| u16s(&format!("import:cut:inst-sep-{i}")))
         .collect();
@@ -363,8 +376,14 @@ fn planar_cut_splits_to_parts_and_objects_with_connectors_and_undo_redo() {
         .stage_planar_cut(
             &obj_cut,
             &wire::PlanarCutStage {
-                volume_ids: vec![u16s("import:cut:vol-lower-2"), u16s("import:cut:vol-upper-2")],
-                asset_ids: vec![u16s("import:cut:asset-lower-2"), u16s("import:cut:asset-upper-2")],
+                volume_ids: vec![
+                    u16s("import:cut:vol-lower-2"),
+                    u16s("import:cut:vol-upper-2"),
+                ],
+                asset_ids: vec![
+                    u16s("import:cut:asset-lower-2"),
+                    u16s("import:cut:asset-upper-2"),
+                ],
                 objects: wire::OptionalSeparatedObjects::Value(vec![wire::SeparatedObject {
                     source_volume_id: u16s("import:cut:vol-upper-2"),
                     object_id: u16s("import:cut:obj-sep-1"),
@@ -434,10 +453,7 @@ fn planar_cut_requires_confirmation_when_painted_facets_are_bisected() {
     plate.objects = objects.into();
     state.plates = plates.into();
 
-    let volume_id = state.plates[0].objects[0].volumes[0]
-        .id
-        .as_utf16()
-        .to_vec();
+    let volume_id = state.plates[0].objects[0].volumes[0].id.as_utf16().to_vec();
 
     let instance_id = state.plates[0].objects[0].instances[0]
         .id
@@ -552,10 +568,12 @@ fn variable_layer_height_conflict_diagnostics_detect_all_three_cases() {
     state.plates = plates.into();
 
     let conflicts = check_layer_height_conflicts(&state, &object_id);
-    assert!(conflicts.contains(&LayerHeightConflict::HeightRangeOverride {
-        min_z_mm: 2.0,
-        max_z_mm: 5.0,
-    }));
+    assert!(
+        conflicts.contains(&LayerHeightConflict::HeightRangeOverride {
+            min_z_mm: 2.0,
+            max_z_mm: 5.0,
+        })
+    );
     assert!(conflicts.contains(&LayerHeightConflict::OrganicTreeSupportIncompatible));
     assert!(conflicts.contains(&LayerHeightConflict::PrimeTowerMultiObjectMismatch));
 }

@@ -69,10 +69,67 @@ const thumbnails = rich();
   const code = thumbnails.customGcode.find((entry) => entry.scope === "plate");
   thumbnails.customGcode.push({ ...code, id: "import:gcode:second", plateId: second });
 }
+const sparseSingle = rich();
+{
+  sparseSingle.printer.toolCount = 3;
+  sparseSingle.filaments.physical.push({
+    ...sparseSingle.filaments.physical[1],
+    id: "import:physical:2",
+    name: "Green PLA",
+    toolId: 2,
+    material: "PLA",
+    color: "#00ff00",
+    config: { filament_type: "PLA", nozzle_temperature: "215" },
+  });
+  const sparseConfig = {
+    nozzle_diameter: "0.4",
+    filament_colour: "#ff0000;#0000ff;#00ff00",
+    nozzle_temperature: ["220", "245", "215"],
+    filament_flow_ratio: ["0.98", "0.95", "1.02"],
+    filament_max_volumetric_speed: ["21", "12", "15"],
+    flush_volumes_matrix: ["0", "100", "100", "100", "0", "100", "100", "100", "0"],
+    flush_volumes_vector: ["140", "140", "140", "140", "90", "110"],
+  };
+  Object.assign(sparseSingle.config, sparseConfig);
+  if (sparseSingle.settingsBaseConfig) {
+    Object.assign(sparseSingle.settingsBaseConfig, structuredClone(sparseConfig));
+  }
+  // Plate 1 uses ONLY slot 3 (toolId 2) -> remaps to tool 0 on single-extruder.
+  const plate1 = sparseSingle.plates[1];
+  plate1.wipeTower = { ...plate1.wipeTower, enabled: false, filamentId: "import:physical:0" };
+  const obj = plate1.objects[0];
+  obj.filamentId = "import:physical:2";
+  obj.config.wall_filament = "3";
+  for (const v of obj.volumes) {
+    if (v.role === "model" || v.role === "parameter-modifier") {
+      v.filamentId = "import:physical:2";
+    } else {
+      delete v.filamentId;
+    }
+    v.annotations.color = [];
+    if (v.annotations.refinement) {
+      delete v.annotations.refinement.color;
+      if (Object.keys(v.annotations.refinement).length === 0) {
+        delete v.annotations.refinement;
+      }
+    }
+  }
+  for (const r of obj.layerRanges) {
+    r.filamentId = "import:physical:2";
+  }
+}
+const sparseMultiExtruder = JSON.parse(JSON.stringify(sparseSingle));
+sparseMultiExtruder.config.nozzle_diameter = ["0.4", "0.4", "0.4", "0.4"];
+if (sparseMultiExtruder.settingsBaseConfig) {
+  sparseMultiExtruder.settingsBaseConfig.nozzle_diameter = ["0.4", "0.4", "0.4", "0.4"];
+}
+
 const embedded = new Map([
   ["variant:second-plate-unprintable", unprintable],
   ["variant:print-overrides", overrides],
   ["variant:thumbnails-gcode-unused-asset", thumbnails],
+  ["variant:single-extruder-sparse-plate", sparseSingle],
+  ["variant:multi-extruder-sparse-plate", sparseMultiExtruder],
 ]);
 for (const state of embedded.values()) valid(state);
 
@@ -168,6 +225,7 @@ assert.ok(
 
 const hashed = [
   "web/src/project/slicing/plateProjection.ts",
+  "web/src/project/slicing/sparseRemap.ts",
   "web/src/project/domain/canonical.ts",
   "web/src/project/domain/validation.ts",
   "testdata/cross-platform/project-model-vectors.json",

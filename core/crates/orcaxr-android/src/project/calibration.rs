@@ -2,7 +2,7 @@
 use super::*;
 use orcaxr_contracts::generated::MAX_INPUT_BYTES;
 use orcaxr_project::calibration::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 pub(super) fn calibration_definitions(env: &mut JNIEnv<'_>) -> Result<jstring> {
@@ -18,7 +18,8 @@ pub(super) fn calibration_compile(
 ) -> Result<jstring> {
     let req_str = bounded_text(env, &request, MAX_INPUT_BYTES)?;
     let id_str = bounded_text(env, &job_id, MAX_INPUT_BYTES)?;
-    let req: CalibrationJobRequest = serde_json::from_str(&req_str).map_err(|_| "invalid_request")?;
+    let req: CalibrationJobRequest =
+        serde_json::from_str(&req_str).map_err(|_| "invalid_request")?;
     let reply = match compile_calibration_job(&req, &id_str) {
         Ok(plan) => json!({ "plan": plan, "issues": [] }),
         Err(issues) => json!({ "plan": Value::Null, "issues": issues }),
@@ -27,43 +28,41 @@ pub(super) fn calibration_compile(
     string(env, json)
 }
 
-pub(super) fn calibration_verify(
-    env: &mut JNIEnv<'_>,
-    plan: JString<'_>,
-) -> Result<jstring> {
+pub(super) fn calibration_verify(env: &mut JNIEnv<'_>, plan: JString<'_>) -> Result<jstring> {
     let plan_str = bounded_text(env, &plan, MAX_INPUT_BYTES)?;
-    let plan: CalibrationJobPlan = serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
+    let plan: CalibrationJobPlan =
+        serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
     let verification = verify_calibration_plan(&plan);
     let json = serde_json::to_string(&verification).map_err(|_| "output_limit")?;
     string(env, json)
 }
 
-pub(super) fn calibration_form(
-    env: &mut JNIEnv<'_>,
-    request: JString<'_>,
-) -> Result<jstring> {
+pub(super) fn calibration_form(env: &mut JNIEnv<'_>, request: JString<'_>) -> Result<jstring> {
     let req_str = bounded_text(env, &request, MAX_INPUT_BYTES)?;
     let v: Value = serde_json::from_str(&req_str).map_err(|_| "invalid_request")?;
-    let workflow_id = v.get("workflowId").and_then(|x| x.as_str()).ok_or("invalid_request")?;
-    let prereqs: CalibrationJobPrerequisites = serde_json::from_value(
-        v.get("prerequisites").cloned().unwrap_or(Value::Null),
-    ).map_err(|_| "invalid_request")?;
-    let edits: BTreeMap<String, String> = serde_json::from_value(
-        v.get("edits").cloned().unwrap_or(Value::Null),
-    ).unwrap_or_default();
-    let job_id = v.get("jobId").and_then(|x| x.as_str()).unwrap_or("calibration:form");
+    let workflow_id = v
+        .get("workflowId")
+        .and_then(|x| x.as_str())
+        .ok_or("invalid_request")?;
+    let prereqs: CalibrationJobPrerequisites =
+        serde_json::from_value(v.get("prerequisites").cloned().unwrap_or(Value::Null))
+            .map_err(|_| "invalid_request")?;
+    let edits: BTreeMap<String, String> =
+        serde_json::from_value(v.get("edits").cloned().unwrap_or(Value::Null)).unwrap_or_default();
+    let job_id = v
+        .get("jobId")
+        .and_then(|x| x.as_str())
+        .unwrap_or("calibration:form");
 
     let form = build_calibration_form(workflow_id, &prereqs, &edits, job_id);
     let json = serde_json::to_string(&form).map_err(|_| "output_limit")?;
     string(env, json)
 }
 
-pub(super) fn calibration_instructions(
-    env: &mut JNIEnv<'_>,
-    plan: JString<'_>,
-) -> Result<jstring> {
+pub(super) fn calibration_instructions(env: &mut JNIEnv<'_>, plan: JString<'_>) -> Result<jstring> {
     let plan_str = bounded_text(env, &plan, MAX_INPUT_BYTES)?;
-    let plan: CalibrationJobPlan = serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
+    let plan: CalibrationJobPlan =
+        serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
     let instructions = orcaxr_project::calibration::calibration_instructions(&plan);
     let json = serde_json::to_string(&instructions).map_err(|_| "output_limit")?;
     string(env, json)
@@ -90,7 +89,8 @@ pub(super) fn calibration_application(
     let rec_str = bounded_text(env, &record, MAX_INPUT_BYTES)?;
     let cond_str = bounded_text(env, &conditions, MAX_INPUT_BYTES)?;
     let rec: CalibrationRecord = serde_json::from_str(&rec_str).map_err(|_| "invalid_request")?;
-    let cond: CalibrationConditions = serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
+    let cond: CalibrationConditions =
+        serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
     let plan = plan_calibration_application(&rec, &cond);
     let json = serde_json::to_string(&plan).map_err(|_| "output_limit")?;
     string(env, json)
@@ -103,7 +103,8 @@ pub(super) fn calibration_line_program(
 ) -> Result<jstring> {
     let plan_str = bounded_text(env, &plan, MAX_INPUT_BYTES)?;
     let opt_str = bounded_text(env, &options, MAX_INPUT_BYTES)?;
-    let plan: CalibrationJobPlan = serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
+    let plan: CalibrationJobPlan =
+        serde_json::from_str(&plan_str).map_err(|_| "invalid_request")?;
     let opt: LineProgramOptions = serde_json::from_str(&opt_str).map_err(|_| "invalid_request")?;
     let prog = pressure_advance_line_program(&plan, &opt).map_err(|_| "compilation_failed")?;
     let json = serde_json::to_string(&prog).map_err(|_| "output_limit")?;
@@ -118,7 +119,8 @@ pub(super) fn calibration_flow_matching(
     let pat_str = bounded_text(env, &patches, MAX_INPUT_BYTES)?;
     let eff_str = bounded_text(env, &effects, MAX_INPUT_BYTES)?;
     let patches_vec: Vec<String> = serde_json::from_str(&pat_str).map_err(|_| "invalid_request")?;
-    let effects_vec: Vec<CalibrationPlanEffect> = serde_json::from_str(&eff_str).map_err(|_| "invalid_request")?;
+    let effects_vec: Vec<CalibrationPlanEffect> =
+        serde_json::from_str(&eff_str).map_err(|_| "invalid_request")?;
     let mapping = match_flow_patches(&patches_vec, &effects_vec);
     let json = serde_json::to_string(&mapping).map_err(|_| "output_limit")?;
     string(env, json)
@@ -133,8 +135,10 @@ pub(super) fn calibration_history_record(
     let method_str = bounded_text(env, &method, MAX_INPUT_BYTES)?;
     let cond_str = bounded_text(env, &conditions, MAX_INPUT_BYTES)?;
     let entry_str = bounded_text(env, &entry, MAX_INPUT_BYTES)?;
-    let m: CalibrationMethodDescriptor = serde_json::from_str(&method_str).map_err(|_| "invalid_request")?;
-    let c: CalibrationConditions = serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
+    let m: CalibrationMethodDescriptor =
+        serde_json::from_str(&method_str).map_err(|_| "invalid_request")?;
+    let c: CalibrationConditions =
+        serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
     let e: CalibrationRunEntry = serde_json::from_str(&entry_str).map_err(|_| "invalid_request")?;
     let reply = match record_calibration_run(&m, &c, &e) {
         Ok(rec) => json!({ "record": rec, "issues": [] }),
@@ -152,7 +156,8 @@ pub(super) fn calibration_history_assess(
     let rec_str = bounded_text(env, &record, MAX_INPUT_BYTES)?;
     let cond_str = bounded_text(env, &conditions, MAX_INPUT_BYTES)?;
     let r: CalibrationRecord = serde_json::from_str(&rec_str).map_err(|_| "invalid_request")?;
-    let c: CalibrationConditions = serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
+    let c: CalibrationConditions =
+        serde_json::from_str(&cond_str).map_err(|_| "invalid_request")?;
     let app = assess_calibration_applicability(&r, &c);
     let json = serde_json::to_string(&app).map_err(|_| "output_limit")?;
     string(env, json)
@@ -179,7 +184,8 @@ pub(super) fn calibration_history_export(
 ) -> Result<jstring> {
     let recs_str = bounded_text(env, &records, MAX_INPUT_BYTES)?;
     let at_str = bounded_text(env, &exported_at, MAX_INPUT_BYTES)?;
-    let recs: Vec<CalibrationRecord> = serde_json::from_str(&recs_str).map_err(|_| "invalid_request")?;
+    let recs: Vec<CalibrationRecord> =
+        serde_json::from_str(&recs_str).map_err(|_| "invalid_request")?;
     let reply = match export_calibration_history(&recs, &at_str) {
         Ok(text) => json!({ "text": text, "issues": [] }),
         Err(issues) => json!({ "text": Value::Null, "issues": issues }),
@@ -209,7 +215,8 @@ pub(super) fn calibration_history_rerun(
     let rec_str = bounded_text(env, &record, MAX_INPUT_BYTES)?;
     let prereqs_str = bounded_text(env, &prerequisites, MAX_INPUT_BYTES)?;
     let rec: CalibrationRecord = serde_json::from_str(&rec_str).map_err(|_| "invalid_request")?;
-    let prereqs: CalibrationJobPrerequisites = serde_json::from_str(&prereqs_str).map_err(|_| "invalid_request")?;
+    let prereqs: CalibrationJobPrerequisites =
+        serde_json::from_str(&prereqs_str).map_err(|_| "invalid_request")?;
     let def = get_calibration_job_definition(&rec.method.definition_id);
     let reply = match calibration_rerun_request(&rec, def, &prereqs) {
         Ok(req) => json!({ "request": req, "issues": [] }),

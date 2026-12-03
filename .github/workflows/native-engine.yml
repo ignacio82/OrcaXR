@@ -42,6 +42,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.12'
+      - uses: android-actions/setup-android@v3
       - name: Install pinned build tools and NDK
         run: |
           python3 -m venv "$RUNNER_TEMP/native-engine-tools"
@@ -49,6 +50,7 @@ jobs:
           echo "$RUNNER_TEMP/native-engine-tools/bin" >> "$GITHUB_PATH"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager 'ndk;29.0.14206865' 'platform-tools'
       - name: Build the complete pinned recipe from clean source
         run: |

@@ -80,7 +80,7 @@ fn a_plate_projects_and_overrides_as_the_browser_does() {
     let vectors = corpus("plate");
     let named = sources();
     let cases = vectors["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 19);
+    assert_eq!(cases.len(), 23);
     let mut outcomes = BTreeMap::<String, usize>::new();
     for case in cases {
         let source = case["source"].as_str().unwrap();
@@ -158,7 +158,7 @@ fn a_plate_projects_and_overrides_as_the_browser_does() {
         BTreeMap::from([
             ("missing-asset".into(), 1),
             ("plate-not-printable".into(), 1),
-            ("projected".into(), 16),
+            ("projected".into(), 20),
             ("unknown-plate".into(), 1),
         ])
     );
@@ -234,7 +234,7 @@ fn the_binding_exchange_answers_every_case() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 19);
+    assert_eq!(checked, 23);
 }
 
 #[test]

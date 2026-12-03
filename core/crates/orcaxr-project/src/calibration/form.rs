@@ -31,10 +31,18 @@ fn format_param_value(val: &CalibrationParameterValue) -> String {
     match val {
         CalibrationParameterValue::Number(n) => crate::js_math::convert::number_to_string(*n),
         CalibrationParameterValue::String(s) => s.clone(),
-        CalibrationParameterValue::Boolean(b) => if *b { "true".to_string() } else { "false".to_string() },
-        CalibrationParameterValue::NumberList(list) => {
-            list.iter().map(|n| crate::js_math::convert::number_to_string(*n)).collect::<Vec<_>>().join(", ")
+        CalibrationParameterValue::Boolean(b) => {
+            if *b {
+                "true".to_string()
+            } else {
+                "false".to_string()
+            }
         }
+        CalibrationParameterValue::NumberList(list) => list
+            .iter()
+            .map(|n| crate::js_math::convert::number_to_string(*n))
+            .collect::<Vec<_>>()
+            .join(", "),
     }
 }
 
@@ -105,7 +113,10 @@ fn parse_field(
                     return Err(CalibrationJobValidationIssue {
                         code: "unreadable-parameter".to_string(),
                         path,
-                        message: format!("{} contains “{part}”, which is not a number", param.label),
+                        message: format!(
+                            "{} contains “{part}”, which is not a number",
+                            param.label
+                        ),
                     });
                 }
                 numbers.push(n);
@@ -144,7 +155,10 @@ pub fn build_calibration_form(
     for param in &definition.parameters {
         let default_text = format_param_value(&param.default);
         let text = if param.editable {
-            edits.get(&param.key).cloned().unwrap_or(default_text.clone())
+            edits
+                .get(&param.key)
+                .cloned()
+                .unwrap_or(default_text.clone())
         } else {
             default_text.clone()
         };

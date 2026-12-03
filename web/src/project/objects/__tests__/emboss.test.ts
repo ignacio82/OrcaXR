@@ -310,7 +310,10 @@ test('perGlyph aligns each character along the curved surface normal while stayi
     surface,
   );
   assert.equal(mesh.openEdgeCount, 0);
-  const flatSingle = buildEmbossedMesh(configuration({ text: 'AB', projection: { depthMm: 1.5, useSurface: false } }), squareFont());
+  const flatSingle = buildEmbossedMesh(
+    configuration({ text: 'AB', projection: { depthMm: 1.5, useSurface: false } }),
+    squareFont(),
+  );
   assert.notDeepEqual(mesh.positions, flatSingle.positions);
 });
 

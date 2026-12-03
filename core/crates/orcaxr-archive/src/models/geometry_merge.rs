@@ -15,8 +15,8 @@ use orcaxr_project::{
     ids::{AssetId, InstanceId, ObjectId, VolumeId},
     import::{self, Parsed, Prepared, Source},
     model::{
-        AssetOrigin, AssetProvenance, ExtraFields, JsonObject, Number,
-        ProjectInstance, ProjectObject, Text, Encode,
+        AssetOrigin, AssetProvenance, Encode, ExtraFields, JsonObject, Number, ProjectInstance,
+        ProjectObject, Text,
     },
     validation::TimestampPolicy,
 };
@@ -69,10 +69,18 @@ fn center_merged(merged: &mut [ProjectObject], bed: [f64; 4]) {
             let t = instance.transform.translation_mm;
             let x = t[0].get();
             let y = t[1].get();
-            if x < min_x { min_x = x; }
-            if x > max_x { max_x = x; }
-            if y < min_y { min_y = y; }
-            if y > max_y { max_y = y; }
+            if x < min_x {
+                min_x = x;
+            }
+            if x > max_x {
+                max_x = x;
+            }
+            if y < min_y {
+                min_y = y;
+            }
+            if y > max_y {
+                max_y = y;
+            }
         }
     }
     if !min_x.is_finite() || !min_y.is_finite() {
@@ -114,11 +122,14 @@ pub fn prepare<P: TimestampPolicy>(
             _ => Failure::Malformed(Malformed::Truncated),
         })?;
     let policy_limits = crate::policy::Policy::default().open();
-    let completed = crate::open::open(archive, policy_limits, timestamps, &mut cancelled)
-        .map_err(|e| match e {
-            crate::canonical::Error::Failure(crate::canonical::Failure::Cancelled) => Failure::Cancelled,
+    let completed = crate::open::open(archive, policy_limits, timestamps, &mut cancelled).map_err(
+        |e| match e {
+            crate::canonical::Error::Failure(crate::canonical::Failure::Cancelled) => {
+                Failure::Cancelled
+            }
             _ => Failure::Malformed(Malformed::InvalidSyntax),
-        })?;
+        },
+    )?;
 
     if cancelled() {
         return Err(Failure::Cancelled);
@@ -161,9 +172,11 @@ pub fn prepare<P: TimestampPolicy>(
         id_count += 1;
         match (&request.ids, &mut random) {
             (_, Some(random)) => random.uuid(),
-            (Ids::Counter(namespace), _) => format!("import:{namespace}:{}-{id_count}", kind.code())
-                .encode_utf16()
-                .collect(),
+            (Ids::Counter(namespace), _) => {
+                format!("import:{namespace}:{}-{id_count}", kind.code())
+                    .encode_utf16()
+                    .collect()
+            }
             _ => unreachable!(),
         }
     };
@@ -172,7 +185,11 @@ pub fn prepare<P: TimestampPolicy>(
     let mut used_names: HashSet<String> = state
         .plates
         .iter()
-        .flat_map(|p| p.objects.iter().map(|o| String::from_utf16_lossy(o.name.units())))
+        .flat_map(|p| {
+            p.objects
+                .iter()
+                .map(|o| String::from_utf16_lossy(o.name.units()))
+        })
         .collect();
     let mut merged: Vec<ProjectObject> = Vec::new();
     let mut new_descriptors = Vec::new();
@@ -197,7 +214,10 @@ pub fn prepare<P: TimestampPolicy>(
                 let target_asset_id = match asset_map.get(&volume.source.asset_id) {
                     Some(id) => id.clone(),
                     None => {
-                        let desc_val = descriptor.as_ref().to_value().map_err(|_| Failure::Encoding)?;
+                        let desc_val = descriptor
+                            .as_ref()
+                            .to_value()
+                            .map_err(|_| Failure::Encoding)?;
                         let desc_digest = field(&desc_val, "digest");
                         let desc_mesh = field(&desc_val, "mesh");
                         let existing = assets.iter().find(|candidate| {
@@ -217,16 +237,20 @@ pub fn prepare<P: TimestampPolicy>(
                                 },
                                 _ => next_id(IdKind::Asset),
                             };
-                            let target_id = AssetId::try_from_utf16(existing_id).map_err(|_| Failure::Encoding)?;
+                            let target_id = AssetId::try_from_utf16(existing_id)
+                                .map_err(|_| Failure::Encoding)?;
                             let notice_id = next_notice_id("dedup");
                             let obj_name = String::from_utf16_lossy(object.name.units());
                             let vol_name = String::from_utf16_lossy(volume.name.units());
                             let path = format!("$.objects[{obj_name}].volumes[{vol_name}]")
                                 .encode_utf16()
                                 .collect::<Vec<_>>();
-                            let msg = format!("Reused the identical mesh already stored as {}", String::from_utf16_lossy(target_id.as_utf16()))
-                                .encode_utf16()
-                                .collect::<Vec<_>>();
+                            let msg = format!(
+                                "Reused the identical mesh already stored as {}",
+                                String::from_utf16_lossy(target_id.as_utf16())
+                            )
+                            .encode_utf16()
+                            .collect::<Vec<_>>();
                             repairs.push(record([
                                 ("id", u(&notice_id)),
                                 ("kind", s("asset-deduplication")),
@@ -236,7 +260,8 @@ pub fn prepare<P: TimestampPolicy>(
                             ]));
                             target_id
                         } else {
-                            let target_id = AssetId::try_from_utf16(next_id(IdKind::Asset)).map_err(|_| Failure::Encoding)?;
+                            let target_id = AssetId::try_from_utf16(next_id(IdKind::Asset))
+                                .map_err(|_| Failure::Encoding)?;
                             let mut next_desc = descriptor.as_ref().clone();
                             next_desc.id = target_id.clone();
                             next_desc.provenance = Some(Arc::new(AssetProvenance {
@@ -259,7 +284,8 @@ pub fn prepare<P: TimestampPolicy>(
                     }
                 };
                 let mut next_volume = volume.as_ref().clone();
-                next_volume.id = VolumeId::try_from_utf16(next_id(IdKind::Volume)).map_err(|_| Failure::Encoding)?;
+                next_volume.id = VolumeId::try_from_utf16(next_id(IdKind::Volume))
+                    .map_err(|_| Failure::Encoding)?;
                 next_volume.source.asset_id = target_asset_id;
                 next_volume.filament_id = None;
                 next_volume.config = empty_config.clone();
@@ -272,7 +298,9 @@ pub fn prepare<P: TimestampPolicy>(
             let name = unique_name(&original_name, &used_names);
             if name != original_name {
                 let notice_id = next_notice_id("rename");
-                let path = format!("$.objects[{original_name}]").encode_utf16().collect::<Vec<_>>();
+                let path = format!("$.objects[{original_name}]")
+                    .encode_utf16()
+                    .collect::<Vec<_>>();
                 let msg = format!("Renamed imported object \"{original_name}\" to \"{name}\" because that name is already used")
                     .encode_utf16()
                     .collect::<Vec<_>>();
@@ -281,7 +309,10 @@ pub fn prepare<P: TimestampPolicy>(
                     ("kind", s("identifier-remap")),
                     ("path", u(&path)),
                     ("message", u(&msg)),
-                    ("before", u(&original_name.encode_utf16().collect::<Vec<_>>())),
+                    (
+                        "before",
+                        u(&original_name.encode_utf16().collect::<Vec<_>>()),
+                    ),
                     ("after", u(&name.encode_utf16().collect::<Vec<_>>())),
                     ("requiresConfirmation", Value::Bool(false)),
                 ]));
@@ -303,14 +334,18 @@ pub fn prepare<P: TimestampPolicy>(
                 src.insert(key("filename"), Value::String(request.filename.clone()));
                 src.insert(key("format"), Value::String(key("project-3mf")));
                 src.insert(key("mode"), Value::String(key("geometry-only")));
-                src.insert(key("importedAt"), Value::String(request.imported_at.clone()));
+                src.insert(
+                    key("importedAt"),
+                    Value::String(request.imported_at.clone()),
+                );
                 let mut ext = BTreeMap::new();
                 ext.insert(key("orcaxr:importSource"), Value::Object(src));
                 Some(JsonObject::new(Value::Object(ext)).unwrap())
             };
 
             let mut next_object = object.as_ref().clone();
-            next_object.id = ObjectId::try_from_utf16(next_id(IdKind::Object)).map_err(|_| Failure::Encoding)?;
+            next_object.id =
+                ObjectId::try_from_utf16(next_id(IdKind::Object)).map_err(|_| Failure::Encoding)?;
             next_object.name = Text::from_utf8(&name);
             next_object.config = empty_config.clone();
             next_object.filament_id = None;
@@ -375,7 +410,9 @@ pub fn prepare<P: TimestampPolicy>(
     ];
     for (field_name, count, msg) in discarded {
         if count > 0 {
-            let text = format!("{msg} ({count}).").encode_utf16().collect::<Vec<_>>();
+            let text = format!("{msg} ({count}).")
+                .encode_utf16()
+                .collect::<Vec<_>>();
             dropped_fields.push(record([
                 ("id", u(&next_notice_id(field_name))),
                 ("path", u(&request.filename)),

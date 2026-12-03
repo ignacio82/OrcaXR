@@ -8,7 +8,7 @@
     "web/src/project/domain/validation.ts": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449",
     "web/src/project/objects/projection.ts": "70aeb79e325d31f7ff6b328bac52d42f55d600cbc959ed95b40aa44827cc9890",
     "testdata/cross-platform/project-model-vectors.json": "675b2b9b273c64bf856f590fa371abcbee55f1e38bce01facaa42bce2bf2acd6",
-    "testdata/cross-platform/project-session-vectors.json": "cc4ce5452e586680de486ea2c6595f94fa60150cb4c0dc152cb8c982e529d709",
+    "testdata/cross-platform/project-session-vectors.json": "086440f32fdfab620d505d359d73ccb1ac308c53132894cee3a6b7b2644b70e1",
     "testdata/cross-platform/project-validation-vectors.json": "da7defdba2ddc225561b630c4e39cc557eabf5cd5f53e6878a57f00f9cb504fd",
     "tools/cross-platform/project-query-vectors.mjs": "da14daed687342c789794607ccad0df9eb921b240ea879a6b160a9ab23160a4d"
   },

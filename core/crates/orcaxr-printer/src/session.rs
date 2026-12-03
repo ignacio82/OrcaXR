@@ -1229,8 +1229,7 @@ impl PrinterSession {
     /// live `JobStatus` model.
     pub fn exclude_object(&self) -> wire::ExcludeObjectState {
         let model = lock(&self.shared).model.clone();
-        let state = lock(&model).exclude_object();
-        state
+        lock(&model).exclude_object()
     }
     /// The commands the session would accept now, each with the reason it
     /// would not.

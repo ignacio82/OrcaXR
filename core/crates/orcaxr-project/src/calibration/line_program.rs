@@ -44,7 +44,11 @@ pub fn pressure_advance_line_program(
     plan: &CalibrationJobPlan,
     options: &LineProgramOptions,
 ) -> Result<LineProgram, String> {
-    let lines: Vec<_> = plan.effects.iter().filter(|e| e.line_mm.is_some()).collect();
+    let lines: Vec<_> = plan
+        .effects
+        .iter()
+        .filter(|e| e.line_mm.is_some())
+        .collect();
     if lines.is_empty() {
         return Err(format!("{} has no lines to draw", plan.definition_id));
     }
@@ -71,7 +75,11 @@ pub fn pressure_advance_line_program(
     let z = f64::from_bits(*heights.iter().next().unwrap());
     let mut out = vec![
         format!("; OrcaXR calibration body: {}", plan.definition_id),
-        format!("; {} lines at z {} mm — machine preamble NOT included", lines.len(), z),
+        format!(
+            "; {} lines at z {} mm — machine preamble NOT included",
+            lines.len(),
+            z
+        ),
         "G90".to_string(),
         "M83".to_string(),
     ];
@@ -100,7 +108,10 @@ pub fn pressure_advance_line_program(
             other => other.to_string(),
         };
 
-        out.push(format!("; {} ({} = {})", effect.label, effect.parameter_key, val_str));
+        out.push(format!(
+            "; {} ({} = {})",
+            effect.label, effect.parameter_key, val_str
+        ));
         if let Some(cmd) = &effect.custom_gcode {
             let trimmed = cmd.trim();
             if !trimmed.is_empty() {

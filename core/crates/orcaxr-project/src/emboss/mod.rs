@@ -216,7 +216,8 @@ fn build(
     let mut missing = Vec::new();
     let mut seen_missing = HashSet::new();
     let lines: Vec<&[u16]> = configuration.text.units().split(|&u| u == 0x0a).collect();
-    let mut placed: Vec<(Vec<Vec<Vec<[f64; 2]>>>, f64)> = Vec::new();
+    type GlyphContours = Vec<Vec<[f64; 2]>>;
+    let mut placed: Vec<(Vec<GlyphContours>, f64)> = Vec::new();
     for line in &lines {
         let mut line_glyphs = Vec::new();
         let mut pen = 0.0f64;
@@ -380,12 +381,7 @@ fn prepared_text(
     let configuration = configuration(&request.configuration);
     check(&configuration)?;
     let glyphs = read_glyphs(font, &configuration)?;
-    cut(
-        configuration,
-        f64::from(font.units_per_em()),
-        &glyphs,
-        None,
-    )
+    cut(configuration, f64::from(font.units_per_em()), &glyphs, None)
 }
 
 fn prepared_session_text(
@@ -433,8 +429,7 @@ fn read_glyphs(
 }
 
 fn linear_det(m: &picking::Matrix) -> f64 {
-    m[0] * (m[5] * m[10] - m[6] * m[9])
-        - m[4] * (m[1] * m[10] - m[2] * m[9])
+    m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9])
         + m[8] * (m[1] * m[6] - m[2] * m[5])
 }
 
@@ -472,7 +467,10 @@ fn collect_surface_triangles(
     let t_emboss = match &request.transform {
         wire::OptionalTransform::Value(t) => {
             let tr = drawn::transform(t).map_err(|_| {
-                refused(Code::InvalidConfiguration, "Emboss transform must be finite")
+                refused(
+                    Code::InvalidConfiguration,
+                    "Emboss transform must be finite",
+                )
             })?;
             picking::compose(&tr)
         }

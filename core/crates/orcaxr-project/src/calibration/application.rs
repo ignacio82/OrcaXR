@@ -1,4 +1,7 @@
-use super::history::{assess_calibration_applicability, CalibrationConditions, CalibrationHistoryIssue, CalibrationRecord};
+use super::history::{
+    CalibrationConditions, CalibrationHistoryIssue, CalibrationRecord,
+    assess_calibration_applicability,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -171,8 +174,11 @@ pub fn plan_calibration_application(
     let applicability = assess_calibration_applicability(record, current);
     let mut issues = applicability.issues;
 
-    let measured: BTreeMap<&str, &super::history::CalibrationMeasurement> =
-        record.measurements.iter().map(|m| (m.key.as_str(), m)).collect();
+    let measured: BTreeMap<&str, &super::history::CalibrationMeasurement> = record
+        .measurements
+        .iter()
+        .map(|m| (m.key.as_str(), m))
+        .collect();
 
     let mut overrides = Vec::new();
     let mut transfers = Vec::new();
@@ -195,7 +201,11 @@ pub fn plan_calibration_application(
         };
 
         if rule.hand_off {
-            let unit_suffix = measurement.unit.as_deref().map(|u| format!(" {u}")).unwrap_or_default();
+            let unit_suffix = measurement
+                .unit
+                .as_deref()
+                .map(|u| format!(" {u}"))
+                .unwrap_or_default();
             transfers.push(format!("{}: {value}{unit_suffix}", binding.preset_key));
             continue;
         }
@@ -246,7 +256,10 @@ pub fn plan_calibration_application(
             code: "missing-measurement".to_string(),
             severity: "error".to_string(),
             path: "$.measurements".to_string(),
-            message: format!("{} recorded no result that maps to a preset.", record.method.label),
+            message: format!(
+                "{} recorded no result that maps to a preset.",
+                record.method.label
+            ),
         });
         return CalibrationApplicationPlan {
             workflow_id: record.method.definition_id.clone(),
@@ -281,11 +294,18 @@ pub fn plan_calibration_application(
 pub fn describe_calibration_application(plan: &CalibrationApplicationPlan) -> String {
     if !plan.manual_transfer.is_empty() {
         let count = plan.manual_transfer.len();
-        return format!("Copy {count} value{} into the printer's own configuration.", if count == 1 { "" } else { "s" });
+        return format!(
+            "Copy {count} value{} into the printer's own configuration.",
+            if count == 1 { "" } else { "s" }
+        );
     }
     if plan.overrides.is_empty() {
         return "Nothing to apply.".to_string();
     }
-    let parts: Vec<String> = plan.overrides.iter().map(|c| format!("{} = {}", c.preset_key, c.value)).collect();
+    let parts: Vec<String> = plan
+        .overrides
+        .iter()
+        .map(|c| format!("{} = {}", c.preset_key, c.value))
+        .collect();
     format!("Set {} on the {} preset.", parts.join(", "), plan.scope)
 }

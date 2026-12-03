@@ -45,7 +45,11 @@ pub fn build_smart_paint_batch(
             _ => continue, // unassigned or unpainted regions are not committed
         };
 
-        let region = match projection.regions.iter().find(|r| r.id == assignment.region_id) {
+        let region = match projection
+            .regions
+            .iter()
+            .find(|r| r.id == assignment.region_id)
+        {
             Some(r) => r,
             None => continue,
         };
@@ -76,7 +80,9 @@ pub fn build_smart_paint_batch(
         let operation = match channel {
             wire::FacetChannelName::Color => {
                 if value_str == "unpainted" {
-                    wire::FacetStrokeOperationInput::Erase(wire::FacetEraseStroke { ranges: ranges_wire })
+                    wire::FacetStrokeOperationInput::Erase(wire::FacetEraseStroke {
+                        ranges: ranges_wire,
+                    })
                 } else {
                     wire::FacetStrokeOperationInput::Paint(wire::FacetPaintStroke {
                         ranges: ranges_wire,
@@ -115,13 +121,10 @@ pub fn build_smart_paint_batch(
             wire::FacetChannelName::Brim => return Err("unsupported_channel"),
         };
 
-        let stroke_label: Vec<u16> = format!(
-            "Smart Paint {} ({})",
-            channel_label(channel),
-            region.label
-        )
-        .encode_utf16()
-        .collect();
+        let stroke_label: Vec<u16> =
+            format!("Smart Paint {} ({})", channel_label(channel), region.label)
+                .encode_utf16()
+                .collect();
 
         commands.push(wire::Command::FacetStroke(wire::FacetStroke {
             guard: guard.clone(),

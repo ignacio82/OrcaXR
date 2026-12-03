@@ -50,14 +50,20 @@ fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-fn refusal(code: wire::PrintabilityRefusalCode, message: impl AsRef<str>) -> wire::PrintabilityAuditRefusal {
+fn refusal(
+    code: wire::PrintabilityRefusalCode,
+    message: impl AsRef<str>,
+) -> wire::PrintabilityAuditRefusal {
     wire::PrintabilityAuditRefusal {
         code,
         message: units(message.as_ref()),
     }
 }
 
-fn refused(code: wire::PrintabilityRefusalCode, message: impl AsRef<str>) -> wire::PrintabilityReport {
+fn refused(
+    code: wire::PrintabilityRefusalCode,
+    message: impl AsRef<str>,
+) -> wire::PrintabilityReport {
     wire::PrintabilityReport::Refused(refusal(code, message))
 }
 
@@ -78,8 +84,7 @@ fn single_override(key: &str, value: &str) -> Vec<wire::PrintabilitySettingOverr
 }
 
 fn affine_det(m: &Matrix) -> f64 {
-    m[0] * (m[5] * m[10] - m[6] * m[9])
-        - m[4] * (m[1] * m[10] - m[2] * m[9])
+    m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9])
         + m[8] * (m[1] * m[6] - m[2] * m[5])
 }
 
@@ -112,10 +117,7 @@ fn config_lookup<'a>(
     if let Some(v) = fallback_map(&state.config) {
         return Some(v);
     }
-    state
-        .settings_base_config
-        .as_ref()
-        .and_then(fallback_map)
+    state.settings_base_config.as_ref().and_then(fallback_map)
 }
 
 fn value_as_bool(value: &Value) -> Option<bool> {
@@ -159,7 +161,9 @@ fn value_as_f64(value: &Value) -> Option<f64> {
 
 fn value_as_ascii_lower(value: &Value) -> Option<String> {
     match value {
-        Value::String(text) => Some(String::from_utf16_lossy(trim_utf16(text)).to_ascii_lowercase()),
+        Value::String(text) => {
+            Some(String::from_utf16_lossy(trim_utf16(text)).to_ascii_lowercase())
+        }
         Value::Array(items) => items.first().and_then(value_as_ascii_lower),
         _ => None,
     }
@@ -387,7 +391,7 @@ fn edge2d(ax: f64, ay: f64, bx: f64, by: f64, px: f64, py: f64) -> f64 {
     (bx - ax) * (py - ay) - (by - ay) * (px - ax)
 }
 
-fn pair_intervals(crossings: &mut Vec<Crossing>) -> Vec<ZInterval> {
+fn pair_intervals(crossings: &mut [Crossing]) -> Vec<ZInterval> {
     if crossings.is_empty() {
         return Vec::new();
     }
@@ -509,10 +513,7 @@ fn compute_max_bridge_span(
                     continue;
                 }
                 let v = vy as usize * nx + vx as usize;
-                if comp_id[v] == 0
-                    && !overhang_z[v].is_nan()
-                    && (overhang_z[v] - uz).abs() <= 2.0
-                {
+                if comp_id[v] == 0 && !overhang_z[v].is_nan() && (overhang_z[v] - uz).abs() <= 2.0 {
                     comp_id[v] = cid;
                     queue.push_back(v);
                 }
@@ -808,9 +809,14 @@ fn filament_family(filament: &PhysicalFilament) -> MaterialFamily {
 fn is_compatible_interface_pair(model: MaterialFamily, interface: MaterialFamily) -> bool {
     matches!(
         (model, interface),
-        (MaterialFamily::Pla, MaterialFamily::Petg | MaterialFamily::Pva | MaterialFamily::Bvoh)
-            | (MaterialFamily::Petg, MaterialFamily::Pla)
-            | (MaterialFamily::Abs | MaterialFamily::Asa, MaterialFamily::Hips)
+        (
+            MaterialFamily::Pla,
+            MaterialFamily::Petg | MaterialFamily::Pva | MaterialFamily::Bvoh
+        ) | (MaterialFamily::Petg, MaterialFamily::Pla)
+            | (
+                MaterialFamily::Abs | MaterialFamily::Asa,
+                MaterialFamily::Hips
+            )
     )
 }
 
@@ -857,8 +863,14 @@ fn thermal_ranges_compatible(
         return false;
     }
     if let (Some(m_noz), Some(i_noz)) = (
-        filament_config_f64(model, &["nozzle_temperature", "nozzle_temperature_initial_layer"]),
-        filament_config_f64(interface, &["nozzle_temperature", "nozzle_temperature_initial_layer"]),
+        filament_config_f64(
+            model,
+            &["nozzle_temperature", "nozzle_temperature_initial_layer"],
+        ),
+        filament_config_f64(
+            interface,
+            &["nozzle_temperature", "nozzle_temperature_initial_layer"],
+        ),
     ) && (m_noz - i_noz).abs() > 70.0
     {
         return false;
@@ -991,10 +1003,7 @@ fn evaluate_plate_grid(
                         mesh_cache.insert(key.clone(), decoded);
                     }
                     Err(msg) => {
-                        return Err(refusal(
-                            wire::PrintabilityRefusalCode::InvalidGeometry,
-                            msg,
-                        ));
+                        return Err(refusal(wire::PrintabilityRefusalCode::InvalidGeometry, msg));
                     }
                 }
             }
@@ -1051,12 +1060,8 @@ fn evaluate_plate_grid(
         }
         let obj_stat_idx = object_stats.len();
         object_stats.push((plate_obj_idx, ObjectOverhangStats::default()));
-        let obj_settings = resolve_object_settings(
-            state,
-            plate,
-            obj,
-            plate_settings.support_threshold_deg,
-        );
+        let obj_settings =
+            resolve_object_settings(state, plate, obj, plate_settings.support_threshold_deg);
         for inst in printable_instances {
             let inst_idx = next_inst_idx;
             next_inst_idx += 1;
@@ -1146,12 +1151,19 @@ fn evaluate_plate_grid(
     for (vol_idx, vol) in volumes.iter().enumerate() {
         let tri_count = vol.indices.len() / 3;
         let is_floating = inst_stats[vol.instance_idx].min[2] > BED_CONTACT_TOL_MM;
+        #[allow(clippy::needless_range_loop)]
         for t in 0..tri_count {
             let i0 = vol.indices[t * 3] as usize;
             let (i1, i2) = if vol.mirrored {
-                (vol.indices[t * 3 + 2] as usize, vol.indices[t * 3 + 1] as usize)
+                (
+                    vol.indices[t * 3 + 2] as usize,
+                    vol.indices[t * 3 + 1] as usize,
+                )
             } else {
-                (vol.indices[t * 3 + 1] as usize, vol.indices[t * 3 + 2] as usize)
+                (
+                    vol.indices[t * 3 + 1] as usize,
+                    vol.indices[t * 3 + 2] as usize,
+                )
             };
             let a = vol.positions[i0];
             let b = vol.positions[i1];
@@ -1184,9 +1196,8 @@ fn evaluate_plate_grid(
             let tri_min_z = js_math::min(a[2], js_math::min(b[2], c[2]));
             let tri_max_z = js_math::max(a[2], js_math::max(b[2], c[2]));
 
-            let is_bed_contact = tri_min_z >= -BED_CONTACT_TOL_MM
-                && tri_max_z <= BED_CONTACT_TOL_MM
-                && nz_v < -0.85;
+            let is_bed_contact =
+                tri_min_z >= -BED_CONTACT_TOL_MM && tri_max_z <= BED_CONTACT_TOL_MM && nz_v < -0.85;
             if is_bed_contact {
                 bed_contact_area_mm2 += area;
                 inst_stats[vol.instance_idx].bed_contact_area_mm2 += area;
@@ -1197,8 +1208,10 @@ fn evaluate_plate_grid(
                 (a[1] + b[1] + c[1]) / 3.0,
                 (a[2] + b[2] + c[2]) / 3.0,
             ];
-            let ix_c = ((centroid[0] - origin_x).floor() as isize).clamp(0, nx as isize - 1) as usize;
-            let iy_c = ((centroid[1] - origin_y).floor() as isize).clamp(0, ny as isize - 1) as usize;
+            let ix_c =
+                ((centroid[0] - origin_x).floor() as isize).clamp(0, nx as isize - 1) as usize;
+            let iy_c =
+                ((centroid[1] - origin_y).floor() as isize).clamp(0, ny as isize - 1) as usize;
             let c_cell = &mut cells[iy_c * nx + ix_c];
             if !c_cell.has_fallback {
                 c_cell.has_fallback = true;
@@ -1230,10 +1243,14 @@ fn evaluate_plate_grid(
             let tri_max_x = js_math::max(a[0], js_math::max(b[0], c[0]));
             let tri_min_y = js_math::min(a[1], js_math::min(b[1], c[1]));
             let tri_max_y = js_math::max(a[1], js_math::max(b[1], c[1]));
-            let ix0 = ((tri_min_x - origin_x - 0.5).floor() as isize).clamp(0, nx as isize - 1) as usize;
-            let ix1 = ((tri_max_x - origin_x - 0.5).ceil() as isize).clamp(0, nx as isize - 1) as usize;
-            let iy0 = ((tri_min_y - origin_y - 0.5).floor() as isize).clamp(0, ny as isize - 1) as usize;
-            let iy1 = ((tri_max_y - origin_y - 0.5).ceil() as isize).clamp(0, ny as isize - 1) as usize;
+            let ix0 =
+                ((tri_min_x - origin_x - 0.5).floor() as isize).clamp(0, nx as isize - 1) as usize;
+            let ix1 =
+                ((tri_max_x - origin_x - 0.5).ceil() as isize).clamp(0, nx as isize - 1) as usize;
+            let iy0 =
+                ((tri_min_y - origin_y - 0.5).floor() as isize).clamp(0, ny as isize - 1) as usize;
+            let iy1 =
+                ((tri_max_y - origin_y - 0.5).ceil() as isize).clamp(0, ny as isize - 1) as usize;
 
             let slope_deg = if nz_v < 0.0 {
                 js_math::acos(js_math::min(1.0, js_math::max(0.0, -nz_v))) * rad_to_deg
@@ -1273,7 +1290,11 @@ fn evaluate_plate_grid(
                 }
             }
 
-            let mut facet_flags = if is_floating { RISK_FLOATING } else { RISK_NONE };
+            let mut facet_flags = if is_floating {
+                RISK_FLOATING
+            } else {
+                RISK_NONE
+            };
             if nz_v < -1e-4 && !is_bed_contact && tri_max_z > BED_CONTACT_TOL_MM {
                 if slope_deg <= vol.support_threshold_deg {
                     facet_flags |= RISK_OVERHANG;
@@ -1342,8 +1363,10 @@ fn evaluate_plate_grid(
             }
         }
         let (over_model, over_bed) = if hit_count == 0 {
-            let ix = ((tri.centroid[0] - origin_x).floor() as isize).clamp(0, nx as isize - 1) as usize;
-            let iy = ((tri.centroid[1] - origin_y).floor() as isize).clamp(0, ny as isize - 1) as usize;
+            let ix =
+                ((tri.centroid[0] - origin_x).floor() as isize).clamp(0, nx as isize - 1) as usize;
+            let iy =
+                ((tri.centroid[1] - origin_y).floor() as isize).clamp(0, ny as isize - 1) as usize;
             if cell_has_model_below(&cells[iy * nx + ix], tri.centroid[2]) {
                 (tri.area, 0.0)
             } else {
@@ -1418,12 +1441,19 @@ fn evaluate_plate_grid(
             for (vol_idx, vol) in volumes.iter().enumerate() {
                 let tri_count = vol.indices.len() / 3;
                 let mask = &mut vol_masks[vol_idx];
+                #[allow(clippy::needless_range_loop)]
                 for t in 0..tri_count {
                     let i0 = vol.indices[t * 3] as usize;
                     let (i1, i2) = if vol.mirrored {
-                        (vol.indices[t * 3 + 2] as usize, vol.indices[t * 3 + 1] as usize)
+                        (
+                            vol.indices[t * 3 + 2] as usize,
+                            vol.indices[t * 3 + 1] as usize,
+                        )
                     } else {
-                        (vol.indices[t * 3 + 1] as usize, vol.indices[t * 3 + 2] as usize)
+                        (
+                            vol.indices[t * 3 + 1] as usize,
+                            vol.indices[t * 3 + 2] as usize,
+                        )
                     };
                     let a = vol.positions[i0];
                     let b = vol.positions[i1];
@@ -1447,10 +1477,10 @@ fn evaluate_plate_grid(
                         (a[1] + b[1] + c[1]) / 3.0,
                         (a[2] + b[2] + c[2]) / 3.0,
                     ];
-                    let ix_c = ((centroid[0] - origin_x).floor() as isize)
-                        .clamp(0, nx as isize - 1) as usize;
-                    let iy_c = ((centroid[1] - origin_y).floor() as isize)
-                        .clamp(0, ny as isize - 1) as usize;
+                    let ix_c = ((centroid[0] - origin_x).floor() as isize).clamp(0, nx as isize - 1)
+                        as usize;
+                    let iy_c = ((centroid[1] - origin_y).floor() as isize).clamp(0, ny as isize - 1)
+                        as usize;
                     let c_idx = iy_c * nx + ix_c;
                     if has_long_bridge && nz_v < -1e-4 {
                         let slope_deg =
@@ -1463,7 +1493,10 @@ fn evaluate_plate_grid(
                             mask[t] |= RISK_LONG_BRIDGE;
                         }
                     }
-                    if has_thin && thin_cells[c_idx] && (nx_v.abs() > 0.7 || ny_v.abs() > 0.7 || nz_v.abs() > 0.7) {
+                    if has_thin
+                        && thin_cells[c_idx]
+                        && (nx_v.abs() > 0.7 || ny_v.abs() > 0.7 || nz_v.abs() > 0.7)
+                    {
                         mask[t] |= RISK_THIN_FEATURE;
                     }
                 }
@@ -1520,7 +1553,10 @@ pub fn audit_wire(
     request: &wire::PrintabilityAuditRequest,
 ) -> wire::PrintabilityReport {
     let plate = match &request.plate_id {
-        wire::OptionalId::Value(id) => state.plates.iter().find(|p| p.id.as_utf16() == id.as_slice()),
+        wire::OptionalId::Value(id) => state
+            .plates
+            .iter()
+            .find(|p| p.id.as_utf16() == id.as_slice()),
         wire::OptionalId::Absent(_) => state.plates.iter().find(|p| p.id == state.active_plate_id),
     };
     let Some(plate) = plate else {
@@ -1808,7 +1844,10 @@ pub fn audit_risk_overlay_wire(
     request: &wire::PrintabilityRiskOverlayRequest,
 ) -> (wire::PrintabilityRiskOverlayReply, Vec<u8>) {
     let plate = match &request.plate_id {
-        wire::OptionalId::Value(id) => state.plates.iter().find(|p| p.id.as_utf16() == id.as_slice()),
+        wire::OptionalId::Value(id) => state
+            .plates
+            .iter()
+            .find(|p| p.id.as_utf16() == id.as_slice()),
         wire::OptionalId::Absent(_) => state.plates.iter().find(|p| p.id == state.active_plate_id),
     };
     let Some(plate) = plate else {
@@ -1910,6 +1949,7 @@ fn evaluate_instance_pose(
 
     for (indices, positions, mirrored) in &transformed {
         let tri_count = indices.len() / 3;
+        #[allow(clippy::needless_range_loop)]
         for t in 0..tri_count {
             let i0 = indices[t * 3] as usize;
             let (i1, i2) = if *mirrored {
@@ -1936,9 +1976,8 @@ fn evaluate_instance_pose(
             let nz_v = cross[2] / double_area;
             let tri_min_z = js_math::min(a[2], js_math::min(b[2], c[2]));
             let tri_max_z = js_math::max(a[2], js_math::max(b[2], c[2]));
-            let is_bed_contact = tri_min_z >= -BED_CONTACT_TOL_MM
-                && tri_max_z <= BED_CONTACT_TOL_MM
-                && nz_v < -0.85;
+            let is_bed_contact =
+                tri_min_z >= -BED_CONTACT_TOL_MM && tri_max_z <= BED_CONTACT_TOL_MM && nz_v < -0.85;
             if is_bed_contact {
                 bed_contact_area_mm2 += area;
             }
@@ -1952,10 +1991,14 @@ fn evaluate_instance_pose(
             let tri_max_x = js_math::max(a[0], js_math::max(b[0], c[0]));
             let tri_min_y = js_math::min(a[1], js_math::min(b[1], c[1]));
             let tri_max_y = js_math::max(a[1], js_math::max(b[1], c[1]));
-            let ix0 = ((tri_min_x - origin_x - 0.5).floor() as isize).clamp(0, nx as isize - 1) as usize;
-            let ix1 = ((tri_max_x - origin_x - 0.5).ceil() as isize).clamp(0, nx as isize - 1) as usize;
-            let iy0 = ((tri_min_y - origin_y - 0.5).floor() as isize).clamp(0, ny as isize - 1) as usize;
-            let iy1 = ((tri_max_y - origin_y - 0.5).ceil() as isize).clamp(0, ny as isize - 1) as usize;
+            let ix0 =
+                ((tri_min_x - origin_x - 0.5).floor() as isize).clamp(0, nx as isize - 1) as usize;
+            let ix1 =
+                ((tri_max_x - origin_x - 0.5).ceil() as isize).clamp(0, nx as isize - 1) as usize;
+            let iy0 =
+                ((tri_min_y - origin_y - 0.5).floor() as isize).clamp(0, ny as isize - 1) as usize;
+            let iy1 =
+                ((tri_max_y - origin_y - 0.5).ceil() as isize).clamp(0, ny as isize - 1) as usize;
 
             let slope_deg = if nz_v < 0.0 {
                 js_math::acos(js_math::min(1.0, js_math::max(0.0, -nz_v))) * rad_to_deg
@@ -2051,13 +2094,17 @@ fn evaluate_instance_pose(
     })
 }
 
-fn transform_with_pose(base: &Transform, rotation: [f64; 4], translation: [f64; 3]) -> Option<Transform> {
+fn transform_with_pose(
+    base: &Transform,
+    rotation: [f64; 4],
+    translation: [f64; 3],
+) -> Option<Transform> {
     let mut next = base.clone();
-    for k in 0..3 {
-        next.translation_mm[k] = Number::new(translation[k]).ok()?;
+    for (k, &v) in translation.iter().enumerate() {
+        next.translation_mm[k] = Number::new(v).ok()?;
     }
-    for k in 0..4 {
-        next.rotation[k] = Number::new(rotation[k]).ok()?;
+    for (k, &v) in rotation.iter().enumerate() {
+        next.rotation[k] = Number::new(v).ok()?;
     }
     Some(next)
 }
@@ -2071,9 +2118,7 @@ pub fn suggest_orientations_wire(
     assets: &AssetRepository,
     request: &wire::BestOrientationRequest,
 ) -> wire::BestOrientationReply {
-    let refuse_orient = |code, msg: &str| {
-        wire::BestOrientationReply::Refused(refusal(code, msg))
-    };
+    let refuse_orient = |code, msg: &str| wire::BestOrientationReply::Refused(refusal(code, msg));
 
     let mut target = None;
     for plate in state.plates.iter() {
@@ -2113,7 +2158,8 @@ pub fn suggest_orientations_wire(
     }
 
     let plate_settings = resolve_plate_settings(state, plate);
-    let obj_settings = resolve_object_settings(state, plate, obj, plate_settings.support_threshold_deg);
+    let obj_settings =
+        resolve_object_settings(state, plate, obj, plate_settings.support_threshold_deg);
 
     let mut decoded_meshes = Vec::new();
     let mut vol_mats = Vec::new();
@@ -2182,12 +2228,19 @@ pub fn suggest_orientations_wire(
             };
             local_points.push(lp);
         }
+        #[allow(clippy::needless_range_loop)]
         for t in 0..tri_count {
             let i0 = decoded.indices[t * 3] as usize;
             let (i1, i2) = if mirrored {
-                (decoded.indices[t * 3 + 2] as usize, decoded.indices[t * 3 + 1] as usize)
+                (
+                    decoded.indices[t * 3 + 2] as usize,
+                    decoded.indices[t * 3 + 1] as usize,
+                )
             } else {
-                (decoded.indices[t * 3 + 1] as usize, decoded.indices[t * 3 + 2] as usize)
+                (
+                    decoded.indices[t * 3 + 1] as usize,
+                    decoded.indices[t * 3 + 2] as usize,
+                )
             };
             let Some(a) = transform_local(decoded.positions[i0]) else {
                 continue;
@@ -2240,7 +2293,11 @@ pub fn suggest_orientations_wire(
         .zip(vol_mats.iter().copied())
         .collect();
 
-    let baseline = match evaluate_instance_pose(&vol_refs, &inst.transform, obj_settings.support_threshold_deg) {
+    let baseline = match evaluate_instance_pose(
+        &vol_refs,
+        &inst.transform,
+        obj_settings.support_threshold_deg,
+    ) {
         Ok(m) => m,
         Err(err) => return wire::BestOrientationReply::Refused(err),
     };
@@ -2265,9 +2322,9 @@ pub fn suggest_orientations_wire(
             continue;
         }
         let unit = n.map(|v| v / len);
-        let duplicate = deduped
-            .iter()
-            .any(|prev| prev[0] * unit[0] + prev[1] * unit[1] + prev[2] * unit[2] >= ORIENTATION_DEDUP_COS);
+        let duplicate = deduped.iter().any(|prev| {
+            prev[0] * unit[0] + prev[1] * unit[1] + prev[2] * unit[2] >= ORIENTATION_DEDUP_COS
+        });
         if !duplicate {
             deduped.push(unit);
         }
@@ -2322,12 +2379,15 @@ pub fn suggest_orientations_wire(
         else {
             continue;
         };
-        let Some(cand_transform) = transform_with_pose(&inst.transform, rotation, translation) else {
+        let Some(cand_transform) = transform_with_pose(&inst.transform, rotation, translation)
+        else {
             continue;
         };
-        if let Ok(metrics) =
-            evaluate_instance_pose(&vol_refs, &cand_transform, obj_settings.support_threshold_deg)
-        {
+        if let Ok(metrics) = evaluate_instance_pose(
+            &vol_refs,
+            &cand_transform,
+            obj_settings.support_threshold_deg,
+        ) {
             audited.push(AuditedCandidate {
                 rotation,
                 translation,
@@ -2341,7 +2401,11 @@ pub fn suggest_orientations_wire(
         a.metrics
             .score
             .total_cmp(&b.metrics.score)
-            .then_with(|| a.metrics.overhang_area_mm2.total_cmp(&b.metrics.overhang_area_mm2))
+            .then_with(|| {
+                a.metrics
+                    .overhang_area_mm2
+                    .total_cmp(&b.metrics.overhang_area_mm2)
+            })
             .then_with(|| a.metrics.height_mm.total_cmp(&b.metrics.height_mm))
     });
     audited.truncate(3);

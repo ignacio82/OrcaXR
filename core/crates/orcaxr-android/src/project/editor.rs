@@ -828,7 +828,9 @@ pub(super) fn stage_auxiliary(
     if length < 0 || (length as u64) > orcaxr_project::auxiliaries::MAX_AUXILIARY_TOTAL_BYTES {
         return Err("input_limit");
     }
-    let bytes = env.convert_byte_array(&bytes).map_err(|_| "invalid_input")?;
+    let bytes = env
+        .convert_byte_array(&bytes)
+        .map_err(|_| "invalid_input")?;
     with_session(handle, |s| {
         s.stage_auxiliary(&request, bytes)
             .map(|id| id as jlong)
@@ -907,7 +909,11 @@ pub(super) fn session_audit_printability_overlay(
     handle: jlong,
     request: JString<'_>,
 ) -> Result<jlong> {
-    let request = decoded(env, &request, wire::decode_printability_risk_overlay_request)?;
+    let request = decoded(
+        env,
+        &request,
+        wire::decode_printability_risk_overlay_request,
+    )?;
     let (reply_json, bytes) = with_session(handle, |s| {
         let (reply, bytes) = s
             .audit_printability_overlay(&request)

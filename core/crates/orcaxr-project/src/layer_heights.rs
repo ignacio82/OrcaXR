@@ -644,10 +644,7 @@ pub fn check_layer_height_conflicts(
         conflicts.push(LayerHeightConflict::OrganicTreeSupportIncompatible);
     }
 
-    let prime_tower_enabled = plate
-        .wipe_tower
-        .as_ref()
-        .is_some_and(|w| w.enabled)
+    let prime_tower_enabled = plate.wipe_tower.as_ref().is_some_and(|w| w.enabled)
         || matches!(
             lookup_str(&"enable_prime_tower".encode_utf16().collect::<Vec<_>>()).as_deref(),
             Some("1" | "true")

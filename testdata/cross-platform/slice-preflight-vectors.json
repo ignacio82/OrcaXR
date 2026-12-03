@@ -3,11 +3,15 @@
   "sources": [
     {
       "path": "tools/cross-platform/slice-preflight-vectors.mjs",
-      "sha256": "9e60b419a7a32a0aaa585d9a45e226d55006ab1c46b48809a2f68c1b13c223c7"
+      "sha256": "b0068f18a4cd4df466dea22fca71b9279555e33d4664b26ff7a964d7ee4fee11"
     },
     {
       "path": "web/src/project/slicing/preflight.ts",
-      "sha256": "2c48e75664768ed4feedb0d389e156b65ae74198339d7c6d1eb4d10311ff7aeb"
+      "sha256": "f7e04820d4ae60d9a33238ea17f1497b0cc6be57a5eb20babf3528ed056a2800"
+    },
+    {
+      "path": "web/src/project/slicing/sparseRemap.ts",
+      "sha256": "df1f56502515efa711f32f270f73b3a98b5cadee86aca5d383481d550a7583da"
     },
     {
       "path": "web/src/project/filaments/fullSpectrumCompatibility.ts",
@@ -3857,6 +3861,206 @@
       "plateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
       "constraintsJson": "{\"buildVolume\":{\"maxXmm\":250,\"maxYmm\":250,\"maxZmm\":250,\"minXmm\":0,\"minYmm\":0,\"minZmm\":0},\"tools\":[{\"supportedMaterials\":[\"PLA\"]},{\"nozzleDiameterMm\":0.4}]}",
       "resultJson": "{\"blockingCount\":1,\"canSlice\":false,\"issues\":[{\"actions\":[{\"entity\":{\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"kind\":\"filament\"},\"id\":\"choose-profile\",\"label\":\"Choose a compatible filament profile\"}],\"code\":\"filament-nozzle-mismatch\",\"entities\":[{\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-nozzle-mismatch:::filament:0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"message\":\"Head 1 PLA targets a 0.6 mm nozzle, but tool 2 is configured for 0.4 mm.\",\"severity\":\"error\"}],\"plateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"printableInstanceIds\":[\"2af2e6b5-613d-43e1-be22-284c5eef4901\"],\"usedFilamentIds\":[\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"de8102d0-aadb-4963-b472-d7613233db91\"]}"
+    },
+    {
+      "name": "sparse-single-extruder-remap-pass",
+      "stateJson": "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#00FF00\",\"config\":{\"filament_type\":\"PLA\",\"nozzle_temperature\":215,\"nozzle_temperature_initial_layer\":220},\"enabled\":true,\"id\":\"import:preflight:physical2\",\"material\":\"PLA\",\"name\":\"Green PLA\",\"nozzleDiameterMm\":0.4,\"toolId\":2}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"import:preflight:physical2\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":4},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+      "assets": [
+        {
+          "descriptorJson": "{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}",
+          "bytes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "plateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+      "constraintsJson": "{\"buildVolume\":{\"maxXmm\":250,\"maxYmm\":250,\"maxZmm\":250,\"minXmm\":0,\"minYmm\":0,\"minZmm\":0},\"printer\":{\"physicalToolCount\":1},\"tools\":[{\"maxHotendTemperatureC\":240,\"minHotendTemperatureC\":190,\"nozzleDiameterMm\":0.4,\"supportedMaterials\":[\"PLA\"]}]}",
+      "resultJson": "{\"blockingCount\":0,\"canSlice\":true,\"issues\":[{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-filament\",\"label\":\"Reassign to a declared tool\"},{\"id\":\"choose-profile\",\"label\":\"Choose a printer with more tools\"}],\"code\":\"filament-tool-out-of-range\",\"detailCode\":\"single-extruder-remap\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Only one physical filament is used on this plate, so one-plate slice projection will remap it to tool 1 with its own settings; the canonical project remains unchanged.\",\"id\":\"slice-preflight:filament-tool-out-of-range:single-extruder-remap::filament:import:preflight:physical2\",\"message\":\"Green PLA is assigned to physical tool 3, but the selected printer declares 1 tool. Slicing this plate will remap it to tool 1 while preserving its filament settings.\",\"severity\":\"warning\"}],\"plateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"printableInstanceIds\":[\"2af2e6b5-613d-43e1-be22-284c5eef4901\"],\"usedFilamentIds\":[\"import:preflight:physical2\"]}"
+    },
+    {
+      "name": "sparse-single-extruder-remap-tool0-safety",
+      "stateJson": "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#00FF00\",\"config\":{\"filament_type\":\"PLA\",\"nozzle_temperature\":215,\"nozzle_temperature_initial_layer\":220},\"enabled\":true,\"id\":\"import:preflight:physical2\",\"material\":\"PLA\",\"name\":\"Green PLA\",\"nozzleDiameterMm\":0.4,\"toolId\":2}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"import:preflight:physical2\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":4},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+      "assets": [
+        {
+          "descriptorJson": "{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}",
+          "bytes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "plateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+      "constraintsJson": "{\"buildVolume\":{\"maxXmm\":250,\"maxYmm\":250,\"maxZmm\":250,\"minXmm\":0,\"minYmm\":0,\"minZmm\":0},\"printer\":{\"physicalToolCount\":1},\"tools\":[{\"maxHotendTemperatureC\":260,\"minHotendTemperatureC\":230,\"nozzleDiameterMm\":0.6,\"supportedMaterials\":[\"PETG\"]}]}",
+      "resultJson": "{\"blockingCount\":4,\"canSlice\":false,\"issues\":[{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-profile\",\"label\":\"Choose a compatible filament profile\"}],\"code\":\"filament-nozzle-mismatch\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-nozzle-mismatch:::filament:import:preflight:physical2\",\"message\":\"Green PLA targets a 0.4 mm nozzle, but tool 1 is configured for 0.6 mm.\",\"severity\":\"error\"},{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-profile\",\"label\":\"Choose a temperature-compatible profile\",\"settingKey\":\"nozzle_temperature\"}],\"code\":\"filament-temperature-out-of-range\",\"detailCode\":\"nozzle_temperature\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-temperature-out-of-range:nozzle_temperature:filaments.import:preflight:physical2.config.nozzle_temperature:filament:import:preflight:physical2\",\"message\":\"Green PLA requests 215 °C, outside tool 3's 230–260 °C range.\",\"path\":\"filaments.import:preflight:physical2.config.nozzle_temperature\",\"severity\":\"error\"},{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-profile\",\"label\":\"Choose a temperature-compatible profile\",\"settingKey\":\"nozzle_temperature_initial_layer\"}],\"code\":\"filament-temperature-out-of-range\",\"detailCode\":\"nozzle_temperature_initial_layer\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-temperature-out-of-range:nozzle_temperature_initial_layer:filaments.import:preflight:physical2.config.nozzle_temperature_initial_layer:filament:import:preflight:physical2\",\"message\":\"Green PLA requests 220 °C, outside tool 3's 230–260 °C range.\",\"path\":\"filaments.import:preflight:physical2.config.nozzle_temperature_initial_layer\",\"severity\":\"error\"},{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-filament\",\"label\":\"Choose a supported material\"}],\"code\":\"unsupported-filament-material\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:unsupported-filament-material:::filament:import:preflight:physical2\",\"message\":\"PLA is not supported on tool 1.\",\"severity\":\"error\"},{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-filament\",\"label\":\"Reassign to a declared tool\"},{\"id\":\"choose-profile\",\"label\":\"Choose a printer with more tools\"}],\"code\":\"filament-tool-out-of-range\",\"detailCode\":\"single-extruder-remap\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Only one physical filament is used on this plate, so one-plate slice projection will remap it to tool 1 with its own settings; the canonical project remains unchanged.\",\"id\":\"slice-preflight:filament-tool-out-of-range:single-extruder-remap::filament:import:preflight:physical2\",\"message\":\"Green PLA is assigned to physical tool 3, but the selected printer declares 1 tool. Slicing this plate will remap it to tool 1 while preserving its filament settings.\",\"severity\":\"warning\"}],\"plateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"printableInstanceIds\":[\"2af2e6b5-613d-43e1-be22-284c5eef4901\"],\"usedFilamentIds\":[\"import:preflight:physical2\"]}"
+    },
+    {
+      "name": "sparse-single-extruder-unassigned-refused",
+      "stateJson": "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#00FF00\",\"config\":{\"filament_type\":\"PLA\",\"nozzle_temperature\":215,\"nozzle_temperature_initial_layer\":220},\"enabled\":true,\"id\":\"import:preflight:physical2\",\"material\":\"PLA\",\"name\":\"Green PLA\",\"nozzleDiameterMm\":0.4,\"toolId\":2}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"import:preflight:physical2\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"id\":\"import:preflight:unassigned-obj\",\"instances\":[{\"id\":\"import:preflight:unassigned-inst-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Unassigned Cube\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:preflight:unassigned-vol-0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":4},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+      "assets": [
+        {
+          "descriptorJson": "{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}",
+          "bytes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "plateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+      "constraintsJson": "{\"buildVolume\":{\"maxXmm\":250,\"maxYmm\":250,\"maxZmm\":250,\"minXmm\":0,\"minYmm\":0,\"minZmm\":0},\"printer\":{\"physicalToolCount\":1}}",
+      "resultJson": "{\"blockingCount\":1,\"canSlice\":false,\"issues\":[{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-filament\",\"label\":\"Reassign to a declared tool\"},{\"id\":\"choose-profile\",\"label\":\"Choose a printer with more tools\"}],\"code\":\"filament-tool-out-of-range\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-tool-out-of-range:::filament:import:preflight:physical2\",\"message\":\"Green PLA is assigned to physical tool 3, but the selected printer declares 1 tool. The engine would silently reassign it to the first tool.\",\"severity\":\"error\"},{\"actions\":[{\"entity\":{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"kind\":\"instance\"},\"id\":\"reveal\",\"label\":\"Reveal first model\"},{\"entity\":{\"id\":\"import:preflight:unassigned-inst-0\",\"kind\":\"instance\"},\"id\":\"reveal\",\"label\":\"Reveal second model\"}],\"code\":\"instance-aabb-overlap\",\"entities\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"kind\":\"instance\"},{\"id\":\"import:preflight:unassigned-inst-0\",\"kind\":\"instance\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:instance-aabb-overlap:::instance:2af2e6b5-613d-43e1-be22-284c5eef4901:instance:import:preflight:unassigned-inst-0\",\"message\":\"Printable model bounds overlap. Exact mesh collision and sequential toolhead clearance still require engine validation.\",\"severity\":\"warning\"}],\"plateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"printableInstanceIds\":[\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"import:preflight:unassigned-inst-0\"],\"usedFilamentIds\":[\"import:preflight:physical2\"]}"
+    },
+    {
+      "name": "sparse-multi-tool-printer-refused",
+      "stateJson": "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#00FF00\",\"config\":{\"filament_type\":\"PLA\",\"nozzle_temperature\":215,\"nozzle_temperature_initial_layer\":220},\"enabled\":true,\"id\":\"import:preflight:physical2\",\"material\":\"PLA\",\"name\":\"Green PLA\",\"nozzleDiameterMm\":0.4,\"toolId\":2}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"import:preflight:physical2\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":4},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+      "assets": [
+        {
+          "descriptorJson": "{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}",
+          "bytes": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            32,
+            65,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "plateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+      "constraintsJson": "{\"buildVolume\":{\"maxXmm\":250,\"maxYmm\":250,\"maxZmm\":250,\"minXmm\":0,\"minYmm\":0,\"minZmm\":0},\"printer\":{\"physicalToolCount\":2}}",
+      "resultJson": "{\"blockingCount\":1,\"canSlice\":false,\"issues\":[{\"actions\":[{\"entity\":{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"},\"id\":\"choose-filament\",\"label\":\"Reassign to a declared tool\"},{\"id\":\"choose-profile\",\"label\":\"Choose a printer with more tools\"}],\"code\":\"filament-tool-out-of-range\",\"entities\":[{\"id\":\"import:preflight:physical2\",\"kind\":\"filament\"}],\"help\":\"Resolve this issue before slicing or sending; the canonical project remains unchanged until an explicit fix runs.\",\"id\":\"slice-preflight:filament-tool-out-of-range:::filament:import:preflight:physical2\",\"message\":\"Green PLA is assigned to physical tool 3, but the selected printer declares 2 tools. The engine would silently reassign it to the first tool.\",\"severity\":\"error\"}],\"plateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"printableInstanceIds\":[\"2af2e6b5-613d-43e1-be22-284c5eef4901\"],\"usedFilamentIds\":[\"import:preflight:physical2\"]}"
     }
   ]
 }

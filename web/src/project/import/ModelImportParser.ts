@@ -75,11 +75,7 @@ export class ModelImportParser implements ProjectImportParserPort {
         error.reasonCode === 'requires-native-kernel' &&
         this.options.stepConverter
       ) {
-        const stlBytes = await this.options.stepConverter(
-          request.bytes,
-          request.source.filename,
-          request.cancellation,
-        );
+        const stlBytes = await this.options.stepConverter(request.bytes, request.source.filename, request.cancellation);
         throwIfCancelled(request.cancellation);
         const converted = decodeModelImport(stlBytes, {
           filename: request.source.filename.replace(/\.(step|stp)$/i, '.stl'),

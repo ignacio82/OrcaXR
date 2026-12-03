@@ -73,7 +73,8 @@ pub fn assess_calibration_automation(
             available: false,
             command: rule.command,
             missing: vec![],
-            reason: "Connect the printer to find out whether it can measure this itself.".to_string(),
+            reason: "Connect the printer to find out whether it can measure this itself."
+                .to_string(),
             manual_fallback: true,
         };
     }
@@ -94,7 +95,10 @@ pub fn assess_calibration_automation(
     }
 
     for group in &rule.any_of_objects {
-        if !group.iter().any(|name| present.contains(&name.to_lowercase())) {
+        if !group
+            .iter()
+            .any(|name| present.contains(&name.to_lowercase()))
+        {
             missing.push(group.join(" or "));
         }
     }

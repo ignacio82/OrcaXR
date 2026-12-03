@@ -52,8 +52,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.12'
+      - uses: android-actions/setup-android@v3
       - name: Install the pinned NDK and native probe emulator
-        run: sdkmanager 'ndk;29.0.14206865' 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'ndk;29.0.14206865' 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
       - name: Build current-engine dependency probes from clean pinned source
         run: |
           python3 tools/native-engine/build-dependency-probes.py
@@ -334,9 +337,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.12'
+      - uses: android-actions/setup-android@v3
       - name: Install locked native toolchain and emulator image
         run: |
           rustup toolchain install 1.94.1 --profile minimal --target aarch64-linux-android,x86_64-linux-android
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;29.0.14206865' 'system-images;android-34;google_apis;x86_64' 'emulator'
       - name: Build both ABIs, shrink release, verify dependencies, lint and test geometry/boundaries
         # The hosted job has no engine build (hours of geometry dependencies): its APKs carry no local engine.

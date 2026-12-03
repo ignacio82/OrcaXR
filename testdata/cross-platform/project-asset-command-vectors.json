@@ -39,7 +39,7 @@
     },
     {
       "path": "web/src/project/objects/embossCommands.ts",
-      "sha256": "4d15abca9057f5a0f62a1cabc015675a60f0c066e9e6e4ffd80dec535feee6c0"
+      "sha256": "7f411c4d5f36dfb3974da8d5457ec35d6b71cd6cc6cd1642a9cc6e8492491b90"
     },
     {
       "path": "web/src/project/objects/emboss.ts",
@@ -55,7 +55,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "f554324bc281ddacf4a4ab43fc663365f747682466371be12c8930ed0718ccaf"
+      "sha256": "b7834292a04dc83814eabb407c23fd89f30054ccf14f5b6ffb429beff8562c75"
     },
     {
       "path": "web/src/project/history/command.ts",

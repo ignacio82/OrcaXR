@@ -103,7 +103,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "f554324bc281ddacf4a4ab43fc663365f747682466371be12c8930ed0718ccaf"
+      "sha256": "b7834292a04dc83814eabb407c23fd89f30054ccf14f5b6ffb429beff8562c75"
     },
     {
       "path": "web/src/project/history/command.ts",
@@ -147,7 +147,7 @@
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "2f68b4ead1a542a93f661ae1c9a08d6d48441b953f25e1edf09a786759904b90"
+      "sha256": "60e907726ee98434b26c62e413a8ce7691d2d7a2bd7c35d69d61b1f1b1584170"
     },
     {
       "path": "contracts/runtime/project-intents.ts",
@@ -155,7 +155,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "a95158ea79bab589eed4ea0133d41eee37fa409732372bcaa8c8b2beac774165"
+      "sha256": "948622a1c7a36a63c22d5a0ec32c162f86156ffb0dff280575492d9d54c399d5"
     }
   ],
   "contents": [

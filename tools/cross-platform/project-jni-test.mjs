@@ -1934,7 +1934,7 @@ try {
     JSON.parse(await readFile(new URL("testdata/cross-platform/plate-projection-vectors.json", root))),
     model,
   );
-  assert.deepEqual(replayPlateProjection(projectJniCore(jvm.call), plateCases).plateProjectionAnswers, [16, 3, 19]);
+  assert.deepEqual(replayPlateProjection(projectJniCore(jvm.call), plateCases).plateProjectionAnswers, [20, 3, 23]);
   const plateScript = plateCases.map((c) =>
     [
       c.stateJson,

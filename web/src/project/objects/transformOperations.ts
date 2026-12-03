@@ -431,11 +431,7 @@ export function autoOrientInstances(
           const dir: Vec3 = [c.sum[0] / len, c.sum[1] / len, c.sum[2] / len];
           const dot = dir[0] * f.normal[0] + dir[1] * f.normal[1] + dir[2] * f.normal[2];
           if (dot >= 0.996194698) {
-            c.sum = [
-              c.sum[0] + f.normal[0] * f.area,
-              c.sum[1] + f.normal[1] * f.area,
-              c.sum[2] + f.normal[2] * f.area,
-            ];
+            c.sum = [c.sum[0] + f.normal[0] * f.area, c.sum[1] + f.normal[1] * f.area, c.sum[2] + f.normal[2] * f.area];
             c.area += f.area;
             matched = true;
             break;

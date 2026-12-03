@@ -301,19 +301,24 @@ fn surface_conforming_emboss_is_watertight_on_curved_cylinder() {
             .unwrap();
     }
     let (cyl_desc_json, cyl_bytes) = cylinder_asset(25.0, 30.0, 64);
-    assets.put(&parse(&cyl_desc_json).unwrap(), &cyl_bytes).unwrap();
+    assets
+        .put(&parse(&cyl_desc_json).unwrap(), &cyl_bytes)
+        .unwrap();
 
     // Swap first object's model volume assetId to our curved R=25 cylinder.
-    let mut cyl_state_val: serde_json::Value = serde_json::from_str(f["stateJson"].as_str().unwrap()).unwrap();
+    let mut cyl_state_val: serde_json::Value =
+        serde_json::from_str(f["stateJson"].as_str().unwrap()).unwrap();
     let object_id_units = cyl_state_val["plates"][0]["objects"][0]["id"].clone();
     cyl_state_val["sourceAssets"]
         .as_array_mut()
         .unwrap()
         .push(serde_json::from_str(&cyl_desc_json).unwrap());
-    cyl_state_val["plates"][0]["objects"][0]["volumes"][0]["source"]["assetId"] = json!("import:asset:cylinder");
+    cyl_state_val["plates"][0]["objects"][0]["volumes"][0]["source"]["assetId"] =
+        json!("import:asset:cylinder");
     cyl_state_val["plates"][0]["objects"][0]["volumes"][0]["source"]["triangleCount"] = json!(128);
     let cyl_state = ProjectState::from_value(parse(&cyl_state_val.to_string()).unwrap()).unwrap();
-    let cyl_project = ValidatedProject::new(ProjectData::new(cyl_state).unwrap(), &mut utc()).unwrap();
+    let cyl_project =
+        ValidatedProject::new(ProjectData::new(cyl_state).unwrap(), &mut utc()).unwrap();
     let session = ProjectSession::new(
         cyl_project,
         SelectionStore::default(),
@@ -328,47 +333,47 @@ fn surface_conforming_emboss_is_watertight_on_curved_cylinder() {
     .unwrap();
 
     let font_read = emboss::font::read(
-        &wire::EmbossFontRequest {
-            collection: 0.0,
-        },
+        &wire::EmbossFontRequest { collection: 0.0 },
         synthetic_sfnt_with_glyphs(),
     );
     let font = font_read.font().expect("fixture font parses");
     let object_id: Vec<u16> = object_id_units.as_str().unwrap().encode_utf16().collect();
 
-    let make_req = |boldness_mm: f64, use_surface: bool, per_glyph: bool, tx: f64| wire::EmbossSessionTextRequest {
-        object_id: wire::OptionalId::Value(object_id.clone()),
-        exclude_volume_id: wire::OptionalId::Absent(wire::Empty {}),
-        transform: wire::OptionalTransform::Value(wire::Transform {
-            translation_mm: [tx, 0.0, 0.0].to_vec(),
-            rotation: [0.0, 0.0, 0.0, 1.0].to_vec(),
-            scale: [1.0, 1.0, 1.0].to_vec(),
-        }),
-        configuration: wire::EmbossConfiguration {
-            text: "AOA".encode_utf16().collect(),
-            style_name: "Regular".encode_utf16().collect(),
-            font_descriptor: "Test".encode_utf16().collect(),
-            font_descriptor_type: "ttf".encode_utf16().collect(),
-            font: wire::EmbossFontProperty {
-                char_gap_mm: 1.0,
-                line_gap_mm: 0.0,
-                line_height_mm: 10.0,
-                boldness_mm,
-                skew: 0.0,
-                per_glyph,
-                horizontal: wire::EmbossHorizontalAlign::Center,
-                vertical: wire::EmbossVerticalAlign::Center,
-                collection: 0.0,
+    let make_req = |boldness_mm: f64, use_surface: bool, per_glyph: bool, tx: f64| {
+        wire::EmbossSessionTextRequest {
+            object_id: wire::OptionalId::Value(object_id.clone()),
+            exclude_volume_id: wire::OptionalId::Absent(wire::Empty {}),
+            transform: wire::OptionalTransform::Value(wire::Transform {
+                translation_mm: [tx, 0.0, 0.0].to_vec(),
+                rotation: [0.0, 0.0, 0.0, 1.0].to_vec(),
+                scale: [1.0, 1.0, 1.0].to_vec(),
+            }),
+            configuration: wire::EmbossConfiguration {
+                text: "AOA".encode_utf16().collect(),
+                style_name: "Regular".encode_utf16().collect(),
+                font_descriptor: "Test".encode_utf16().collect(),
+                font_descriptor_type: "ttf".encode_utf16().collect(),
+                font: wire::EmbossFontProperty {
+                    char_gap_mm: 1.0,
+                    line_gap_mm: 0.0,
+                    line_height_mm: 10.0,
+                    boldness_mm,
+                    skew: 0.0,
+                    per_glyph,
+                    horizontal: wire::EmbossHorizontalAlign::Center,
+                    vertical: wire::EmbossVerticalAlign::Center,
+                    collection: 0.0,
+                },
+                projection: wire::EmbossProjection {
+                    depth_mm: 2.0,
+                    use_surface,
+                },
+                family: wire::OptionalText::Absent(wire::Empty {}),
+                face_name: wire::OptionalText::Absent(wire::Empty {}),
+                style: wire::OptionalText::Absent(wire::Empty {}),
+                weight: wire::OptionalText::Absent(wire::Empty {}),
             },
-            projection: wire::EmbossProjection {
-                depth_mm: 2.0,
-                use_surface,
-            },
-            family: wire::OptionalText::Absent(wire::Empty {}),
-            face_name: wire::OptionalText::Absent(wire::Empty {}),
-            style: wire::OptionalText::Absent(wire::Empty {}),
-            weight: wire::OptionalText::Absent(wire::Empty {}),
-        },
+        }
     };
 
     // 1. Curved useSurface + boldness + perGlyph produces watertight closed solid.
@@ -404,7 +409,10 @@ fn surface_conforming_emboss_is_watertight_on_curved_cylinder() {
             max_z = max_z.max(z);
         }
     }
-    assert!(max_z > 24.5 && min_z < 24.5, "expected curved Z near R=25mm, got [{min_z}, {max_z}]");
+    assert!(
+        max_z > 24.5 && min_z < 24.5,
+        "expected curved Z near R=25mm, got [{min_z}, {max_z}]"
+    );
 
     // 3. Out-of-range boldness > 2.0 mm is refused.
     let bad_bold = session

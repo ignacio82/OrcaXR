@@ -132,9 +132,7 @@ pub fn plan(
         wire::PlacementRequest::DropToBed(s) => {
             return drop_to_bed(state, &assets, &s.instance_ids);
         }
-        wire::PlacementRequest::AutoOrient(s) => {
-            auto_orient(state, &assets, &s.instance_ids)?
-        }
+        wire::PlacementRequest::AutoOrient(s) => auto_orient(state, &assets, &s.instance_ids)?,
     };
     Ok(Plan {
         changes,
@@ -733,8 +731,7 @@ pub(crate) fn cluster_orientation_normals(triangles: &[AutoOrientTriangle]) -> V
             let len = hypot(sum_n);
             if len > 1e-9 {
                 let dir = sum_n.map(|v| v / len);
-                let dot =
-                    dir[0] * tri.normal[0] + dir[1] * tri.normal[1] + dir[2] * tri.normal[2];
+                let dot = dir[0] * tri.normal[0] + dir[1] * tri.normal[1] + dir[2] * tri.normal[2];
                 if dot >= 0.998 {
                     sum_n[0] += tri.normal[0] * tri.area;
                     sum_n[1] += tri.normal[1] * tri.area;

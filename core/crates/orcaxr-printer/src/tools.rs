@@ -489,8 +489,8 @@ pub(crate) fn parse_spoolman_inventory_values(
     status_val: Option<&Value>,
     spools_val: Option<&Value>,
 ) -> wire::SpoolmanInventory {
-    let status_rec = status_val
-        .and_then(|v| record(field(Some(v), "result")).or_else(|| record(Some(v))));
+    let status_rec =
+        status_val.and_then(|v| record(field(Some(v), "result")).or_else(|| record(Some(v))));
     let connected = status_rec
         .and_then(|r| match field(Some(r), "spoolman_connected") {
             Some(Value::Bool(b)) => Some(*b),
@@ -499,7 +499,10 @@ pub(crate) fn parse_spoolman_inventory_values(
         .unwrap_or(false);
     let active_spool_id = status_rec
         .and_then(|r| value_u64(field(Some(r), "spool_id")))
-        .map_or(wire::OptionalCounter::Absent(wire::Empty {}), wire::OptionalCounter::Value);
+        .map_or(
+            wire::OptionalCounter::Absent(wire::Empty {}),
+            wire::OptionalCounter::Value,
+        );
 
     let raw_list = spools_val.and_then(|v| match v {
         Value::Array(items) => Some(items.as_slice()),
@@ -526,7 +529,8 @@ pub(crate) fn parse_spoolman_inventory_values(
             let Some(id) = value_u64(field(Some(rec), "id")) else {
                 continue;
             };
-            let remaining_weight_g = value_f64_nonneg(field(Some(rec), "remaining_weight")).unwrap_or(0.0);
+            let remaining_weight_g =
+                value_f64_nonneg(field(Some(rec), "remaining_weight")).unwrap_or(0.0);
             let archived = matches!(field(Some(rec), "archived"), Some(Value::Bool(true)));
             let filament = record(field(Some(rec), "filament"));
             let material = filament

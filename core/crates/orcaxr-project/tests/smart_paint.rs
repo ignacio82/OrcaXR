@@ -1,8 +1,8 @@
 //! Smart Paint proposal parsing, geometric projection, and commit planning tests (P4.9).
 use orcaxr_contracts::project_intent_types as wire;
 use orcaxr_project::smart_paint::{
-    build_smart_paint_batch, describe_geometry, parse_proposal, project_proposal,
-    AI_PAINT_MAX_REGIONS, SmartPaintErrorCode, SmartPaintRegionAssignment,
+    AI_PAINT_MAX_REGIONS, SmartPaintErrorCode, SmartPaintRegionAssignment, build_smart_paint_batch,
+    describe_geometry, parse_proposal, project_proposal,
 };
 
 /// 10 mm cube with 12 triangles.

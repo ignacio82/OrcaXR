@@ -85,7 +85,10 @@ pub fn parse_proposal(raw_json: &str) -> Result<SmartPaintProposal, SmartPaintPr
     })
 }
 
-fn parse_region(raw: &Value, index: usize) -> Result<SmartPaintRegionProposal, SmartPaintProposalError> {
+fn parse_region(
+    raw: &Value,
+    index: usize,
+) -> Result<SmartPaintRegionProposal, SmartPaintProposalError> {
     let obj = raw.as_object().ok_or_else(|| {
         SmartPaintProposalError::new(
             SmartPaintErrorCode::MalformedRegion,

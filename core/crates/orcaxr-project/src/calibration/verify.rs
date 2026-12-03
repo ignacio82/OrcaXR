@@ -49,22 +49,27 @@ fn actual_for(plan: &CalibrationJobPlan, assertion: &CalibrationSliceAssertion) 
         "effect-count" => Value::from(plan.effects.len()),
         "label-count" => Value::from(plan.expected_labels.len()),
         "actionable-effects" => {
-            let count = plan.effects.iter().filter(|e| {
-                !e.engine_overrides.is_empty()
-                    || e.custom_gcode.is_some()
-                    || e.position_mm.is_some()
-                    || e.line_mm.is_some()
-            }).count();
+            let count = plan
+                .effects
+                .iter()
+                .filter(|e| {
+                    !e.engine_overrides.is_empty()
+                        || e.custom_gcode.is_some()
+                        || e.position_mm.is_some()
+                        || e.line_mm.is_some()
+                })
+                .count();
             Value::from(count)
         }
         "z-range" => Value::from(plan.geometry.required_envelope_mm[2]),
         "resource-blob" => {
             if let Some(prefix) = assertion.path.strip_prefix("$.geometry.resources[")
                 && let Some(idx_str) = prefix.strip_suffix("].blob")
-                    && let Ok(idx) = idx_str.parse::<usize>()
-                        && let Some(res) = plan.geometry.resources.get(idx) {
-                            return Value::String(res.blob.clone());
-                        }
+                && let Ok(idx) = idx_str.parse::<usize>()
+                && let Some(res) = plan.geometry.resources.get(idx)
+            {
+                return Value::String(res.blob.clone());
+            }
             Value::Null
         }
         "override-key" => {
@@ -77,7 +82,11 @@ fn actual_for(plan: &CalibrationJobPlan, assertion: &CalibrationSliceAssertion) 
             Value::Array(keys)
         }
         "gcode-prefix" => {
-            let texts: Vec<&str> = plan.effects.iter().filter_map(|e| e.custom_gcode.as_deref()).collect();
+            let texts: Vec<&str> = plan
+                .effects
+                .iter()
+                .filter_map(|e| e.custom_gcode.as_deref())
+                .collect();
             Value::String(texts.join("\n"))
         }
         _ => Value::Null,
@@ -114,13 +123,25 @@ pub fn describe_assertion_failure(result: &CalibrationAssertionResult) -> String
     match result.assertion.kind.as_str() {
         "effect-count" => format!("expected {expected} bands, the plan has {}", result.actual),
         "label-count" => format!("expected {expected} labels, the plan has {}", result.actual),
-        "actionable-effects" => format!("expected {expected} bands that actually change something, the plan has {}", result.actual),
-        "z-range" => format!("the print would be {} mm tall, above the {expected} mm this calibration allows", result.actual),
+        "actionable-effects" => format!(
+            "expected {expected} bands that actually change something, the plan has {}",
+            result.actual
+        ),
+        "z-range" => format!(
+            "the print would be {} mm tall, above the {expected} mm this calibration allows",
+            result.actual
+        ),
         "resource-blob" => {
             if result.actual.is_null() {
-                format!("this build cannot evaluate the assertion at {}", result.assertion.path)
+                format!(
+                    "this build cannot evaluate the assertion at {}",
+                    result.assertion.path
+                )
             } else {
-                format!("the geometry is {}, not the audited {expected}", result.actual)
+                format!(
+                    "the geometry is {}, not the audited {expected}",
+                    result.actual
+                )
             }
         }
         "override-key" => format!("no band sets {expected}"),

@@ -294,10 +294,7 @@ pub fn extrude_grouped(
                 continue;
             }
             let back: Vec<[f64; 3]> = pts.iter().map(|&[x, y]| [x, y, 0.0]).collect();
-            let front: Vec<[f64; 3]> = pts
-                .iter()
-                .map(|&[x, y]| [x, y, options.depth_mm])
-                .collect();
+            let front: Vec<[f64; 3]> = pts.iter().map(|&[x, y]| [x, y, options.depth_mm]).collect();
             emit_displaced_shape(&back, &front, &tris, &mut positions, &mut indices);
         }
         let (open_edges, coincident_edges) = audit(&indices);
@@ -495,9 +492,18 @@ pub fn extrude_grouped(
             if js_math::hypot(&[px, py, pz]) > local_radius + tri_r {
                 continue;
             }
-            let la = rotate_vector([ta[0] - origin[0], ta[1] - origin[1], ta[2] - origin[2]], q_inv);
-            let lb = rotate_vector([tb[0] - origin[0], tb[1] - origin[1], tb[2] - origin[2]], q_inv);
-            let lc = rotate_vector([tc[0] - origin[0], tc[1] - origin[1], tc[2] - origin[2]], q_inv);
+            let la = rotate_vector(
+                [ta[0] - origin[0], ta[1] - origin[1], ta[2] - origin[2]],
+                q_inv,
+            );
+            let lb = rotate_vector(
+                [tb[0] - origin[0], tb[1] - origin[1], tb[2] - origin[2]],
+                q_inv,
+            );
+            let lc = rotate_vector(
+                [tc[0] - origin[0], tc[1] - origin[1], tc[2] - origin[2]],
+                q_inv,
+            );
             local_tris.push([la, lb, lc]);
         }
 
@@ -536,8 +542,16 @@ pub fn extrude_grouped(
                 });
                 let b_rot = rotate_vector([lx, ly, dz - half], q_align);
                 let f_rot = rotate_vector([lx, ly, dz + half], q_align);
-                back.push([origin[0] + b_rot[0], origin[1] + b_rot[1], origin[2] + b_rot[2]]);
-                front.push([origin[0] + f_rot[0], origin[1] + f_rot[1], origin[2] + f_rot[2]]);
+                back.push([
+                    origin[0] + b_rot[0],
+                    origin[1] + b_rot[1],
+                    origin[2] + b_rot[2],
+                ]);
+                front.push([
+                    origin[0] + f_rot[0],
+                    origin[1] + f_rot[1],
+                    origin[2] + f_rot[2],
+                ]);
             }
             emit_displaced_shape(&back, &front, &tris, &mut positions, &mut indices);
         }
@@ -584,15 +598,19 @@ fn offset_contour(contour: &[P2], signed_offset: f64) -> Option<Vec<P2>> {
     }
     let mut ring = Vec::with_capacity(clean.len());
     for p in clean {
-        if ring.last().is_some_and(|prev: &P2| {
-            js_math::hypot(&[p[0] - prev[0], p[1] - prev[1]]) <= 1e-9
-        }) {
+        if ring
+            .last()
+            .is_some_and(|prev: &P2| js_math::hypot(&[p[0] - prev[0], p[1] - prev[1]]) <= 1e-9)
+        {
             continue;
         }
         ring.push(p);
     }
     while ring.len() >= 2
-        && js_math::hypot(&[ring[0][0] - ring[ring.len() - 1][0], ring[0][1] - ring[ring.len() - 1][1]]) <= 1e-9
+        && js_math::hypot(&[
+            ring[0][0] - ring[ring.len() - 1][0],
+            ring[0][1] - ring[ring.len() - 1][1],
+        ]) <= 1e-9
     {
         ring.pop();
     }
@@ -638,7 +656,11 @@ fn offset_contour(contour: &[P2], signed_offset: f64) -> Option<Vec<P2>> {
         let ux = bx / blen;
         let uy = by / blen;
         let denom = n1[0] * ux + n1[1] * uy;
-        let miter_scale = if denom > 1e-6 { 1.0 / denom } else { f64::INFINITY };
+        let miter_scale = if denom > 1e-6 {
+            1.0 / denom
+        } else {
+            f64::INFINITY
+        };
         let turn = t1[0] * t2[1] - t1[1] * t2[0];
         let is_diverging = turn * orient * signed_offset > 0.0;
         if is_diverging && miter_scale > MITER_LIMIT {
@@ -716,7 +738,11 @@ fn subdivide_ring(ring: &[P2], max_edge_mm: f64) -> Vec<P2> {
     out
 }
 
-fn cap_mesh_2d(outer: &[P2], holes: &[Vec<P2>], max_edge_mm: Option<f64>) -> (Vec<P2>, Vec<[u32; 3]>) {
+fn cap_mesh_2d(
+    outer: &[P2],
+    holes: &[Vec<P2>],
+    max_edge_mm: Option<f64>,
+) -> (Vec<P2>, Vec<[u32; 3]>) {
     let (sub_outer, sub_holes): (Vec<P2>, Vec<Vec<P2>>) = match max_edge_mm {
         Some(limit) => (
             subdivide_ring(outer, limit),
@@ -909,7 +935,11 @@ impl SurfaceGrid {
         let ix = (x / GRID_CELL_MM).floor() as i64;
         let iy = (y / GRID_CELL_MM).floor() as i64;
         let mut best: Option<(f64, [f64; 3])> = None;
-        let cell = self.cells.get(&(ix, iy)).map(|v| v.as_slice()).unwrap_or(&[]);
+        let cell = self
+            .cells
+            .get(&(ix, iy))
+            .map(|v| v.as_slice())
+            .unwrap_or(&[]);
         for &ti in cell.iter().chain(self.large_tris.iter()) {
             let [a, b, c] = tris[ti];
             let v0x = b[0] - a[0];

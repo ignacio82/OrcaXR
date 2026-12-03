@@ -74,8 +74,7 @@ export function planPlacement(
         volumeId: wireText(request.layOnFacet.volumeId) as VolumeId,
         triangle: request.layOnFacet.triangle,
       });
-    else if ('autoOrient' in request)
-      changes = autoOrientInstances(state, assets, ids(request.autoOrient.instanceIds));
+    else if ('autoOrient' in request) changes = autoOrientInstances(state, assets, ids(request.autoOrient.instanceIds));
     else ({ changes, results: drops } = dropInstancesToBed(state, assets, ids(request.dropToBed.instanceIds)));
   } catch (error) {
     if (error instanceof TransformOperationError || error instanceof CanonicalBoundsError) {

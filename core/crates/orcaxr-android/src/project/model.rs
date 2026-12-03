@@ -188,8 +188,15 @@ where
             },
             ids,
         };
-        let prepared = prepare_fn(&bytes, &request, &limits, &base, &mut timestamps, &mut cancelled)
-            .map_err(failure_code)?;
+        let prepared = prepare_fn(
+            &bytes,
+            &request,
+            &limits,
+            &base,
+            &mut timestamps,
+            &mut cancelled,
+        )
+        .map_err(failure_code)?;
         let mut json = Vec::new();
         prepared
             .preview
@@ -378,19 +385,29 @@ pub(super) fn decode_stl_mesh<'local>(
     asset_id: JString<'_>,
 ) -> Result<jobjectArray> {
     let asset_id_str = super::printer::bounded_text(env, &asset_id, 256)?;
-    let asset_id = orcaxr_project::ids::AssetId::try_from_str(&asset_id_str).map_err(|_| "invalid_asset_id")?;
-    let length = env.get_array_length(&stl_bytes).map_err(|_| "invalid_input")?;
+    let asset_id = orcaxr_project::ids::AssetId::try_from_str(&asset_id_str)
+        .map_err(|_| "invalid_asset_id")?;
+    let length = env
+        .get_array_length(&stl_bytes)
+        .map_err(|_| "invalid_input")?;
     if length < 0 || (length as usize) > (512 << 20) {
         return Err("input_limit");
     }
-    let bytes = env.convert_byte_array(&stl_bytes).map_err(|_| "invalid_input")?;
+    let bytes = env
+        .convert_byte_array(&stl_bytes)
+        .map_err(|_| "invalid_input")?;
     let limits = orcaxr_archive::models::Limits::default();
     let mut cancel = || false;
-    let decoded = orcaxr_archive::models::decode(&bytes, &[], &limits, &mut cancel).map_err(|e| match e {
-        orcaxr_archive::models::Error::Unsupported(u, _) => failure_code(host::Failure::Unsupported(u)),
-        orcaxr_archive::models::Error::Malformed(m, _) => failure_code(host::Failure::Malformed(m)),
-        orcaxr_archive::models::Error::Cancelled => "cancelled",
-    })?;
+    let decoded =
+        orcaxr_archive::models::decode(&bytes, &[], &limits, &mut cancel).map_err(|e| match e {
+            orcaxr_archive::models::Error::Unsupported(u, _) => {
+                failure_code(host::Failure::Unsupported(u))
+            }
+            orcaxr_archive::models::Error::Malformed(m, _) => {
+                failure_code(host::Failure::Malformed(m))
+            }
+            orcaxr_archive::models::Error::Cancelled => "cancelled",
+        })?;
     let Some(object) = decoded.objects.first() else {
         return Err("no_geometry");
     };
@@ -413,7 +430,8 @@ pub(super) fn decode_stl_mesh<'local>(
         Some(&volume.mesh.indices),
         encode_limits,
         || false,
-    ).map_err(|_| "mesh_encoding_failed")?;
+    )
+    .map_err(|_| "mesh_encoding_failed")?;
     let mut descriptor_json = Vec::new();
     payload
         .descriptor
@@ -421,11 +439,21 @@ pub(super) fn decode_stl_mesh<'local>(
         .map_err(|_| "encoding")?;
     let descriptor_str = String::from_utf8(descriptor_json).map_err(|_| "encoding")?;
 
-    let class = env.find_class("java/lang/Object").map_err(|_| "jni_failure")?;
-    let array = env.new_object_array(2, &class, JObject::null()).map_err(|_| "allocation_failed")?;
-    let j_descriptor = env.new_string(descriptor_str).map_err(|_| "allocation_failed")?;
-    let j_bytes = env.byte_array_from_slice(&payload.bytes).map_err(|_| "allocation_failed")?;
-    env.set_object_array_element(&array, 0, &j_descriptor).map_err(|_| "jni_failure")?;
-    env.set_object_array_element(&array, 1, &j_bytes).map_err(|_| "jni_failure")?;
+    let class = env
+        .find_class("java/lang/Object")
+        .map_err(|_| "jni_failure")?;
+    let array = env
+        .new_object_array(2, &class, JObject::null())
+        .map_err(|_| "allocation_failed")?;
+    let j_descriptor = env
+        .new_string(descriptor_str)
+        .map_err(|_| "allocation_failed")?;
+    let j_bytes = env
+        .byte_array_from_slice(&payload.bytes)
+        .map_err(|_| "allocation_failed")?;
+    env.set_object_array_element(&array, 0, &j_descriptor)
+        .map_err(|_| "jni_failure")?;
+    env.set_object_array_element(&array, 1, &j_bytes)
+        .map_err(|_| "jni_failure")?;
     Ok(array.into_raw())
 }

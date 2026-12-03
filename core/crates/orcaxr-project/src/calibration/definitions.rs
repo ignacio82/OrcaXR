@@ -1,7 +1,8 @@
 use super::types::CalibrationJobDefinition;
 use std::sync::LazyLock;
 
-const DEFINITIONS_JSON: &str = include_str!("../../../../../contracts/calibration-definitions.json");
+const DEFINITIONS_JSON: &str =
+    include_str!("../../../../../contracts/calibration-definitions.json");
 
 static DEFINITIONS: LazyLock<Vec<CalibrationJobDefinition>> = LazyLock::new(|| {
     serde_json::from_str(DEFINITIONS_JSON)

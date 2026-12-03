@@ -156,12 +156,18 @@ fn spoolman_parses_inventory_extracts_gcode_weights_and_flags_deficits_and_unmap
         safety_margin: 1.10,
     });
     assert!(reply.requires_confirmation);
-    assert!(reply.warnings.iter().any(|w| {
-        w.kind == wire::SpoolmanWarningKind::Deficit && w.tool_index == 0
-    }));
-    assert!(reply.warnings.iter().any(|w| {
-        w.kind == wire::SpoolmanWarningKind::UnmappedHead && w.tool_index == 1
-    }));
+    assert!(
+        reply
+            .warnings
+            .iter()
+            .any(|w| { w.kind == wire::SpoolmanWarningKind::Deficit && w.tool_index == 0 })
+    );
+    assert!(
+        reply
+            .warnings
+            .iter()
+            .any(|w| { w.kind == wire::SpoolmanWarningKind::UnmappedHead && w.tool_index == 1 })
+    );
 
     // Single-head printer (Centauri Carbon, extruder_count = 1) with no explicit binding uses active_spool_id (Spool 1 -> Deficit).
     let single = tools::evaluate_spoolman(&wire::SpoolmanCheckRequest {

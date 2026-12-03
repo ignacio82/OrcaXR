@@ -41,7 +41,10 @@ pub fn project_proposal_json(
 
 /// Produce the minimal geometry descriptor for an assistant request
 /// (facet count and bounding extent mm only — never vertices or IDs).
-pub fn describe_geometry(vertices: &[[f64; 3]], triangles: &[[u32; 3]]) -> Option<serde_json::Value> {
+pub fn describe_geometry(
+    vertices: &[[f64; 3]],
+    triangles: &[[u32; 3]],
+) -> Option<serde_json::Value> {
     if vertices.is_empty() || triangles.is_empty() {
         return None;
     }
@@ -60,11 +63,7 @@ pub fn describe_geometry(vertices: &[[f64; 3]], triangles: &[[u32; 3]]) -> Optio
     if !min.iter().all(|x| x.is_finite()) || !max.iter().all(|x| x.is_finite()) {
         return None;
     }
-    let extent = [
-        max[0] - min[0],
-        max[1] - min[1],
-        max[2] - min[2],
-    ];
+    let extent = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
     Some(serde_json::json!({
         "triangleCount": triangles.len(),
         "extentMm": extent,

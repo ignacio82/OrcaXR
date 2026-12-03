@@ -536,8 +536,7 @@ pub fn write_volume_binary_stl(
             asset_id.as_utf16(),
         ]));
     }
-    let mesh = decode_indexed(&payload)
-        .map_err(|message| Failure::Refused(units(&message)))?;
+    let mesh = decode_indexed(&payload).map_err(|message| Failure::Refused(units(&message)))?;
     let triangles = (mesh.indices.len() / 3) as u64;
     if triangles as f64 != volume.source.triangle_count.get() {
         return Err(refused(&[
@@ -799,9 +798,10 @@ pub fn stl_reply(outcome: &Result<Exported, Failure>) -> Option<String> {
 /// The exchange's reply for volume STL export: `{"triangleCount":...}` or `{"error":"..."}`.
 pub fn volume_stl_reply(outcome: &Result<u64, Failure>) -> Option<String> {
     match outcome {
-        Ok(triangles) => Some(canonical(&object([
-            ("triangleCount", Value::Number(*triangles as f64)),
-        ]))),
+        Ok(triangles) => Some(canonical(&object([(
+            "triangleCount",
+            Value::Number(*triangles as f64),
+        )]))),
         Err(Failure::Refused(message)) => Some(canonical(&object([(
             "error",
             Value::String(message.clone()),
