@@ -35,6 +35,8 @@ export interface PrinterStatusBarPort {
   toggleDrawer?(): void;
   /** Whether the floating Workspace Printer Drawer is currently open. */
   isDrawerOpen?(): boolean;
+  /** Optional wall-clock estimated finish time text (e.g. `2:35 PM`), omitted when unavailable. */
+  getFinishTimeText?(): string | null;
   /** Injected so the hold animation is drivable and disposable in a test. */
   now?(): number;
   scheduleFrame?(callback: () => void): number;
@@ -190,7 +192,12 @@ export class PrinterStatusBar {
       this.dot.style.background = TONE_COLOR[summary.tone];
     }
     if (this.headline) this.headline.textContent = summary.headline;
-    if (this.detail) this.detail.textContent = summary.detail;
+    if (this.detail) {
+      const finishTime = !summary.stale ? this.port.getFinishTimeText?.() : null;
+      this.detail.textContent = finishTime
+        ? `${summary.detail} · ${t('ui.printerStatusBar.finishesAt', 'Finishes ~{time}', { time: finishTime })}`
+        : summary.detail;
+    }
     if (this.drawerButton && this.port.isDrawerOpen) {
       this.drawerButton.setAttribute('aria-expanded', String(this.port.isDrawerOpen()));
     }

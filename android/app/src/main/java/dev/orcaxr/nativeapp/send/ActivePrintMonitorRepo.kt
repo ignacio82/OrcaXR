@@ -1,12 +1,14 @@
 package dev.orcaxr.nativeapp.send
 
 import dev.orcaxr.core.LanTransportPolicy
+import dev.orcaxr.nativeapp.device.PrintFinishTime
 import dev.orcaxr.nativeapp.widget.SimpleJson
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -88,6 +90,27 @@ data class ActivePrintTelemetry(
             else -> "<1m left"
         }
     }
+
+    fun formatFinishTime(
+        is24Hour: Boolean,
+        tomorrowLabel: String,
+        nowMs: Long = fetchedAtMs,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String? = PrintFinishTime.format(
+        input = PrintFinishTime.Input(
+            isPrinting = state == "printing",
+            progress = progressPercent / 100.0,
+            printDurationS = printDurationS,
+            estimatedRemainingS = estimatedRemainingS?.toDouble(),
+            stale = false,
+            nowMs = nowMs,
+        ),
+        is24Hour = is24Hour,
+        tomorrowLabel = tomorrowLabel,
+        zoneId = zoneId,
+        locale = locale,
+    )
 
     companion object {
         private const val HEATING_TOLERANCE_C = 4.0

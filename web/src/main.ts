@@ -106,6 +106,7 @@ import type {
 } from './project/calibration/history';
 import { fnv1a64Text } from './project/domain/canonical';
 import { guardedPrinterActions, summarizePrinterStatus } from './printer/PrinterStatusSummary';
+import { formatPrintFinishTime } from './printer/PrintFinishTime';
 import {
   PresetLibraryStore,
   applyPresetLibraryOperation,
@@ -1588,6 +1589,24 @@ function setupDomUI(
         printerDrawer?.toggle();
       },
       isDrawerOpen: () => printerDrawer?.isOpen() ?? false,
+      getFinishTimeText: () =>
+        printJobSnapshot
+          ? formatPrintFinishTime(
+              {
+                state: printJobSnapshot.state,
+                ...(printJobSnapshot.progress === undefined ? {} : { progress: printJobSnapshot.progress }),
+                ...(printJobSnapshot.printDurationS === undefined
+                  ? {}
+                  : { printDurationS: printJobSnapshot.printDurationS }),
+                ...(printJobSnapshot.estimatedRemainingS === undefined
+                  ? {}
+                  : { estimatedRemainingS: printJobSnapshot.estimatedRemainingS }),
+                stale: printerReadingIsStale(),
+                nowMs: Date.now(),
+              },
+              { tomorrowLabel: t('ui.printFinishTime.tomorrow', 'Tomorrow') },
+            )
+          : null,
     });
     surfaces.own(statusBar);
     statusBar.mount();

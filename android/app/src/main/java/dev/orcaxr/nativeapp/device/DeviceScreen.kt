@@ -323,6 +323,12 @@ internal fun Connection(state: DeviceState, model: DeviceModel) {
                 Text(text(summary.headline), style = MaterialTheme.typography.titleMedium)
                 Text(text(summary.detail), style = MaterialTheme.typography.bodyMedium)
                 (summary.progressLabel as? ProjectIntents.OptionalText.Value)?.let { Text(text(it.value)) }
+                state.estimatedFinishTime?.let { finish ->
+                    Text(
+                        stringResource(R.string.device_estimated_finish, finish),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 for (fact in summary.facts) Text("${text(fact.label)}: ${text(fact.value)}", style = MaterialTheme.typography.bodySmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

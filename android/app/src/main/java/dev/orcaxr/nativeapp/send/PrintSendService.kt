@@ -474,6 +474,10 @@ class PrintSendService : Service() {
             telemetry?.formatLayer()?.let { add(getString(R.string.send_live_layer_short, it)) }
             telemetry?.formatTemps()?.let { add(it) }
             telemetry?.formatEta()?.let { add(it) }
+            telemetry?.formatFinishTime(
+                is24Hour = android.text.format.DateFormat.is24HourFormat(this@PrintSendService),
+                tomorrowLabel = getString(R.string.print_finish_tomorrow),
+            )?.let { add(getString(R.string.send_live_finish_short, it)) }
         }
         val contentText = detailParts.joinToString(" · ")
 

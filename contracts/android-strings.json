@@ -2533,6 +2533,15 @@
     },
     "preview_energy_save": {
       "key": "ui.gcodePreviewPanel.saveEnergy"
+    },
+    "print_finish_tomorrow": {
+      "key": "ui.printFinishTime.tomorrow"
+    },
+    "device_estimated_finish": {
+      "key": "ui.printJobPanel.finishesAt",
+      "arguments": [
+        "time"
+      ]
     }
   },
   "english": [
@@ -3104,6 +3113,7 @@
     "send_live_cancelled",
     "send_live_error",
     "send_live_layer_short",
+    "send_live_finish_short",
     "send_live_pause_action",
     "send_live_stop_tracking",
     "send_keep_live_update",

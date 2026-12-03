@@ -1452,4 +1452,7 @@
     <string name="preview_energy_currency_label">Currency</string>
     <string name="preview_energy_clear">Clear rate</string>
     <string name="preview_energy_save">Save rate</string>
+    <string name="print_finish_tomorrow">Tomorrow</string>
+    <string name="device_estimated_finish">Finishes ~%1$s</string>
+    <string name="send_live_finish_short">~%1$s</string>
 </resources>

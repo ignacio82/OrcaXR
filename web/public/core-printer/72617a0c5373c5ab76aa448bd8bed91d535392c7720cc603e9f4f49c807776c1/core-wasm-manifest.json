@@ -2,10 +2,10 @@
   "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
   "defaultFeatures": false,
   "features": [
-    "project"
+    "printer"
   ],
   "inputs": {
-    "contracts/android-strings.json": "2e5e5dbcacd8f3a1f73ae1681ebad54adb0f6d437c12dd705a026a3e6dca56c5",
+    "contracts/android-strings.json": "3f602a799106a0a636e5d65a49b5148af7ca8ebb056068638cc042a88cf9760c",
     "contracts/calibration-definitions.json": "6d5fdb97c3f3237b83c4977a7cb75a24931d7e01d70a7c085847d715f9a7e101",
     "contracts/core-protocol.json": "63e7ed821d0da12f863004109a41f5dbfd00b73a2c29584ae2b3a3a6b1320f7a",
     "contracts/gcode-buffer.json": "237797f7310f4eb9cd1fe14bedc5c1bce31e2b2fb7b6995056c98da975c7f716",
@@ -567,12 +567,12 @@
     "tools/cross-platform/test-zip-write.py": "af58df31f97dc99c8c644c4e820878265d9ebf5a0d2a0d622b00b63b11b5a2a0",
     "tools/cross-platform/verify-artifacts.py": "b36cc1f552ffa7cda6b08df1b03d930ec6ced25307a3b7717b1001f7f1260cc2"
   },
-  "kind": "browser-project-wasm",
+  "kind": "browser-printer-wasm",
   "outputs": {
-    "orcaxr_core.d.ts": "cd9e1a4c80a42d6c8da35d05e4e3b0c29504c4bb4589604fb737f2c495838b10",
-    "orcaxr_core.js": "fba8fcf771aa9045c4ade12df2296a63fe60581542478cc2523725811cba74f3",
-    "orcaxr_core_bg.wasm": "70e490a3e5d523af2ab8e97090cdde51df23b218794bbc8ffd98e51f0261ead2",
-    "orcaxr_core_bg.wasm.d.ts": "31e460926e1829a786692c16ae240c771c266ba57246958a02bc1b12a900a6ef"
+    "orcaxr_core.d.ts": "df6bc62af761894ad16ef6de42a360ad1ac92f7c3c3871dddc0f6017ac037c73",
+    "orcaxr_core.js": "2c695aaa847b702400242c316ace90237bda8d8425782de13125eb5a49a34eb6",
+    "orcaxr_core_bg.wasm": "b9da0a94ec80266b039843567ea5e621f9a8610675c8538e42443ec38e721770",
+    "orcaxr_core_bg.wasm.d.ts": "d6c517722e91959601d8fadbee8287a771c20bde55e9b5e09ef5a0d4e3a708fd"
   },
   "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "schemaVersion": 1,

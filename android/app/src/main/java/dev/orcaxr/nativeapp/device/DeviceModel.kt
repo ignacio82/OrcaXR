@@ -113,6 +113,8 @@ data class DeviceState(
     /** The connection in a few words, with the transport's own code when it failed. */
     val connection: String = "",
     val summary: ProjectIntents.PrinterStatusSummary? = null,
+    /** Wall-clock estimated finish time (e.g. `2:35 PM` or `Tomorrow 8:12 AM`), hidden when paused/stale/early. */
+    val estimatedFinishTime: String? = null,
     val commands: List<ProjectIntents.PrintJobCommandDescriptor> = emptyList(),
     val excludeObject: ProjectIntents.ExcludeObjectState? = null,
     val spoolman: ProjectIntents.SpoolmanInventory? = null,
@@ -309,6 +311,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 is ProjectIntents.MoonrakerConnectionState.Error -> "Connection failed: ${connection.value.error.code.name}"
             },
             summary = if (active != null) workspace.summary() else null,
+            estimatedFinishTime = if (active != null && connection is ProjectIntents.MoonrakerConnectionState.Connected) {
+                (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value?.let { snap ->
+                    PrintFinishTime.formatForDevice(
+                        app,
+                        PrintFinishTime.Input(
+                            isPrinting = snap.state == ProjectIntents.PrintJobState.Printing,
+                            progress = (snap.progress as? ProjectIntents.OptionalFinite.Value)?.value,
+                            printDurationS = (snap.printDurationS as? ProjectIntents.OptionalFinite.Value)?.value,
+                            estimatedRemainingS = (snap.estimatedRemainingS as? ProjectIntents.OptionalFinite.Value)?.value,
+                            stale = false,
+                        ),
+                    )
+                }
+            } else {
+                null
+            },
             commands = workspace.session.view.availability,
             excludeObject = if (active != null) workspace.excludeObjectState() else null,
             spoolman = state.spoolman,

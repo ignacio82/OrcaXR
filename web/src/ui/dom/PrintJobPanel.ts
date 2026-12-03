@@ -5,6 +5,7 @@ import {
   type ExcludeObjectState,
   type PrintJobSnapshot,
 } from '../../printer/PrintJobStatus';
+import { formatPrintFinishTime } from '../../printer/PrintFinishTime';
 import { t } from '../../l10n/t';
 
 export interface PrintJobPanelAdapter {
@@ -17,6 +18,8 @@ export interface PrintJobPanelAdapter {
   subscribe(listener: () => void): () => void;
   onCommand(command: PrintJobCommand): void | Promise<void>;
   onExcludeObject?(objectName: string): void | Promise<void>;
+  /** Clock override for deterministic wall-clock finish formatting in tests. */
+  now?(): number;
 }
 
 /**
@@ -122,18 +125,38 @@ export class PrintJobPanel {
       this.progressBar.parentElement.style.display = percent === null ? 'none' : 'block';
       this.progressBar.style.width = `${percent ?? 0}%`;
     }
+    const finishTime = snapshot
+      ? formatPrintFinishTime(
+          {
+            state: snapshot.state,
+            ...(snapshot.progress === undefined ? {} : { progress: snapshot.progress }),
+            ...(snapshot.printDurationS === undefined ? {} : { printDurationS: snapshot.printDurationS }),
+            ...(snapshot.estimatedRemainingS === undefined
+              ? {}
+              : { estimatedRemainingS: snapshot.estimatedRemainingS }),
+            nowMs: this.adapter.now ? this.adapter.now() : Date.now(),
+          },
+          { tomorrowLabel: t('ui.printFinishTime.tomorrow', 'Tomorrow') },
+        )
+      : null;
+
     if (this.progressLabel) {
-      this.progressLabel.textContent =
-        percent === null
-          ? ''
-          : `${percent}% · ${formatDuration(snapshot?.printDurationS)} elapsed · ≈${formatDuration(
-              snapshot?.estimatedRemainingS,
-            )} left`;
+      if (percent === null) {
+        this.progressLabel.textContent = '';
+      } else {
+        const base = `${percent}% · ${formatDuration(snapshot?.printDurationS)} elapsed · ≈${formatDuration(
+          snapshot?.estimatedRemainingS,
+        )} left`;
+        this.progressLabel.textContent = finishTime
+          ? `${base} · ${t('ui.printJobPanel.finishesAt', 'Finishes ~{time}', { time: finishTime })}`
+          : base;
+      }
     }
 
     const rows: [string, string][] = [];
     if (snapshot) {
       if (snapshot.filename) rows.push(['File', snapshot.filename]);
+      if (finishTime) rows.push([t('ui.printJobPanel.estFinishLabel', 'Est. finish'), `~${finishTime}`]);
       if (snapshot.currentLayer !== undefined) {
         rows.push([
           'Layer',
