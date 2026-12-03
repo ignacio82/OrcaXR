@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OrcaXR - Spatial 3D Printing Slicer</title>
-    <meta name="description" content="OrcaXR is an XR-native 3D printing slicer that works in your desktop browser or XR device like the Galaxy XR, built with XRBlocks.">
+    <title>OrcaXR - Spatial 3D Printing Slicer for Web, Android &amp; XR</title>
+    <meta name="description" content="OrcaXR is an XR-first 3D printing slicer powered by OrcaSlicer's libslic3r and a shared Rust core, running in your browser, WebXR, and natively on Android phones, tablets, foldables, and Galaxy XR.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
@@ -15,29 +15,36 @@
         <div class="glow-orb orb-1"></div>
         <div class="glow-orb orb-2"></div>
     </div>
-    
+
     <main class="container">
         <header class="hero">
-            <div class="badge alpha-badge">Alpha Release</div>
+            <div class="badge alpha-badge">Alpha Release &bull; Web + Native Android</div>
             <h1 class="title">Orca<span class="gradient-text">XR</span></h1>
-            <p class="subtitle">The spatial 3D printing slicer.</p>
-            
+            <p class="subtitle">The spatial 3D printing slicer for Web, Android &amp; XR.</p>
+
             <div class="content-card">
                 <p class="description">
-                    OrcaXR is web-native: use it in a <strong>desktop web browser</strong> or try the experimental
-                    spatial shell on an <strong>XR device</strong> such as the Galaxy XR. XR input and workflow
-                    qualification is still in progress.
+                    Slice, paint, preview, and monitor Klipper &amp; Moonraker printers from anywhere —
+                    in a <strong>desktop or mobile browser</strong>, on a <strong>WebXR headset</strong>,
+                    or with the <strong>native Android &amp; Android XR app</strong> featuring bundled on-device
+                    <code>libslic3r</code> and a shared Rust core.
                 </p>
                 <div class="tech-credit">
-                    <p>Powered by <a href="https://xrblocks.github.io/" target="_blank" rel="noopener noreferrer" class="xrblocks-link">XRBlocks</a></p>
+                    <p>
+                        Engine: <strong>Snapmaker Orca v2.3.5 (<code>libslic3r</code>)</strong> &bull;
+                        Spatial Web UI powered by <a href="https://xrblocks.github.io/" target="_blank" rel="noopener noreferrer" class="xrblocks-link">XRBlocks</a>
+                    </p>
                 </div>
-                
+
                 <div class="action-group">
                     <a href="slicer/" class="btn primary-btn">
                         <span class="btn-text">Launch Web App</span>
                         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     </a>
-                    <a href="https://github.com/ignacio82/OrcaXR" target="_blank" class="btn secondary-btn">
+                    <a href="https://github.com/ignacio82/OrcaXR/releases/latest" target="_blank" rel="noopener noreferrer" class="btn accent-btn">
+                        <span class="btn-text">Download Android APK</span>
+                    </a>
+                    <a href="https://github.com/ignacio82/OrcaXR" target="_blank" rel="noopener noreferrer" class="btn secondary-btn">
                         View GitHub
                     </a>
                 </div>
@@ -47,46 +54,81 @@
         <section class="features">
             <div class="feature-card">
                 <div class="feature-icon">🌐</div>
-                <h3>Web Native</h3>
-                <p>Run directly in your browser. No installation required, instant access everywhere.</p>
+                <h3>Web &amp; WebXR PWA</h3>
+                <p>Run directly in your browser with offline WebAssembly slicing, multi-plate 3MF editing, adaptive facet painting, and spatial WebXR controls via XRBlocks.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon">🥽</div>
-                <h3>Experimental XR Shell</h3>
-                <p>Try spatial controls on devices like the Samsung Galaxy XR while input and workflow qualification continues.</p>
+                <div class="feature-icon">📱</div>
+                <h3>Native Android &amp; XR</h3>
+                <p>Jetpack Compose + Filament 3D viewport for Android 12+ phones, tablets, foldables, and Samsung Galaxy XR — with native ARM64 &amp; x86_64 <code>libslic3r</code> on-device.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🖨️</div>
+                <h3>Snapmaker U1 &amp; Centauri Carbon</h3>
+                <p>First-class Moonraker profiles for 4-head toolchangers (including FullSpectrum mixed filaments) and single-extruder printers with automatic sparse-slot remap.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📡</div>
+                <h3>Floating Printer Drawer</h3>
+                <p>Check live webcam frames, temperatures, progress, wall-clock finish ETA, and pause/resume/cancel controls right over the workspace — plus Android 16 Live Updates &amp; widgets.</p>
             </div>
             <div class="feature-card">
                 <div class="feature-icon">⚡</div>
-                <h3>Powered by XRBlocks</h3>
-                <p>Built on the robust XRBlocks framework for seamless 3D interactions and UI.</p>
+                <h3>Energy &amp; Cost Estimates</h3>
+                <p>Inspect layer-by-layer G-code toolpaths alongside filament weight, wall-clock finish time, and device-local electricity cost estimates before you print.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🦀</div>
+                <h3>Shared Rust Core</h3>
+                <p>One deterministic Rust project, archive, preflight, G-code, and printer engine compiled to both browser WASM and Android JNI for exact cross-platform parity.</p>
             </div>
         </section>
-        <section class="advanced-usage" style="margin-top: 40px; padding: 24px; background: rgba(20,23,26,0.6); border: 1px solid rgba(255,255,255,0.05); border-radius: 16px;">
-            <h2 style="font-family: 'Space Grotesk', sans-serif; font-size: 1.5rem; margin-bottom: 20px; color: #fff;">Advanced Usage</h2>
-            
-            <div style="margin-bottom: 24px;">
-                <h3 style="color: #ffb74d; margin-bottom: 8px; font-family: 'Space Grotesk', sans-serif;">Connecting to a Printer</h3>
-                <p style="color: #a0aab5; font-size: 0.95rem; line-height: 1.6; margin-bottom: 12px;">
-                    Chrome 142+ can connect directly to local HTTP Moonraker after Local Network Access permission:
+
+        <section class="advanced-usage">
+            <h2>Setup &amp; Advanced Usage</h2>
+
+            <div class="usage-block">
+                <h3>Installing the Native Android App</h3>
+                <p>
+                    Grab the latest installable APK from
+                    <a href="https://github.com/ignacio82/OrcaXR/releases/latest" target="_blank" rel="noopener noreferrer" class="inline-link">GitHub Releases</a>
+                    (Android 12+ / API 31+, <code>arm64-v8a</code> &amp; <code>x86_64</code>). The APK bundles the native
+                    <code>libslic3r</code> slicing engine and shared Rust core so you can import <code>.3mf</code>/<code>.stl</code> files,
+                    slice locally, preview G-code, and send directly to your Moonraker printer on LAN.
                 </p>
-                <ol style="color: #a0aab5; font-size: 0.95rem; line-height: 1.6; padding-left: 20px;">
+            </div>
+
+            <div class="usage-block">
+                <h3>Connecting to a Printer (Moonraker)</h3>
+                <p>
+                    Native Android connects directly over your trusted LAN. In the hosted Web App, Chrome 142+ can connect directly to local HTTP Moonraker after granting Local Network Access:
+                </p>
+                <ol>
                     <li>Add the OrcaXR page's exact origin to Moonraker <code>cors_domains</code> and restart Moonraker. For this hosted app, use <code>https://orcaxr.martinez.fyi</code>.</li>
                     <li>Enter the full printer URL, such as <code>http://192.168.1.50</code> or <code>http://printer.local:7125</code>.</li>
                     <li>Approve Chrome's Local Network Access prompt. Use HTTP only on a trusted LAN because traffic and uploaded G-code are unencrypted.</li>
-                    <li>Fallback: use an HTTPS reverse proxy, or join the headset and printer to the same tailnet and use <a href="https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware" target="_blank" style="color: #4db6ac;">Extended Firmware</a> with <code>tailscale serve --bg http://127.0.0.1:80</code>. Then enter the resulting <code>https://printer.tailnet-name.ts.net</code> URL.</li>
+                    <li>Fallback: use an HTTPS reverse proxy, or join your device and printer to the same tailnet and use <a href="https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware" target="_blank" rel="noopener noreferrer" class="inline-link">Extended Firmware</a> with <code>tailscale serve --bg http://127.0.0.1:80</code>, then connect to <code>https://printer.tailnet-name.ts.net</code>.</li>
                 </ol>
             </div>
 
-            <div>
-                <h3 style="color: #ffb74d; margin-bottom: 8px; font-family: 'Space Grotesk', sans-serif;">External Slicer (Docker)</h3>
-                <p style="color: #a0aab5; font-size: 0.95rem; line-height: 1.6;">
-                    The in-browser WebAssembly (WASM) slicer has a hard memory limit of 4GB, which can cause out-of-memory crashes on extremely large or complex models. 
-                    <br><br>
-                    To solve this, you can run the <strong>External Slicer</strong> via Docker. This offloads slicing to a dedicated server and uses a native CLI built from the pinned Snapmaker Orca v2.3.5 source instead of the browser WASM runtime. See the <a href="https://github.com/ignacio82/OrcaXR/tree/main/server" target="_blank" style="color: #4db6ac;">/server directory</a> on GitHub for setup instructions.
-                    Chrome 142+ can connect to a trusted-LAN HTTP server after Local Network Access permission; use HTTPS for remote or untrusted networks.
+            <div class="usage-block">
+                <h3>Self-Hosted External Slicer (Docker)</h3>
+                <p>
+                    Browser WebAssembly slicing has a 4 GB memory ceiling on extremely large or complex meshes.
+                    You can self-host the all-in-one <strong>OrcaXR Docker container</strong> to serve the Web UI and offload slicing from either the Web App or Native Android App to a native Snapmaker Orca v2.3.5 CLI engine with optional Tailscale HTTPS. See the
+                    <a href="https://github.com/ignacio82/OrcaXR/tree/main/server" target="_blank" rel="noopener noreferrer" class="inline-link">/server directory</a>
+                    on GitHub for setup instructions.
                 </p>
             </div>
         </section>
+
+        <footer class="site-footer">
+            <p>
+                Experimental Alpha software &mdash; always verify generated G-code before printing.
+                Licensed under <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer" class="inline-link">AGPL-3.0</a> &bull;
+                <a href="privacy.html" class="inline-link">Privacy</a>
+            </p>
+        </footer>
     </main>
 </body>
 </html>

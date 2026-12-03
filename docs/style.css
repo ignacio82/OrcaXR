@@ -141,7 +141,7 @@ body {
     border: 1px solid var(--border-color);
     border-radius: 24px;
     padding: 3rem;
-    max-width: 600px;
+    max-width: 720px;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
@@ -241,6 +241,18 @@ body {
     border-color: rgba(255, 255, 255, 0.3);
 }
 
+.accent-btn {
+    background: rgba(59, 130, 246, 0.16);
+    color: #dbeafe;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+}
+
+.accent-btn:hover {
+    background: rgba(59, 130, 246, 0.28);
+    border-color: rgba(96, 165, 250, 0.75);
+    transform: translateY(-2px);
+}
+
 .icon {
     width: 20px;
     height: 20px;
@@ -296,6 +308,67 @@ body {
 .feature-card p {
     color: var(--text-muted);
     font-size: 1rem;
+}
+
+.advanced-usage {
+    margin-top: 3rem;
+    padding: 2rem;
+    width: 100%;
+    background: rgba(20, 23, 26, 0.6);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    backdrop-filter: blur(10px);
+}
+
+.advanced-usage h2 {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    margin-bottom: 1.5rem;
+    color: var(--text-main);
+}
+
+.usage-block + .usage-block {
+    margin-top: 1.75rem;
+}
+
+.usage-block h3 {
+    color: #ffb74d;
+    margin-bottom: 0.5rem;
+    font-family: var(--font-heading);
+    font-size: 1.2rem;
+}
+
+.usage-block p,
+.usage-block ol {
+    color: var(--text-muted);
+    font-size: 0.975rem;
+    line-height: 1.65;
+}
+
+.usage-block ol {
+    margin-top: 0.5rem;
+    padding-left: 1.35rem;
+}
+
+.usage-block li + li {
+    margin-top: 0.35rem;
+}
+
+.inline-link {
+    color: #4db6ac;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.inline-link:hover {
+    text-decoration: underline;
+}
+
+.site-footer {
+    margin-top: 2.5rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.9rem;
 }
 
 @media (max-width: 768px) {
