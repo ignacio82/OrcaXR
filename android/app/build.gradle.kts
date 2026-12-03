@@ -52,6 +52,21 @@ if (localEngine == "packaged") {
         variant.sources.assets?.addGeneratedSourceDirectory(bundleEngine) { it.assetsDirectory }
     }
 }
+val abiFilterProperty = providers.gradleProperty("orcaxr.abiFilter").orElse("all").get()
+val packagedAbis = when (abiFilterProperty) {
+    "all" -> listOf("arm64-v8a", "x86_64")
+    else -> abiFilterProperty.split(",").map(String::trim).filter(String::isNotEmpty).also { abis ->
+        require(abis.isNotEmpty() && abis.all { it == "arm64-v8a" || it == "x86_64" }) {
+            "orcaxr.abiFilter must be 'all' or a comma-separated subset of arm64-v8a,x86_64 (got '$abiFilterProperty')"
+        }
+    }
+}
+val releaseKeystorePath = providers.environmentVariable("ORCAXR_KEYSTORE_PATH").orNull?.takeIf(String::isNotBlank)
+val releaseKeystorePassword = providers.environmentVariable("ORCAXR_KEYSTORE_PASSWORD").orNull?.takeIf(String::isNotBlank)
+val releaseKeyAlias = providers.environmentVariable("ORCAXR_KEY_ALIAS").orNull?.takeIf(String::isNotBlank)
+val releaseKeyPassword = providers.environmentVariable("ORCAXR_KEY_PASSWORD").orNull?.takeIf(String::isNotBlank)
+val hasReleaseSigning = releaseKeystorePath != null && releaseKeystorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
+
 android {
     namespace = "dev.orcaxr.nativeapp"
     compileSdk = 37
@@ -64,7 +79,17 @@ android {
         versionCode = 1
         versionName = "0.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += packagedAbis }
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         // Android's pseudo-locales, as the browser exercises its own: en-XA expands and
@@ -74,6 +99,9 @@ android {
             isPseudoLocalesEnabled = true
         }
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

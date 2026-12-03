@@ -568,7 +568,7 @@
     "tools/cross-platform/emulator-smoke.py": "f54245e44f1894f6385ee1cac9fa48c866340b6cdb96b8ad42b316fb3356a6d9",
     "tools/cross-platform/smoke_ui.py": "cf9e2ef5232b59ef4e18e3725985ed06ab1b765cf8b772942a7dcb9852abe3ef",
     "tools/cross-platform/test-zip-write.py": "af58df31f97dc99c8c644c4e820878265d9ebf5a0d2a0d622b00b63b11b5a2a0",
-    "tools/cross-platform/verify-artifacts.py": "b36cc1f552ffa7cda6b08df1b03d930ec6ced25307a3b7717b1001f7f1260cc2"
+    "tools/cross-platform/verify-artifacts.py": "8f4be878e78be1b1c9fdce8e9a79afecef0eeb8a04c12e0a713a5e767753cbbd"
   },
   "kind": "browser-printer-wasm",
   "outputs": {

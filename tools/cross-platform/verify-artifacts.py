@@ -43,20 +43,20 @@ def elf_alignment(data, abi):
 ENGINE_LIBRARIES = {"liborcaxr_engine.so", "libtbb.so", "libtbbmalloc.so", "libc++_shared.so"}
 
 
-def verify_engine(archive, libraries):
+def verify_engine(archive, libraries, expected_abis):
     """The local slicing engine, when the APK carries it: exactly the verified adapter export's
-    libraries for both ABIs and its resources, as the identity manifest the app checks names them."""
+    libraries for the expected ABI(s) and its resources, as the identity manifest the app checks names them."""
     packaged = {name for name in libraries if name.split("/")[2] in ENGINE_LIBRARIES}
     if "assets/engine/manifest.json" not in archive.namelist():
         assert not packaged, "Engine libraries are packaged without the engine identity manifest"
         return None
     manifest = json.loads(archive.read("assets/engine/manifest.json"))
     assert set(manifest["abis"]) == {"arm64-v8a", "x86_64"} and manifest["slicingQualified"] is False
-    expected = {f"lib/{abi}/{name}" for abi, entry in manifest["abis"].items() for name in entry["files"]}
-    assert packaged == expected and all(len(entry["files"]) == len(ENGINE_LIBRARIES) for entry in manifest["abis"].values()), \
+    expected = {f"lib/{abi}/{name}" for abi in expected_abis for name in manifest["abis"][abi]["files"]}
+    assert packaged == expected and all(len(manifest["abis"][abi]["files"]) == len(ENGINE_LIBRARIES) for abi in expected_abis), \
         "Packaged engine libraries differ from the engine manifest"
-    for abi, entry in manifest["abis"].items():
-        for name, digest in entry["files"].items():
+    for abi in expected_abis:
+        for name, digest in manifest["abis"][abi]["files"].items():
             assert libraries[f"lib/{abi}/{name}"]["sha256"] == digest, f"Engine library differs from the verified adapter: {abi}/{name}"
     for name, digest in manifest["resources"].items():
         assert hashlib.sha256(archive.read(f"assets/engine/resources/{name}")).hexdigest() == digest, f"Engine resource drift: {name}"
@@ -65,21 +65,23 @@ def verify_engine(archive, libraries):
         assert json.loads(exported.read_text()) == manifest, "The APK's engine manifest is not the verified export"
     return {"adapterRecipe": manifest["adapterRecipe"], "engineRecipe": manifest["engineRecipe"],
             "engineCommit": manifest["engineCommit"],
-            "bytesPerAbi": {abi: sum(len(archive.read(f"lib/{abi}/{name}")) for name in entry["files"])
-                            for abi, entry in manifest["abis"].items()}}
+            "bytesPerAbi": {abi: sum(len(archive.read(f"lib/{abi}/{name}")) for name in manifest["abis"][abi]["files"])
+                            for abi in expected_abis}}
 
 
-def verify_apk(path, ndk):
+def verify_apk(path, ndk, expected_abis=("arm64-v8a", "x86_64")):
+    expected_abis = tuple(dict.fromkeys(expected_abis))
     native = ROOT / "android/core-bridge/build/generated"
     value = verify_manifest(native / "core-native-manifest.json", native / "jniLibs", "android-jni")
     assert set(value["outputs"]) == {f"{abi}/liborcaxr_android.so" for abi in ("arm64-v8a", "x86_64")}
     strip = next(ndk.glob("toolchains/llvm/prebuilt/*/bin/llvm-strip"))
-    report = {"apkSha256": sha256(path), "libraries": {}}
+    report = {"apkSha256": sha256(path), "abis": list(expected_abis), "libraries": {}}
     with zipfile.ZipFile(path) as archive, path.open("rb") as apk:
         names = [name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")]
         assert len(names) == len(set(names)), "Duplicate native library entries"
         for name in names:
             _, abi, library = name.split("/")
+            assert abi in expected_abis, f"Unexpected ABI packaged in APK: {name}"
             entry = archive.getinfo(name)
             assert entry.compress_type == zipfile.ZIP_STORED, f"Native library must be mmap-ready: {name}"
             apk.seek(entry.header_offset)
@@ -96,9 +98,10 @@ def verify_apk(path, ndk):
                     subprocess.run([strip, "--strip-unneeded", "-o", stripped, native / "jniLibs" / abi / library], check=True)
                     assert stripped.read_bytes() == data, f"Packaged library differs from attested build: {name}"
             report["libraries"][name] = {"sha256": hashlib.sha256(data).hexdigest(), "zipOffset": offset, "loadAlignments": alignments}
-        for name in value["outputs"]:
+        for abi in expected_abis:
+            name = f"{abi}/liborcaxr_android.so"
             assert f"lib/{name}" in report["libraries"], f"Missing required JNI library: {name}"
-        report["localEngine"] = verify_engine(archive, report["libraries"])
+        report["localEngine"] = verify_engine(archive, report["libraries"], expected_abis)
     report["apkBytes"] = path.stat().st_size
     return report
 
@@ -109,6 +112,7 @@ def main():
     parser.add_argument("--project-wasm", action="store_true")
     parser.add_argument("--printer-wasm", action="store_true")
     parser.add_argument("--apk", type=Path)
+    parser.add_argument("--abi", choices=["arm64-v8a", "x86_64"], action="append")
     parser.add_argument("--ndk", type=Path)
     args = parser.parse_args()
     assert args.wasm or args.project_wasm or args.printer_wasm or args.apk, (
@@ -127,12 +131,14 @@ def main():
         sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
         ndk = args.ndk or (Path(sdk) / "ndk/29.0.14206865" if sdk else None)
         assert ndk, "Specify --ndk or ANDROID_HOME"
-        report = verify_apk(args.apk, ndk)
+        expected_abis = tuple(args.abi) if args.abi else ("arm64-v8a", "x86_64")
+        report = verify_apk(args.apk, ndk, expected_abis)
         output = ROOT / "tools/cross-platform/results"
         output.mkdir(parents=True, exist_ok=True)
         (output / f"{args.apk.stem}-artifacts.json").write_text(json.dumps(report, indent=2) + "\n")
         engine = "with the verified local engine" if report["localEngine"] else "without a local engine"
-        print(f"Verified {len(report['libraries'])} packaged native libraries, both ABIs, source identity and 16 KB alignment, "
+        abi_label = "both ABIs" if set(expected_abis) == {"arm64-v8a", "x86_64"} else ",".join(expected_abis)
+        print(f"Verified {len(report['libraries'])} packaged native libraries, {abi_label}, source identity and 16 KB alignment, "
               f"{engine}; APK {report['apkBytes']} bytes")
 
 
