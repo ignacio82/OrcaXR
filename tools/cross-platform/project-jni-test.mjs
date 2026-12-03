@@ -1948,7 +1948,7 @@ try {
       c.overridesJson,
     ].join("\t"),
   );
-  assert.equal(jvm.call("plateProjectionChecks", plateScript.join("\n")), 57);
+  assert.equal(jvm.call("plateProjectionChecks", plateScript.join("\n")), 69);
   // Catalog profiles turned into the project's slicing configuration through
   // the raw exports, then the Kotlin wrapper against those verified replies.
   const slicingFixture = JSON.parse(

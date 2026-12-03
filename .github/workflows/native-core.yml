@@ -89,7 +89,11 @@ jobs:
 
   contracts:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -332,7 +336,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -377,8 +381,8 @@ jobs:
           python3 tools/cross-platform/verify-artifacts.py --apk android/xr-experiment/build/outputs/apk/debug/xr-experiment-debug.apk
       - name: Replay project JNI and Kotlin owners on the host JVM
         run: |
-          cargo +1.94.1 build --manifest-path core/Cargo.toml -p orcaxr-android --locked --jobs 1
-          cargo +1.94.1 build --manifest-path core/Cargo.toml -p orcaxr-android --release --locked --jobs 1
+          cargo +1.94.1 build --manifest-path core/Cargo.toml -p orcaxr-android --locked --jobs 2
+          cargo +1.94.1 build --manifest-path core/Cargo.toml -p orcaxr-android --release --locked --jobs 2
           python3 tools/cross-platform/build-project-jvm.py
           node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/test-project-intent-kotlin.mjs
           node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/test-project-query.mjs --jni
