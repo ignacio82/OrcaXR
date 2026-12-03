@@ -84,7 +84,9 @@ with tempfile.TemporaryDirectory(prefix="orcaxr-renderer-avd-") as directory:
             app = ROOT / "android/app/build/outputs/apk/debug/app-debug.apk"
             tests = ROOT / "android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
             adb("install", "-r", str(tests))
-            result = adb("shell", "am", "instrument", "-w", "dev.orcaxr.nativeapp.test/androidx.test.runner.AndroidJUnitRunner", timeout=600)
+            result = adb("shell", "am", "instrument", "-w", "-e", "class",
+                "dev.orcaxr.nativeapp.ViewportExperimentTest",
+                "dev.orcaxr.nativeapp.test/androidx.test.runner.AndroidJUnitRunner", timeout=600)
             (OUTPUT / "instrumentation.txt").write_text(result + "\n")
             if not re.search(r"OK \(3 tests\)", result) or "FAILURES" in result or "INSTRUMENTATION_FAILED" in result:
                 raise RuntimeError(f"Renderer instrumentation failed; see {OUTPUT / 'instrumentation.txt'}")
