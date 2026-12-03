@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import dev.orcaxr.core.PrinterStorage
@@ -179,8 +181,21 @@ fun CameraTab(model: DeviceModel) {
     val view = model.cameras
     LaunchedEffect(Unit) { if (view.cameras.isEmpty()) model.loadCameras() }
     // Frames are fetched only while the camera is on screen and the app is in front.
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycle by lifecycleOwner.lifecycle.currentStateAsState()
     val camera = view.cameras.getOrNull(view.selected)
+    DisposableEffect(model, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                model.cancelCameraFrame()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            model.cancelCameraFrame()
+        }
+    }
     LaunchedEffect(camera, lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
         if (camera == null || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
         while (true) {

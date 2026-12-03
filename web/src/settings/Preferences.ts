@@ -19,6 +19,13 @@
  * own switch, so exporting preferences to share a setup cannot leak a token.
  */
 
+import {
+  DEFAULT_ENERGY_COST_PREFERENCES,
+  isPlainEnergyRecord,
+  sanitizeEnergyCostPreferences,
+  type EnergyCostPreferences,
+} from '../slicer/EnergyCostEstimator';
+
 export const PREFERENCES_SCHEMA_VERSION = 3;
 
 const STORAGE_KEY = 'orcaxr.preferences';
@@ -42,6 +49,8 @@ export const SLICER_ENABLED_KEY = 'orcaxr.slicer.enabled';
  * German machine picked it deliberately.
  */
 export const LANGUAGE_KEY = 'orcaxr.language';
+/** Device-local average printer wattage and electricity rate assumptions. */
+export const ENERGY_COST_KEY = 'orcaxr.energyCost.v1';
 
 export const PREFERENCE_KEYS: readonly string[] = Object.freeze([
   STORAGE_KEY,
@@ -50,11 +59,12 @@ export const PREFERENCE_KEYS: readonly string[] = Object.freeze([
   SLICER_ENABLED_KEY,
   'oxr_slicer_origin',
   LANGUAGE_KEY,
+  ENERGY_COST_KEY,
   'orcaxr.printer',
   'orcaxr.credentials',
 ]);
 
-type PreferenceChange = 'import' | 'reset';
+type PreferenceChange = 'import' | 'reset' | 'energy';
 const preferenceListeners = new Set<(kind: PreferenceChange) => void>();
 export function subscribePreferenceChanges(listener: (kind: PreferenceChange) => void): () => void {
   preferenceListeners.add(listener);
@@ -221,11 +231,11 @@ export function importPreferences(
   if (!storage) return { applied: [], warnings: ['This browser has no storage to import into.'] };
 
   for (const [key, raw] of Object.entries(candidate.values)) {
-    let value = raw;
-    if (typeof value !== 'string') {
+    if (typeof raw !== 'string') {
       warnings.push(`Ignored ${key}: a preference value must be text.`);
       continue;
     }
+    let value: string = raw;
     if (key === 'orcaxr.credentials') {
       warnings.push('Ignored a credentials entry: secrets are never imported from a file.');
       continue;
@@ -233,6 +243,20 @@ export function importPreferences(
     if (!PREFERENCE_KEYS.includes(key)) {
       warnings.push(`Ignored ${key}: not a preference this build recognises.`);
       continue;
+    }
+    if (key === ENERGY_COST_KEY) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        warnings.push(`Ignored ${key}: energy preferences must be valid JSON.`);
+        continue;
+      }
+      if (!isPlainEnergyRecord(parsed)) {
+        warnings.push(`Ignored ${key}: energy preferences must be a plain JSON object.`);
+        continue;
+      }
+      value = JSON.stringify(sanitizeEnergyCostPreferences(parsed));
     }
     if (key === SLICER_CONNECTION_KEY) {
       try {
@@ -309,6 +333,39 @@ export function applyPreferences(preferences: AppPreferences, root: { dataset: D
   if (!root) return;
   if (preferences.reduceMotion === 'always') root.dataset.reduceMotion = 'always';
   else delete root.dataset.reduceMotion;
+}
+
+/** Reads device-local print energy estimation assumptions; falls back to all-null defaults on error. */
+export function loadEnergyCostPreferences(storage: KeyValueStorage | null = browserStorage()): EnergyCostPreferences {
+  if (!storage) return DEFAULT_ENERGY_COST_PREFERENCES;
+  try {
+    const raw = storage.getItem(ENERGY_COST_KEY);
+    if (!raw) return DEFAULT_ENERGY_COST_PREFERENCES;
+    return sanitizeEnergyCostPreferences(JSON.parse(raw) as unknown);
+  } catch {
+    return DEFAULT_ENERGY_COST_PREFERENCES;
+  }
+}
+
+/** Saves validated device-local print energy assumptions and notifies live subscribers. */
+export function saveEnergyCostPreferences(
+  preferences: EnergyCostPreferences,
+  storage: KeyValueStorage | null = browserStorage(),
+): EnergyCostPreferences {
+  const sanitized = sanitizeEnergyCostPreferences(preferences);
+  if (storage) {
+    try {
+      if (sanitized.averageWatts === null && sanitized.costPerKwh === null && sanitized.currencyCode === null) {
+        storage.removeItem(ENERGY_COST_KEY);
+      } else {
+        storage.setItem(ENERGY_COST_KEY, JSON.stringify(sanitized));
+      }
+    } catch {
+      // Blocked or full storage leaves the session working without throwing.
+    }
+  }
+  notifyPreferenceChange('energy');
+  return sanitized;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

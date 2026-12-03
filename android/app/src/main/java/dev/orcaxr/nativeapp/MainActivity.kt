@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -71,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -81,8 +84,10 @@ import dev.orcaxr.core.CoreCompatibility
 import dev.orcaxr.core.DocumentOwners
 import dev.orcaxr.core.ProjectActionState
 import dev.orcaxr.nativeapp.device.CameraTab
+import dev.orcaxr.nativeapp.device.DeviceConfirmationDialogs
 import dev.orcaxr.nativeapp.device.DeviceModel
 import dev.orcaxr.nativeapp.device.DeviceScreen
+import dev.orcaxr.nativeapp.device.WorkspacePrinterDrawer
 import dev.orcaxr.nativeapp.prepare.FollowSlicing
 import dev.orcaxr.nativeapp.exports.DiagnosticsLog
 import dev.orcaxr.nativeapp.exports.ExportCommands
@@ -187,6 +192,8 @@ class MainActivity : ComponentActivity() {
     private var reduceMotion by mutableStateOf(false)
     /** Whether the command palette is open (Ctrl/⌘ K, or a search button). */
     private var palette by mutableStateOf(false)
+    /** Whether the floating 2D/Foldable Workspace Printer Drawer is open. */
+    private var printerDrawerOpen by mutableStateOf(false)
     /** Whether the keyboard opened it: someone typing on keys needs no on-screen keyboard over it. */
     private var paletteFromKeys = false
     /** Whether the window's arrangement shows the Workspace's 3D view now. */
@@ -210,6 +217,13 @@ class MainActivity : ComponentActivity() {
                 xrAdapter.requestHomeSpace()
             } else {
                 xrAdapter.requestFullSpace()
+            }
+            return
+        }
+        if (id == "printer_show_status") {
+            val inFullSpaceNow = xrAdapter.capabilities.value.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+            if (!inFullSpaceNow && area != R.string.nav_device && area != R.string.nav_project) {
+                printerDrawerOpen = !printerDrawerOpen
             }
             return
         }
@@ -249,6 +263,11 @@ class MainActivity : ComponentActivity() {
     /** [action] as the app enables it: the Prepare area's four as its buttons are, from its state and the Device area's;
      * the exports as the core's gate judges them with the Prepare area's facts, one at a time. */
     private fun actionState(action: ProjectActionState): ProjectActionState {
+        if (action.id == "printer_show_status") {
+            val inFullSpaceNow = xrAdapter.capabilities.value.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+            val available = !inFullSpaceNow && area != R.string.nav_device && area != R.string.nav_project
+            return action.copy(enabled = available, reason = null)
+        }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
             return action.copy(enabled = project.view.ready, reason = null)
         }
@@ -660,6 +679,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(AREA, area)
+        outState.putBoolean(PRINTER_DRAWER_OPEN, printerDrawerOpen)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -677,12 +697,21 @@ class MainActivity : ComponentActivity() {
         prepare.bind(project)
         exports.bind(project, prepare, device::diagnosticsPrinter)
         initMcp()
-        if (savedInstanceState == null) handle(intent, created = true) else area = savedInstanceState.getInt(AREA, area)
+        if (savedInstanceState == null) {
+            handle(intent, created = true)
+        } else {
+            area = savedInstanceState.getInt(AREA, area)
+            printerDrawerOpen = savedInstanceState.getBoolean(PRINTER_DRAWER_OPEN, false)
+        }
         setContent {
             // Back with unsaved changes, from any area, asks in the Project area first.
             BackHandler(enabled = project.view.dirty) {
                 area = R.string.nav_project
                 project.leave(::finish)
+            }
+            // Dismissing an open floating printer drawer takes priority over leaving the project.
+            BackHandler(enabled = printerDrawerOpen) {
+                printerDrawerOpen = false
             }
             // A finished slice opens in Preview, as desktop Orca turns to its preview once a plate is sliced.
             val sliced = prepare.sliced
@@ -778,6 +807,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val inFullSpace = xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+                LaunchedEffect(area, inFullSpace) {
+                    if (inFullSpace || area == R.string.nav_device || area == R.string.nav_project) {
+                        printerDrawerOpen = false
+                    }
+                }
                 workspaceShown = if (inFullSpace) {
                     area == R.string.nav_workspace || area == R.string.nav_prepare || area == R.string.nav_project
                 } else {
@@ -880,15 +914,17 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxSize().then(padding)) {
                                     // The Scaffold's padding already keeps it clear of the system bars.
                                     ShellRail(AREAS, area, { area = it })
-                                    Work(layout, workspaceView, Modifier.weight(1f).fillMaxHeight())
+                                    WorkWithPrinterDrawer(layout, workspaceView, inFullSpace, Modifier.weight(1f).fillMaxHeight())
                                 }
                             } else {
-                                Work(layout, workspaceView, Modifier.fillMaxSize().then(padding))
+                                WorkWithPrinterDrawer(layout, workspaceView, inFullSpace, Modifier.fillMaxSize().then(padding))
                             }
                         }
                     }
                     if (over) DropPrompt()
                 }
+                // Destructive print/object confirmations wait above whichever area is shown (single host).
+                DeviceConfirmationDialogs(device, device.state)
                 // A send's confirmation waits above whichever area is shown: the operator may have moved on.
                 device.sendConfirmation?.let { pending ->
                     SendDialog(
@@ -1094,6 +1130,42 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Hosts [Work] in an invariant slot so toggling the floating printer drawer never tears down GPU surfaces. */
+    @Composable
+    private fun WorkWithPrinterDrawer(
+        layout: ShellLayout,
+        workspaceView: @Composable (Modifier) -> Unit,
+        inFullSpace: Boolean,
+        modifier: Modifier,
+    ) {
+        Box(modifier) {
+            Work(layout, workspaceView, Modifier.fillMaxSize())
+            val showTrigger = !inFullSpace && area != R.string.nav_device && area != R.string.nav_project
+            if (showTrigger && !printerDrawerOpen) {
+                FilledTonalIconButton(
+                    onClick = { runAction("printer_show_status") },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 12.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_symbol_send),
+                        contentDescription = stringResource(R.string.action_printer_show_status),
+                    )
+                }
+            }
+            if (showTrigger && printerDrawerOpen) {
+                WorkspacePrinterDrawer(
+                    model = device,
+                    onClose = { printerDrawerOpen = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 12.dp, end = 12.dp, bottom = 88.dp),
+                )
+            }
+        }
+    }
 }
 
 /** The browser's drop affordance over the window: a dashed outline round its words, read out as they appear. */
@@ -1148,6 +1220,7 @@ private val AREAS = listOf(
 private const val TRANSPARENT = android.graphics.Color.TRANSPARENT
 
 private const val AREA = "area"
+private const val PRINTER_DRAWER_OPEN = "printer_drawer_open"
 private const val ANDROID_13 = 33
 
 /** How long a stopping activity waits for its unsaved work to be captured; a capture still

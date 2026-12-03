@@ -238,7 +238,6 @@ fun DeviceScreen(
             dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.device_keep)) } },
         )
     }
-    DeviceConfirmationDialogs(model, state)
 }
 
 @Composable

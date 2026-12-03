@@ -172,6 +172,14 @@ remains the cross-browser and remote-network fallback.
   switching cameras or disposing the panel aborts pending acquisition, including
   work waiting for a printer connection; recheck identity/visibility after each
   await and before publishing a frame. Stopping only the interval is insufficient.
+- Device-local print energy estimation assumptions (`averageWatts`, `costPerKwh`,
+  `currencyCode`) live strictly outside `ProjectState`, `semanticHash`,
+  `PrinterDirectory`, and slice sidecars: Web stores them under
+  `ENERGY_COST_KEY` (`orcaxr.energyCost.v1`, registered in `PREFERENCE_KEYS` in
+  `web/src/settings/Preferences.ts` with finite-positive and prototype-key
+  sanitization on read and `importPreferences`), and Android stores them in
+  private `SharedPreferences("orcaxr_energy_cost")` (`EnergyCostPreferences.kt`)
+  over numeric `GcodeArtifactSummary` retained on `PreviewState`.
 
 
 ## Project persistence and recovery

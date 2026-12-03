@@ -2506,6 +2506,33 @@
     },
     "send_spoolman_deficit_ack": {
       "key": "ui.printSubmissionDialog.spoolmanDeficitAck"
+    },
+    "preview_filament_cost": {
+      "key": "ui.gcodePreviewPanel.filamentCost",
+      "arguments": [
+        "cost"
+      ]
+    },
+    "preview_energy_unavailable": {
+      "key": "ui.gcodePreviewPanel.energyUnavailable"
+    },
+    "preview_energy_rate": {
+      "key": "ui.gcodePreviewPanel.energyRate"
+    },
+    "preview_energy_watts_label": {
+      "key": "ui.gcodePreviewPanel.averageWatts"
+    },
+    "preview_energy_rate_label": {
+      "key": "ui.gcodePreviewPanel.ratePerKwh"
+    },
+    "preview_energy_currency_label": {
+      "key": "ui.gcodePreviewPanel.currency"
+    },
+    "preview_energy_clear": {
+      "key": "ui.gcodePreviewPanel.clearEnergy"
+    },
+    "preview_energy_save": {
+      "key": "ui.gcodePreviewPanel.saveEnergy"
     }
   },
   "english": [

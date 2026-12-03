@@ -153,8 +153,9 @@ class PrinterExchanges(
         return when (val plan = PrinterCamera.snapshotPlan(request)) {
             is ProjectIntents.CameraSnapshotPlan.Refused ->
                 CompletableFuture.completedFuture(Result.failure(CameraFrameException(plan.value)))
-            is ProjectIntents.CameraSnapshotPlan.Transport ->
-                client.download(text(plan.value.path), MoonrakerRequestOptions(operation = text(plan.value.operation))).result
+            is ProjectIntents.CameraSnapshotPlan.Transport -> {
+                val download = client.download(text(plan.value.path), MoonrakerRequestOptions(operation = text(plan.value.operation)))
+                val future = download.result
                     .handle { bytes, failure ->
                         when (val cause = failure?.let(::unwrap)) {
                             null -> Result.success(bytes)
@@ -168,6 +169,9 @@ class PrinterExchanges(
                             else -> failed(ProjectIntents.CameraSnapshotOutcome.Transport(ProjectIntents.OptionalMoonrakerErrorCode.Absent(absent)))
                         }
                     }
+                future.whenComplete { _, _ -> if (future.isCancelled) download.cancel() }
+                future
+            }
             is ProjectIntents.CameraSnapshotPlan.Direct -> {
                 val future = CompletableFuture<Result<ByteArray>>()
                 val call = direct.newBuilder()

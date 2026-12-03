@@ -369,7 +369,6 @@ fun SpatialCockpit(
                             onClose = { showPrinterMonitor = false },
                             isPinned = isPrinterMonitorPinned,
                             onTogglePin = { isPrinterMonitorPinned = !isPrinterMonitorPinned },
-                            renderConfirmationDialogs = activeArea != R.string.nav_device,
                         )
                     }
                 }

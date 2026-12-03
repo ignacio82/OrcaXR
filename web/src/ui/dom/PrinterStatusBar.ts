@@ -31,6 +31,10 @@ export interface PrinterStatusBarPort {
   reconnect(): void | Promise<void>;
   /** Open the full printer panel for anything this surface deliberately omits. */
   openDetails(): void;
+  /** Toggle the floating Workspace Printer Drawer without leaving the 3D scene. */
+  toggleDrawer?(): void;
+  /** Whether the floating Workspace Printer Drawer is currently open. */
+  isDrawerOpen?(): boolean;
   /** Injected so the hold animation is drivable and disposable in a test. */
   now?(): number;
   scheduleFrame?(callback: () => void): number;
@@ -54,6 +58,7 @@ export class PrinterStatusBar {
   private recovery?: HTMLElement;
   private controls?: HTMLElement;
   private holdNote?: HTMLElement;
+  private drawerButton?: HTMLButtonElement;
   private unsubscribe?: () => void;
   private frame?: number;
   private disposed = false;
@@ -111,7 +116,20 @@ export class PrinterStatusBar {
     details.textContent = 'Details';
     details.style.cssText = 'margin:0;flex:0 0 auto;padding:4px 8px;font-size:11px;';
     details.addEventListener('click', () => this.port.openDetails());
-    line.append(dot, text, details);
+    if (this.port.toggleDrawer) {
+      const drawerBtn = doc.createElement('button');
+      drawerBtn.type = 'button';
+      drawerBtn.className = 'action-btn';
+      drawerBtn.dataset.printerStatusDrawer = 'true';
+      drawerBtn.textContent = t('ui.printerStatusBar.monitor', 'Monitor');
+      drawerBtn.setAttribute('aria-expanded', 'false');
+      drawerBtn.style.cssText = 'margin:0;flex:0 0 auto;padding:4px 8px;font-size:11px;';
+      drawerBtn.addEventListener('click', () => this.port.toggleDrawer?.());
+      this.drawerButton = drawerBtn;
+      line.append(dot, text, drawerBtn, details);
+    } else {
+      line.append(dot, text, details);
+    }
     root.appendChild(line);
 
     const track = doc.createElement('div');
@@ -173,6 +191,9 @@ export class PrinterStatusBar {
     }
     if (this.headline) this.headline.textContent = summary.headline;
     if (this.detail) this.detail.textContent = summary.detail;
+    if (this.drawerButton && this.port.isDrawerOpen) {
+      this.drawerButton.setAttribute('aria-expanded', String(this.port.isDrawerOpen()));
+    }
     if (this.bar?.parentElement) {
       const track = this.bar.parentElement;
       track.style.display = summary.progress === undefined ? 'none' : 'block';
@@ -352,5 +373,6 @@ export class PrinterStatusBar {
     this.unsubscribe = undefined;
     this.root?.remove();
     this.root = undefined;
+    this.drawerButton = undefined;
   }
 }

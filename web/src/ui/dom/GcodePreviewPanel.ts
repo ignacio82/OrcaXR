@@ -1,4 +1,15 @@
 import { describeArtifactSummary, type GcodeArtifactSummary } from '../../slicer/GcodeArtifactSummary';
+import {
+  computeEnergyCostEstimate,
+  ENERGY_WATTAGE_PRESETS,
+  formatEnergyCostEstimate,
+} from '../../slicer/EnergyCostEstimator';
+import {
+  loadEnergyCostPreferences,
+  saveEnergyCostPreferences,
+  subscribePreferenceChanges,
+  type KeyValueStorage,
+} from '../../settings/Preferences';
 import type { GcodePreviewMode } from '../../slicer/GcodePreviewModel';
 import type {
   GcodePreviewMoveFilterId,
@@ -65,6 +76,8 @@ export interface GcodePreviewPanelAdapter {
   getAuthorableEvents?(): readonly GcodePreviewAuthorableEvent[];
   /** Author one event at the exact height the viewer is showing. */
   onAuthorEvent?(type: 'pause' | 'custom', topZMm: number): void | Promise<void>;
+  /** Optional storage override for device-local energy cost preferences (used in tests). */
+  readonly energyStorage?: KeyValueStorage | null;
   onError?(error: unknown): void;
 }
 
@@ -80,7 +93,9 @@ export class GcodePreviewPanel {
   private readonly instanceId = ++panelSequence;
   private root?: HTMLElement;
   private unsubscribe?: () => void;
+  private unsubscribePreferences?: () => void;
   private state?: GcodePreviewPanelState;
+  private energyEditorOpen = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -99,6 +114,7 @@ export class GcodePreviewPanel {
     this.container.replaceChildren(root);
     this.root = root;
     this.unsubscribe = this.adapter.subscribe?.(() => this.refresh());
+    this.unsubscribePreferences = subscribePreferenceChanges(() => this.render());
     this.refresh();
   }
 
@@ -111,6 +127,8 @@ export class GcodePreviewPanel {
   dispose(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
+    this.unsubscribePreferences?.();
+    this.unsubscribePreferences = undefined;
     this.root?.remove();
     this.root = undefined;
   }
@@ -334,7 +352,164 @@ export class GcodePreviewPanel {
       }
       group.append(list);
     }
+
+    if (summary.totalCost !== undefined && Number.isFinite(summary.totalCost)) {
+      const filamentCost = document.createElement('p');
+      filamentCost.dataset.previewSummaryFilamentCost = 'true';
+      filamentCost.style.cssText = 'margin:0;opacity:0.85;';
+      filamentCost.textContent = t('ui.gcodePreviewPanel.filamentCost', 'Filament cost: {cost}', {
+        cost: summary.totalCost.toFixed(2),
+      });
+      group.append(filamentCost);
+    }
+
+    const prefs = loadEnergyCostPreferences(this.adapter.energyStorage);
+    const estimate = computeEnergyCostEstimate(summary.estimatedSeconds, prefs);
+    const formattedEnergy = formatEnergyCostEstimate(estimate);
+
+    const energyRow = document.createElement('div');
+    energyRow.dataset.previewSummaryEnergy = 'true';
+    energyRow.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;';
+
+    const energyText = document.createElement('span');
+    energyText.dataset.previewSummaryEnergyText = 'true';
+    energyText.style.cssText = 'opacity:0.85;';
+    energyText.textContent =
+      formattedEnergy ??
+      t('ui.gcodePreviewPanel.energyUnavailable', 'Est. electricity: unavailable (configure wattage/rate)');
+
+    const editButton = document.createElement('button');
+    editButton.type = 'button';
+    editButton.dataset.previewEnergyEdit = 'true';
+    editButton.style.cssText = controlStyle(this.energyEditorOpen);
+    editButton.textContent = t('ui.gcodePreviewPanel.energyRate', 'Energy rate…');
+    editButton.setAttribute('aria-expanded', String(this.energyEditorOpen));
+    editButton.onclick = () => {
+      this.energyEditorOpen = !this.energyEditorOpen;
+      this.render();
+    };
+
+    energyRow.append(energyText, editButton);
+    group.append(energyRow);
+
+    if (this.energyEditorOpen) {
+      group.append(this.renderEnergyEditor(prefs));
+    }
+
     return group;
+  }
+
+  private renderEnergyEditor(prefs: ReturnType<typeof loadEnergyCostPreferences>): HTMLElement {
+    const document = this.container.ownerDocument;
+    const form = document.createElement('div');
+    form.dataset.previewEnergyEditor = 'true';
+    form.style.cssText =
+      'display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:8px;' +
+      'border:1px solid var(--oxr-stroke);background:var(--oxr-surface);';
+
+    const presetsRow = document.createElement('div');
+    presetsRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+    const wattsInput = document.createElement('input');
+    wattsInput.type = 'number';
+    wattsInput.min = '1';
+    wattsInput.step = 'any';
+    wattsInput.dataset.previewEnergyWatts = 'true';
+    wattsInput.value = prefs.averageWatts === null ? '' : String(prefs.averageWatts);
+    wattsInput.placeholder = '180';
+    wattsInput.style.cssText = `${controlStyle(false)}width:84px;`;
+
+    for (const preset of ENERGY_WATTAGE_PRESETS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.previewEnergyPreset = preset.id;
+      btn.style.cssText = controlStyle(false);
+      btn.textContent = t('ui.gcodePreviewPanel.wattagePresetButton', '{label} ({watts} W)', {
+        label: preset.label,
+        watts: String(preset.averageWatts),
+      });
+      btn.onclick = () => {
+        wattsInput.value = String(preset.averageWatts);
+      };
+      presetsRow.append(btn);
+    }
+    form.append(presetsRow);
+
+    const wattsRow = document.createElement('label');
+    wattsRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+    const wattsLabel = document.createElement('span');
+    wattsLabel.textContent = t('ui.gcodePreviewPanel.averageWatts', 'Assumed watts (W)');
+    wattsRow.append(wattsLabel, wattsInput);
+
+    const rateInput = document.createElement('input');
+    rateInput.type = 'number';
+    rateInput.min = '0.0001';
+    rateInput.step = 'any';
+    rateInput.dataset.previewEnergyRate = 'true';
+    rateInput.value = prefs.costPerKwh === null ? '' : String(prefs.costPerKwh);
+    rateInput.placeholder = '0.18';
+    rateInput.style.cssText = `${controlStyle(false)}width:84px;`;
+
+    const rateRow = document.createElement('label');
+    rateRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+    const rateLabel = document.createElement('span');
+    rateLabel.textContent = t('ui.gcodePreviewPanel.ratePerKwh', 'Rate per kWh');
+    rateRow.append(rateLabel, rateInput);
+
+    const currencyInput = document.createElement('input');
+    currencyInput.type = 'text';
+    currencyInput.maxLength = 8;
+    currencyInput.dataset.previewEnergyCurrency = 'true';
+    currencyInput.value = prefs.currencyCode ?? '';
+    currencyInput.placeholder = 'USD';
+    currencyInput.style.cssText = `${controlStyle(false)}width:84px;`;
+
+    const currencyRow = document.createElement('label');
+    currencyRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+    const currencyLabel = document.createElement('span');
+    currencyLabel.textContent = t('ui.gcodePreviewPanel.currency', 'Currency');
+    currencyRow.append(currencyLabel, currencyInput);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:6px;justify-content:flex-end;';
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.dataset.previewEnergyClear = 'true';
+    clearBtn.style.cssText = controlStyle(false);
+    clearBtn.textContent = t('ui.gcodePreviewPanel.clearEnergy', 'Clear rate');
+    clearBtn.onclick = () => {
+      saveEnergyCostPreferences(
+        { averageWatts: null, costPerKwh: null, currencyCode: null },
+        this.adapter.energyStorage,
+      );
+      this.energyEditorOpen = false;
+      this.render();
+    };
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.dataset.previewEnergySave = 'true';
+    saveBtn.style.cssText = controlStyle(true);
+    saveBtn.textContent = t('ui.gcodePreviewPanel.saveEnergy', 'Save rate');
+    saveBtn.onclick = () => {
+      const parsedWatts = wattsInput.value.trim() === '' ? null : Number(wattsInput.value);
+      const parsedRate = rateInput.value.trim() === '' ? null : Number(rateInput.value);
+      const parsedCurrency = currencyInput.value.trim() === '' ? null : currencyInput.value.trim();
+      saveEnergyCostPreferences(
+        {
+          averageWatts: parsedWatts,
+          costPerKwh: parsedRate,
+          currencyCode: parsedCurrency,
+        },
+        this.adapter.energyStorage,
+      );
+      this.energyEditorOpen = false;
+      this.render();
+    };
+
+    actions.append(clearBtn, saveBtn);
+    form.append(wattsRow, rateRow, currencyRow, actions);
+    return form;
   }
 
   /**

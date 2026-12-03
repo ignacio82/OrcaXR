@@ -96,6 +96,7 @@ import { PrintWorkflowController } from './printer/PrintWorkflowController';
 import { askPrintJobConfirmation } from './ui/dom/PrintJobConfirmDialog';
 import { PrintJobPanel } from './ui/dom/PrintJobPanel';
 import { PrinterStatusBar } from './ui/dom/PrinterStatusBar';
+import type { WorkspacePrinterDrawer } from './ui/dom/WorkspacePrinterDrawer';
 import type { PresetJsonValue } from './settings/presets/PresetGraph';
 import type {
   CalibrationComparison,
@@ -112,7 +113,7 @@ import {
   type PresetLibraryIssue,
   type PresetLibraryOperation,
 } from './settings/presets/PresetLibrary';
-import { GcodePreviewPanel, type GcodePreviewPanelAdapter } from './ui/dom/GcodePreviewPanel';
+import type { GcodePreviewPanelAdapter } from './ui/dom/GcodePreviewPanel';
 import { PreviewScrubber } from './ui/dom/PreviewScrubber';
 import { ProjectSummaryPanel } from './ui/dom/ProjectSummaryPanel';
 import {
@@ -360,6 +361,9 @@ const PRINT_JOB_OUTCOMES: Readonly<Record<PrintJobCommand, string>> = Object.fre
  * Prepare is up changes nothing the operator can see.
  */
 let showWorkspaceView: ((id: WorkspaceViewId) => void) | undefined;
+let activeWorkspaceView: WorkspaceViewId = 'prepare';
+let printerDrawer: WorkspacePrinterDrawer | undefined;
+let announcePrinterCameraVisibility: () => void = () => {};
 
 function setupDomUI(
   workspace: OrcaWorkspace,
@@ -1286,7 +1290,12 @@ function setupDomUI(
    * that page is hidden while Prepare or Preview is up. An action that names a
    * thing has to show the thing.
    */
+  let bfcacheHidden = false;
+
   const revealPrinterCamera = () => {
+    if (printerDrawer?.isOpen() && (activeWorkspaceView === 'prepare' || activeWorkspaceView === 'preview')) {
+      return;
+    }
     showWorkspaceView?.('device');
     const details = document.getElementById('printer-camera-details') as HTMLDetailsElement | null;
     if (!details) return;
@@ -1351,7 +1360,27 @@ function setupDomUI(
     const announceVisibility = () => {
       for (const listener of visibilityListeners) listener();
     };
+    announcePrinterCameraVisibility = announceVisibility;
+    surfaces.defer(() => {
+      if (announcePrinterCameraVisibility === announceVisibility) {
+        announcePrinterCameraVisibility = () => {};
+      }
+    });
+    const isCameraVisible = () =>
+      !bfcacheHidden &&
+      document.visibilityState === 'visible' &&
+      (printerDrawer?.isOpen() === true
+        ? activeWorkspaceView === 'prepare' || activeWorkspaceView === 'preview'
+        : cameraDetails?.open !== false && devicePage?.hidden !== true);
     surfaces.listen(document, 'visibilitychange', announceVisibility);
+    surfaces.listen(window, 'pagehide', () => {
+      bfcacheHidden = true;
+      announceVisibility();
+    });
+    surfaces.listen(window, 'pageshow', () => {
+      bfcacheHidden = false;
+      announceVisibility();
+    });
     if (cameraDetails) surfaces.listen(cameraDetails, 'toggle', announceVisibility);
     // The Device page is hidden by whoever switches workspaces, so the panel
     // watches the attribute rather than the switch: polling a camera nobody can
@@ -1392,12 +1421,7 @@ function setupDomUI(
           captureFrame: async (signal) => {
             const camera = selectedCamera();
             const current = () =>
-              !scope.signal.aborted &&
-              !signal?.aborted &&
-              selectedCamera()?.uid === camera?.uid &&
-              document.visibilityState === 'visible' &&
-              cameraDetails?.open !== false &&
-              devicePage?.hidden !== true;
+              !scope.signal.aborted && !signal?.aborted && selectedCamera()?.uid === camera?.uid && isCameraVisible();
             if (!camera || !cameraCanShowFrames(camera) || !current()) return;
             const route = cameraRoute(camera);
             if (!route) {
@@ -1456,10 +1480,9 @@ function setupDomUI(
           },
         },
         {
-          // Hidden tab, another workspace, or a collapsed section: all three
-          // mean nobody is watching.
-          isVisible: () =>
-            document.visibilityState === 'visible' && cameraDetails?.open !== false && devicePage?.hidden !== true,
+          // Hidden tab, BFCache pagehide, another workspace, or a collapsed
+          // section when not hosted in the floating drawer: nobody is watching.
+          isVisible: isCameraVisible,
           subscribeVisibility: (listener) => {
             visibilityListeners.add(listener);
             return () => visibilityListeners.delete(listener);
@@ -1557,12 +1580,42 @@ function setupDomUI(
         notifyStatusBar();
       },
       openDetails: () => {
+        printerDrawer?.setOpen(false);
         document.querySelector<HTMLElement>('[data-view-tab="device"]')?.click();
         notifyStatusBar();
       },
+      toggleDrawer: () => {
+        printerDrawer?.toggle();
+      },
+      isDrawerOpen: () => printerDrawer?.isOpen() ?? false,
     });
     surfaces.own(statusBar);
     statusBar.mount();
+
+    const printerDrawerHost = document.getElementById('printer-drawer-host');
+    if (printerDrawerHost) {
+      void initialization.mount('workspace-printer-drawer', 'Workspace printer drawer', async (scope) => {
+        surfaces.attach(scope);
+        const { WorkspacePrinterDrawer } = await scope.import(import('./ui/dom/WorkspacePrinterDrawer'));
+        const drawer = new WorkspacePrinterDrawer({
+          container: printerDrawerHost,
+          cameraHost: printerCameraHost,
+          jobHost: printJobHost,
+          getPrinterLabel: () => printerCfg.host.trim() || undefined,
+          isSceneView: () => activeWorkspaceView === 'prepare' || activeWorkspaceView === 'preview',
+          onOpenChange: () => {
+            announcePrinterCameraVisibility();
+            notifyStatusBar();
+          },
+        });
+        printerDrawer = drawer;
+        scope.own(drawer);
+        drawer.mount();
+        scope.defer(() => {
+          if (printerDrawer === drawer) printerDrawer = undefined;
+        });
+      });
+    }
 
     // A stale reading's age is the only thing on the surface that changes with
     // nothing else happening, so it gets its own slow tick — and only while it
@@ -1601,6 +1654,17 @@ function setupDomUI(
     statusListeners.add(() => workspace.refreshPrinterStatusCard());
 
     surfaces.bind(workspace, 'onTogglePrinterStatusBar', () => {
+      if (printerDrawer && (activeWorkspaceView === 'prepare' || activeWorkspaceView === 'preview')) {
+        const opened = printerDrawer.toggle();
+        statusOverride = opened ? true : undefined;
+        notifyStatusBar();
+        workspace.setStatus(
+          opened
+            ? t('app.main.printerDrawerOpened', 'Printer monitor drawer opened.')
+            : t('app.main.printerDrawerClosed', 'Printer monitor drawer closed.'),
+        );
+        return;
+      }
       statusOverride = !(statusOverride ?? livePrinterStatus().present);
       notifyStatusBar();
       workspace.setStatus(statusOverride ? 'Printer status pinned over the plate.' : 'Printer status hidden.');
@@ -3261,9 +3325,13 @@ function setupDomUI(
     };
 
     if (previewPanelHost) {
-      const previewPanel = new GcodePreviewPanel(previewPanelHost, previewAdapter);
-      surfaces.own(previewPanel);
-      previewPanel.mount();
+      void initialization.mount('gcode-preview-panel', 'G-code preview controls', async (scope) => {
+        surfaces.attach(scope);
+        const { GcodePreviewPanel } = await scope.import(import('./ui/dom/GcodePreviewPanel'));
+        const previewPanel = new GcodePreviewPanel(previewPanelHost, previewAdapter);
+        scope.own(previewPanel);
+        previewPanel.mount();
+      });
     }
     if (previewScrubberHost) {
       const scrubber = new PreviewScrubber(previewScrubberHost, previewAdapter, uiState);
@@ -5302,6 +5370,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       );
       surfaces.own(workspaceViews);
       workspaceViews.mount();
+      activeWorkspaceView = workspaceViews.activeView;
+      const unsubWorkspaceViews = workspaceViews.subscribe((view) => {
+        activeWorkspaceView = view;
+        if (view !== 'prepare' && view !== 'preview') {
+          printerDrawer?.setOpen(false);
+        }
+        announcePrinterCameraVisibility();
+      });
+      surfaces.defer(unsubWorkspaceViews);
       const showView = (id: WorkspaceViewId) => workspaceViews.activate(id);
       showWorkspaceView = showView;
       surfaces.defer(() => {

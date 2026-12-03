@@ -90,6 +90,8 @@ export class WorkspaceViews {
   private unsubscribe: (() => void) | null = null;
   private disposers: Array<() => void> = [];
   private lastMode: UiStateShape['mode'] | null = null;
+  private readonly viewListeners = new Set<(active: WorkspaceViewId) => void>();
+  private lastNotifiedView: WorkspaceViewId | null = null;
 
   constructor(
     private readonly hosts: WorkspaceViewHosts,
@@ -138,11 +140,21 @@ export class WorkspaceViews {
     for (const btn of this.buttons.values()) btn.onclick = null;
     this.buttons.clear();
     this.lastMode = null;
+    this.lastNotifiedView = null;
+    this.viewListeners.clear();
   }
 
   /** The view currently showing. */
   get activeView(): WorkspaceViewId {
     return this.active;
+  }
+
+  /** Observe transitions between Prepare, Preview, Device, and Project. */
+  subscribe(listener: (active: WorkspaceViewId) => void): () => void {
+    this.viewListeners.add(listener);
+    return () => {
+      this.viewListeners.delete(listener);
+    };
   }
 
   /**
@@ -178,6 +190,10 @@ export class WorkspaceViews {
     this.hosts.toolbar.hidden = !scene;
     this.hosts.plateBar.hidden = !scene;
     this.hosts.previewCard.hidden = this.active !== 'preview';
+    if (this.lastNotifiedView !== this.active) {
+      this.lastNotifiedView = this.active;
+      for (const listener of [...this.viewListeners]) listener(this.active);
+    }
   }
 
   private onTabKeydown(e: KeyboardEvent): void {

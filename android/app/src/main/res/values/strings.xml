@@ -1444,4 +1444,12 @@
     <string name="project_dropbox_claim_placeholder">Transfer code</string>
     <string name="project_dropbox_sent">Ready on server: %1$s (%2$ss). Tap Receive on your device or copy the code.</string>
     <string name="project_dropbox_received">Received %1$s from server.</string>
+    <string name="preview_filament_cost">Filament cost: %1$s</string>
+    <string name="preview_energy_unavailable">Est. electricity: unavailable (configure wattage/rate)</string>
+    <string name="preview_energy_rate">Energy rate…</string>
+    <string name="preview_energy_watts_label">Assumed watts (W)</string>
+    <string name="preview_energy_rate_label">Rate per kWh</string>
+    <string name="preview_energy_currency_label">Currency</string>
+    <string name="preview_energy_clear">Clear rate</string>
+    <string name="preview_energy_save">Save rate</string>
 </resources>

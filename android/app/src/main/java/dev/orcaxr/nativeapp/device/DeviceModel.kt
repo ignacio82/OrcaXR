@@ -180,7 +180,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     private val frameDecoder = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "OrcaXRCamDecode").apply { isDaemon = true }
     }
-    private val fetching = AtomicBoolean(false)
+    private val cameraFetch = CameraFetchCoordinator()
     private var searched = false
 
     init {
@@ -886,10 +886,13 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         main.post { cameras = CameraView(list, selected, description = describe(list.getOrNull(selected))) }
     }
 
-    fun selectCamera(index: Int) = work {
-        val camera = cameras.cameras.getOrNull(index)
-        chooseRoutes(camera)
-        main.post { cameras = cameras.copy(selected = index, frame = null, bitmap = null, failure = null, description = describe(camera)) }
+    fun selectCamera(index: Int) {
+        cancelCameraFrame()
+        work {
+            val camera = cameras.cameras.getOrNull(index)
+            chooseRoutes(camera)
+            main.post { cameras = cameras.copy(selected = index, frame = null, bitmap = null, failure = null, description = describe(camera)) }
+        }
     }
 
     private fun mechanismsRequest(camera: ProjectIntents.PrinterCamera) =
@@ -929,33 +932,47 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         return sample
     }
 
+    /** Cancels any in-flight camera snapshot request and invalidates late decode callbacks. */
+    fun cancelCameraFrame() {
+        cameraFetch.cancel()
+    }
+
     /**
      * Fetches one frame along the current route without blocking [worker];
      * decodes downsampled bitmaps off the UI thread with [frameDecoder];
      * a failed route gives way to the next until every route has failed.
      */
     fun fetchFrame() {
-        if (!fetching.compareAndSet(false, true)) return
+        val gen = cameraFetch.begin() ?: return
         var handedOff = false
         work {
             try {
+                if (!cameraFetch.isCurrent(gen)) return@work
                 val selected = cameras.selected
                 val camera = cameras.cameras.getOrNull(selected) ?: return@work
                 val mechanism = routes.getOrNull(route) ?: return@work
                 val future = exchanges().snapshot(camera, mechanism)
+                if (!cameraFetch.attach(gen, future)) return@work
                 handedOff = true
                 future.whenCompleteAsync({ outcome, error ->
                     try {
+                        if (!cameraFetch.isCurrent(gen)) return@whenCompleteAsync
                         if (error != null) {
                             val cause = unwrapFailure(error)
                             work {
+                                if (!cameraFetch.isCurrent(gen)) return@work
                                 route++
                                 val described = describe(camera)
-                                main.post { cameras = cameras.copy(failure = cause?.message, description = described) }
+                                main.post {
+                                    if (cameraFetch.isCurrent(gen)) {
+                                        cameras = cameras.copy(failure = cause?.message, description = described)
+                                    }
+                                }
                             }
                             return@whenCompleteAsync
                         }
                         val frame = outcome.mapCatching { bytes ->
+                            if (!cameraFetch.isCurrent(gen)) throw java.util.concurrent.CancellationException("stale camera frame")
                             // Bytes that are not an image (a web server's page in place of a frame)
                             // fail the route as a browser's image would, and the next is tried.
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -971,27 +988,34 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                                 ?: throw IllegalStateException(string(R.string.device_model_camera_frame_error, text(camera.name)))
                             bytes to decoded
                         }
+                        if (!cameraFetch.isCurrent(gen)) return@whenCompleteAsync
                         frame.onSuccess { (bytes, decoded) ->
                             main.post {
-                                if (cameras.selected == selected && cameras.cameras.getOrNull(selected)?.uid == camera.uid) {
+                                if (cameraFetch.isCurrent(gen) && cameras.selected == selected && cameras.cameras.getOrNull(selected)?.uid == camera.uid) {
                                     cameras = cameras.copy(frame = bytes, bitmap = decoded, failure = null)
                                 }
                             }
                         }
                         frame.onFailure { failed ->
+                            if (!cameraFetch.isCurrent(gen)) return@onFailure
                             val failureText = (failed as? CameraFrameException)?.message ?: failed.message
                             work {
+                                if (!cameraFetch.isCurrent(gen)) return@work
                                 route++
                                 val described = describe(camera)
-                                main.post { cameras = cameras.copy(failure = failureText, description = described) }
+                                main.post {
+                                    if (cameraFetch.isCurrent(gen)) {
+                                        cameras = cameras.copy(failure = failureText, description = described)
+                                    }
+                                }
                             }
                         }
                     } finally {
-                        fetching.set(false)
+                        cameraFetch.finish(gen, future)
                     }
                 }, frameDecoder)
             } finally {
-                if (!handedOff) fetching.set(false)
+                if (!handedOff) cameraFetch.abandonBeforeAttach(gen)
             }
         }
     }
@@ -1020,6 +1044,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        cancelCameraFrame()
         stopPrepareTicker()
         if (!PrintSendService.monitoringActive) {
             PrintSendService.stop(app)

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,6 +79,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.orcaxr.core.GcodeArtifactSummary
 import dev.orcaxr.core.GcodeArtifactText
 import dev.orcaxr.nativeapp.device.DeviceModel
 import dev.orcaxr.nativeapp.exports.ExportCommands
@@ -596,7 +599,7 @@ fun PreviewScreen(
                 TicksSection(state.ticks, state.layerRange?.second ?: bounds.second, model::jumpToLayer)
             }
             state.unsupportedReason?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            state.summary?.let { Summary(it) }
+            state.summary?.let { Summary(it, state.summaryFigures) }
             state.layerCount?.let { Text(stringResource(R.string.preview_layers, it), style = MaterialTheme.typography.bodyMedium) }
             if (state.legend.isNotEmpty()) Legend(state.legend)
             state.range?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -843,7 +846,12 @@ private fun TicksSection(
  * number and material carry its identity, never the colour alone).
  */
 @Composable
-private fun Summary(summary: GcodeArtifactText) {
+private fun Summary(summary: GcodeArtifactText, figures: GcodeArtifactSummary? = null) {
+    val context = LocalContext.current
+    val energyStore = remember(context) { EnergyCostPreferences(context) }
+    var energyPrefs by remember(energyStore) { mutableStateOf(energyStore.load()) }
+    var editingEnergy by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(summary.totals, style = MaterialTheme.typography.bodyMedium)
         for (tool in summary.tools) {
@@ -858,7 +866,130 @@ private fun Summary(summary: GcodeArtifactText) {
                 Text(tool.text, style = MaterialTheme.typography.bodySmall)
             }
         }
+        val totalCost = figures?.totalCost?.takeIf { it.isFinite() }
+        if (totalCost != null) {
+            Text(
+                stringResource(R.string.preview_filament_cost, String.format(java.util.Locale.US, "%.2f", totalCost)),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        val estimate = remember(figures?.estimatedSeconds, energyPrefs) {
+            EnergyCostEstimator.compute(figures?.estimatedSeconds, energyPrefs)
+        }
+        val formattedEnergy = remember(estimate) { EnergyCostEstimator.format(estimate) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formattedEnergy ?: stringResource(R.string.preview_energy_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { editingEnergy = true }) {
+                Text(stringResource(R.string.preview_energy_rate))
+            }
+        }
     }
+
+    if (editingEnergy) {
+        EnergyRateDialog(
+            initial = energyPrefs,
+            onDismiss = { editingEnergy = false },
+            onClear = {
+                energyPrefs = energyStore.clear()
+                editingEnergy = false
+            },
+            onSave = { next ->
+                energyPrefs = energyStore.save(next)
+                editingEnergy = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun EnergyRateDialog(
+    initial: EnergyCostPreferencesData,
+    onDismiss: () -> Unit,
+    onClear: () -> Unit,
+    onSave: (EnergyCostPreferencesData) -> Unit,
+) {
+    var wattsText by remember(initial) { mutableStateOf(initial.averageWatts?.let { EnergyCostEstimator.formatWatts(it) }.orEmpty()) }
+    var rateText by remember(initial) { mutableStateOf(initial.costPerKwh?.toString().orEmpty()) }
+    var currencyText by remember(initial) { mutableStateOf(initial.currencyCode.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.preview_energy_rate)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (preset in EnergyCostEstimator.PRESETS) {
+                        OutlinedButton(
+                            onClick = { wattsText = EnergyCostEstimator.formatWatts(preset.averageWatts) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text("${preset.label} (${EnergyCostEstimator.formatWatts(preset.averageWatts)} W)")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = wattsText,
+                    onValueChange = { wattsText = it },
+                    label = { Text(stringResource(R.string.preview_energy_watts_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = rateText,
+                    onValueChange = { rateText = it },
+                    label = { Text(stringResource(R.string.preview_energy_rate_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = currencyText,
+                    onValueChange = { currencyText = it.take(8) },
+                    label = { Text(stringResource(R.string.preview_energy_currency_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        EnergyCostPreferencesData(
+                            averageWatts = wattsText.trim().toDoubleOrNull(),
+                            costPerKwh = rateText.trim().toDoubleOrNull(),
+                            currencyCode = currencyText.trim().ifEmpty { null },
+                        ),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.preview_energy_save))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onClear) {
+                    Text(stringResource(R.string.preview_energy_clear))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.device_cancel))
+                }
+            }
+        },
+    )
 }
 
 /** A CSS hex colour (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`; the core passes no other) as ARGB. */
