@@ -219,4 +219,24 @@ class ProjectSceneTest {
             override val packet = short.packet.copy(indexBytes = 3)
         })
     }
+
+    @Test fun meshesOverTwoPointOneMillionFacetsAreAccepted() {
+        assertTrue(TriangleMesh.MAX_FACETS >= 16_000_000)
+        // Verify a mesh above the previous 2,100,000 facet cap (e.g. 2.92M-triangle 3MF) validates cleanly.
+        val facets = 2_200_000
+        val xyz = floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f)
+        val indices = IntArray(facets * 3) { it % 3 }
+        val colors = IntArray(facets) { PacketMeshes.shade(Point3(0.0, 0.0, 1.0)) }
+        val mesh = TriangleMesh.owning("dense-mesh", xyz, indices, colors)
+        assertEquals(facets, mesh.facetCount)
+        // Verify allocation-free shadeTriangle matches Point3-based shade bit-for-bit.
+        assertEquals(
+            PacketMeshes.shade(Point3(0.0, 0.0, 1.0)),
+            PacketMeshes.shadeTriangle(0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0),
+        )
+        assertEquals(
+            PacketMeshes.shade(null),
+            PacketMeshes.shadeTriangle(1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0),
+        )
+    }
 }

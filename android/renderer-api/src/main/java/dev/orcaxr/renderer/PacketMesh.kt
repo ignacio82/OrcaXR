@@ -39,12 +39,41 @@ object PacketMeshes {
     private val LIGHT = Point3(.4, -.55, .75).normalized()
     private const val AMBIENT = .35
     private const val DIFFUSE = .65
+    private val AMBIENT_SHADE = shade(null)
 
     /** The baked grey of a facet with unit normal [normal]; a degenerate facet (null) gets the ambient shade. */
     fun shade(normal: Point3?): Int {
         val light = if (normal == null) AMBIENT else AMBIENT + DIFFUSE * max(0.0, normal.dot(LIGHT))
         val grey = (light * 255).roundToInt().coerceIn(0, 255)
         return (0xff shl 24) or (grey shl 16) or (grey shl 8) or grey
+    }
+
+    /** Allocation-free shade of a facet with unit normal ([nx], [ny], [nz]). */
+    internal fun shadeNormal(nx: Double, ny: Double, nz: Double): Int {
+        val dot = nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z
+        val light = AMBIENT + DIFFUSE * max(0.0, dot)
+        val grey = (light * 255).roundToInt().coerceIn(0, 255)
+        return (0xff shl 24) or (grey shl 16) or (grey shl 8) or grey
+    }
+
+    /** Allocation-free shade of a facet from its three corners. */
+    internal fun shadeTriangle(
+        ax: Double, ay: Double, az: Double,
+        bx: Double, by: Double, bz: Double,
+        cx: Double, cy: Double, cz: Double,
+    ): Int {
+        val abx = bx - ax; val aby = by - ay; val abz = bz - az
+        val acx = cx - ax; val acy = cy - ay; val acz = cz - az
+        val nx = aby * acz - abz * acy
+        val ny = abz * acx - abx * acz
+        val nz = abx * acy - aby * acx
+        val length = sqrt(nx * nx + ny * ny + nz * nz)
+        return if (length > 1e-12 && length.isFinite()) {
+            val inv = 1.0 / length
+            shadeNormal(nx * inv, ny * inv, nz * inv)
+        } else {
+            AMBIENT_SHADE
+        }
     }
 
     private fun read(source: MeshPacketSource, start: Long, count: Long): ByteBuffer {
@@ -80,14 +109,15 @@ object PacketMeshes {
     }
 
     /** Each facet's baked shade from its unit normal (`(b − a) × (c − a)`). */
-    private fun shaded(xyz: FloatArray, indices: IntArray): IntArray {
-        fun point(vertex: Int) = Point3(xyz[vertex * 3].toDouble(), xyz[vertex * 3 + 1].toDouble(), xyz[vertex * 3 + 2].toDouble())
-        return IntArray(indices.size / 3) { facet ->
-            val a = point(indices[facet * 3])
-            val normal = (point(indices[facet * 3 + 1]) - a).cross(point(indices[facet * 3 + 2]) - a)
-            val length = sqrt(normal.dot(normal))
-            shade(if (length > 1e-12 && length.isFinite()) normal * (1 / length) else null)
-        }
+    private fun shaded(xyz: FloatArray, indices: IntArray): IntArray = IntArray(indices.size / 3) { facet ->
+        val ai = indices[facet * 3] * 3
+        val bi = indices[facet * 3 + 1] * 3
+        val ci = indices[facet * 3 + 2] * 3
+        shadeTriangle(
+            xyz[ai].toDouble(), xyz[ai + 1].toDouble(), xyz[ai + 2].toDouble(),
+            xyz[bi].toDouble(), xyz[bi + 1].toDouble(), xyz[bi + 2].toDouble(),
+            xyz[ci].toDouble(), xyz[ci + 1].toDouble(), xyz[ci + 2].toDouble(),
+        )
     }
 
     fun mesh(id: String, source: MeshPacketSource, cancelled: () -> Boolean = { false }): TriangleMesh {

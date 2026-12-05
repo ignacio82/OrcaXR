@@ -279,7 +279,10 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     init {
         work {
             workspace = ProjectWorkspace(recovery = recovery)
-            val sync = SceneSync(workspace) { update -> main.post { sceneListeners.toList().forEach { it(update) } } }
+            val sync = SceneSync(
+                workspace,
+                onError = { failure -> DiagnosticsLog.recordError("scene", failure) },
+            ) { update -> main.post { sceneListeners.toList().forEach { it(update) } } }
             sceneSync = sync
             subscription = workspace.subscribe {
                 main.post { show(workspace.view) }

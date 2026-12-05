@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class SceneSync(
     private val workspace: ProjectWorkspace,
+    private val onError: (Throwable) -> Unit = {},
     private val deliver: (Update) -> Unit,
 ) : AutoCloseable {
     /**
@@ -64,7 +65,7 @@ class SceneSync(
         runCatching {
             thread.execute {
                 queued.set(false)
-                if (!closed) runCatching(::sync)
+                if (!closed) runCatching(::sync).onFailure { failure -> if (!closed) onError(failure) }
             }
         }
     }

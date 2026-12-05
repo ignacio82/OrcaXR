@@ -114,7 +114,7 @@ class TriangleMesh private constructor(val topologyId: String, internal val xyz:
     /** Facet [facet]'s own colour (`0xAARRGGBB`). */
     fun facetColor(facet: Int) = colors[facet]
     companion object {
-        const val MAX_FACETS = 2_100_000
+        const val MAX_FACETS = 16_000_000
         fun copyOf(id: String, xyz: FloatArray, indices: IntArray, colors: IntArray): TriangleMesh {
             validate(id,xyz,indices,colors); return TriangleMesh(id,xyz.copyOf(),indices.copyOf(),colors.copyOf())
         }

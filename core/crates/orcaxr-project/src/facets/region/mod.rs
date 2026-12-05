@@ -249,6 +249,110 @@ pub fn materialize(request: &Request<'_>) -> Result<RefinedSelection, RegionErro
     refined::materialize(&internal)
 }
 
+/// Streams a persisted refinement directly for `PaintFacets`, validating
+/// mesh, annotations and refinement encoding without allocating a working tree.
+/// Returns `Ok(true)` when streamed directly or `Ok(false)` when duplicate
+/// split entries require falling back to [`materialize`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stream_persisted_paint_facets(
+    vertices: &[[f64; 3]],
+    triangle_count: usize,
+    mut triangle_indices: impl FnMut(usize) -> Option<[usize; 3]>,
+    channel: Channel,
+    regions: &[super::overlay::Region],
+    refinement: &Value,
+    on_facet: impl FnMut(u32, Option<[[f32; 3]; 3]>, &RegionState),
+) -> Result<bool, RegionError> {
+    if triangle_count == 0 {
+        return Err(RegionError::Invalid(vec![Issue::new(
+            "invalid-facet-guard",
+            "guard.triangleCount",
+            "Triangle count must be positive",
+        )]));
+    }
+    for (index, vertex) in vertices.iter().enumerate() {
+        if !finite_float_vector(vertex) {
+            return Err(RegionError::Invalid(vec![Issue::new(
+                "invalid-facet-mesh-vertex",
+                format!("mesh.vertices[{index}]"),
+                "Facet mesh vertices must contain three finite float32 coordinates",
+            )]));
+        }
+    }
+    for index in 0..triangle_count {
+        let Some(tri) = triangle_indices(index) else {
+            return Err(RegionError::Invalid(vec![Issue::new(
+                "invalid-facet-mesh-triangle",
+                format!("mesh.triangles[{index}]"),
+                "Facet mesh triangles must contain three in-range vertex indices",
+            )]));
+        };
+        if tri.iter().any(|&v| v >= vertices.len()) {
+            return Err(RegionError::Invalid(vec![Issue::new(
+                "invalid-facet-mesh-triangle",
+                format!("mesh.triangles[{index}]"),
+                "Facet mesh triangles must contain three in-range vertex indices",
+            )]));
+        }
+    }
+    let name = channel.name();
+    let count = triangle_count as f64;
+    let mut region_idx = vec![u32::MAX; triangle_count];
+    for (index, region) in regions.iter().enumerate() {
+        let RegionState::Assigned(value) = &region.state else {
+            return Err(RegionError::Invalid(vec![Issue::new(
+                "invalid-facet-value",
+                format!("{name}[{index}].value"),
+                format!("Invalid {name} annotation value"),
+            )]));
+        };
+        if !channel_value(channel, value) {
+            return Err(RegionError::Invalid(vec![Issue::new(
+                "invalid-facet-value",
+                format!("{name}[{index}].value"),
+                format!("Invalid {name} annotation value"),
+            )]));
+        }
+        for (t, &triangle) in region.triangles.iter().enumerate() {
+            if triangle.fract() != 0.0 || triangle < 0.0 || triangle >= count {
+                return Err(RegionError::Invalid(vec![Issue::new(
+                    "facet-index-out-of-range",
+                    format!("{name}[{index}].triangles[{t}]"),
+                    format!("Triangle must be in [0, {}]", js_number(count - 1.0)),
+                )]));
+            }
+            let slot = &mut region_idx[triangle as usize];
+            if *slot != u32::MAX {
+                return Err(RegionError::Invalid(vec![Issue::new(
+                    "duplicate-facet-assignment",
+                    format!("{name}[{index}].triangles[{t}]"),
+                    format!(
+                        "Triangle {} is assigned twice in {name}",
+                        js_number(triangle)
+                    ),
+                )]));
+            }
+            *slot = index as u32;
+        }
+    }
+    refined::stream_persisted(
+        channel,
+        triangle_count,
+        refinement,
+        &region_idx,
+        regions,
+        |source| {
+            let tri = triangle_indices(source).expect("validated triangle index");
+            [
+                float_vector(&vertices[tri[0]]),
+                float_vector(&vertices[tri[1]]),
+                float_vector(&vertices[tri[2]]),
+            ]
+        },
+        on_facet,
+    )
+}
+
 /// `facetRefinementAfterSelection`: the encoded roots a stroke over
 /// `selection` commits through the refined path — the selected leaves painted
 /// with `target`, refined Gap Fill's per-fragment targets, or, for Gap Fill

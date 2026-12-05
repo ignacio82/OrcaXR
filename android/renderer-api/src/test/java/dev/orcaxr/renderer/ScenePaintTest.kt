@@ -97,6 +97,22 @@ class ScenePaintTest {
         assertTrue(gone.leavesChanged && gone.leaves == null)
     }
 
+    @Test fun canonicalAndPreviewLeavesCombineInOrder() {
+        val mesh = strip(10)
+        val paint = ScenePaint()
+        val canonicalCorners = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f)
+        val previewCorners = floatArrayOf(2f, 0f, 0f, 3f, 0f, 0f, 2f, 1f, 0f)
+        val first = paint.canonical("v", "a", mesh, 0xff336699.toInt(), data(listOf("#ff0000"), leaves = canonicalCorners, leafStates = intArrayOf(0)))!!
+        assertEquals(1, first.leaves!!.count)
+        val combined = paint.preview("v", data(listOf("#00ff00"), leaves = previewCorners, leafStates = intArrayOf(0)))!!
+        val leaves = combined.leaves!!
+        assertEquals(2, leaves.count)
+        assertArrayEquals(canonicalCorners + previewCorners, leaves.corners, 0f)
+        val upShade = PacketMeshes.shade(Point3(0.0, 0.0, 1.0))
+        assertEquals(ScenePaint.own(upShade, 0xff0000), leaves.colors[0])
+        assertEquals(ScenePaint.preview(0x00ff00, ScenePaint.lit(upShade, 0xff336699.toInt())), leaves.colors[1])
+    }
+
     @Test fun aNewMeshStartsAfreshAndARendererMadeAfreshGetsEverything() {
         val paint = ScenePaint()
         val mesh = strip(30)

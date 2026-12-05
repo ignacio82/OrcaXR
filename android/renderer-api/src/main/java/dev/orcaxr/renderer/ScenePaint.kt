@@ -3,7 +3,6 @@ package dev.orcaxr.renderer
 import dev.orcaxr.core.PaintFacetPackets
 import dev.orcaxr.core.ProjectPaintFacets
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * One volume's paint facets as the session answered them
@@ -38,23 +37,31 @@ class PaintFacetData(
         /** Every run and leaf of [capture], paged at the session's limit. */
         fun read(capture: ProjectPaintFacets): PaintFacetData {
             val summary = capture.summary()
-            fun pages(total: Long, page: (Long, Long) -> ByteArray): List<ByteArray> {
-                val out = ArrayList<ByteArray>()
-                var start = 0L
-                while (start < total) {
-                    val count = minOf(ProjectPaintFacets.MAX_PAGE, total - start)
-                    out += page(start, count)
-                    start += count
-                }
-                return out
+            require(summary.runs in 0..(Int.MAX_VALUE / 3).toLong()) { "Paint facet runs count out of range" }
+            require(summary.leaves in 0..(Int.MAX_VALUE / 9).toLong()) { "Paint facet leaves count out of range" }
+            val runs = IntArray((summary.runs * 3L).toInt())
+            var runStart = 0L
+            while (runStart < summary.runs) {
+                val count = minOf(ProjectPaintFacets.MAX_PAGE, summary.runs - runStart)
+                val part = PaintFacetPackets.runs(capture.runs(runStart, count))
+                part.copyInto(runs, (runStart * 3L).toInt())
+                runStart += count
             }
-            val runs = pages(summary.runs) { start, count -> capture.runs(start, count) }.flatMap { PaintFacetPackets.runs(it).asList() }.toIntArray()
-            val leaves = pages(summary.leaves) { start, count -> capture.leaves(start, count) }.map(PaintFacetPackets::leaves)
+            val leafCorners = FloatArray((summary.leaves * 9L).toInt())
+            val leafStates = IntArray(summary.leaves.toInt())
+            var leafStart = 0L
+            while (leafStart < summary.leaves) {
+                val count = minOf(ProjectPaintFacets.MAX_PAGE, summary.leaves - leafStart)
+                val (corners, _, states) = PaintFacetPackets.leaves(capture.leaves(leafStart, count))
+                corners.copyInto(leafCorners, (leafStart * 9L).toInt())
+                states.copyInto(leafStates, leafStart.toInt())
+                leafStart += count
+            }
             return PaintFacetData(
                 summary.colors.map(::rgb).toIntArray(),
                 runs,
-                leaves.flatMap { it.first.asList() }.toFloatArray(),
-                leaves.flatMap { it.third.asList() }.toIntArray(),
+                leafCorners,
+                leafStates,
             )
         }
     }
@@ -128,12 +135,11 @@ class ScenePaint {
         }
 
         /** The baked shade of a leaf with corners [at] in [corners]. */
-        private fun leafShade(corners: FloatArray, at: Int): Int {
-            fun p(k: Int) = Point3(corners[at + k * 3].toDouble(), corners[at + k * 3 + 1].toDouble(), corners[at + k * 3 + 2].toDouble())
-            val normal = (p(1) - p(0)).cross(p(2) - p(0))
-            val length = sqrt(normal.dot(normal))
-            return PacketMeshes.shade(if (length > 1e-12 && length.isFinite()) normal * (1 / length) else null)
-        }
+        private fun leafShade(corners: FloatArray, at: Int): Int = PacketMeshes.shadeTriangle(
+            corners[at].toDouble(), corners[at + 1].toDouble(), corners[at + 2].toDouble(),
+            corners[at + 3].toDouble(), corners[at + 4].toDouble(), corners[at + 5].toDouble(),
+            corners[at + 6].toDouble(), corners[at + 7].toDouble(), corners[at + 8].toDouble(),
+        )
     }
 
     private class Volume(val assetId: String, val mesh: TriangleMesh, var tint: Int) {
@@ -230,20 +236,25 @@ class ScenePaint {
     }
 
     private fun leaves(volume: Volume): PaintLeaves? {
-        val corners = ArrayList<Float>()
-        val colors = ArrayList<Int>()
+        val canonical = if (!volume.hideCanonical) volume.canonicalLeaves else null
+        val preview = volume.preview?.takeIf { it.leafStates.isNotEmpty() }
+        val total = (canonical?.leafStates?.size ?: 0) + (preview?.leafStates?.size ?: 0)
+        if (total == 0) return null
+        val corners = FloatArray(total * 9)
+        val colors = IntArray(total)
+        var offset = 0
         fun add(data: PaintFacetData, color: (Int, Int) -> Int) {
-            for (leaf in data.leafStates.indices) {
+            val count = data.leafStates.size
+            data.leafCorners.copyInto(corners, offset * 9)
+            for (leaf in 0 until count) {
                 val shade = leafShade(data.leafCorners, leaf * 9)
-                for (k in 0 until 9) corners += data.leafCorners[leaf * 9 + k]
-                colors += color(shade, data.colors[data.leafStates[leaf]])
+                colors[offset + leaf] = color(shade, data.colors[data.leafStates[leaf]])
             }
+            offset += count
         }
-        if (!volume.hideCanonical) volume.canonicalLeaves?.let { add(it) { shade, rgb -> own(shade, rgb) } }
-        volume.preview?.takeIf { it.leafStates.isNotEmpty() }?.let { data ->
-            add(data) { shade, rgb -> preview(rgb, lit(shade, volume.tint)) }
-        }
-        return if (colors.isEmpty()) null else PaintLeaves(corners.toFloatArray(), colors.toIntArray())
+        canonical?.let { add(it) { shade, rgb -> own(shade, rgb) } }
+        preview?.let { add(it) { shade, rgb -> preview(rgb, lit(shade, volume.tint)) } }
+        return PaintLeaves(corners, colors)
     }
 
     private fun sameLeaves(a: PaintLeaves?, b: PaintLeaves?) =

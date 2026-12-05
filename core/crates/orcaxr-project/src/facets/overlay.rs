@@ -215,13 +215,12 @@ pub fn capture(
         state: RegionState::Assigned(assignment.value),
     })
     .collect();
+    let channel_key = channel.name().encode_utf16().collect::<Vec<_>>();
     let refinement = annotations.refinement.as_ref().and_then(|refinement| {
         let Value::Object(channels) = refinement.value() else {
             return None;
         };
-        channels
-            .get(&channel.name().encode_utf16().collect::<Vec<_>>())
-            .cloned()
+        channels.get(&channel_key)
     });
     Overlay::draw(
         wire::FacetGuard {
@@ -237,7 +236,7 @@ pub fn capture(
         },
         channel,
         &regions,
-        refinement.as_ref(),
+        refinement,
     )
 }
 

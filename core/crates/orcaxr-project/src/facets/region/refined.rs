@@ -2037,3 +2037,240 @@ fn region_state_valid(channel: Channel, state: &RegionState) -> bool {
         RegionState::Assigned(value) => channel_value(channel, value),
     }
 }
+
+/// Validates a persisted refinement encoding directly without building a
+/// full `Request`.
+pub(super) fn encoding_issues_for(
+    channel: Channel,
+    candidate: &Value,
+    count: f64,
+    issues: &mut Vec<Issue>,
+) {
+    let Value::Object(encoding) = candidate else {
+        issues.push(Issue::new(
+            "invalid-facet-refinement",
+            "refinement",
+            "Facet refinement must be an encoding object",
+        ));
+        return;
+    };
+    if field(encoding, "version") != Some(&Value::Number(f64::from(ENCODING_VERSION))) {
+        issues.push(Issue::new(
+            "invalid-facet-refinement-version",
+            "refinement.version",
+            format!("Facet refinement version must be {ENCODING_VERSION}"),
+        ));
+    }
+    let Some(Value::Array(splits)) = field(encoding, "splits") else {
+        issues.push(Issue::new(
+            "invalid-facet-refinement-splits",
+            "refinement.splits",
+            "Facet refinement splits must be an array",
+        ));
+        return;
+    };
+    if field(encoding, "triangleCount") != Some(&Value::Number(count)) {
+        issues.push(Issue::new(
+            "invalid-facet-refinement-triangle-count",
+            "refinement.triangleCount",
+            "Facet refinement must declare the source mesh triangle count",
+        ));
+    }
+    let budget = node_budget(count);
+    let roots = splits.iter().enumerate().rev().map(|(i, split)| {
+        let node = match split {
+            Value::Object(fields) => field(fields, "node").unwrap_or(&UNDEFINED),
+            other => other,
+        };
+        (node, NodePath::root(RootPath::Split(i)))
+    });
+    for (i, split) in splits.iter().enumerate() {
+        let triangle = match split {
+            Value::Object(fields) => field(fields, "triangle"),
+            _ => None,
+        };
+        let valid = matches!(triangle, Some(Value::Number(t)) if t.fract() == 0.0 && *t >= 0.0 && *t < count);
+        if !valid {
+            issues.push(Issue::new(
+                "invalid-facet-refinement-split-triangle",
+                format!("refinement.splits[{i}].triangle"),
+                "A refinement split must name a source facet of this mesh",
+            ));
+        }
+    }
+    walk_nodes(roots, budget, channel, "refinement", issues);
+}
+
+/// Streams every assigned whole facet and subdivided leaf of a validated
+/// persisted refinement in ascending source-triangle / DFS child order without
+/// building a working tree, neighbor table, or `RefinedSelection`.
+///
+/// Returns `Ok(true)` when streamed directly, or `Ok(false)` if `splits`
+/// contains duplicate triangle indices (caller falls back to `materialize`).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn stream_persisted(
+    channel: Channel,
+    triangle_count: usize,
+    refinement: &Value,
+    region_idx: &[u32],
+    regions: &[super::super::overlay::Region],
+    mut triangle_corners: impl FnMut(usize) -> [Vec3; 3],
+    mut on_facet: impl FnMut(u32, Option<[[f32; 3]; 3]>, &RegionState),
+) -> Result<bool, RegionError> {
+    let mut issues = Vec::new();
+    encoding_issues_for(channel, refinement, triangle_count as f64, &mut issues);
+    if !issues.is_empty() {
+        return Err(RegionError::Invalid(issues));
+    }
+    let Value::Object(encoding) = refinement else {
+        return Err(issue(
+            "invalid-facet-refinement",
+            "refinement",
+            "Facet refinement must be an encoding object",
+        ));
+    };
+    let Some(Value::Array(splits)) = field(encoding, "splits") else {
+        return Err(issue(
+            "invalid-facet-refinement-splits",
+            "refinement.splits",
+            "Facet refinement splits must be an array",
+        ));
+    };
+    let mut split_map: std::collections::HashMap<u32, &Value> =
+        std::collections::HashMap::with_capacity(splits.len());
+    for split in splits {
+        let Value::Object(fields) = split else {
+            continue;
+        };
+        let Some(Value::Number(t)) = field(fields, "triangle") else {
+            continue;
+        };
+        if *t < 0.0 || *t >= triangle_count as f64 {
+            continue;
+        }
+        let source = *t as u32;
+        let node = field(fields, "node").unwrap_or(&UNDEFINED);
+        if split_map.insert(source, node).is_some() {
+            return Ok(false);
+        }
+    }
+
+    let budget = node_budget(triangle_count as f64);
+    let mut total_nodes = triangle_count as f64;
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_node(
+        node: &Value,
+        source: u32,
+        corners: [Vec3; 3],
+        depth: usize,
+        total_nodes: &mut f64,
+        budget: f64,
+        on_facet: &mut impl FnMut(u32, Option<[[f32; 3]; 3]>, &RegionState),
+    ) -> Result<(), RegionError> {
+        match node.shape() {
+            Shape::Leaf(state) => {
+                if let Some(value) = state.decoded() {
+                    let assigned = RegionState::Assigned(value);
+                    if depth == 0 {
+                        on_facet(source, None, &assigned);
+                    } else {
+                        on_facet(
+                            source,
+                            Some([
+                                [
+                                    corners[0][0] as f32,
+                                    corners[0][1] as f32,
+                                    corners[0][2] as f32,
+                                ],
+                                [
+                                    corners[1][0] as f32,
+                                    corners[1][1] as f32,
+                                    corners[1][2] as f32,
+                                ],
+                                [
+                                    corners[2][0] as f32,
+                                    corners[2][1] as f32,
+                                    corners[2][2] as f32,
+                                ],
+                            ]),
+                            &assigned,
+                        );
+                    }
+                }
+                Ok(())
+            }
+            Shape::Split {
+                sides: Some(sides),
+                special: Some(special),
+                children: Some(children),
+            } => {
+                let child_count = usize::from(sides) + 1;
+                if depth >= MAX_DEPTH || *total_nodes + child_count as f64 > budget {
+                    return Err(issue(
+                        "facet-refinement-limit-exceeded",
+                        "refinement",
+                        format!(
+                            "Facet refinement exceeds {MAX_DEPTH} levels or {} nodes",
+                            js_number(budget)
+                        ),
+                    ));
+                }
+                *total_nodes += child_count as f64;
+                let s = usize::from(special);
+                let r0 = corners[s];
+                let r1 = corners[(s + 1) % 3];
+                let r2 = corners[(s + 2) % 3];
+                let mid = |a: Vec3, b: Vec3| scale(&add(&a, &b), fr(0.5));
+                let sub: [[Vec3; 3]; 4] = match sides {
+                    1 => {
+                        let m = mid(r2, r1);
+                        [[r0, r1, m], [m, r2, r0], [r0, r0, r0], [r0, r0, r0]]
+                    }
+                    2 => {
+                        let m1 = mid(r1, r0);
+                        let m2 = mid(r0, r2);
+                        [[r0, m1, m2], [m1, r1, m2], [r1, r2, m2], [r0, r0, r0]]
+                    }
+                    _ => {
+                        let m0 = mid(r1, r0);
+                        let m1 = mid(r2, r1);
+                        let m2 = mid(r0, r2);
+                        [[r0, m0, m2], [m0, r1, m1], [m1, r2, m2], [m0, m1, m2]]
+                    }
+                };
+                for (child, child_corners) in children.iter().zip(sub.iter().take(child_count)) {
+                    emit_node(
+                        child,
+                        source,
+                        *child_corners,
+                        depth + 1,
+                        total_nodes,
+                        budget,
+                        on_facet,
+                    )?;
+                }
+                Ok(())
+            }
+            Shape::Split { .. } | Shape::Malformed | Shape::Unknown => Ok(()),
+        }
+    }
+
+    for (source, &r) in region_idx.iter().enumerate().take(triangle_count) {
+        if let Some(&node) = split_map.get(&(source as u32)) {
+            let corners = triangle_corners(source);
+            emit_node(
+                node,
+                source as u32,
+                corners,
+                0,
+                &mut total_nodes,
+                budget,
+                &mut on_facet,
+            )?;
+        } else if r != u32::MAX {
+            on_facet(source as u32, None, &regions[r as usize].state);
+        }
+    }
+    Ok(true)
+}

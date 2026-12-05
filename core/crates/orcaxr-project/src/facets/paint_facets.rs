@@ -149,51 +149,91 @@ impl PaintFacets {
             colors: Vec::new(),
         };
         if let Some((refinement, mesh)) = refined {
-            let assigned = regions
-                .iter()
-                .map(|region| match &region.state {
-                    RegionState::Assigned(value) => Ok(Assignment {
-                        value: value.clone(),
-                        triangles: region.triangles.clone(),
-                    }),
-                    RegionState::Unpainted => Err(Refusal::InvalidAnnotations),
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let topology = facets.guard.topology_revision as f64;
-            let materialized = region::materialize(&Request {
-                mesh,
+            if mesh.triangles.len() != triangle_count {
+                return Err(Refusal::InvalidAnnotations);
+            }
+            let streamed = region::stream_persisted_paint_facets(
+                mesh.vertices,
+                triangle_count,
+                |source| {
+                    let t = mesh.triangles[source];
+                    if t.iter()
+                        .any(|&v| !v.is_finite() || v.fract() != 0.0 || v < 0.0)
+                    {
+                        return None;
+                    }
+                    Some([t[0] as usize, t[1] as usize, t[2] as usize])
+                },
                 channel,
-                annotations_topology_revision: topology,
-                assignments: &assigned,
-                guard_topology_revision: topology,
-                guard_triangle_count: triangle_count as f64,
-                seed_triangle: 0.0,
-                tool: Tool::Triangle { hit: None },
-                clipping_plane: None,
-                transform: None,
-                highlight_by_angle_degrees: None,
-                refinement: Some(refinement),
-                refined_roots: None,
-            })
+                regions,
+                refinement,
+                |source, corners, state| {
+                    let index = states.index(state);
+                    match corners {
+                        None => match facets.runs.last_mut() {
+                            Some(run) if run[0] + run[1] == source && run[2] == index => {
+                                run[1] += 1;
+                            }
+                            _ => facets.runs.push([source, 1, index]),
+                        },
+                        Some(corners) => {
+                            for corner in corners {
+                                facets.leaf_positions.extend(corner);
+                            }
+                            facets.leaf_sources.push(source);
+                            facets.leaf_states.push(index);
+                        }
+                    }
+                },
+            )
             .map_err(|_: RegionError| Refusal::InvalidAnnotations)?;
-            for leaf in &materialized.leaves {
-                if !matches!(leaf.state, RegionState::Assigned(_)) {
-                    continue;
+            if !streamed {
+                let assigned = regions
+                    .iter()
+                    .map(|region| match &region.state {
+                        RegionState::Assigned(value) => Ok(Assignment {
+                            value: value.clone(),
+                            triangles: region.triangles.clone(),
+                        }),
+                        RegionState::Unpainted => Err(Refusal::InvalidAnnotations),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let topology = facets.guard.topology_revision as f64;
+                let materialized = region::materialize(&Request {
+                    mesh,
+                    channel,
+                    annotations_topology_revision: topology,
+                    assignments: &assigned,
+                    guard_topology_revision: topology,
+                    guard_triangle_count: triangle_count as f64,
+                    seed_triangle: 0.0,
+                    tool: Tool::Triangle { hit: None },
+                    clipping_plane: None,
+                    transform: None,
+                    highlight_by_angle_degrees: None,
+                    refinement: Some(refinement),
+                    refined_roots: None,
+                })
+                .map_err(|_: RegionError| Refusal::InvalidAnnotations)?;
+                for leaf in &materialized.leaves {
+                    if !matches!(leaf.state, RegionState::Assigned(_)) {
+                        continue;
+                    }
+                    let index = states.index(&leaf.state);
+                    if leaf.path.is_empty() {
+                        whole.push((leaf.source_triangle, index));
+                        continue;
+                    }
+                    for vertex in leaf.vertex_indices {
+                        let corner = materialized
+                            .vertices
+                            .get(vertex as usize)
+                            .ok_or(Refusal::InvalidAnnotations)?;
+                        facets.leaf_positions.extend(corner.map(|v| v as f32));
+                    }
+                    facets.leaf_sources.push(leaf.source_triangle);
+                    facets.leaf_states.push(index);
                 }
-                let index = states.index(&leaf.state);
-                if leaf.path.is_empty() {
-                    whole.push((leaf.source_triangle, index));
-                    continue;
-                }
-                for vertex in leaf.vertex_indices {
-                    let corner = materialized
-                        .vertices
-                        .get(vertex as usize)
-                        .ok_or(Refusal::InvalidAnnotations)?;
-                    facets.leaf_positions.extend(corner.map(|v| v as f32));
-                }
-                facets.leaf_sources.push(leaf.source_triangle);
-                facets.leaf_states.push(index);
             }
         } else {
             for region in regions {
@@ -352,11 +392,12 @@ pub fn capture(
         state: RegionState::Assigned(assignment.value),
     })
     .collect();
+    let channel_key = units(channel.name());
     let refinement = annotations.refinement.as_ref().and_then(|refinement| {
         let Value::Object(channels) = refinement.value() else {
             return None;
         };
-        channels.get(&units(channel.name())).cloned()
+        channels.get(&channel_key)
     });
     let guard = wire::FacetGuard {
         revision: snapshot.revision(),
@@ -374,6 +415,56 @@ pub fn capture(
         .peek(&volume.source.asset_id)
         .ok_or(Refusal::InvalidMesh)?;
     let decoded = decode_indexed(&lease).map_err(|_| Refusal::InvalidMesh)?;
+    let triangle_count = guard.triangle_count as usize;
+    if decoded.indices.len() == triangle_count * 3 {
+        let mut states = States::default();
+        let mut facets = PaintFacets {
+            guard: guard.clone(),
+            runs: Vec::new(),
+            leaf_positions: Vec::new(),
+            leaf_sources: Vec::new(),
+            leaf_states: Vec::new(),
+            states: Vec::new(),
+            colors: Vec::new(),
+        };
+        let streamed = region::stream_persisted_paint_facets(
+            &decoded.positions,
+            triangle_count,
+            |source| {
+                let at = source * 3;
+                Some([
+                    decoded.indices[at] as usize,
+                    decoded.indices[at + 1] as usize,
+                    decoded.indices[at + 2] as usize,
+                ])
+            },
+            channel,
+            &regions,
+            refinement,
+            |source, corners, state| {
+                let index = states.index(state);
+                match corners {
+                    None => match facets.runs.last_mut() {
+                        Some(run) if run[0] + run[1] == source && run[2] == index => run[1] += 1,
+                        _ => facets.runs.push([source, 1, index]),
+                    },
+                    Some(corners) => {
+                        for corner in corners {
+                            facets.leaf_positions.extend(corner);
+                        }
+                        facets.leaf_sources.push(source);
+                        facets.leaf_states.push(index);
+                    }
+                }
+            },
+        )
+        .map_err(|_: RegionError| Refusal::InvalidAnnotations)?;
+        if streamed {
+            facets.colors = states.0.iter().map(|state| colors.color(state)).collect();
+            facets.states = states.0;
+            return Ok(facets);
+        }
+    }
     let triangles: Vec<[f64; 3]> = decoded
         .indices
         .chunks_exact(3)
@@ -384,7 +475,7 @@ pub fn capture(
         channel,
         &regions,
         Some((
-            &refinement,
+            refinement,
             Mesh {
                 vertices: &decoded.positions,
                 triangles: &triangles,
@@ -439,4 +530,242 @@ pub fn colors_json(request: &str) -> Result<String, &'static str> {
         .write_canonical(&mut bytes)
         .map_err(|_| crate::placement::bed::OUTPUT_LIMIT)?;
     String::from_utf8(bytes).map_err(|_| crate::placement::bed::OUTPUT_LIMIT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn obj(entries: Vec<(&str, Value)>) -> Value {
+        Value::Object(entries.into_iter().map(|(k, v)| (units(k), v)).collect())
+    }
+    fn leaf_assigned(value: &str) -> Value {
+        obj(vec![
+            ("kind", Value::String(units("leaf"))),
+            (
+                "state",
+                obj(vec![
+                    ("kind", Value::String(units("assigned"))),
+                    ("value", Value::String(units(value))),
+                ]),
+            ),
+        ])
+    }
+    fn leaf_unpainted() -> Value {
+        obj(vec![
+            ("kind", Value::String(units("leaf"))),
+            (
+                "state",
+                obj(vec![("kind", Value::String(units("unpainted")))]),
+            ),
+        ])
+    }
+    fn split_node(sides: u8, special: u8, children: Vec<Value>) -> Value {
+        obj(vec![
+            ("kind", Value::String(units("split"))),
+            ("splitSides", Value::Number(f64::from(sides))),
+            ("specialSide", Value::Number(f64::from(special))),
+            ("children", Value::Array(children)),
+        ])
+    }
+
+    #[test]
+    fn streaming_refinement_matches_full_materialization_bit_for_bit() {
+        // 8 triangles covering every split side count (1, 2, 3), special side (0, 1, 2),
+        // nested splits, unsplit whole facets, and unpainted leaves.
+        let vertices = vec![
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 10.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [5.0, 5.0, 12.0],
+            [15.0, 5.0, 4.0],
+            [5.0, 15.0, 7.0],
+            [-5.0, 5.0, 3.0],
+        ];
+        let triangles = vec![
+            [0.0, 1.0, 4.0],
+            [1.0, 2.0, 4.0],
+            [2.0, 3.0, 4.0],
+            [3.0, 0.0, 4.0],
+            [1.0, 5.0, 2.0],
+            [2.0, 6.0, 3.0],
+            [3.0, 7.0, 0.0],
+            [0.0, 2.0, 1.0],
+        ];
+        let regions = vec![
+            Region {
+                triangles: vec![0.0, 1.0, 2.0, 3.0],
+                state: RegionState::Assigned(PaintValue::text(units("f1"))),
+            },
+            Region {
+                triangles: vec![4.0, 5.0, 6.0],
+                state: RegionState::Assigned(PaintValue::text(units("f2"))),
+            },
+        ];
+        let refinement = obj(vec![
+            ("version", Value::Number(2.0)),
+            ("triangleCount", Value::Number(triangles.len() as f64)),
+            (
+                "splits",
+                Value::Array(vec![
+                    obj(vec![
+                        ("triangle", Value::Number(1.0)),
+                        (
+                            "node",
+                            split_node(1, 0, vec![leaf_assigned("f2"), leaf_unpainted()]),
+                        ),
+                    ]),
+                    obj(vec![
+                        ("triangle", Value::Number(2.0)),
+                        (
+                            "node",
+                            split_node(
+                                1,
+                                2,
+                                vec![
+                                    leaf_assigned("f1"),
+                                    split_node(
+                                        2,
+                                        1,
+                                        vec![
+                                            leaf_assigned("f2"),
+                                            leaf_unpainted(),
+                                            leaf_assigned("f1"),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        ),
+                    ]),
+                    obj(vec![
+                        ("triangle", Value::Number(4.0)),
+                        (
+                            "node",
+                            split_node(
+                                2,
+                                2,
+                                vec![
+                                    leaf_assigned("f1"),
+                                    leaf_assigned("f2"),
+                                    leaf_assigned("f1"),
+                                ],
+                            ),
+                        ),
+                    ]),
+                    obj(vec![
+                        ("triangle", Value::Number(6.0)),
+                        (
+                            "node",
+                            split_node(
+                                3,
+                                0,
+                                vec![
+                                    leaf_assigned("f1"),
+                                    leaf_unpainted(),
+                                    split_node(
+                                        1,
+                                        1,
+                                        vec![leaf_assigned("f2"), leaf_assigned("f1")],
+                                    ),
+                                    leaf_assigned("f2"),
+                                ],
+                            ),
+                        ),
+                    ]),
+                ]),
+            ),
+        ]);
+        let guard = wire::FacetGuard {
+            revision: 1,
+            hash: units("fnv1a64:0"),
+            volume_id: units("v1"),
+            topology_revision: 0,
+            triangle_count: triangles.len() as u64,
+        };
+        let colors = ColorMap(BTreeMap::from([
+            (units("f1"), units("#ff0000")),
+            (units("f2"), units("#00ff00")),
+        ]));
+        let mesh = Mesh {
+            vertices: &vertices,
+            triangles: &triangles,
+        };
+        let streamed = PaintFacets::draw(
+            guard.clone(),
+            Channel::Color,
+            &regions,
+            Some((&refinement, mesh)),
+            &colors,
+        )
+        .expect("streamed paint facets");
+
+        // Compare bit-for-bit against the full `region::materialize` reference path.
+        let assigned: Vec<Assignment> = regions
+            .iter()
+            .map(|r| match &r.state {
+                RegionState::Assigned(v) => Assignment {
+                    value: v.clone(),
+                    triangles: r.triangles.clone(),
+                },
+                RegionState::Unpainted => unreachable!(),
+            })
+            .collect();
+        let materialized = region::materialize(&Request {
+            mesh,
+            channel: Channel::Color,
+            annotations_topology_revision: 0.0,
+            assignments: &assigned,
+            guard_topology_revision: 0.0,
+            guard_triangle_count: triangles.len() as f64,
+            seed_triangle: 0.0,
+            tool: Tool::Triangle { hit: None },
+            clipping_plane: None,
+            transform: None,
+            highlight_by_angle_degrees: None,
+            refinement: Some(&refinement),
+            refined_roots: None,
+        })
+        .expect("materialized");
+        let mut ref_states = States::default();
+        let mut ref_runs: Vec<[u32; 3]> = Vec::new();
+        let mut ref_positions = Vec::new();
+        let mut ref_sources = Vec::new();
+        let mut ref_leaf_states = Vec::new();
+        for leaf in &materialized.leaves {
+            if !matches!(leaf.state, RegionState::Assigned(_)) {
+                continue;
+            }
+            let idx = ref_states.index(&leaf.state);
+            if leaf.path.is_empty() {
+                match ref_runs.last_mut() {
+                    Some(run) if run[0] + run[1] == leaf.source_triangle && run[2] == idx => {
+                        run[1] += 1;
+                    }
+                    _ => ref_runs.push([leaf.source_triangle, 1, idx]),
+                }
+            } else {
+                for v in leaf.vertex_indices {
+                    ref_positions.extend(materialized.vertices[v as usize].map(|c| c as f32));
+                }
+                ref_sources.push(leaf.source_triangle);
+                ref_leaf_states.push(idx);
+            }
+        }
+        assert_eq!(streamed.states, ref_states.0);
+        assert_eq!(streamed.runs, ref_runs);
+        assert_eq!(streamed.leaf_sources, ref_sources);
+        assert_eq!(streamed.leaf_states, ref_leaf_states);
+        assert_eq!(
+            streamed
+                .leaf_positions
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            ref_positions
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>()
+        );
+    }
 }

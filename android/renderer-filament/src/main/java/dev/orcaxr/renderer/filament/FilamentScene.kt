@@ -518,7 +518,12 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
                 check(!cancelled())
                 if (geometry != null) chunk = MeshPacking.chunk(source, first) else index = MeshPicking(source, cancelled)
                 check(!cancelled())
-            } catch (_: Exception) { failed = true }
+            } catch (failure: Exception) {
+                if (!((geometry?.cancelled ?: false) || (mesh?.cancelled ?: false))) {
+                    runCatching { android.util.Log.w("FilamentScene", "Geometry worker failed", failure) }
+                }
+                failed = true
+            }
             handler.post {
                 busy = false
                 if (closed) return@post
@@ -548,7 +553,8 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
             geometry.chunks.add(gpu)
             geometry.uploadedFacets += packed.facetCount
             for (each in placed.values) if (each.draw.volumeId == geometry.volumeId) attach(each, gpu)
-        } catch (_: RuntimeException) {
+        } catch (failure: RuntimeException) {
+            runCatching { android.util.Log.w("FilamentScene", "Chunk upload failed", failure) }
             geometry.failed = true
         }
     }
@@ -804,18 +810,27 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
         val positions = MeshPacking.direct(count * 12)
         val colors = MeshPacking.direct(count * 4)
         val indices = MeshPacking.direct(count * 4)
-        val low = FloatArray(3) { Float.POSITIVE_INFINITY }; val high = FloatArray(3) { Float.NEGATIVE_INFINITY }
-        for (leaf in 0 until leaves.count) repeat(3) { corner ->
-            val at = leaf * 9 + corner * 3
-            val point = RenderSpace.point(Point3(leaves.corners[at].toDouble(), leaves.corners[at + 1].toDouble(), leaves.corners[at + 2].toDouble()))
-            val coordinates = floatArrayOf(point.x.toFloat(), point.y.toFloat(), point.z.toFloat())
-            for (axis in 0..2) {
-                positions.putFloat(coordinates[axis])
-                low[axis] = min(low[axis], coordinates[axis]); high[axis] = max(high[axis], coordinates[axis])
+        var lowX = Float.POSITIVE_INFINITY; var lowY = Float.POSITIVE_INFINITY; var lowZ = Float.POSITIVE_INFINITY
+        var highX = Float.NEGATIVE_INFINITY; var highY = Float.NEGATIVE_INFINITY; var highZ = Float.NEGATIVE_INFINITY
+        var vertexIndex = 0
+        for (leaf in 0 until leaves.count) {
+            val color = leaves.colors[leaf]
+            val base = leaf * 9
+            for (corner in 0 until 3) {
+                val at = base + corner * 3
+                val x = (leaves.corners[at].toDouble() * .001).toFloat()
+                val y = (leaves.corners[at + 2].toDouble() * .001).toFloat()
+                val z = (-leaves.corners[at + 1].toDouble() * .001).toFloat()
+                positions.putFloat(x).putFloat(y).putFloat(z)
+                if (x < lowX) lowX = x; if (x > highX) highX = x
+                if (y < lowY) lowY = y; if (y > highY) highY = y
+                if (z < lowZ) lowZ = z; if (z > highZ) highZ = z
+                MeshPacking.rgba(colors, color)
+                indices.putInt(vertexIndex++)
             }
-            MeshPacking.rgba(colors, leaves.colors[leaf])
-            indices.putInt(indices.position() / 4)
         }
+        val low = floatArrayOf(lowX, lowY, lowZ)
+        val high = floatArrayOf(highX, highY, highZ)
         positions.flip(); colors.flip(); indices.flip()
         val vertices = VertexBuffer.Builder().bufferCount(2).vertexCount(count)
             .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 12)

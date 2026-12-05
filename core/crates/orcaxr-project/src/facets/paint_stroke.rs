@@ -75,8 +75,8 @@ pub struct PaintStroke {
     triangles: Vec<[f64; 3]>,
     annotations_topology_revision: f64,
     assignments: Vec<Assignment>,
-    /// The channel's persisted refinement, until a sample leaves a tree.
-    persisted: Option<Value>,
+    /// The volume's persisted refinement container, shared via `Arc`, until a sample leaves a tree.
+    persisted: Option<crate::model::JsonObject>,
     touched: Vec<bool>,
     /// Touched facets in the order a sample first touched them.
     touched_order: Vec<u32>,
@@ -146,14 +146,7 @@ impl PaintStroke {
                 Channel::FuzzySkin => annotations.fuzzy_skin.value(),
                 Channel::Brim => annotations.brim.value(),
             }),
-            persisted: annotations.refinement.as_ref().and_then(|refinement| {
-                let Value::Object(channels) = refinement.value() else {
-                    return None;
-                };
-                channels
-                    .get(&channel.name().encode_utf16().collect::<Vec<_>>())
-                    .cloned()
-            }),
+            persisted: annotations.refinement.clone(),
             touched: vec![false; triangle_count as usize],
             touched_order: Vec::new(),
             refinement: None,
@@ -220,6 +213,13 @@ impl PaintStroke {
             tool = tool.with_triangle_splitting();
         }
         let triangle_count = self.guard.triangle_count as usize;
+        let channel_key = self.channel.name().encode_utf16().collect::<Vec<_>>();
+        let persisted_channel = self.persisted.as_ref().and_then(|refinement| {
+            let Value::Object(channels) = refinement.value() else {
+                return None;
+            };
+            channels.get(&channel_key)
+        });
         let selected = region::select(&Request {
             mesh: Mesh {
                 vertices: &self.vertices,
@@ -237,7 +237,7 @@ impl PaintStroke {
             highlight_by_angle_degrees: optional(&request.highlight_by_angle_degrees),
             refinement: match self.refinement {
                 Some(_) => None,
-                None => self.persisted.as_ref(),
+                None => persisted_channel,
             },
             refined_roots: self.refinement.as_deref().map(Roots::Nodes),
         })
