@@ -120,7 +120,9 @@ impl Policy {
             mesh: self.mesh(),
             records: o.records,
             text_units: o.text_units,
-            paint_entries: o.records,
+            // Painted triangles can appear across all four channels on every triangle;
+            // cap by triangles * 4 and paint_nodes rather than the much smaller record budget.
+            paint_entries: o.triangles.saturating_mul(4).min(o.paint_nodes),
             paint_nodes: o.paint_nodes,
             vertices: o.vertices,
             triangles: o.triangles,

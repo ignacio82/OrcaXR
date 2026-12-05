@@ -2,7 +2,7 @@
   "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
   "defaultFeatures": false,
   "features": [
-    "project"
+    "printer"
   ],
   "inputs": {
     "contracts/android-strings.json": "3f602a799106a0a636e5d65a49b5148af7ca8ebb056068638cc042a88cf9760c",
@@ -128,7 +128,7 @@
     "core/crates/orcaxr-archive/src/package/assets.rs": "36f526c73538ca5f7af78d2d03d447362e408dada615883a8e96076124c792ab",
     "core/crates/orcaxr-archive/src/package/mod.rs": "5dfebe290eb6e84c07d94be739167df0a6941771667ec7412a39db979dcb1e46",
     "core/crates/orcaxr-archive/src/package/warnings.rs": "7cb254e296f1f62eb185baa85597dcd3c30f6e7375115495d247cdd38b13e940",
-    "core/crates/orcaxr-archive/src/policy.rs": "f4f578fa5f79cc5b3e35dbcdf72fab5a886f58846ac3e66f443ac8c0e3bc1a5f",
+    "core/crates/orcaxr-archive/src/policy.rs": "aee168876412bc385f7344a835a8aa66bab3151d130f0632065e1c936e50dbdb",
     "core/crates/orcaxr-archive/src/read.rs": "c965d84438a6e73f3c031f92df2293b774b46121b2d126228af09ebe410cd94a",
     "core/crates/orcaxr-archive/src/read/compare.rs": "4fea5938f5ef21da9df30e920ecc797530fbddf3148890aa72f564d7f76c6e46",
     "core/crates/orcaxr-archive/src/read/stream.rs": "07d65fee3cbdac287fe2a4056c6612a742f0c9a346de7b139a308b8110841aa3",
@@ -157,7 +157,7 @@
     "core/crates/orcaxr-archive/tests/opc.rs": "77d420d7acf6500023949b240cf02329b520cb1d67286982704f47102c2b54fc",
     "core/crates/orcaxr-archive/tests/package.rs": "d20adecc77362fa302cf00bd0296ac5e3b1a50289f956c9dbaf8b0fb63a0a992",
     "core/crates/orcaxr-archive/tests/package_boundary.rs": "ffc31b63dc4fb974895ce52681efc4601fbdaa7564629b168a62fd3f96c10e52",
-    "core/crates/orcaxr-archive/tests/policy.rs": "5fa0a59d3ba3d953beb3ab89f3beb43cd9e11ee65dea6a194632f314cbe59ce7",
+    "core/crates/orcaxr-archive/tests/policy.rs": "b64e118f759b32e20eacc05ec9a24c0946c5aa84af8a38aa1f227ece2bb42166",
     "core/crates/orcaxr-archive/tests/support/canonical_complete.rs": "1ca63c46ccda04132eb43aec68d79e3d94842db3034729ba80a16b230a723f12",
     "core/crates/orcaxr-archive/tests/support/package.rs": "1ef494cf903ed0833005c15203d9b0446a4ccc47dfdfc8f09adf6688ab7afe2a",
     "core/crates/orcaxr-archive/tests/support/package_warnings.rs": "d436ff61ad3a13802dbb717d84eb0330017696845f2a4dd885bfd831b3f66b33",
@@ -570,12 +570,12 @@
     "tools/cross-platform/test-zip-write.py": "af58df31f97dc99c8c644c4e820878265d9ebf5a0d2a0d622b00b63b11b5a2a0",
     "tools/cross-platform/verify-artifacts.py": "8f4be878e78be1b1c9fdce8e9a79afecef0eeb8a04c12e0a713a5e767753cbbd"
   },
-  "kind": "browser-project-wasm",
+  "kind": "browser-printer-wasm",
   "outputs": {
-    "orcaxr_core.d.ts": "cd9e1a4c80a42d6c8da35d05e4e3b0c29504c4bb4589604fb737f2c495838b10",
-    "orcaxr_core.js": "fba8fcf771aa9045c4ade12df2296a63fe60581542478cc2523725811cba74f3",
-    "orcaxr_core_bg.wasm": "1b94b593218236204962fc121fbcb4c4dc29dad979948c3cfc9e81b0b94d6ce4",
-    "orcaxr_core_bg.wasm.d.ts": "31e460926e1829a786692c16ae240c771c266ba57246958a02bc1b12a900a6ef"
+    "orcaxr_core.d.ts": "df6bc62af761894ad16ef6de42a360ad1ac92f7c3c3871dddc0f6017ac037c73",
+    "orcaxr_core.js": "2c695aaa847b702400242c316ace90237bda8d8425782de13125eb5a49a34eb6",
+    "orcaxr_core_bg.wasm": "8897a83aa59d54438df2f68065f9c43f645c52667578f36e60939bd342ba91f1",
+    "orcaxr_core_bg.wasm.d.ts": "d6c517722e91959601d8fadbee8287a771c20bde55e9b5e09ef5a0d4e3a708fd"
   },
   "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "schemaVersion": 1,

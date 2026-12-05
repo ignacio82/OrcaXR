@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -183,6 +184,22 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                 if (model.busy || !view.ready) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
+        model.message?.let { message ->
+            item(key = "project_message") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(message, Modifier.weight(1f))
+                        TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.device_dismiss)) }
+                    }
+                }
+            }
+        }
         items(model.recoveries, key = { "recovery:" + it.session }) { entry -> Recovered(entry, model, view.ready && !model.busy) }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -335,16 +352,6 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                     Modifier.fillMaxWidth().clickable(enabled = view.ready && !model.busy) { model.openRecent(entry) }.padding(vertical = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-            }
-        }
-        model.message?.let { message ->
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(message, Modifier.weight(1f))
-                        TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.device_dismiss)) }
-                    }
-                }
             }
         }
     }

@@ -824,6 +824,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(refused) {
                     refused?.let { snackbar.showSnackbar(it.text, withDismissAction = true, duration = SnackbarDuration.Long) }
                 }
+                LaunchedEffect(project.message) {
+                    project.message?.let { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) }
+                }
                 // Over the window while a file is dragged across it, as the browser's drop overlay.
                 var over by remember { mutableStateOf(false) }
                 val target = remember {

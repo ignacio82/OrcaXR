@@ -30,6 +30,9 @@ object DiagnosticsLog {
             while (entries.size > Diagnostics.MAX_LOG_ENTRIES) entries.removeFirst()
         }
         dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRDiagnostics", "[$scope] $entry")
+        if (level == Diagnostics.Level.ERROR) {
+            runCatching { android.util.Log.w("OrcaXRDiagnostics", "[$scope] $entry") }
+        }
     }
 
     /** A failure reaching a boundary, as the browser records an error: its kind and its message. */

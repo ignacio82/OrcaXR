@@ -226,6 +226,106 @@ fn tight_budgets_refuse_instead_of_truncating() {
 }
 
 #[test]
+fn painted_facets_scale_with_triangles_not_structural_records() {
+    let painted_triangles = 3_000usize;
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+         <model unit=\"millimeter\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\">\
+         <resources><object id=\"1\" type=\"model\"><mesh><vertices>\
+         <vertex x=\"0\" y=\"0\" z=\"0\"/><vertex x=\"10\" y=\"0\" z=\"0\"/><vertex x=\"0\" y=\"10\" z=\"0\"/>\
+         </vertices><triangles>",
+    );
+    for _ in 0..painted_triangles {
+        xml.push_str("<triangle v1=\"0\" v2=\"1\" v3=\"2\" paint_color=\"4\"/>");
+    }
+    xml.push_str(
+        "</triangles></mesh></object></resources>\
+         <build><item objectid=\"1\"/></build></model>",
+    );
+    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+        <Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
+        <Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
+        <Default Extension=\"model\" ContentType=\"application/vnd.ms-package.3dmanufacturing-3dmodel+xml\"/>\
+        </Types>";
+    let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+        <Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+        <Relationship Target=\"/3D/3dmodel.model\" Id=\"rel-1\" Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/>\
+        </Relationships>";
+    let members = [
+        orcaxr_archive::write::Member {
+            path: "[Content_Types].xml",
+            compression: orcaxr_archive::write::Compression::Deflate,
+        },
+        orcaxr_archive::write::Member {
+            path: "_rels/.rels",
+            compression: orcaxr_archive::write::Compression::Deflate,
+        },
+        orcaxr_archive::write::Member {
+            path: "3D/3dmodel.model",
+            compression: orcaxr_archive::write::Compression::Deflate,
+        },
+    ];
+    let payloads = [content_types.as_bytes(), rels.as_bytes(), xml.as_bytes()];
+    let mut cursor = Cursor::new(Vec::new());
+    orcaxr_archive::write::archive(
+        &mut cursor,
+        &members,
+        orcaxr_archive::write::Limits::default(),
+        |index, sink| sink.write_all(payloads[index]),
+        || false,
+    )
+    .unwrap();
+    let bytes = cursor.into_inner();
+    let base = browser_equivalent();
+    let more_paint_than_records = ArchiveOptions {
+        records: 2_000,
+        triangles: 10_000,
+        paint_nodes: 20_000,
+        ..base
+    };
+    let archive =
+        Archive::open(Cursor::new(bytes.clone()), ZipLimits::default(), || false).unwrap();
+    let opened = match open::open(
+        archive,
+        Policy::new(more_paint_than_records).open(),
+        &mut complete::utc(),
+        || false,
+    ) {
+        Ok(opened) => opened,
+        Err(err) => panic!("painted triangles should not be capped by records budget: {err:?}"),
+    };
+    let mut saved = Cursor::new(Vec::new());
+    package::write(
+        opened.project(),
+        opened
+            .project()
+            .state()
+            .source_assets
+            .iter()
+            .filter_map(|d| opened.assets().peek(&d.id)),
+        &mut saved,
+        Policy::new(more_paint_than_records).package(),
+        || false,
+    )
+    .expect("saving painted mesh with more painted triangles than records should succeed");
+    let archive = Archive::open(Cursor::new(bytes), ZipLimits::default(), || false).unwrap();
+    let tight_paint = ArchiveOptions {
+        paint_nodes: 10,
+        ..more_paint_than_records
+    };
+    let paint_err = match open::open(
+        archive,
+        Policy::new(tight_paint).open(),
+        &mut complete::utc(),
+        || false,
+    ) {
+        Ok(_) => panic!("tight paint_nodes budget should refuse painted archive"),
+        Err(err) => err,
+    };
+    assert_eq!(open_code(&paint_err), "resource_limit");
+}
+
+#[test]
 fn staged_input_enforces_declared_and_open_ended_lengths() {
     let policy = Policy::new(ArchiveOptions {
         archive_bytes: 10,
