@@ -419,4 +419,122 @@ class OrcaAiAssistantTest {
         )
         assertTrue(OrcaAiAssistant.formatPrintabilityForTts(needsFix).contains("Enable Tree Supports"))
     }
+
+    @Test
+    fun testSelectToolsForPromptFiltersInternalToolsAndRanksColorRemapFirst() {
+        val tools = listOf(
+            LlmToolDefinition("ask_local_ai", "Recursive tool", mapOf("type" to "object")),
+            LlmToolDefinition("get_ui_tree", "UI accessibility tree", mapOf("type" to "object")),
+            LlmToolDefinition("click_ui_element", "Click UI button", mapOf("type" to "object")),
+            LlmToolDefinition("ping", "Ping MCP server", mapOf("type" to "object")),
+            LlmToolDefinition("get_app_logs", "Fetch logs", mapOf("type" to "object")),
+            LlmToolDefinition("scale_model", "Resize model", mapOf("type" to "object")),
+            LlmToolDefinition("transform_model", "Move or rotate model", mapOf("type" to "object")),
+            LlmToolDefinition("duplicate_model", "Duplicate model", mapOf("type" to "object")),
+            LlmToolDefinition("delete_model", "Delete model", mapOf("type" to "object")),
+            LlmToolDefinition("arrange_bed", "Arrange bed", mapOf("type" to "object")),
+            LlmToolDefinition("slice_active_plate", "Slice plate", mapOf("type" to "object")),
+            LlmToolDefinition("get_printer_status", "Printer status", mapOf("type" to "object")),
+            LlmToolDefinition("get_slice_summary", "Slice summary", mapOf("type" to "object")),
+            LlmToolDefinition("update_print_settings", "Print settings", mapOf("type" to "object")),
+            LlmToolDefinition("smart_paint", "Smart paint regions", mapOf("type" to "object")),
+            LlmToolDefinition("semantic_paint_model", "Paint character", mapOf("type" to "object")),
+            LlmToolDefinition("assign_filament", "Assign filament slot", mapOf("type" to "object")),
+            LlmToolDefinition("remap_filaments", "Remap or swap filament slots", mapOf("type" to "object")),
+        )
+
+        val selected = OrcaAiAssistant.selectToolsForPrompt("replace the blue for pink in my model", tools, maxTools = 8)
+        val names = selected.map { it.name }
+        assertEquals(8, selected.size)
+        assertEquals("remap_filaments", names.first())
+        assertFalse("ask_local_ai" in names)
+        assertFalse("get_ui_tree" in names)
+        assertFalse("click_ui_element" in names)
+        assertFalse("ping" in names)
+        assertFalse("get_app_logs" in names)
+    }
+
+    @Test
+    fun testParseFilamentRemapCallReplaceAndSwap() {
+        val filaments = listOf(
+            OrcaAiAssistant.FilamentSlotSummary(1, "#F4C032", "Yellow", "Snapmaker PLA SnapSpeed"),
+            OrcaAiAssistant.FilamentSlotSummary(2, "#F24574", "Pink", "Snapmaker PLA SnapSpeed"),
+            OrcaAiAssistant.FilamentSlotSummary(3, "#FFFFFF", "White", "Generic PLA"),
+            OrcaAiAssistant.FilamentSlotSummary(4, "#1E88E5", "Blue", "Generic PLA"),
+        )
+
+        val replace1 = OrcaAiAssistant.parseFilamentRemapCall("replace the blue for pink", filaments)
+        assertNotNull(replace1)
+        assertEquals("remap_filaments", replace1!!.name)
+        val map1 = dev.orcaxr.nativeapp.mcp.McpJson.parseObject(replace1.arguments)?.get("mapping") as? Map<*, *>
+        assertEquals(mapOf("4" to 2L), map1)
+
+        val replace2 = OrcaAiAssistant.parseFilamentRemapCall("replace the blue for pink in my model", filaments)
+        assertNotNull(replace2)
+        val map2 = dev.orcaxr.nativeapp.mcp.McpJson.parseObject(replace2!!.arguments)?.get("mapping") as? Map<*, *>
+        assertEquals(mapOf("4" to 2L), map2)
+
+        val replace3 = OrcaAiAssistant.parseFilamentRemapCall("change slot 4 to slot 2", filaments)
+        assertNotNull(replace3)
+        val map3 = dev.orcaxr.nativeapp.mcp.McpJson.parseObject(replace3!!.arguments)?.get("mapping") as? Map<*, *>
+        assertEquals(mapOf("4" to 2L), map3)
+
+        val swap = OrcaAiAssistant.parseFilamentRemapCall("swap yellow and blue", filaments)
+        assertNotNull(swap)
+        val swapMap = dev.orcaxr.nativeapp.mcp.McpJson.parseObject(swap!!.arguments)?.get("mapping") as? Map<*, *>
+        assertEquals(mapOf("1" to 4L, "4" to 1L), swapMap)
+
+        // When multiple slots share the source color (like Sakuryn Dragon's two Blue slots), remap all of them
+        val duplicateBlueFilaments = listOf(
+            OrcaAiAssistant.FilamentSlotSummary(1, "#FFFFFF", "White", "Generic PLA"),
+            OrcaAiAssistant.FilamentSlotSummary(2, "#1E88E5", "Blue", "Generic PLA"),
+            OrcaAiAssistant.FilamentSlotSummary(3, "#D81B60", "Pink", "Snapmaker PLA Matte @U1"),
+            OrcaAiAssistant.FilamentSlotSummary(4, "#1E88E5", "Blue", "Generic PLA"),
+        )
+        val multiBlue = OrcaAiAssistant.parseFilamentRemapCall("replace the blue for pink", duplicateBlueFilaments)
+        assertNotNull(multiBlue)
+        val multiBlueMap = dev.orcaxr.nativeapp.mcp.McpJson.parseObject(multiBlue!!.arguments)?.get("mapping") as? Map<*, *>
+        assertEquals(mapOf("2" to 3L, "4" to 3L), multiBlueMap)
+
+        // Region and character painting must NOT trigger remap_filaments
+        assertEquals(null, OrcaAiAssistant.parseFilamentRemapCall("smart paint the top half pink", filaments))
+        assertEquals(null, OrcaAiAssistant.parseFilamentRemapCall("paint this model like Pikachu", filaments))
+        assertEquals(null, OrcaAiAssistant.parseFilamentRemapCall("paint overhangs blue", filaments))
+    }
+
+    @Test
+    fun testCompactToolFormattingAndToolCallParsing() {
+        val tool = LlmToolDefinition(
+            name = "remap_filaments",
+            description = "Remap or swap filament slots on the model.\nMore verbose details on line 2.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "mapping" to mapOf("type" to "object", "description" to "Slot mapping"),
+                    "scope" to mapOf("type" to "string", "enum" to listOf("model")),
+                ),
+                "required" to listOf("mapping"),
+            ),
+        )
+        val compact = AICoreEngine.formatCompactTool(tool)
+        assertTrue(compact.contains("remap_filaments(mapping*: object, scope: \"model\")"))
+        assertFalse(compact.contains("More verbose details"))
+
+        val parsed = AICoreEngine.parseToolCallJson("""```json
+            {"tool": "remap_filaments", "arguments": {"mapping": {"4": 2}}}
+        ```""")
+        assertNotNull(parsed)
+        assertEquals("remap_filaments", parsed!!.name)
+        assertTrue(parsed.arguments.contains("\"4\""))
+
+        val chatOnly = AICoreEngine.parseToolCallJson("""{"response": "Clean the bed with isopropyl alcohol."}""")
+        assertEquals(null, chatOnly)
+    }
+
+    @Test
+    fun testLiteRtCandidateTokenBudgetsScaleWithDeviceRam() {
+        assertEquals(listOf(16384, 8192, 4096), LiteRtEngine.candidateTokenBudgets(16L * 1024 * 1024 * 1024))
+        assertEquals(listOf(8192, 4096), LiteRtEngine.candidateTokenBudgets(8L * 1024 * 1024 * 1024))
+        assertEquals(listOf(4096), LiteRtEngine.candidateTokenBudgets(4L * 1024 * 1024 * 1024))
+    }
 }

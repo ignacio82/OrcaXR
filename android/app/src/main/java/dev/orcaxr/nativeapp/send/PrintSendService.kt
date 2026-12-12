@@ -50,6 +50,8 @@ class PrintSendService : Service() {
         const val EXTRA_FILENAME = "filename"
         const val EXTRA_PRINTER = "printer"
         const val EXTRA_STATUS = "status"
+        const val EXTRA_PROGRESS_PERCENT = "progress_percent"
+        const val EXTRA_PROGRESS_INDETERMINATE = "progress_indeterminate"
         const val EXTRA_PRINTER_ID = "printer_id"
         const val EXTRA_PRINTER_HOST = "printer_host"
         const val EXTRA_PRINTER_PORT = "printer_port"
@@ -77,6 +79,10 @@ class PrintSendService : Service() {
         var monitoringActive: Boolean = false
             private set
 
+        /** Live in-process service instance so upload progress updates never trigger background startService restrictions. */
+        @Volatile
+        private var activeInstance: PrintSendService? = null
+
         fun setUiForeground(foreground: Boolean) {
             uiForeground = foreground
         }
@@ -87,18 +93,41 @@ class PrintSendService : Service() {
                 putExtra(EXTRA_PRINTER, printerName)
                 putExtra(EXTRA_FILENAME, filename)
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
+                .onFailure {
+                    dev.orcaxr.nativeapp.mcp.McpLogBuffer.log(
+                        "OrcaXRSend",
+                        "PrintSendService.start failed: ${it.javaClass.simpleName}: ${it.message}",
+                    )
+                }
         }
 
-        fun update(context: Context, status: String) {
+        fun update(
+            context: Context,
+            status: String,
+            progressPercent: Int = -1,
+            indeterminate: Boolean = true,
+        ) {
+            val live = activeInstance
+            if (live != null) {
+                live.updateUploadNotificationDirect(status, progressPercent, indeterminate)
+                return
+            }
             val intent = Intent(context, PrintSendService::class.java).apply {
                 action = ACTION_UPDATE
                 putExtra(EXTRA_STATUS, status)
+                putExtra(EXTRA_PROGRESS_PERCENT, progressPercent)
+                putExtra(EXTRA_PROGRESS_INDETERMINATE, indeterminate)
             }
             runCatching { context.startService(intent) }
         }
 
         fun stop(context: Context) {
+            val live = activeInstance
+            if (live != null && live.mode == Mode.Upload) {
+                live.stopUploadDirect()
+                return
+            }
             val intent = Intent(context, PrintSendService::class.java).apply {
                 action = ACTION_STOP
             }
@@ -147,12 +176,33 @@ class PrintSendService : Service() {
     private var foreground = false
 
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var monitorTask: ScheduledFuture<*>? = null
     private var monitorStartedAtMs: Long = 0L
     private var terminalSeenAtMs: Long? = null
     private var consecutiveErrors: Int = 0
 
+    override fun onCreate() {
+        super.onCreate()
+        activeInstance = this
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun updateUploadNotificationDirect(status: String, progressPercent: Int, indeterminate: Boolean) {
+        if (mode != Mode.Upload || !foreground) return
+        currentStatus = status
+        runCatching {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIFICATION_ID, uploadNotification(status, progressPercent, indeterminate))
+        }
+    }
+
+    private fun stopUploadDirect() {
+        mainHandler.post {
+            if (mode != Mode.Monitor) demote()
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -163,15 +213,17 @@ class PrintSendService : Service() {
                 printerName = intent.getStringExtra(EXTRA_PRINTER).orEmpty()
                 filename = intent.getStringExtra(EXTRA_FILENAME).orEmpty()
                 currentStatus = getString(R.string.send_live_preparing)
-                promote(uploadNotification(currentStatus), holdLocks = true)
+                promote(uploadNotification(currentStatus, progressPercent = -1, indeterminate = true), holdLocks = true)
             }
             ACTION_UPDATE -> {
                 if (mode == Mode.Upload) {
                     intent.getStringExtra(EXTRA_STATUS)?.let { status ->
                         currentStatus = status
+                        val percent = intent.getIntExtra(EXTRA_PROGRESS_PERCENT, -1)
+                        val indeterminate = intent.getBooleanExtra(EXTRA_PROGRESS_INDETERMINATE, true)
                         if (foreground) {
                             getSystemService(NotificationManager::class.java)
-                                ?.notify(NOTIFICATION_ID, uploadNotification(status))
+                                ?.notify(NOTIFICATION_ID, uploadNotification(status, percent, indeterminate))
                         }
                     }
                 }
@@ -365,6 +417,8 @@ class PrintSendService : Service() {
                 setReferenceCounted(false)
                 acquire(45 * 60 * 1000L) // 45 minutes maximum send hold
             }
+        }.onFailure {
+            dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "WakeLock acquire failed: ${it.javaClass.simpleName}: ${it.message}")
         }
         runCatching {
             val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
@@ -378,6 +432,8 @@ class PrintSendService : Service() {
                 setReferenceCounted(false)
                 acquire()
             }
+        }.onFailure {
+            dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "WifiLock acquire failed: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
@@ -392,7 +448,11 @@ class PrintSendService : Service() {
         }
     }
 
-    private fun uploadNotification(status: String): Notification {
+    private fun uploadNotification(
+        status: String,
+        progressPercent: Int = -1,
+        indeterminate: Boolean = true,
+    ): Notification {
         val cancelIntent = PendingIntent.getService(
             this,
             REQUEST_CODE_CANCEL,
@@ -408,7 +468,7 @@ class PrintSendService : Service() {
             )
         }
         val title = if (filename.isNotEmpty()) filename else if (printerName.isNotEmpty()) printerName else getString(R.string.send_channel)
-        return Notification.Builder(this, CHANNEL)
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle(title)
             .setContentText(status)
@@ -416,7 +476,12 @@ class PrintSendService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(launchIntent)
             .addAction(Notification.Action.Builder(null, getString(R.string.send_cancel), cancelIntent).build())
-            .build()
+        when {
+            progressPercent in 0..100 -> builder.setProgress(100, progressPercent, false)
+            indeterminate -> builder.setProgress(0, 0, true)
+            else -> builder.setProgress(0, 0, false)
+        }
+        return builder.build()
     }
 
     private fun monitorNotification(telemetry: ActivePrintTelemetry?): Notification {
@@ -537,6 +602,7 @@ class PrintSendService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         demote()
         scheduler.shutdownNow()
         super.onDestroy()

@@ -116,22 +116,31 @@ server = subprocess.Popen(
 )
 
 
+def expand_slicing_route():
+    """Expands the collapsible Slicing Route card if its External slicer URL field is not shown."""
+    if not any((n.get("text") or "") == "External slicer URL" or (n.get("content-desc") or "") == "External slicer URL" for n in screen.nodes()):
+        tap("Slicing Route")
+        time.sleep(0.5)
+
+
 def delete_slicer():
-    """Taps the external slicer's own Delete: the one beside its Connect, on the same row (a project's
-    virtual filaments have Delete buttons too, but no Connect). The section runs taller than what
-    shows of the list below Prepare's bar on a phone, so its heading and its buttons need not show
-    together: the list is scrolled until that row does."""
-    top = lambda node: int(re.findall(r"\d+", node.get("bounds"))[1])
+    """Taps the external slicer's Delete button by semantic testTag/resource-id (falling back to the
+    Delete button inside Slicing Route after Connect), avoiding brittle row-y alignment assumptions."""
+    expand_slicing_route()
     for _ in range(8):
         current = screen.nodes()
-        connect = next((n for n in current if (n.get("text") or "") == "Connect"), None)
-        if connect is not None:
-            beside = [n for n in current if (n.get("text") or "") == "Delete" and abs(top(n) - top(connect)) < 8]
-            if beside:
-                x, y = screen.center(beside[0])
-                adb("shell", "input", "tap", str(x), str(y))
-                return
-        # Below the heading the find left on screen: the content moves up a third of the list at a time.
+        tagged = [n for n in current if (n.get("resource-id") or "").endswith("slicing-route-remove")]
+        if tagged:
+            x, y = screen.center(tagged[0])
+            adb("shell", "input", "tap", str(x), str(y))
+            return
+        connect_idx = next((i for i, n in enumerate(current) if (n.get("text") or "") == "Connect"), None)
+        if connect_idx is not None:
+            for candidate in current[connect_idx + 1:]:
+                if (candidate.get("text") or "") == "Delete":
+                    x, y = screen.center(candidate)
+                    adb("shell", "input", "tap", str(x), str(y))
+                    return
         x, upper, lower = screen.scroll_band(current)
         adb("shell", "input", "swipe", str(x), str(lower), str(x), str((upper + lower) // 2), "300")
         time.sleep(0.6)
@@ -166,11 +175,13 @@ try:
     # Prepare: the active plate, no slicer yet: the route is this device's own engine.
     tap("Prepare")
     find("· 1 object(s)", exact=False, timeout=30)
-    find("Offline")
+    screen.absent("Cancel Slice", timeout=5)
     find("Slicing route: this device's own engine", exact=False)
     find("Off — slicing on this device.")
 
     # The policy's refusal: the server wants its token before it reports its engine.
+    expand_slicing_route()
+    find("Offline")
     type_into("External slicer URL", endpoint)
     tap("Connect")
     find("The external slicer requires a token before it will report its engine.", timeout=30)

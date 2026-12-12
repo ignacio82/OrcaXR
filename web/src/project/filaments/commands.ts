@@ -380,22 +380,33 @@ export class RemapFilamentsCommand extends SnapshotFilamentCommand {
     const replacements = new Map<FilamentId, FilamentId>(
       this.sourceIds.map((sourceId) => [sourceId, this.destinationId]),
     );
+    const assignmentReplacements = new Map<FilamentId, FilamentId>(replacements);
+    state.filaments.mixed.forEach((filament) => {
+      if (!remapMixedComponents(filament, replacements)) {
+        assignmentReplacements.set(filament.id, this.destinationId);
+      }
+    });
 
     for (const plate of state.plates) {
       if (plate.wipeTower?.filamentId) {
-        plate.wipeTower.filamentId = replacements.get(plate.wipeTower.filamentId) ?? plate.wipeTower.filamentId;
+        plate.wipeTower.filamentId =
+          assignmentReplacements.get(plate.wipeTower.filamentId) ?? plate.wipeTower.filamentId;
       }
       for (const object of plate.objects) {
-        if (object.filamentId) object.filamentId = replacements.get(object.filamentId) ?? object.filamentId;
+        if (object.filamentId) {
+          object.filamentId = assignmentReplacements.get(object.filamentId) ?? object.filamentId;
+        }
         for (const volume of object.volumes) {
-          if (volume.filamentId) volume.filamentId = replacements.get(volume.filamentId) ?? volume.filamentId;
+          if (volume.filamentId) {
+            volume.filamentId = assignmentReplacements.get(volume.filamentId) ?? volume.filamentId;
+          }
           // Both halves of the channel are remapped together, because a
           // subdivided facet whose children all became the same filament is no
           // longer subdivided and its value moves to the assignments.
           const remapped = remapFacetChannelValues(
             volume.annotations.color,
             volume.annotations.refinement?.color,
-            (value) => replacements.get(value) ?? value,
+            (value) => assignmentReplacements.get(value) ?? value,
           );
           volume.annotations.color = remapped.assignments;
           if (volume.annotations.refinement) {
@@ -407,11 +418,12 @@ export class RemapFilamentsCommand extends SnapshotFilamentCommand {
           }
         }
         for (const range of object.layerRanges) {
-          if (range.filamentId) range.filamentId = replacements.get(range.filamentId) ?? range.filamentId;
+          if (range.filamentId) {
+            range.filamentId = assignmentReplacements.get(range.filamentId) ?? range.filamentId;
+          }
         }
       }
     }
-    state.filaments.mixed.forEach((filament) => remapMixedComponents(filament, replacements));
   }
 }
 
@@ -495,8 +507,8 @@ function applyAssignment(state: ProjectState, assignment: FilamentAssignmentChan
   }
 }
 
-function remapMixedComponents(filament: MixedFilament, replacements: ReadonlyMap<FilamentId, FilamentId>): void {
-  if (!filament.components.some((component) => replacements.has(component.filamentId))) return;
+function remapMixedComponents(filament: MixedFilament, replacements: ReadonlyMap<FilamentId, FilamentId>): boolean {
+  if (!filament.components.some((component) => replacements.has(component.filamentId))) return true;
   const gradient = filament.distribution.mode === 'gradient' ? filament.distribution : undefined;
   const groups = new Map<
     PhysicalFilamentId,
@@ -516,6 +528,7 @@ function remapMixedComponents(filament: MixedFilament, replacements: ReadonlyMap
     }
   });
   const merged = [...groups.values()];
+  if (merged.length < 2) return false;
   filament.components = merged.map(({ filamentId, weight }) => ({ filamentId, weight }));
   if (gradient) {
     filament.distribution = {
@@ -524,6 +537,41 @@ function remapMixedComponents(filament: MixedFilament, replacements: ReadonlyMap
       endWeights: merged.map((component) => component.endWeight),
     };
   }
+  if (filament.fullSpectrum) {
+    const remapPhys = (id: PhysicalFilamentId): PhysicalFilamentId =>
+      (replacements.get(id) ?? id) as PhysicalFilamentId;
+    let componentAId = remapPhys(filament.fullSpectrum.componentAId);
+    let componentBId = remapPhys(filament.fullSpectrum.componentBId);
+    if (componentAId === componentBId) {
+      componentAId = filament.components[0].filamentId;
+      componentBId = filament.components[1].filamentId;
+    }
+    const manualPatternGroups = filament.fullSpectrum.manualPatternGroups.map((group) => group.map(remapPhys));
+    let gradientComponentIds = filament.fullSpectrum.gradientComponentIds;
+    let gradientComponentWeights = filament.fullSpectrum.gradientComponentWeights;
+    if (gradientComponentIds.length > 0) {
+      const hasWeights = gradientComponentWeights.length > 0;
+      const gradGroups = new Map<PhysicalFilamentId, number>();
+      gradientComponentIds.forEach((id, index) => {
+        const mapped = remapPhys(id);
+        const weight = gradientComponentWeights[index] ?? 0;
+        gradGroups.set(mapped, (gradGroups.get(mapped) ?? 0) + weight);
+      });
+      gradientComponentIds = [...gradGroups.keys()];
+      if (hasWeights) {
+        gradientComponentWeights = [...gradGroups.values()];
+      }
+    }
+    filament.fullSpectrum = {
+      ...filament.fullSpectrum,
+      componentAId,
+      componentBId,
+      manualPatternGroups,
+      gradientComponentIds,
+      gradientComponentWeights,
+    };
+  }
+  return true;
 }
 
 function requireEnabledFilament(state: ProjectState, id: FilamentId) {

@@ -786,6 +786,17 @@ const uncertain = (operation, overrides = {}) =>
 await scenario("an uncertain timelapse request", uncertain("timelapse_enable"));
 await scenario("an uncertain levelling request", uncertain("bed_leveling"));
 await scenario(
+  "a levelling request refused with Klipper detail",
+  printer({
+    override: (op, _, model, record) => {
+      if (isReconcile(record)) return undefined;
+      if (op === "bed_leveling")
+        return failed("httpError", 400, "No trigger on probe after full movement");
+      return undefined;
+    },
+  }),
+);
+await scenario(
   "an uncertain start reconciled as printing",
   uncertain("start_print"),
 );

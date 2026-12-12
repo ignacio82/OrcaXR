@@ -206,6 +206,7 @@ object DeviceTools {
                 "facts" to factsMap,
                 "blockers" to view.blockers,
                 "warnings" to view.warnings,
+                "gcode_already_levels_bed" to view.gcodeAlreadyLevelsBed,
                 "start_enabled" to view.startEnabled,
                 "start_refusal" to view.startRefusal,
                 "start_options" to optionsList,
@@ -293,9 +294,18 @@ object DeviceTools {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
 
+            val send = device.sendState
             val status = mapOf(
-                "busy" to device.sendState.busy,
-                "status" to device.sendState.status,
+                "busy" to send.busy,
+                "status" to send.status,
+                "phase" to send.phase?.name?.lowercase(),
+                "progress_percent" to send.progress?.let { (it * 100f).toInt().coerceIn(0, 100) },
+                "uploaded_bytes" to send.uploadedBytes,
+                "total_bytes" to send.totalBytes,
+                "speed_bytes_per_sec" to send.speedBytesPerSec,
+                "eta_seconds" to send.etaSeconds,
+                "error" to send.error,
+                "stored_path" to send.storedPath,
                 "is_confirmation_showing" to (device.sendConfirmation != null),
                 "connected" to device.state.connected,
                 "connecting" to device.state.connecting,

@@ -62,67 +62,31 @@ fun WaveOverhangsCard(project: ProjectModel, modifier: Modifier = Modifier) {
     }
 
     val state = project.waveSettings ?: return
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by rememberSaveable(state.enabled) { mutableStateOf(state.enabled) }
     var openGroups by remember { mutableStateOf(WaveOptionGroup.OPEN_BY_DEFAULT) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Header Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = if (expanded) "▾" else "▸",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.wave_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
+    dev.orcaxr.nativeapp.ui.studio.StudioCollapsibleCard(
+        title = stringResource(R.string.wave_title),
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+        badge = stringResource(R.string.wave_experimental),
+        badgeTone = dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Warn,
+        modifier = modifier,
+        trailingHeader = if (state.hasOverrides) {
+            {
+                ActionTooltip(stringResource(R.string.wave_reset_hint)) {
+                    TextButton(
+                        onClick = project::resetWaveSettings,
+                        enabled = !project.busy,
                     ) {
-                        Text(
-                            text = stringResource(R.string.wave_experimental),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-
-                if (state.hasOverrides) {
-                    ActionTooltip(stringResource(R.string.wave_reset_hint)) {
-                        TextButton(
-                            onClick = project::resetWaveSettings,
-                            enabled = !project.busy,
-                        ) {
-                            Text(stringResource(R.string.wave_reset))
-                        }
+                        Text(stringResource(R.string.wave_reset))
                     }
                 }
             }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else null,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Master Switch
                     Row(
                         modifier = Modifier
@@ -286,8 +250,6 @@ fun WaveOverhangsCard(project: ProjectModel, modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                }
-            }
         }
     }
 }

@@ -1164,16 +1164,17 @@ impl Sending {
                         wire::MoonrakerErrorCode::Cancelled,
                     ))));
                 }
-                if flow.send(prep::preparation_send(step)).await.is_err() {
+                if let Err(failure) = flow.send(prep::preparation_send(step)).await {
+                    let detail = failure_detail(&failure);
                     return Err(Thrown::Submission(
                         Code::PreparationUncertain,
                         cat(&[
                             &path,
                             &t(" is stored. The "),
                             &step.label,
-                            &t(
-                                " request has an uncertain outcome; check fresh printer status before trying again. Nothing was retried.",
-                            ),
+                            &t(" request has an uncertain outcome"),
+                            &detail,
+                            &t("; check fresh printer status before trying again. Nothing was retried."),
                         ]),
                     ));
                 }
@@ -1182,14 +1183,15 @@ impl Sending {
             flow.notice(Notice::Starting);
             self.current().await?;
             throw_if_cancelled(&flow)?;
-            if flow.send(start(&path, "start_print")).await.is_err() {
+            if let Err(failure) = flow.send(start(&path, "start_print")).await {
+                let detail = failure_detail(&failure);
                 return Err(Thrown::Submission(
                     Code::StartUncertain,
                     cat(&[
                         &path,
-                        &t(
-                            " is stored. The print-start request has an uncertain outcome; check fresh printer status before trying again. It was not retried.",
-                        ),
+                        &t(" is stored. The print-start request has an uncertain outcome"),
+                        &detail,
+                        &t("; check fresh printer status before trying again. It was not retried."),
                     ]),
                 ));
             }
@@ -1212,6 +1214,19 @@ fn text_of(text: &wire::OptionalText) -> Vec<u16> {
     match text {
         wire::OptionalText::Value(text) => text.clone(),
         wire::OptionalText::Absent(_) => Vec::new(),
+    }
+}
+
+fn failure_detail(failure: &wire::TransportFailure) -> Vec<u16> {
+    if !matches!(failure.code, wire::OptionalMoonrakerErrorCode::Value(_)) {
+        return Vec::new();
+    }
+    let wire::OptionalText::Value(raw) = &failure.detail else {
+        return Vec::new();
+    };
+    match prep::server_detail(raw) {
+        Some(detail) => cat(&[&t(" ("), &detail, &t(")")]),
+        None => Vec::new(),
     }
 }
 
@@ -1377,14 +1392,15 @@ async fn reprint(
     }
     stored_current(flow).await?;
     flow.set(Phase::Starting);
-    if flow
-        .send(start(filename, "start_stored_print"))
-        .await
-        .is_err()
-    {
-        return Err(fail(
+    if let Err(failure) = flow.send(start(filename, "start_stored_print")).await {
+        let detail = failure_detail(&failure);
+        return Err(Thrown::Submission(
             Code::StartUncertain,
-            "The print-start request has an uncertain outcome. It was not retried.",
+            cat(&[
+                &t("The print-start request has an uncertain outcome"),
+                &detail,
+                &t(". It was not retried."),
+            ]),
         ));
     }
     // Once the printer accepted the start, it has started.

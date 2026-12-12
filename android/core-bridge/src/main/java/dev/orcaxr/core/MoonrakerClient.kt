@@ -51,16 +51,47 @@ class MoonrakerUpload(
     val length: Long,
     val open: () -> InputStream,
     val contentType: String = "text/plain",
+    /** Optional byte-progress listener invoked as chunks are written to the HTTP sink. */
+    val onProgress: ((writtenBytes: Long, totalBytes: Long) -> Unit)? = null,
 ) {
     /** An upload of [bytes] held in memory. */
-    constructor(fields: List<Pair<String, String>>, filename: String, bytes: ByteArray, contentType: String = "text/plain") :
-        this(fields, filename, bytes.size.toLong(), { ByteArrayInputStream(bytes) }, contentType)
+    constructor(
+        fields: List<Pair<String, String>>,
+        filename: String,
+        bytes: ByteArray,
+        contentType: String = "text/plain",
+        onProgress: ((writtenBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ) : this(fields, filename, bytes.size.toLong(), { ByteArrayInputStream(bytes) }, contentType, onProgress)
 
     internal fun body(): RequestBody = object : RequestBody() {
         override fun contentType() = this@MoonrakerUpload.contentType.toMediaType()
         override fun contentLength() = length
         override fun writeTo(sink: BufferedSink) {
-            val written = open().source().use { sink.writeAll(it) }
+            val report = onProgress
+            var written = 0L
+            if (report == null) {
+                written = open().source().use { sink.writeAll(it) }
+            } else {
+                val buffer = ByteArray(65_536)
+                var lastReportNs = 0L
+                val minIntervalNs = 200_000_000L
+                runCatching { report(0L, length) }
+                open().use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        sink.write(buffer, 0, read)
+                        written += read
+                        val now = System.nanoTime()
+                        if (now - lastReportNs >= minIntervalNs) {
+                            lastReportNs = now
+                            runCatching { report(written, length) }
+                        }
+                    }
+                }
+                runCatching { report(written, length) }
+            }
             if (written != length) throw IOException("The file to upload changed: $written bytes, not $length.")
         }
     }
@@ -114,6 +145,8 @@ class MoonrakerClient(
     private val logger: ((ProjectIntents.MoonrakerLog) -> Unit)? = null,
     /** The local-network permission each exchange is judged by before it connects; none for a host with no such permission. */
     localNetwork: LocalNetworkPermission? = null,
+    /** Optional diagnostic hook for underlying HTTP/WebSocket IO exceptions (never alters protocol outcomes). */
+    private val onTransportError: ((operation: String, detail: String) -> Unit)? = null,
 ) : AutoCloseable {
     companion object {
         /** A request deadline of none at all, for a transfer the operator can stop. */
@@ -142,7 +175,9 @@ class MoonrakerClient(
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .writeTimeout(0, TimeUnit.MILLISECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
+        // Do not set OkHttp's pingInterval here: the shared core runs the configured JSON-RPC
+        // heartbeat (e.g. 240s timeout during slow Wi-Fi uploads), whereas OkHttp's fixed 15s
+        // ping interval kills the WebSocket on brief upload congestion and aborts the session lease.
         .build()
     private val textBound = MoonrakerTransport.maxTextUnits
     private val transport = MoonrakerTransport(config)
@@ -431,8 +466,12 @@ class MoonrakerClient(
         calls[fetch.id] = exchange
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = post {
-                runCatching { android.util.Log.e("OrcaXRSend", "MoonrakerClient HTTP call failed [${fetch.id}] ${text(fetch.url)}: ${e.message}", e) }
-                if (!exchange.abandoned) input { transport.resolve(fetch.id, ProjectIntents.MoonrakerTransportOutcome.Failed(EMPTY), clock()) }
+                val detail = "${e.javaClass.simpleName}: ${e.message ?: "no detail"}"
+                runCatching { android.util.Log.e("OrcaXRSend", "MoonrakerClient HTTP call failed [${fetch.id}] ${text(fetch.url)}: $detail", e) }
+                if (!exchange.abandoned) {
+                    runCatching { onTransportError?.invoke("http", detail) }
+                    input { transport.resolve(fetch.id, ProjectIntents.MoonrakerTransportOutcome.Failed(EMPTY), clock()) }
+                }
             }
             override fun onResponse(call: Call, response: Response) = post {
                 if (response.code >= 400) {
@@ -522,8 +561,12 @@ class MoonrakerClient(
                     closed(id)
                 }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = post {
-                    runCatching { android.util.Log.e("OrcaXRPrinter", "WebSocket onFailure [$id]: ${t.message}", t) }
-                    if (sockets.remove(id) != null) input { transport.socketError(id, clock()) }
+                    val detail = "${t.javaClass.simpleName}: ${t.message ?: "no detail"}"
+                    runCatching { android.util.Log.e("OrcaXRPrinter", "WebSocket onFailure [$id]: $detail", t) }
+                    if (sockets.remove(id) != null) {
+                        runCatching { onTransportError?.invoke("websocket", detail) }
+                        input { transport.socketError(id, clock()) }
+                    }
                 }
             })
         } catch (failure: IllegalArgumentException) {

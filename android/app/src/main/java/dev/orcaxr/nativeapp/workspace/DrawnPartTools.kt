@@ -77,13 +77,25 @@ private val ANY = arrayOf("*/*")
 private fun ToolCard(title: String, onDone: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val bounded = if (tall > 0.dp) Modifier.heightIn(max = tall * PANEL_SHARE) else Modifier
-    Card(modifier.padding(16.dp)) {
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
-            bounded.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            bounded.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = onDone, modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary)) {
                     Text(stringResource(R.string.workspace_lay_flat_done))
                 }
@@ -108,23 +120,17 @@ private fun Said(hint: String, status: String?) {
 @Composable
 private fun NumberField(label: String, value: Double, edits: Int, enabled: Boolean, width: Int = 132, commit: (Double) -> Unit) {
     val shown = ProjectMeasures.format(value)
-    var typed by remember(shown, edits) { mutableStateOf(shown) }
-    val focus = LocalFocusManager.current
-    fun submit() {
-        if (typed != shown) commit(HtmlNumberInput.value(typed))
-    }
-    OutlinedTextField(
-        value = typed,
-        onValueChange = { typed = it },
-        label = { Text(label) },
-        singleLine = true,
+    dev.orcaxr.nativeapp.ui.studio.StudioNumericField(
+        label = label,
+        value = shown,
+        onCommit = { next ->
+            if (next != shown) commit(HtmlNumberInput.value(next))
+            true
+        },
+        contentDescription = label,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            submit()
-            focus.clearFocus()
-        }),
-        modifier = Modifier.width(width.dp).onFocusChanged { if (!it.isFocused) submit() }.semantics { contentDescription = label },
+        resetKey = edits,
+        modifier = Modifier.width(width.dp),
     )
 }
 

@@ -34,20 +34,45 @@ class LiteRtEngine(
 
     companion object {
         private const val TAG = "LiteRtEngine"
+        private const val HIGH_RAM_MAX_TOKENS = 16384
+        private const val MID_RAM_MAX_TOKENS = 8192
+        private const val FALLBACK_MAX_TOKENS = 4096
         private val inferenceMutex = Mutex()
+
+        internal fun candidateTokenBudgets(totalRamBytes: Long, requestedMaxTokens: Int? = null): List<Int> {
+            val base = requestedMaxTokens ?: when {
+                totalRamBytes >= 11L * 1024 * 1024 * 1024 -> HIGH_RAM_MAX_TOKENS
+                totalRamBytes >= 7L * 1024 * 1024 * 1024 -> MID_RAM_MAX_TOKENS
+                else -> FALLBACK_MAX_TOKENS
+            }
+            return listOf(base, MID_RAM_MAX_TOKENS, FALLBACK_MAX_TOKENS)
+                .filter { it <= base && it > 0 }
+                .distinct()
+                .sortedDescending()
+        }
+
+        private fun deviceTotalRamBytes(context: Context): Long = try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            val memInfo = android.app.ActivityManager.MemoryInfo()
+            am?.getMemoryInfo(memInfo)
+            memInfo.totalMem
+        } catch (_: Throwable) {
+            0L
+        }
 
         fun initialize(
             context: Context,
             modelPath: String,
-            maxTokens: Int = 4096,
+            maxTokens: Int? = null,
         ): LiteRtEngine? {
             val totalStart = System.currentTimeMillis()
-            Log.i(TAG, "Initializing LiteRT engine: model=$modelPath maxTokens=$maxTokens")
+            val tokenBudgets = candidateTokenBudgets(deviceTotalRamBytes(context), maxTokens)
+            Log.i(TAG, "Initializing LiteRT engine: model=$modelPath candidateMaxTokens=$tokenBudgets")
 
             val cacheDir = if (modelPath.startsWith("/data/local/tmp")) context.cacheDir.absolutePath else null
             val nativeLibDir = context.applicationInfo.nativeLibraryDir
 
-            fun tryBackend(name: String, backend: Backend): Engine? {
+            fun tryBackend(name: String, backend: Backend, budget: Int): Engine? {
                 val t0 = System.currentTimeMillis()
                 val isGpu = backend is Backend.GPU
                 val isNpu = backend is Backend.NPU
@@ -57,20 +82,20 @@ class LiteRtEngine(
                         backend = backend,
                         visionBackend = if (isGpu) Backend.GPU() else null,
                         audioBackend = if (isGpu || isNpu) Backend.CPU() else null,
-                        maxNumTokens = maxTokens,
+                        maxNumTokens = budget,
                         cacheDir = cacheDir,
                     )
                     val eng = Engine(config)
                     eng.initialize()
-                    Log.i(TAG, "LiteRT: $name backend initialized in ${System.currentTimeMillis() - t0} ms")
+                    Log.i(TAG, "LiteRT: $name backend initialized (maxTokens=$budget) in ${System.currentTimeMillis() - t0} ms")
                     eng
                 } catch (t: Throwable) {
-                    Log.w(TAG, "LiteRT: $name backend failed after ${System.currentTimeMillis() - t0} ms: ${t.message}")
+                    Log.w(TAG, "LiteRT: $name backend (maxTokens=$budget) failed after ${System.currentTimeMillis() - t0} ms: ${t.message}")
                     null
                 }
             }
 
-            // Probing backends: NPU -> GPU -> CPU
+            // Probing backends: NPU -> GPU -> CPU, stepping down maxNumTokens gracefully if KV-cache allocation fails.
             val backends = buildList {
                 val hasDispatch = File(nativeLibDir).listFiles()?.any { it.name.startsWith("libLiteRtDispatch") } == true
                 if (hasDispatch) {
@@ -81,10 +106,12 @@ class LiteRtEngine(
             }
 
             for ((name, backend) in backends) {
-                val eng = tryBackend(name, backend)
-                if (eng != null) {
-                    Log.i(TAG, "LiteRT engine ready on $name in ${System.currentTimeMillis() - totalStart} ms")
-                    return LiteRtEngine(eng, name)
+                for (budget in tokenBudgets) {
+                    val eng = tryBackend(name, backend, budget)
+                    if (eng != null) {
+                        Log.i(TAG, "LiteRT engine ready on $name (maxTokens=$budget) in ${System.currentTimeMillis() - totalStart} ms")
+                        return LiteRtEngine(eng, name)
+                    }
                 }
             }
 

@@ -1234,16 +1234,28 @@ class ProjectWorkspace(
             }
         }
 
-        val commands = ordered.map { (src, dst) ->
+        // Group adjacent ordered steps sharing the same destination into a single multi-source
+        // RemapFilaments intent so multi-slot color replacement runs in one paint pass.
+        val grouped = mutableListOf<Pair<MutableList<String>, String>>()
+        for ((src, dst) in ordered) {
+            val last = grouped.lastOrNull()
+            if (last != null && last.second == dst && src !in last.first) {
+                last.first.add(src)
+            } else {
+                grouped.add(mutableListOf(src) to dst)
+            }
+        }
+
+        val commands = grouped.map { (srcs, dst) ->
             ProjectIntents.Command.RemapFilaments(
                 ProjectIntents.RemapFilaments(
-                    sourceIds = listOf(units(src)),
+                    sourceIds = srcs.map(::units),
                     destinationId = units(dst),
                 )
             )
         }
 
-        Edit(commands, commands.size, label = "Remap filaments")
+        Edit(commands, ordered.size, label = "Remap filaments")
     }
 
     /**

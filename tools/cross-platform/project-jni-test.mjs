@@ -1719,7 +1719,7 @@ try {
   );
   assert.equal(
     replayPrinterPreparation(projectJniCore(jvm.call), preparationFixture).printerPreparationAnswers,
-    929,
+    1002,
   );
   const preparationScript = [
     ...preparationFixture.capabilities.map((c) => [c.kind, c.text, "", c.replyJson]),
@@ -1731,7 +1731,7 @@ try {
   ];
   assert.equal(
     jvm.call("printPreparationChecks", preparationScript.map((row) => row.join("\t")).join("\n")),
-    929,
+    1002,
   );
   // The submission workflow through the real JNI exports, then the Kotlin
   // wrapper, step for step.
@@ -1740,7 +1740,7 @@ try {
   );
   assert.deepEqual(
     Object.values(replayPrinterWorkflow(projectJniCore(jvm.call), workflowFixture)),
-    [402, 19688, 13],
+    [403, 19772, 13],
   );
   const workflowScript = workflowFixture.scenarios.flatMap((scenario) => [
     "N",
@@ -1757,7 +1757,7 @@ try {
       return [kind, id, argument, step ?? `!${refused}`].join("\t");
     }),
   ]);
-  assert.equal(jvm.call("printWorkflowChecks", workflowScript.join("\n")), 19689);
+  assert.equal(jvm.call("printWorkflowChecks", workflowScript.join("\n")), 19773);
   // The printer session through the real JNI exports, then the Kotlin
   // wrapper: step, view and reply for each input.
   const sessionFixture = JSON.parse(

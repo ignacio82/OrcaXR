@@ -56,6 +56,7 @@ enum class DeviceTab(@StringRes val label: Int) {
 @Composable
 fun FilesTab(model: DeviceModel) {
     val view = model.files
+    var filter by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) { if (view.listing == null) model.openFolder("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -64,26 +65,14 @@ fun FilesTab(model: DeviceModel) {
             }
             OutlinedButton(onClick = { model.openFolder(view.path) }) { Text(stringResource(R.string.device_files_refresh)) }
         }
-        Text(if (view.path.isEmpty()) "gcodes" else "gcodes/${view.path}", style = MaterialTheme.typography.labelLarge)
-        val listing = view.listing
-        if (listing != null) {
-            val folder = text(listing.path)
-            val join = { name: String -> if (folder.isEmpty()) name else "$folder/$name" }
-            for (directory in listing.directories) {
-                val name = text(directory.name)
-                Text("📁 $name", Modifier.fillMaxWidth().clickable(role = Role.Button) { model.openFolder(join(name)) }.padding(vertical = 6.dp))
-            }
-            for (file in listing.files) {
-                val name = text(file.name)
-                val size = (file.sizeBytes as? ProjectIntents.OptionalFinite.Value)
-                    ?.let { (PrinterStorage.size(it.value) as? ProjectIntents.OptionalText.Value)?.let { s -> text(s.value) } }
-                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { model.selectFile(join(name)) }.padding(vertical = 6.dp)) {
-                    Text(name, style = MaterialTheme.typography.bodyLarge)
-                    size?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                }
-            }
-            if (listing.directories.isEmpty() && listing.files.isEmpty()) Text(stringResource(R.string.device_folder_empty))
-        }
+        OutlinedTextField(
+            value = filter,
+            onValueChange = { filter = it },
+            label = { Text(stringResource(R.string.device_filter_files)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Selected file card stays at the top so tapping any file in a 200+ file list immediately reveals Print/Delete.
         view.selected?.let { metadata ->
             val path = text(metadata.path)
             Card(Modifier.fillMaxWidth()) {
@@ -99,6 +88,29 @@ fun FilesTab(model: DeviceModel) {
                     }
                 }
             }
+        }
+        Text(if (view.path.isEmpty()) "gcodes" else "gcodes/${view.path}", style = MaterialTheme.typography.labelLarge)
+        val listing = view.listing
+        if (listing != null) {
+            val folder = text(listing.path)
+            val join = { name: String -> if (folder.isEmpty()) name else "$folder/$name" }
+            val query = filter.trim()
+            val directories = if (query.isEmpty()) listing.directories else listing.directories.filter { text(it.name).contains(query, ignoreCase = true) }
+            val files = if (query.isEmpty()) listing.files else listing.files.filter { text(it.name).contains(query, ignoreCase = true) }
+            for (directory in directories) {
+                val name = text(directory.name)
+                Text("📁 $name", Modifier.fillMaxWidth().clickable(role = Role.Button) { model.openFolder(join(name)) }.padding(vertical = 6.dp))
+            }
+            for (file in files) {
+                val name = text(file.name)
+                val size = (file.sizeBytes as? ProjectIntents.OptionalFinite.Value)
+                    ?.let { (PrinterStorage.size(it.value) as? ProjectIntents.OptionalText.Value)?.let { s -> text(s.value) } }
+                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { model.selectFile(join(name)) }.padding(vertical = 6.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    size?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            if (directories.isEmpty() && files.isEmpty()) Text(stringResource(R.string.device_folder_empty))
         }
     }
 }
@@ -177,7 +189,7 @@ private fun MacroRow(model: DeviceModel, macro: ProjectIntents.PrinterMacro) {
 }
 
 @Composable
-fun CameraTab(model: DeviceModel) {
+fun CameraTab(model: DeviceModel, renderActive: Boolean = true) {
     val view = model.cameras
     LaunchedEffect(Unit) { if (view.cameras.isEmpty()) model.loadCameras() }
     // Frames are fetched only while the camera is on screen and the app is in front.
@@ -196,8 +208,11 @@ fun CameraTab(model: DeviceModel) {
             model.cancelCameraFrame()
         }
     }
-    LaunchedEffect(camera, lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
-        if (camera == null || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+    LaunchedEffect(camera, lifecycle.isAtLeast(Lifecycle.State.RESUMED), renderActive) {
+        if (!renderActive || camera == null || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (!renderActive) model.cancelCameraFrame()
+            return@LaunchedEffect
+        }
         while (true) {
             model.fetchFrame()
             delay(model.pollIntervalMs())

@@ -128,13 +128,24 @@ internal fun BrimEarsCard(model: ProjectModel, modifier: Modifier = Modifier) {
     // A share of the window's height, as the paint and Measure panels bound themselves.
     val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val bounded = if (tall > 0.dp) Modifier.heightIn(max = tall * PANEL_SHARE) else Modifier
-    Card(modifier.padding(16.dp)) {
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
-            bounded.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            bounded.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.brim_ears_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.brim_ears_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = { model.brimEars(false) }, modifier = Modifier.focusRing(ring)) { Text(stringResource(R.string.workspace_lay_flat_done)) }
             }
             // The panel's controls in one run, wrapping only where the window is narrow, so the view above stays in sight.
@@ -170,23 +181,17 @@ internal fun BrimEarsCard(model: ProjectModel, modifier: Modifier = Modifier) {
 private fun RadiusField(model: ProjectModel, enabled: Boolean) {
     val label = stringResource(R.string.brim_ears_radius)
     val shown = JsText.number(model.brimEarRadiusMm)
-    var typed by remember(shown, model.brimEarRadiusEdits) { mutableStateOf(shown) }
-    val focus = LocalFocusManager.current
-    fun submit() {
-        if (typed != shown) model.setBrimEarRadius(BrimEarFields.radius(typed))
-    }
-    OutlinedTextField(
-        value = typed,
-        onValueChange = { typed = it },
-        label = { Text(label) },
-        singleLine = true,
+    dev.orcaxr.nativeapp.ui.studio.StudioNumericField(
+        label = label,
+        value = shown,
+        onCommit = { next ->
+            if (next != shown) model.setBrimEarRadius(BrimEarFields.radius(next))
+            true
+        },
+        contentDescription = label,
         enabled = enabled,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            submit()
-            focus.clearFocus()
-        }),
-        modifier = Modifier.width(132.dp).onFocusChanged { if (!it.isFocused) submit() }.semantics { contentDescription = label },
+        resetKey = model.brimEarRadiusEdits,
+        modifier = Modifier.width(132.dp),
     )
 }
 

@@ -118,6 +118,7 @@ const COMMANDS = [
   undefined,
   [],
   ["BED_MESH_CALIBRATE"],
+  ["AUTO_BED_MESH_CALIBRATE", "BED_MESH_CALIBRATE"],
   ["g29"],
   ["G29 extra", "M104"],
   ["bed_mesh_calibrate", "G29"],

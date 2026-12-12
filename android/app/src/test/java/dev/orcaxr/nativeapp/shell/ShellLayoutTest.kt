@@ -1,7 +1,9 @@
 package dev.orcaxr.nativeapp.shell
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellLayoutTest {
@@ -17,8 +19,7 @@ class ShellLayoutTest {
 
     @Test
     fun aPhoneKeepsTheBottomBarAndOneAreaAtATime() {
-        // The emulator smoke's phone: 720 x 1280 px at 240 dpi is 480 dp wide; a large phone is 411 dp.
-        for (width in listOf(360, 411, 480, 599)) {
+        for (width in listOf(360, 412, 480, 599)) {
             for (area in ShellArea.entries) {
                 val layout = ShellLayout.of(width, area)
                 assertEquals(Navigation.Bar, layout.navigation)
@@ -28,44 +29,7 @@ class ShellLayoutTest {
     }
 
     @Test
-    fun aMediumWindowHasTheRailAndStillOneAreaAtATime() {
-        // A portrait tablet or a half-screen desktop window; the smoke's 720 px at 160 dpi.
-        for (width in listOf(600, 720, 839)) {
-            for (area in ShellArea.entries) {
-                val layout = ShellLayout.of(width, area)
-                assertEquals(Navigation.Rail, layout.navigation)
-                assertNull("$area at $width dp", layout.viewport)
-            }
-        }
-    }
-
-    @Test
-    fun anExpandedWindowPutsTheAreasPanelBesideTheViewportAsTheBrowsersSidebar() {
-        for (width in listOf(840, 1280)) {
-            fun viewport(area: ShellArea) = ShellLayout.of(width, area).let {
-                assertEquals(Navigation.Rail, it.navigation)
-                it.viewport
-            }
-            assertEquals(Viewport.Workspace, viewport(ShellArea.Prepare))
-            // The object tree, which the browser's sidebar shows as its Objects card.
-            assertEquals(Viewport.Workspace, viewport(ShellArea.Project))
-            assertEquals(Viewport.Toolpath, viewport(ShellArea.Preview))
-            // The Workspace is the viewport itself; Device is a full page, as the browser's.
-            assertNull(viewport(ShellArea.Workspace))
-            assertNull(viewport(ShellArea.Device))
-        }
-    }
-
-    @Test
-    fun thePanelIsTheBrowsersSidebarWidthNarrowingInWindowsUpTo1180Dp() {
-        assertEquals(312, ShellLayout.of(840, ShellArea.Prepare).panelWidthDp)
-        assertEquals(312, ShellLayout.of(1180, ShellArea.Prepare).panelWidthDp)
-        assertEquals(356, ShellLayout.of(1181, ShellArea.Prepare).panelWidthDp)
-        assertEquals(356, ShellLayout.of(1280, ShellArea.Preview).panelWidthDp)
-    }
-
-    @Test
-    fun flatTabletsInMediumWidthStaySinglePaneWithZeroHingeSpacer() {
+    fun rigidMediumTabletsStaySinglePaneWithRail() {
         for (width in listOf(600, 720, 800, 839)) {
             for (area in ShellArea.entries) {
                 val layout = ShellLayout.of(width, area, FoldingPosture.Flat)
@@ -75,56 +39,103 @@ class ShellLayoutTest {
                 assertEquals(SplitOrientation.None, layout.splitOrientation)
                 assertEquals(0, layout.hingeSpacerDp)
                 assertEquals(0, layout.topPaneHeightDp)
+                assertFalse(layout.canCollapsePanel)
             }
         }
     }
 
     @Test
-    fun bookHorizontalSplitAccountsForRailAndMinimumHingeClearance() {
-        // Pixel Fold inner display (~790 dp wide, vertical separating crease at 390..400 dp -> 10 dp < 12 dp min)
-        val posture = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 390, hingeRightDp = 400)
-        val prepare = ShellLayout.of(790, ShellArea.Prepare, posture)
-        assertEquals(Navigation.Rail, prepare.navigation)
+    fun flatUnfoldedPixelFoldOpensDualPaneWithBottomBarAndCollapsiblePanel() {
+        val prepare = ShellLayout.of(790, ShellArea.Prepare, FoldingPosture.FlatUnfolded, panelCollapsed = false)
+        assertEquals(Navigation.Bar, prepare.navigation)
         assertEquals(Viewport.Workspace, prepare.viewport)
-        assertEquals(SplitOrientation.Horizontal, prepare.splitOrientation)
-        assertEquals(ShellLayout.MIN_HINGE_SPACER_DP, prepare.hingeSpacerDp)
-        assertEquals(390 - ShellLayout.RAIL_WIDTH_DP, prepare.panelWidthDp)
+        assertEquals(ShellLayout.FLAT_UNFOLDED_PANEL_DP, prepare.panelWidthDp)
+        assertTrue(prepare.canCollapsePanel)
 
-        val device = ShellLayout.of(790, ShellArea.Device, posture)
-        assertEquals(Viewport.Camera, device.viewport)
-        assertEquals(SplitOrientation.Horizontal, device.splitOrientation)
-        assertEquals(12, device.hingeSpacerDp)
+        val collapsed = ShellLayout.of(790, ShellArea.Prepare, FoldingPosture.FlatUnfolded, panelCollapsed = true)
+        assertEquals(0, collapsed.panelWidthDp)
+        assertEquals(Viewport.Workspace, collapsed.viewport)
+        assertTrue(collapsed.canCollapsePanel)
 
-        val preview = ShellLayout.of(790, ShellArea.Preview, posture)
-        assertEquals(Viewport.Toolpath, preview.viewport)
+        val device = ShellLayout.of(790, ShellArea.Device, FoldingPosture.FlatUnfolded)
+        assertNull(device.viewport)
+        assertFalse(device.canCollapsePanel)
 
-        val workspace = ShellLayout.of(790, ShellArea.Workspace, posture)
-        assertNull(workspace.viewport)
-        assertEquals(SplitOrientation.None, workspace.splitOrientation)
-        assertEquals(0, workspace.hingeSpacerDp)
-
-        // Wide hinge (> 12 dp) preserves exact hinge width
-        val wideHinge = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 410, hingeRightDp = 434)
-        assertEquals(24, ShellLayout.of(844, ShellArea.Project, wideHinge).hingeSpacerDp)
+        // Below 700 dp falls back to single-pane
+        val narrow = ShellLayout.of(650, ShellArea.Prepare, FoldingPosture.FlatUnfolded)
+        assertEquals(Navigation.Bar, narrow.navigation)
+        assertNull(narrow.viewport)
+        assertFalse(narrow.canCollapsePanel)
     }
 
     @Test
-    fun tabletopVerticalSplitPlacesViewportAboveHingeAndControlsBelow() {
-        val posture = FoldingPosture.TabletopVerticalSplit(hingeTopDp = 360, hingeBottomDp = 368)
-        val prepare = ShellLayout.of(790, ShellArea.Prepare, posture)
+    fun expandedDesktopRetainsRailAndSidebarWidths() {
+        assertEquals(312, ShellLayout.of(840, ShellArea.Prepare).panelWidthDp)
+        assertEquals(312, ShellLayout.of(1180, ShellArea.Prepare).panelWidthDp)
+        assertEquals(356, ShellLayout.of(1181, ShellArea.Prepare).panelWidthDp)
+        assertEquals(356, ShellLayout.of(1280, ShellArea.Preview).panelWidthDp)
+        assertEquals(Navigation.Rail, ShellLayout.of(1280, ShellArea.Prepare).navigation)
+        assertEquals(Viewport.Workspace, ShellLayout.of(1280, ShellArea.Project).viewport)
+        assertNull(ShellLayout.of(1280, ShellArea.Device).viewport)
+    }
+
+    @Test
+    fun bookHorizontalSplitUsesBottomBarSymmetricOledPaddingAndRtlWidth() {
+        // Zero-width OLED crease at x=395 inside 790 dp window -> 12 dp centered (389..401)
+        val oledCrease = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 395, hingeRightDp = 395)
+        val ltr = ShellLayout.of(790, ShellArea.Prepare, oledCrease, isRtl = false)
+        assertEquals(Navigation.Bar, ltr.navigation)
+        assertEquals(Viewport.Workspace, ltr.viewport)
+        assertEquals(SplitOrientation.Horizontal, ltr.splitOrientation)
+        assertEquals(12, ltr.hingeSpacerDp)
+        assertEquals(389..401, ltr.verticalHingeDp)
+        assertEquals(389, ltr.panelWidthDp)
+
+        // Asymmetric crease in RTL: start pane measures right half (workWidth - hingeEnd)
+        val asym = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 360, hingeRightDp = 372)
+        val rtl = ShellLayout.of(800, ShellArea.Prepare, asym, leftInsetDp = 10, rightInsetDp = 20, isRtl = true)
+        assertEquals(350..362, rtl.verticalHingeDp)
+        assertEquals(770 - 362, rtl.panelWidthDp)
+
+        // Device gets Camera viewport in Book split
+        assertEquals(Viewport.Camera, ShellLayout.of(790, ShellArea.Device, oledCrease).viewport)
+
+        // Below MIN_FOLD_PANEL_DP (220 dp) falls back to single-pane
+        val cramped = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 180, hingeRightDp = 192)
+        val fallback = ShellLayout.of(500, ShellArea.Prepare, cramped)
+        assertNull(fallback.viewport)
+        assertEquals(SplitOrientation.None, fallback.splitOrientation)
+    }
+
+    @Test
+    fun tabletopVerticalSplitAppliesInsetsSymmetricPaddingAndMinimumPaneFallback() {
+        // Zero-width OLED horizontal crease at y=400 in 800 dp tall window with 72 dp top inset + 80 dp bottom inset
+        val crease = FoldingPosture.TabletopVerticalSplit(hingeTopDp = 400, hingeBottomDp = 400)
+        val prepare = ShellLayout.of(
+            widthDp = 790,
+            area = ShellArea.Prepare,
+            posture = crease,
+            heightDp = 800,
+            topInsetDp = 72,
+            bottomInsetDp = 80,
+            fontScale = 1.0f,
+        )
+        assertEquals(Navigation.Bar, prepare.navigation)
         assertEquals(Viewport.Workspace, prepare.viewport)
         assertEquals(SplitOrientation.Vertical, prepare.splitOrientation)
-        assertEquals(ShellLayout.MIN_HINGE_SPACER_DP, prepare.hingeSpacerDp)
-        assertEquals(360, prepare.topPaneHeightDp)
+        assertEquals(12, prepare.hingeSpacerDp)
+        assertEquals(322, prepare.topPaneHeightDp) // (400 - 72) - 6
+        assertEquals(322..334, prepare.horizontalHingeDp)
+        assertTrue(prepare.useTwoColumnControls)
 
-        val preview = ShellLayout.of(790, ShellArea.Preview, posture)
-        assertEquals(Viewport.Toolpath, preview.viewport)
-        assertEquals(SplitOrientation.Vertical, preview.splitOrientation)
-        assertEquals(360, preview.topPaneHeightDp)
+        // Large fontScale >= 1.5 disables 2-column control deck
+        val scaled = ShellLayout.of(790, ShellArea.Prepare, crease, heightDp = 800, topInsetDp = 72, bottomInsetDp = 80, fontScale = 1.5f)
+        assertFalse(scaled.useTwoColumnControls)
 
-        val device = ShellLayout.of(790, ShellArea.Device, posture)
-        assertEquals(Viewport.Camera, device.viewport)
-        assertEquals(SplitOrientation.Vertical, device.splitOrientation)
-        assertEquals(360, device.topPaneHeightDp)
+        // Short top half (< 180 dp) falls back to single-pane
+        val lowCrease = FoldingPosture.TabletopVerticalSplit(hingeTopDp = 200, hingeBottomDp = 200)
+        val fallback = ShellLayout.of(790, ShellArea.Prepare, lowCrease, heightDp = 800, topInsetDp = 72, bottomInsetDp = 80)
+        assertNull(fallback.viewport)
+        assertEquals(SplitOrientation.None, fallback.splitOrientation)
     }
 }

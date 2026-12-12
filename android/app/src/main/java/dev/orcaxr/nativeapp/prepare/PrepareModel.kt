@@ -610,6 +610,11 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
     private fun request(scope: SliceScope) {
         val now = state
         if (now.job != null) return
+        val currentRevision = source?.view?.revision
+        if (currentRevision != null && now.preflight?.revision != currentRevision) {
+            refreshPreflight()
+            refreshActions()
+        }
         when (sliceRoute(now.connection, now.local)) {
             SliceRouteKind.External -> {
                 val endpoint = now.connection.endpoint

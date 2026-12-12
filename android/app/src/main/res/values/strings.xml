@@ -1455,4 +1455,22 @@
     <string name="print_finish_tomorrow">Tomorrow</string>
     <string name="device_estimated_finish">Finishes ~%1$s</string>
     <string name="send_live_finish_short">~%1$s</string>
+    <string name="header_collapse_panel">Collapse panel</string>
+    <string name="header_expand_panel">Expand panel</string>
+    <string name="header_more_actions">More actions</string>
+    <string name="header_printer_monitor">Printer Monitor</string>
+    <string name="voice_start">Start voice assistant</string>
+    <string name="voice_stop">Stop voice assistant</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_thinking">Thinking…</string>
+    <string name="voice_open_ai_assistant">Open AI Assistant</string>
+    <string name="voice_permission_required">Microphone permission required for voice interaction</string>
+    <string name="voice_dismiss">Dismiss voice assistant</string>
+    <string name="send_start_stored_file">Start stored file</string>
+    <string name="printability_delta_summary">%1$s · %2$s overhang · %3$s support</string>
+    <string name="preview_send_to_printer">Send to %1$s</string>
+    <string name="preview_connect_printer_hint">Connect a printer in Device to send G-code.</string>
+    <string name="device_filter_files">Filter files</string>
+    <string name="prepare_slicing_route_title">Slicing Route</string>
+    <string name="device_connection_api_key">Connection &amp; API Key</string>
 </resources>

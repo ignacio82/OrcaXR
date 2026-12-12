@@ -173,7 +173,7 @@ try:
     tap("Device")
     find("Add printer")
     tab_to("Add printer")
-    seen = traverse(16)
+    seen = traverse(24)
     period = cycle(seen, ("Add printer", "Find printers", *AREAS))
     report["phoneDeviceTabOrder"] = seen[:period]
     # Shift+Tab steps back, Tab forward again.
@@ -184,7 +184,10 @@ try:
     # Space and Enter activate: a navigation item, then back by Enter.
     tab_to("Project")
     screen.key(SPACE)
-    find("New Project", timeout=20)
+    find("Import Model…", timeout=20)
+    tap("Actions for Project")
+    find("New Project", timeout=10)
+    screen.key(ESCAPE)
     tab_to("Device")
     screen.key(ENTER)
     find("Add printer", timeout=20)
@@ -243,7 +246,7 @@ try:
     surfaces = [bounds(node) for node in nodes() if node.get("class") == "android.view.SurfaceView"]
     if surfaces:
         assert surfaces[0][0] >= panel_end - 2, f"The toolpath view is not beside the panel: {surfaces}"
-    for area, first in (("Prepare", PLATE), ("Project", "Untitled project")):
+    for area, first in (("Prepare", PLATE), ("Project", "Plates")):
         tap(area)
         heading = bounds(find(first, timeout=30))
         # The Workspace's own words sit 16 dp in from its start edge.
@@ -254,8 +257,8 @@ try:
     # Tab crosses from the rail into the panel and round again; in the Workspace its strip (Save Project, the
     # palette's search, the theme switch) and the model toolbar's enabled tools take the focus too.
     tab_to("Project")
-    seen = traverse(40)
-    cycle(seen, ("New Project", "Open Project…", "Import Model…", *AREAS))
+    seen = traverse(48)
+    cycle(seen, ("Import Model…", "Open Project…", *AREAS))
     report["expandedProjectTabOrder"] = seen[:len(set(seen))]
     tap("Device")
     find("Add printer", timeout=20)
@@ -263,6 +266,21 @@ try:
     tap("Workspace")
     workspace = bounds(find(WORKSPACE, timeout=20))
     assert workspace[0] < panel_end, f"The Workspace area does not fill the work area: {workspace}"
+
+    # Pixel Fold folded outer cover (412 dp): bottom bar, single-pane layout.
+    resize("824x1824", "320")
+    find(WORKSPACE, timeout=30)
+    assert navigation() == "bar", "Pixel Fold 412 dp cover screen lost its bottom bar"
+    tap("Prepare")
+    find(PLATE, timeout=30)
+    absent(WORKSPACE, timeout=10)
+
+    # Pixel Fold FlatUnfolded inner display (790 dp): rail + dual-pane Prepare beside Workspace.
+    resize("1580x1400", "320")
+    find(PLATE, timeout=30)
+    assert navigation() == "rail", "Pixel Fold 790 dp unfolded inner display lost its rail"
+    find(WORKSPACE, timeout=20)
+    report["pixelFoldUnfoldedDualPane"] = True
 finally:
     restore()
     adb("shell", "am", "force-stop", PACKAGE)

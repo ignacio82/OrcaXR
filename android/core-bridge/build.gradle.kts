@@ -9,8 +9,14 @@ val buildRust by tasks.registering(BuildRust::class) {
     commandLine("python3", "tools/cross-platform/build-android.py")
     inputs.files(fileTree("../../core/crates"), file("../../core/Cargo.toml"),
         file("../../core/Cargo.lock"), file("../../core/rust-toolchain.toml"),
-        fileTree("../../tools/cross-platform") { include("*.py") },
-        fileTree("../../contracts") { include("*.json") })
+        file("../../tools/cross-platform/artifacts.py"),
+        file("../../tools/cross-platform/build-android.py"),
+        file("../../tools/cross-platform/build-wasm.py"),
+        file("../../tools/cross-platform/verify-artifacts.py"),
+        fileTree("../../contracts") {
+            include("*.json")
+            exclude("android-strings.json")
+        })
     jniDirectory.set(layout.buildDirectory.dir("generated/jniLibs"))
     outputs.file(layout.buildDirectory.file("generated/core-native-manifest.json"))
 }

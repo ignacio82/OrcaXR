@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,8 +46,19 @@ import dev.orcaxr.nativeapp.preview.PreviewDisplayMode
 import dev.orcaxr.nativeapp.preview.PreviewModel
 import dev.orcaxr.nativeapp.preview.PreviewScreen
 import dev.orcaxr.nativeapp.project.ProjectModel
+import dev.orcaxr.nativeapp.theme.OrcaTheme
 import dev.orcaxr.nativeapp.workspace.WorkspaceChromeMode
 import dev.orcaxr.nativeapp.workspace.WorkspaceScreen
+
+@Composable
+private fun SpatialDarkSurface(content: @Composable () -> Unit) {
+    OrcaTheme(dark = true) {
+        CompositionLocalProvider(
+            LocalMinimumInteractiveComponentSize provides XrSpatialTokens.MinTouchTarget,
+            content = content,
+        )
+    }
+}
 
 /**
  * Multi-Panel Spatial Cockpit for Android XR Full Space (`androidx.xr.compose`).
@@ -129,11 +142,12 @@ fun SpatialCockpit(
     }
 
     // Center Stage content rendered in the Activity's main composition (hosted in 3D by SpatialMainPanel)
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(XrSpatialTokens.ColorBgDeep)
-    ) {
+    SpatialDarkSurface {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(XrSpatialTokens.ColorBgDeep)
+        ) {
         when (activeArea) {
             R.string.nav_preview -> {
                 PreviewScreen(
@@ -181,6 +195,7 @@ fun SpatialCockpit(
             }
         }
     }
+    }
 
     // Top Menu Bar Orbiter anchored above the Center SpatialMainPanel
     Orbiter(
@@ -192,17 +207,19 @@ fun SpatialCockpit(
             )
         )
     ) {
-        SpatialMenuBar(
-            activeArea = activeArea,
-            onSelectArea = onSelectArea,
-            model = projectModel,
-            modifier = Modifier.widthIn(min = 760.dp, max = 960.dp),
-            showInspector = showInspector,
-            onToggleInspector = { showInspector = !showInspector },
-            showPrinterMonitor = showPrinterMonitor,
-            onTogglePrinterMonitor = { showPrinterMonitor = !showPrinterMonitor },
-            onRecenter = onRecenter
-        )
+        SpatialDarkSurface {
+            SpatialMenuBar(
+                activeArea = activeArea,
+                onSelectArea = onSelectArea,
+                model = projectModel,
+                modifier = Modifier.widthIn(min = 760.dp, max = 960.dp),
+                showInspector = showInspector,
+                onToggleInspector = { showInspector = !showInspector },
+                showPrinterMonitor = showPrinterMonitor,
+                onTogglePrinterMonitor = { showPrinterMonitor = !showPrinterMonitor },
+                onRecenter = onRecenter
+            )
+        }
     }
 
     // Bottom Scrubber / Viewport Camera HUD Orbiter anchored below the Center SpatialMainPanel
@@ -216,21 +233,23 @@ fun SpatialCockpit(
                 )
             )
         ) {
-            if (activeArea == R.string.nav_preview) {
-                SpatialPreviewScrubber(
-                    model = previewModel,
-                    modifier = Modifier.widthIn(min = 560.dp, max = 760.dp),
-                    isPinned = isScrubberPinned,
-                    onTogglePin = { isScrubberPinned = !isScrubberPinned },
-                    showTabletopPreview = showTabletopPreview,
-                    onToggleTabletopPreview = { showTabletopPreview = !showTabletopPreview }
-                )
-            } else {
-                SpatialViewportHudBar(
-                    model = projectModel,
-                    showTabletopPreview = showTabletopPreview,
-                    onToggleTabletopPreview = { showTabletopPreview = !showTabletopPreview }
-                )
+            SpatialDarkSurface {
+                if (activeArea == R.string.nav_preview) {
+                    SpatialPreviewScrubber(
+                        model = previewModel,
+                        modifier = Modifier.widthIn(min = 560.dp, max = 760.dp),
+                        isPinned = isScrubberPinned,
+                        onTogglePin = { isScrubberPinned = !isScrubberPinned },
+                        showTabletopPreview = showTabletopPreview,
+                        onToggleTabletopPreview = { showTabletopPreview = !showTabletopPreview }
+                    )
+                } else {
+                    SpatialViewportHudBar(
+                        model = projectModel,
+                        showTabletopPreview = showTabletopPreview,
+                        onToggleTabletopPreview = { showTabletopPreview = !showTabletopPreview }
+                    )
+                }
             }
         }
     }
@@ -269,16 +288,18 @@ fun SpatialCockpit(
                             }
                         )
                 ) {
-                    SpatialLeftDock(
-                        activeArea = activeArea,
-                        projectModel = projectModel,
-                        prepareModel = prepareModel,
-                        previewModel = previewModel,
-                        deviceModel = deviceModel,
-                        onNavigateToArea = onSelectArea,
-                        isPinned = isToolRailPinned,
-                        onTogglePin = { isToolRailPinned = !isToolRailPinned }
-                    )
+                    SpatialDarkSurface {
+                        SpatialLeftDock(
+                            activeArea = activeArea,
+                            projectModel = projectModel,
+                            prepareModel = prepareModel,
+                            previewModel = previewModel,
+                            deviceModel = deviceModel,
+                            onNavigateToArea = onSelectArea,
+                            isPinned = isToolRailPinned,
+                            onTogglePin = { isToolRailPinned = !isToolRailPinned }
+                        )
+                    }
                 }
 
                 // 2. Center Viewport Stage SpatialMainPanel (hosts the Activity's main composition)
@@ -321,12 +342,14 @@ fun SpatialCockpit(
                                 }
                             )
                     ) {
-                        SpatialInspector(
-                            model = projectModel,
-                            isPinned = isInspectorPinned,
-                            onTogglePin = { isInspectorPinned = !isInspectorPinned },
-                            onClose = { showInspector = false }
-                        )
+                        SpatialDarkSurface {
+                            SpatialInspector(
+                                model = projectModel,
+                                isPinned = isInspectorPinned,
+                                onTogglePin = { isInspectorPinned = !isInspectorPinned },
+                                onClose = { showInspector = false }
+                            )
+                        }
                     }
                 }
 
@@ -364,12 +387,14 @@ fun SpatialCockpit(
                                 }
                             )
                     ) {
-                        SpatialPrinterMonitor(
-                            model = deviceModel,
-                            onClose = { showPrinterMonitor = false },
-                            isPinned = isPrinterMonitorPinned,
-                            onTogglePin = { isPrinterMonitorPinned = !isPrinterMonitorPinned },
-                        )
+                        SpatialDarkSurface {
+                            SpatialPrinterMonitor(
+                                model = deviceModel,
+                                onClose = { showPrinterMonitor = false },
+                                isPinned = isPrinterMonitorPinned,
+                                onTogglePin = { isPrinterMonitorPinned = !isPrinterMonitorPinned },
+                            )
+                        }
                     }
                 }
 
@@ -381,10 +406,12 @@ fun SpatialCockpit(
                             .requiredHeight(SpatialTabletopLayout.BadgeHeight)
                             .movable(enabled = true)
                     ) {
-                        SpatialTabletopPreview(
-                            model = projectModel,
-                            onClose = { showTabletopPreview = false },
-                        )
+                        SpatialDarkSurface {
+                            SpatialTabletopPreview(
+                                model = projectModel,
+                                onClose = { showTabletopPreview = false },
+                            )
+                        }
                     }
                 }
             }

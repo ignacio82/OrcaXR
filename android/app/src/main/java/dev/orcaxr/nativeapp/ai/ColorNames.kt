@@ -136,9 +136,23 @@ object ColorNames {
         }
     }
 
+    private val SLOT_PREFIX_REGEX = Regex("""^(?:slot|extruder|filament|tool|spool|#)\s*#?\s*(\d+)$""", RegexOption.IGNORE_CASE)
+
+    private fun parseSlotIndex(str: String, count: Int): Int? {
+        val direct = str.toIntOrNull()
+        if (direct != null && direct in 1..count) return direct
+        val prefixed = SLOT_PREFIX_REGEX.matchEntire(str)?.groupValues?.get(1)?.toIntOrNull()
+        if (prefixed != null && prefixed in 1..count) return prefixed
+        return null
+    }
+
+    private fun normalizeColorQuery(raw: String): String =
+        raw.trim().lowercase().replace("grey", "gray")
+
     /**
-     * Resolves a slot number (1..N) or human color name (e.g. "blue", "white", "orange")
-     * against the active printer filaments, returning the 1-based slot string (e.g. "1", "2").
+     * Resolves a slot number (1..N), `"slot N"`, filament ID, or human color name
+     * (e.g. "blue", "pink", "white", "orange") against the active printer filaments,
+     * returning the 1-based slot string (e.g. "1", "2").
      */
     fun findSlotByColorOrNumber(
         input: Any?,
@@ -146,27 +160,32 @@ object ColorNames {
     ): String? {
         if (input == null) return null
         val str = input.toString().trim()
-        val num = str.toIntOrNull()
-        if (num != null && num in 1..filaments.size) {
-            return num.toString()
-        }
-        val lower = str.lowercase()
+        if (str.isEmpty()) return null
+        parseSlotIndex(str, filaments.size)?.let { return it.toString() }
+
         // Try exact filament ID match
         filaments.forEachIndexed { index, fil ->
             if (fil.id == str || fil.id.equals(str, ignoreCase = true)) {
                 return (index + 1).toString()
             }
         }
-        // Try exact color match first
+        val lower = normalizeColorQuery(str)
+        // Exact color name match first (e.g. "blue" prefers "Blue" over "Light Blue")
         filaments.forEachIndexed { index, fil ->
-            val colorName = nameOf(fil.color).lowercase()
-            if (colorName == lower || lower.contains(colorName) || colorName.contains(lower)) {
+            if (normalizeColorQuery(nameOf(fil.color)) == lower) {
+                return (index + 1).toString()
+            }
+        }
+        // Substring color name match fallback
+        filaments.forEachIndexed { index, fil ->
+            val colorName = normalizeColorQuery(nameOf(fil.color))
+            if (lower.contains(colorName) || colorName.contains(lower)) {
                 return (index + 1).toString()
             }
         }
         // Try filament name match
         filaments.forEachIndexed { index, fil ->
-            val filName = fil.name.lowercase()
+            val filName = normalizeColorQuery(fil.name)
             if (filName.isNotBlank() && (filName.contains(lower) || lower.contains(filName))) {
                 return (index + 1).toString()
             }
@@ -175,38 +194,15 @@ object ColorNames {
     }
 
     /**
-     * Resolves a slot number (1..N), human color name, or filament ID
+     * Resolves a slot number (1..N), `"slot N"`, human color name, or filament ID
      * to the concrete filament ID (fil.id) required by facet paint strokes.
      */
     fun findFilamentIdByColorOrNumber(
         input: Any?,
         filaments: List<dev.orcaxr.core.FilamentOption>,
     ): String? {
-        if (input == null) return null
-        val str = input.toString().trim()
-        // Check if already an exact filament ID
-        filaments.firstOrNull { it.id == str || it.id.equals(str, ignoreCase = true) }?.let {
-            return it.id
-        }
-        // Slot number 1..N
-        val num = str.toIntOrNull()
-        if (num != null && num in 1..filaments.size) {
-            return filaments[num - 1].id
-        }
-        val lower = str.lowercase()
-        // Try color name match
-        filaments.firstOrNull { fil ->
-            val colorName = nameOf(fil.color).lowercase()
-            colorName == lower || lower.contains(colorName) || colorName.contains(lower)
-        }?.let { return it.id }
-
-        // Try filament name match
-        filaments.firstOrNull { fil ->
-            val filName = fil.name.lowercase()
-            filName.isNotBlank() && (filName == lower || filName.contains(lower) || lower.contains(filName))
-        }?.let { return it.id }
-
-        return null
+        val slot = findSlotByColorOrNumber(input, filaments)?.toIntOrNull() ?: return null
+        return filaments.getOrNull(slot - 1)?.id
     }
 
     /** Well-known color-name → hex mapping for auto-adding filaments. */

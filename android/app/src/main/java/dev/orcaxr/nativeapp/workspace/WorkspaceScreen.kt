@@ -7,19 +7,21 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.SurfaceView
 import android.view.ViewConfiguration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -136,6 +138,7 @@ import kotlin.math.abs
 /** Controls whether [WorkspaceScreen] renders its 2D top bar and bottom tool cards or acts as a spatial 3D viewport. */
 enum class WorkspaceChromeMode {
     Standard2D,
+    CompanionViewport,
     SpatialViewport,
 }
 
@@ -144,8 +147,12 @@ fun WorkspaceScreen(
     model: ProjectModel,
     modifier: Modifier = Modifier,
     chromeMode: WorkspaceChromeMode = WorkspaceChromeMode.Standard2D,
+    renderActive: Boolean = true,
+    telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
+    verticalHingeDp: IntRange? = null,
+    horizontalHingeDp: IntRange? = null,
 ) {
-    val renderer = remember { WorkspaceRenderer(model) }
+    val renderer = remember(telemetrySlot) { WorkspaceRenderer(model, telemetrySlot) }
     val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -209,6 +216,7 @@ fun WorkspaceScreen(
     SideEffect { renderer.preview(previewed) }
     val theme = LocalOrcaTheme.current.tokens
     SideEffect { renderer.theme(theme) }
+    SideEffect { renderer.setRenderActive(renderActive) }
     val words = ViewDescription.Words(
         plate = { name, count -> resources.getString(R.string.prepare_plate, name, count) },
         empty = stringResource(R.string.workspace_plate_empty),
@@ -240,13 +248,21 @@ fun WorkspaceScreen(
             sceneMenu = request
         }
     }
-    val width = LocalWindowInfo.current.containerDpSize.width.value.toInt()
-    val compact = WidthClass.of(width) == WidthClass.Compact
-    Box(modifier) {
+    BoxWithConstraints(modifier) {
+        val paneWidthDp = maxWidth.value.toInt()
+        val paneHeightDp = maxHeight.value.toInt()
+        val compact = WidthClass.of(paneWidthDp) == WidthClass.Compact
         AndroidView(
             factory = { context -> WorkspaceSurface(context).also(renderer::attach) },
             Modifier.fillMaxSize().onSizeChanged { renderer.size = it },
-            update = { surface -> ViewDescription.describe(surface, label, described, cameras) },
+            update = { surface ->
+                surface.importantForAccessibility = if (renderActive) {
+                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                } else {
+                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                }
+                ViewDescription.describe(surface, label, described, cameras)
+            },
         )
         // The gizmo's handles, then the measured line, under every panel.
         renderer.gizmoView?.let { TransformGizmoOverlay(it, gizmoMode, renderer.camera, renderer.size) }
@@ -260,25 +276,34 @@ fun WorkspaceScreen(
         }
         // Objects on every plate (the tree may show them collapsed).
         val objects = view.plateList.sumOf { it.objects }
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth()) {
+        // In Book split, anchor Workspace chrome into the wider unobstructed half (start half when symmetric).
+        val topChromeModifier = if (verticalHingeDp != null && chromeMode == WorkspaceChromeMode.Standard2D) {
+            val leftW = verticalHingeDp.first.coerceAtLeast(0)
+            val rightW = (paneWidthDp - verticalHingeDp.last).coerceAtLeast(0)
+            if (leftW >= rightW && leftW > 0) {
+                Modifier.align(Alignment.TopStart).width(leftW.dp)
+            } else if (rightW > 0) {
+                Modifier.align(Alignment.TopEnd).width(rightW.dp)
+            } else {
+                Modifier.align(Alignment.TopStart).fillMaxWidth()
+            }
+        } else {
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+        }
+        Column(topChromeModifier) {
+            if (objects == 0 && chromeMode != WorkspaceChromeMode.SpatialViewport) {
+                Text(
+                    stringResource(R.string.workspace_empty),
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             if (chromeMode == WorkspaceChromeMode.Standard2D) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (objects == 0) stringResource(R.string.workspace_empty) else view.name,
-                        Modifier.weight(1f).padding(vertical = 16.dp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    // The browser's menu strip: Save, Undo, Redo and the command palette's search, then its theme switch.
-                    StripActions(model, wide = width > ShellLayout.NARROW_SIDEBAR_UP_TO_DP, compact = compact)
-                    ThemeSwitch()
-                }
-                // The model toolbar over the view's top edge, as the browser's: centred, or across a phone's width.
+                // Model toolbar over the view's top edge, centered inside the unobstructed pane width.
                 ModelToolbar(model, if (compact) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally))
             }
-            // A simplify preview's Apply and Cancel, beneath the strip: clear of the tools' panels at the foot.
+            // A simplify preview's Apply and Cancel, beneath the toolbar: clear of the tools' panels at the foot.
             model.simplifyPreview?.let { SimplifyCard(model, it, Modifier.align(Alignment.CenterHorizontally)) }
             model.calibrationSession?.let { session ->
                 dev.orcaxr.nativeapp.project.CalibrationSessionBanner(
@@ -293,7 +318,24 @@ fun WorkspaceScreen(
             }
         }
         if (chromeMode == WorkspaceChromeMode.Standard2D) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val bottomChromeModifier = if (verticalHingeDp != null) {
+                val leftW = verticalHingeDp.first.coerceAtLeast(0)
+                val rightW = (paneWidthDp - verticalHingeDp.last).coerceAtLeast(0)
+                if (leftW >= rightW && leftW > 0) {
+                    Modifier.align(Alignment.BottomStart).width(leftW.dp)
+                } else if (rightW > 0) {
+                    Modifier.align(Alignment.BottomEnd).width(rightW.dp)
+                } else {
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                }
+            } else {
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            }
+            val maxCardHeight = (paneHeightDp * 0.38f).coerceAtLeast(160f).dp
+            Column(
+                bottomChromeModifier.heightIn(max = maxCardHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 ActiveWorkspaceToolCard(model)
             }
         }
@@ -327,8 +369,20 @@ internal fun ActiveWorkspaceToolCard(model: ProjectModel, modifier: Modifier = M
         CutToolCard(model)
     } else if (model.layingFlat) {
         // The Lay flat tool's status (the browser's), and the way out of it.
-        Card(modifier.padding(16.dp)) {
-            Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.OutlinedCard(
+            modifier = modifier.padding(12.dp),
+            shape = MaterialTheme.shapes.medium,
+            colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            FlowRow(
+                modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     stringResource(model.layFlatNote),
                     Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
@@ -360,7 +414,7 @@ private fun statusText(status: PaintStatus): String = when (status) {
 }
 
 /** A tool panel's most height (paint, Measure): the model on the bed stays in sight above it, and the panel scrolls. */
-internal const val PANEL_SHARE = .32f
+internal const val PANEL_SHARE = .38f
 
 /** `#rrggbb` as a colour; grey for anything else. */
 private fun swatch(text: String): Color = runCatching { Color(0xff000000 or text.removePrefix("#").toLong(16)) }.getOrDefault(Color.Gray)
@@ -376,13 +430,25 @@ private fun PaintPanel(paint: PaintModel, modifier: Modifier) {
     val state = paint.state
     val ring = MaterialTheme.colorScheme.primary
     val tall = LocalConfiguration.current.screenHeightDp
-    Card(modifier.fillMaxWidth()) {
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
             Modifier.heightIn(max = (tall * PANEL_SHARE).dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.paint_title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.paint_title), style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = paint::stop, modifier = Modifier.focusRing(ring)) { Text(stringResource(R.string.workspace_lay_flat_done)) }
             }
             Text(
@@ -504,7 +570,16 @@ private class WorkspaceSurface(context: Context) : SurfaceView(context) {
 }
 
 /** The Filament scene behind the Workspace, fed by the project model's scene updates. UI thread only. */
-private class WorkspaceRenderer(private val model: ProjectModel) {
+private class WorkspaceRenderer(
+    private val model: ProjectModel,
+    private val telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
+) {
+    private var renderActive = true
+
+    fun setRenderActive(active: Boolean) {
+        renderActive = active
+        scene?.setActive(active)
+    }
     private var surface: WorkspaceSurface? = null
     private var scene: FilamentScene? = null
     private var listening: AutoCloseable? = null
@@ -819,15 +894,20 @@ private class WorkspaceRenderer(private val model: ProjectModel) {
         resumed = false
         listening?.close()
         listening = null
-        scene?.close()
+        scene?.let {
+            telemetrySlot?.detach(it)
+            it.close()
+        }
         scene = null
     }
 
     private fun start() {
         if (!resumed || scene != null) return
         val view = surface ?: return
-        val renderer = FilamentScene(view)
+        val epoch = telemetrySlot?.nextEpoch() ?: 1L
+        val renderer = FilamentScene(view, engineEpoch = epoch, onLifecycle = { ev -> telemetrySlot?.recordLifecycle(ev) })
         scene = renderer
+        telemetrySlot?.attach(renderer)
         theme?.let { dress(renderer, it) }
         renderer.setBed(bed.first, bed.second)
         if (printableBoxOn) renderer.setPrintableBox(bed.first, bed.second, visible = true)
@@ -838,7 +918,7 @@ private class WorkspaceRenderer(private val model: ProjectModel) {
         camera = renderer.cameraState()
         pendingView?.let { move(renderer, CameraViews.of(it, bed.first, bed.second)) }
         pendingView = null
-        renderer.setActive(true)
+        renderer.setActive(renderActive)
         renderer.select(highlighted)
         renderer.setMarkers(markers)
         previewed.forEach { (volumeId, mesh) -> renderer.setMesh(previewKey(volumeId), mesh) }

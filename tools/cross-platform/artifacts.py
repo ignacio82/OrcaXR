@@ -11,15 +11,28 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+CORE_BUILD_SCRIPTS = (
+    "tools/cross-platform/artifacts.py",
+    "tools/cross-platform/build-android.py",
+    "tools/cross-platform/build-wasm.py",
+    "tools/cross-platform/verify-artifacts.py",
+)
+
+
 def inputs():
-    files = [ROOT / "core" / name for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml")]
+    files = [
+        *[ROOT / "core" / name for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml")],
+        *[ROOT / script for script in CORE_BUILD_SCRIPTS],
+    ]
     for directory, patterns in [
         ("core/crates", ("*.rs", "*.toml")),
         ("contracts", ("*.json",)),
-        ("tools/cross-platform", ("*.py",)),
     ]:
         for pattern in patterns:
-            files.extend((ROOT / directory).rglob(pattern))
+            files.extend(
+                path for path in (ROOT / directory).rglob(pattern)
+                if path.relative_to(ROOT).as_posix() != "contracts/android-strings.json"
+            )
     return {str(path.relative_to(ROOT)): sha256(path) for path in sorted(files)}
 
 

@@ -25,8 +25,102 @@ class AICoreEngine(private val context: Context) : LlmEngine {
 
     companion object {
         private const val TAG = "AICoreEngine"
+        private const val DEFAULT_TOKEN_LIMIT = 4096
+        private const val OUTPUT_TOKEN_RESERVE = 192
+        private const val MIN_INPUT_TOKEN_BUDGET = 512
         private val mutex = Mutex()
         @Volatile private var cachedModel: GenerativeModel? = null
+        @Volatile private var cachedTokenLimit: Int? = null
+
+        /**
+         * Formats an [LlmToolDefinition] into a compact single-line signature + brief description
+         * so on-device models (Gemini Nano / AICore) stay well within their input token budget.
+         */
+        internal fun formatCompactTool(tool: LlmToolDefinition): String {
+            val props = (tool.inputSchema["properties"] as? Map<*, *>).orEmpty()
+            val required = (tool.inputSchema["required"] as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?.toSet()
+                .orEmpty()
+
+            val paramsText = props.entries.joinToString(", ") { (k, v) ->
+                val name = k.toString()
+                val spec = v as? Map<*, *>
+                val enumVals = (spec?.get("enum") as? List<*>)
+                    ?.mapNotNull { it?.toString() }
+                    ?.takeIf { it.isNotEmpty() && it.size <= 6 }
+                val typeDesc = if (enumVals != null) {
+                    enumVals.joinToString("|") { "\"$it\"" }
+                } else {
+                    (spec?.get("type") as? String) ?: "any"
+                }
+                val reqMark = if (name in required) "*" else ""
+                "$name$reqMark: $typeDesc"
+            }
+
+            val firstLine = tool.description
+                .lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.isNotEmpty() }
+                .orEmpty()
+                .let { if (it.length > 140) it.take(137).trimEnd() + "..." else it }
+
+            return "- ${tool.name}($paramsText): $firstLine"
+        }
+
+        internal fun buildToolCallPrompt(prompt: String, tools: List<LlmToolDefinition>): String {
+            val toolsDesc = tools.joinToString("\n") { formatCompactTool(it) }
+            return """
+You are OrcaXR AI, a 3D printing slicer assistant. Choose a tool when the user asks to perform an action or query live state.
+
+TOOLS (* = required):
+$toolsDesc
+
+OUTPUT FORMAT (strict JSON only, no markdown):
+- Tool call: {"tool": "<tool_name>", "arguments": { ... }}
+- Chat only: {"response": "<short plain-English answer>"}
+
+$prompt
+""".trim()
+        }
+
+        internal fun trimContextKeepingInstruction(prompt: String, maxChars: Int): String {
+            if (prompt.length <= maxChars) return prompt
+            val marker = "USER INSTRUCTION:"
+            val idx = prompt.lastIndexOf(marker)
+            if (idx < 0) return prompt.takeLast(maxChars)
+            val tail = prompt.substring(idx)
+            val headBudget = (maxChars - tail.length - 16).coerceAtLeast(0)
+            if (headBudget <= 0) return tail.take(maxChars)
+            return prompt.substring(0, headBudget).trimEnd() + "\n...\n" + tail
+        }
+
+        internal fun parseToolCallJson(raw: String): LlmToolCall? {
+            val clean = raw.trim()
+                .removeSurrounding("```json", "```")
+                .removeSurrounding("```", "```")
+                .trim()
+            val start = clean.indexOf('{')
+            val end = clean.lastIndexOf('}')
+            if (start < 0 || end <= start) return null
+
+            val jsonStr = clean.substring(start, end + 1)
+            val map = McpJson.parseObject(jsonStr) ?: return null
+            val tool = (map["tool"] as? String)
+                ?: (map["name"] as? String)
+                ?: (map["function"] as? String)
+                ?: return null
+            val trimmedTool = tool.trim()
+            if (trimmedTool.isEmpty()) return null
+            val args = map["arguments"] ?: map["args"] ?: map["parameters"]
+            val argsJson = if (args is Map<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                McpJson.stringify(args as Map<String, Any?>)
+            } else {
+                "{}"
+            }
+            return LlmToolCall(name = trimmedTool, arguments = argsJson)
+        }
 
         suspend fun checkStatus(): AICoreStatus {
             val model = try {
@@ -147,57 +241,72 @@ class AICoreEngine(private val context: Context) : LlmEngine {
         sb.toString()
     }
 
+    private suspend fun resolveInputTokenBudget(model: GenerativeModel): Pair<Int, Int> {
+        val tokenLimit = cachedTokenLimit ?: try {
+            model.getTokenLimit().also { limit ->
+                if (limit > 0) cachedTokenLimit = limit
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "getTokenLimit failed, using fallback $DEFAULT_TOKEN_LIMIT", t)
+            DEFAULT_TOKEN_LIMIT
+        }
+        val effectiveLimit = if (tokenLimit > 0) tokenLimit else DEFAULT_TOKEN_LIMIT
+        val maxInput = (effectiveLimit - OUTPUT_TOKEN_RESERVE).coerceAtLeast(MIN_INPUT_TOKEN_BUDGET)
+        return effectiveLimit to maxInput
+    }
+
+    private suspend fun countPromptTokens(model: GenerativeModel, text: String): Int? = try {
+        val req = generateContentRequest(TextPart(text)) {}
+        model.countTokens(req).totalTokens
+    } catch (t: Throwable) {
+        Log.w(TAG, "countTokens failed: ${t.message}")
+        null
+    }
+
     override suspend fun runToolCall(
         prompt: String,
         tools: List<LlmToolDefinition>,
         profile: LlmInferenceProfile,
     ): LlmToolCall? {
-        val toolsDesc = tools.joinToString("\n\n") { t ->
-            "Tool: ${t.name}\nDescription: ${t.description}\nParameters JSON Schema: ${McpJson.stringify(t.inputSchema)}"
+        val model = obtainModel() ?: error("AICore model unavailable")
+        val (tokenLimit, maxInputTokens) = resolveInputTokenBudget(model)
+
+        var activeTools = tools
+        var activePrompt = prompt
+        var structuredPrompt = buildToolCallPrompt(activePrompt, activeTools)
+        var tokenCount = countPromptTokens(model, structuredPrompt)
+
+        // Progressively drop lower-priority trailing tools until the prompt fits the model's budget.
+        while (tokenCount != null && tokenCount > maxInputTokens && activeTools.size > 1) {
+            val nextSize = (activeTools.size * maxInputTokens / tokenCount).coerceIn(1, activeTools.size - 1)
+            activeTools = activeTools.take(nextSize)
+            structuredPrompt = buildToolCallPrompt(activePrompt, activeTools)
+            tokenCount = countPromptTokens(model, structuredPrompt)
         }
 
-        val structuredPrompt = """
-You are OrcaXR AI, an expert 3D printing and slicing assistant.
-Given the user's request and current workspace context, determine if an available tool should be called.
+        // If still over budget (e.g. very large context), trim context while keeping the user instruction.
+        var trimAttempts = 0
+        while (tokenCount != null && tokenCount > maxInputTokens && trimAttempts < 3) {
+            val targetChars = (activePrompt.length.toLong() * maxInputTokens / tokenCount * 85 / 100)
+                .toInt()
+                .coerceAtLeast(256)
+            activePrompt = trimContextKeepingInstruction(activePrompt, targetChars)
+            structuredPrompt = buildToolCallPrompt(activePrompt, activeTools)
+            tokenCount = countPromptTokens(model, structuredPrompt)
+            trimAttempts++
+        }
 
-AVAILABLE TOOLS:
-$toolsDesc
-
-INSTRUCTIONS:
-- If a tool should be executed, respond with valid JSON ONLY in this exact format:
-  {"tool": "<tool_name>", "arguments": { ... }}
-- If no tool is needed or more information is required, respond with valid JSON in this format:
-  {"response": "<conversational text for user>"}
-- Output strictly JSON, with no markdown code blocks or surrounding text.
-
-USER REQUEST:
-$prompt
-""".trim()
+        Log.i(
+            TAG,
+            "runToolCall: tools=${activeTools.size}/${tools.size}, tokens=${tokenCount ?: -1}/$maxInputTokens (limit=$tokenLimit, chars=${structuredPrompt.length})",
+        )
 
         val raw = runInference(structuredPrompt, profile = profile)
+        Log.d(TAG, "runToolCall raw output: ${raw.take(240)}")
         return parseToolCallJson(raw)
     }
 
     override fun close() {
         // AICore client is process-scoped, don't close singleton
-    }
-
-    private fun parseToolCallJson(raw: String): LlmToolCall? {
-        val clean = raw.trim().removeSurrounding("```json", "```").removeSurrounding("```", "```").trim()
-        val start = clean.indexOf('{')
-        val end = clean.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-
-        val jsonStr = clean.substring(start, end + 1)
-        val map = McpJson.parseObject(jsonStr) ?: return null
-        val tool = map["tool"] as? String ?: return null
-        val args = map["arguments"]
-        val argsJson = if (args is Map<*, *>) {
-            @Suppress("UNCHECKED_CAST")
-            McpJson.stringify(args as Map<String, Any?>)
-        } else {
-            "{}"
-        }
-        return LlmToolCall(name = tool, arguments = argsJson)
     }
 }

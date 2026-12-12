@@ -86,6 +86,7 @@ import dev.orcaxr.nativeapp.exports.ExportCommands
 import dev.orcaxr.nativeapp.prepare.PrepareCommands
 import dev.orcaxr.nativeapp.prepare.PrepareModel
 import dev.orcaxr.nativeapp.project.ProjectModel
+import dev.orcaxr.nativeapp.send.SendProgressBanner
 import dev.orcaxr.nativeapp.send.SendWords
 import dev.orcaxr.nativeapp.shell.LocalActionRunner
 import dev.orcaxr.nativeapp.theme.LocalOrcaTheme
@@ -129,6 +130,91 @@ enum class PreviewDisplayMode {
     ControlsOnly,
 }
 
+/**
+ * Lightweight hoisted 3D G-code toolpath viewport shared by `StudioShell` (via `movableContentOf`)
+ * and `PreviewScreen(PreviewDisplayMode.ViewportOnly)` so `ActivityResultLauncher`s and
+ * `PrepareCommands.Facts` instantiate only once.
+ */
+@Composable
+fun PreviewViewport(
+    model: PreviewModel,
+    bed: WorkspaceBed = WorkspaceBed.DEFAULT,
+    modifier: Modifier = Modifier,
+    renderActive: Boolean = true,
+    telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
+    showDualPaneCornerChip: Boolean = false,
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+) {
+    val state = model.state
+    val renderer = remember(telemetrySlot) { PreviewRenderer(telemetrySlot) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, renderer) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> renderer.resume()
+                Lifecycle.Event.ON_PAUSE -> renderer.pause()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) renderer.resume()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            renderer.pause()
+        }
+    }
+    LaunchedEffect(renderer, state.toolpath, state.generation) {
+        renderer.show(state.toolpath?.geometry, state.generation)
+    }
+    LaunchedEffect(renderer, bed.widthMm, bed.depthMm) {
+        renderer.bed(bed.widthMm, bed.depthMm)
+    }
+    val theme = LocalOrcaTheme.current.tokens
+    SideEffect { renderer.theme(theme) }
+    SideEffect { renderer.setRenderActive(renderActive) }
+
+    val label = stringResource(R.string.workspace_view)
+    val described = status(state)
+    val cameras = ViewDescription.cameraActions(renderer::show)
+
+    Box(modifier) {
+        AndroidView(
+            factory = { ctx -> PreviewSurface(ctx).also(renderer::attach) },
+            modifier = Modifier.fillMaxSize(),
+            update = { surface ->
+                surface.importantForAccessibility = if (renderActive) {
+                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                } else {
+                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                }
+                ViewDescription.describe(surface, label, described, cameras)
+            },
+        )
+        if (showDualPaneCornerChip && state.layerBounds != null) {
+            val bounds = state.layerBounds
+            val activeRange = state.layerRange ?: bounds
+            val zSuffix = state.topZMm?.let { String.format(Locale.ROOT, " · %.2f mm", it) } ?: ""
+            val chipText = "L${activeRange.second}/${bounds.second}$zSuffix"
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Text(
+                    text = chipText,
+                    style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+        overlay?.invoke(this)
+    }
+}
+
 @Composable
 fun PreviewScreen(
     model: PreviewModel,
@@ -142,6 +228,8 @@ fun PreviewScreen(
     device: DeviceModel? = null,
     onNavigateToArea: ((Int) -> Unit)? = null,
     displayMode: PreviewDisplayMode = PreviewDisplayMode.Adaptive2D,
+    showLayerSliders: Boolean = (displayMode != PreviewDisplayMode.ControlsOnly),
+    useTwoColumnControls: Boolean = false,
 ) {
     val state = model.state
     val context = LocalContext.current
@@ -317,249 +405,302 @@ fun PreviewScreen(
             }
         }
     }
+    val compactBtnPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     val controls = @Composable { place: Modifier ->
         Column(
             place.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Dedicated Slice & Print Card when a slice is present
-            if (hasSlice) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f, fill = false),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_symbol_layers),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = result?.plateName?.ifEmpty { null } ?: plate?.name ?: result?.name ?: stringResource(R.string.preview_heading),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            if (isOutOfDate) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.preview_modified_warning),
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
-                                }
-                            } else if (canSend) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.preview_ready_to_print),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        val totalsText = state.summary?.totals ?: result?.summary
-                        if (!totalsText.isNullOrBlank()) {
-                            Text(
-                                text = totalsText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        if (slicingJob != null) {
-                            val percent = slicingJob.percent
-                            if (percent != null) {
-                                LinearProgressIndicator(
-                                    progress = { (percent / 100).toFloat().coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            } else {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = PrepareWords.progress(slicingJob.message),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                TextButton(onClick = { prepare.cancel() }) {
-                                    Text(stringResource(R.string.prepare_cancel))
-                                }
-                            }
-                        }
-
-                        if (isSending || sendState?.status != null) {
-                            val statusText = sendState?.status.orEmpty()
-                            if (isSending) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = statusText,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                if (isSending) {
-                                    TextButton(onClick = { device.cancelSend() }) {
-                                        Text(stringResource(R.string.send_cancel))
-                                    }
-                                } else {
-                                    TextButton(onClick = { device.dismissSend() }) {
-                                        Text(stringResource(R.string.device_dismiss))
-                                    }
-                                }
-                            }
-                        }
-
-                        if (isOutOfDate) {
-                            Row(
+            val sliceSummaryCard: @Composable (Modifier) -> Unit = { cardMod ->
+                if (hasSlice) {
+                    androidx.compose.material3.OutlinedCard(
+                        modifier = cardMod,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                             ) {
-                                Button(
-                                    onClick = slice,
-                                    enabled = canSlice,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_symbol_update),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp).padding(end = 6.dp),
-                                    )
-                                    Text(stringResource(R.string.preview_reslice))
-                                }
-                                OutlinedButton(
-                                    onClick = { onNavigateToArea?.invoke(R.string.nav_prepare) },
-                                ) {
-                                    Text(stringResource(R.string.preview_back_to_prepare))
-                                }
-                            }
-                        } else {
-                            if (canSend) {
-                                Button(
-                                    onClick = { device?.send(prepare?.sendable()) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_symbol_send),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp).padding(end = 6.dp),
-                                    )
-                                    Text(
-                                        if (isConnected) "Send to $activePrinterName" else stringResource(R.string.send_action),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                }
-                            } else if (!isConnected && !isSending) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f, fill = false),
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            if (device?.state?.activeId != null) device.connect()
-                                            else onNavigateToArea?.invoke(R.string.nav_device)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_symbol_send),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp).padding(end = 6.dp),
-                                        )
-                                        Text(stringResource(R.string.preview_connect_printer))
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onNavigateToArea?.invoke(R.string.nav_device) },
-                                    ) {
-                                        Text(stringResource(R.string.nav_device))
-                                    }
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_symbol_layers),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = result?.plateName?.ifEmpty { null } ?: plate?.name ?: result?.name ?: stringResource(R.string.preview_heading),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
+                                if (isOutOfDate) {
+                                    dev.orcaxr.nativeapp.ui.studio.StudioBadge(
+                                        text = stringResource(R.string.preview_modified_warning),
+                                        tone = dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Danger,
+                                    )
+                                } else if (canSend) {
+                                    dev.orcaxr.nativeapp.ui.studio.StudioBadge(
+                                        text = stringResource(R.string.preview_ready_to_print),
+                                        tone = dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Ok,
+                                    )
+                                }
+                            }
+
+                            val metrics = buildList<Pair<String, String>> {
+                                state.layerCount?.let {
+                                    add(stringResource(R.string.preview_heading) to it.toString())
+                                }
+                                state.summaryFigures?.estimatedSeconds?.takeIf { it > 0.0 }?.let { secs ->
+                                    val mins = (secs / 60.0).toInt()
+                                    val formatted = if (mins >= 60) "${mins / 60}h ${mins % 60}m" else "${mins}m"
+                                    add("ETA" to formatted)
+                                }
+                                state.summaryFigures?.totalCost?.takeIf { it.isFinite() && it > 0.0 }?.let { cost ->
+                                    add("$" to String.format(Locale.US, "%.2f", cost))
+                                }
+                            }
+                            if (metrics.isNotEmpty()) {
+                                dev.orcaxr.nativeapp.ui.studio.StudioMetricStrip(items = metrics)
+                            }
+                            val totalsText = state.summary?.totals ?: result?.summary
+                            if (!totalsText.isNullOrBlank()) {
                                 Text(
-                                    text = SendWords.CONNECT_FIRST,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = totalsText,
+                                    style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { runAction(ExportCommands.DOWNLOAD) },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_symbol_download),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp).padding(end = 6.dp),
+                            if (slicingJob != null) {
+                                val percent = slicingJob.percent
+                                if (percent != null) {
+                                    LinearProgressIndicator(
+                                        progress = { (percent / 100).toFloat().coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
-                                    Text(stringResource(R.string.export_download))
+                                } else {
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
                                 }
-                                OutlinedButton(
-                                    onClick = { onNavigateToArea?.invoke(R.string.nav_prepare) },
-                                    modifier = Modifier.weight(1f),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_symbol_tune),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp).padding(end = 6.dp),
+                                    Text(
+                                        text = PrepareWords.progress(slicingJob.message),
+                                        style = MaterialTheme.typography.bodySmall,
                                     )
-                                    Text(stringResource(R.string.preview_back_to_prepare))
+                                    TextButton(onClick = { prepare.cancel() }) {
+                                        Text(stringResource(R.string.prepare_cancel))
+                                    }
+                                }
+                            }
+
+                            if (sendState != null && (sendState.busy || sendState.status != null)) {
+                                SendProgressBanner(
+                                    state = sendState,
+                                    onCancel = { device.cancelSend() },
+                                    onDismiss = { device.dismissSend() },
+                                    canStartStored = device.state.connected,
+                                    onStartStored = { path -> device.printFile(path) },
+                                    onRetry = { device.retryLastSend() },
+                                )
+                            }
+
+                            if (isOutOfDate) {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Button(
+                                        onClick = slice,
+                                        enabled = canSlice,
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = compactBtnPadding,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_symbol_update),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                                        )
+                                        Text(stringResource(R.string.preview_reslice), maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onNavigateToArea?.invoke(R.string.nav_prepare) },
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = compactBtnPadding,
+                                    ) {
+                                        Text(stringResource(R.string.preview_back_to_prepare), maxLines = 1)
+                                    }
+                                }
+                            } else {
+                                if (canSend) {
+                                    Button(
+                                        onClick = { device?.send(prepare?.sendable()) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = compactBtnPadding,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_symbol_send),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp).padding(end = 6.dp),
+                                        )
+                                        Text(
+                                            if (isConnected) {
+                                                stringResource(R.string.preview_send_to_printer, activePrinterName)
+                                            } else {
+                                                stringResource(R.string.send_action)
+                                            },
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                } else if (!isConnected && !isSending) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                if (device?.state?.activeId != null) device.connect()
+                                                else onNavigateToArea?.invoke(R.string.nav_device)
+                                            },
+                                            shape = MaterialTheme.shapes.small,
+                                            contentPadding = compactBtnPadding,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_symbol_send),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                                            )
+                                            Text(stringResource(R.string.preview_connect_printer), maxLines = 1)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onNavigateToArea?.invoke(R.string.nav_device) },
+                                            shape = MaterialTheme.shapes.small,
+                                            contentPadding = compactBtnPadding,
+                                        ) {
+                                            Text(stringResource(R.string.nav_device), maxLines = 1)
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.preview_connect_printer_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { runAction(ExportCommands.DOWNLOAD) },
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = compactBtnPadding,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_symbol_download),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                                        )
+                                        Text(stringResource(R.string.export_download), maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onNavigateToArea?.invoke(R.string.nav_prepare) },
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = compactBtnPadding,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_symbol_tune),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp).padding(end = 4.dp),
+                                        )
+                                        Text(stringResource(R.string.preview_back_to_prepare), maxLines = 1)
+                                    }
                                 }
                             }
                         }
                     }
+                } else {
+                    Column(cardMod, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.preview_heading), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { open.launch(arrayOf("*/*")) },
+                                enabled = !state.loading,
+                                shape = MaterialTheme.shapes.small,
+                                contentPadding = compactBtnPadding,
+                            ) {
+                                Text(stringResource(R.string.preview_open), maxLines = 1)
+                            }
+                            if (onNavigateToArea != null) {
+                                Button(
+                                    onClick = { onNavigateToArea(R.string.nav_prepare) },
+                                    shape = MaterialTheme.shapes.small,
+                                    contentPadding = compactBtnPadding,
+                                ) {
+                                    Text(stringResource(R.string.nav_prepare), maxLines = 1)
+                                }
+                            }
+                        }
+                        Text(status(state), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-            } else {
-                Text(stringResource(R.string.preview_heading), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            }
+
+            if (useTwoColumnControls && state.layerBounds != null) {
+                val bounds = state.layerBounds
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, enabled = !state.loading, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.preview_open))
-                    }
-                    if (onNavigateToArea != null) {
-                        Button(onClick = { onNavigateToArea(R.string.nav_prepare) }) {
-                            Text(stringResource(R.string.nav_prepare))
+                    sliceSummaryCard(Modifier.weight(1f))
+                    androidx.compose.material3.OutlinedCard(
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ModeChooser(state.mode, enabled = !state.loading, onChoose = model::setMode)
+                            LayerControls(
+                                state = state,
+                                bounds = bounds,
+                                model = model,
+                                project = project,
+                                showLayerSliders = showLayerSliders,
+                            )
                         }
                     }
                 }
-                Text(status(state), style = MaterialTheme.typography.bodySmall)
+            } else {
+                sliceSummaryCard(Modifier.fillMaxWidth())
             }
 
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -578,22 +719,24 @@ fun PreviewScreen(
             }
 
             model.message?.let { message ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(message, Modifier.weight(1f))
                         TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.device_dismiss)) }
                     }
                 }
             }
             val bounds = state.layerBounds ?: return@Column
-            ModeChooser(state.mode, enabled = !state.loading, onChoose = model::setMode)
-            LayerControls(
-                state = state,
-                bounds = bounds,
-                model = model,
-                project = project,
-                showLayerSliders = displayMode != PreviewDisplayMode.ControlsOnly,
-            )
+            if (!useTwoColumnControls) {
+                ModeChooser(state.mode, enabled = !state.loading, onChoose = model::setMode)
+                LayerControls(
+                    state = state,
+                    bounds = bounds,
+                    model = model,
+                    project = project,
+                    showLayerSliders = showLayerSliders,
+                )
+            }
             MoveFilters(state, model)
             if (state.ticks.isNotEmpty()) {
                 TicksSection(state.ticks, state.layerRange?.second ?: bounds.second, model::jumpToLayer)
@@ -702,11 +845,24 @@ private fun LayerControls(
         LayerEventsSection(project, topZ)
     }
     if (state.windowed) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { model.step(-1) }, enabled = !state.loading && state.hasPrevious) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedButton(
+                onClick = { model.step(-1) },
+                enabled = !state.loading && state.hasPrevious,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
                 Text(stringResource(R.string.preview_previous_moves))
             }
-            OutlinedButton(onClick = { model.step(1) }, enabled = !state.loading && state.hasNext) {
+            OutlinedButton(
+                onClick = { model.step(1) },
+                enabled = !state.loading && state.hasNext,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
                 Text(stringResource(R.string.preview_next_moves))
             }
         }
@@ -716,9 +872,13 @@ private fun LayerControls(
 /** Layer events at the currently inspected height [topZMm]. */
 @Composable
 private fun LayerEventsSection(project: ProjectModel, topZMm: Double) {
+    val compactBtnPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.preview_layer_events), style = MaterialTheme.typography.labelMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             OutlinedButton(
                 onClick = {
                     project.addLayerEvent(
@@ -727,6 +887,8 @@ private fun LayerEventsSection(project: ProjectModel, topZMm: Double) {
                     )
                 },
                 enabled = !project.busy,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = compactBtnPadding,
             ) {
                 Text(stringResource(R.string.preview_add_pause))
             }
@@ -739,6 +901,8 @@ private fun LayerEventsSection(project: ProjectModel, topZMm: Double) {
                     )
                 },
                 enabled = !project.busy,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = compactBtnPadding,
             ) {
                 Text(stringResource(R.string.preview_add_custom_gcode))
             }
@@ -1030,7 +1194,15 @@ private class PreviewSurface(context: Context) : SurfaceView(context) {
 }
 
 /** The Filament scene behind the Preview: the bed and the shared preview's toolpath. UI thread only. */
-private class PreviewRenderer {
+private class PreviewRenderer(
+    private val telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
+) {
+    private var renderActive = true
+
+    fun setRenderActive(active: Boolean) {
+        renderActive = active
+        scene?.setActive(active)
+    }
     private var surface: PreviewSurface? = null
     private var scene: FilamentScene? = null
     private var resumed = false
@@ -1081,8 +1253,11 @@ private class PreviewRenderer {
 
     fun pause() {
         resumed = false
-        scene?.let { camera = it.cameraState() }
-        scene?.close()
+        scene?.let {
+            camera = it.cameraState()
+            telemetrySlot?.detach(it)
+            it.close()
+        }
         scene = null
         bed = null
     }
@@ -1103,10 +1278,12 @@ private class PreviewRenderer {
     private fun start() {
         if (!resumed || scene != null) return
         val view = surface ?: return
-        val renderer = FilamentScene(view)
+        val epoch = telemetrySlot?.nextEpoch() ?: 1L
+        val renderer = FilamentScene(view, engineEpoch = epoch, onLifecycle = { ev -> telemetrySlot?.recordLifecycle(ev) })
         scene = renderer
+        telemetrySlot?.attach(renderer)
         theme?.let { dress(renderer, it) }
-        renderer.setActive(true)
+        renderer.setActive(renderActive)
         present(renderer)
         // The same file as before the pause: the viewer's orbit, not a fresh frame.
         camera?.takeIf { framed == generation }?.let(renderer::setCamera)

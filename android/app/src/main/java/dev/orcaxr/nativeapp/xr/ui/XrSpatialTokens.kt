@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.orcaxr.nativeapp.theme.OrcaTokens
 
 /**
  * Ergonomic spatial design system tokens for Android XR, strictly following
@@ -46,27 +47,27 @@ object XrSpatialTokens {
     val RightInspectorWidth = 400.dp
     val OrbiterEdgeOffset = 16.dp
 
-    // Design System Color Palette (DESIGN.md)
-    val ColorMint = Color(0xFF79D0C7)
-    val ColorMintBright = Color(0xFF94E2D6)
-    val ColorMintDeep = Color(0xFF4DB6AC)
-    val ColorWarn = Color(0xFFFFB86B)
-    val ColorRed = Color(0xFFF25C5C)
-    val ColorBgDeep = Color(0xFF000814)
+    // Generated spatial palette (`OrcaTokens.xrSpatial`, from web/src/ui/tokens.ts)
+    val ColorMint = Color(OrcaTokens.xrSpatial.mint)
+    val ColorMintBright = Color(OrcaTokens.xrSpatial.mintBright)
+    val ColorMintDeep = Color(OrcaTokens.xrSpatial.mintDeep)
+    val ColorWarn = Color(OrcaTokens.xrSpatial.warn)
+    val ColorRed = Color(OrcaTokens.xrSpatial.red)
+    val ColorBgDeep = Color(OrcaTokens.xrSpatial.bgDeep)
 
     // Frosted-glass panel surfaces
-    val ColorPanel = Color(0xCC08101E)        // rgba(8, 16, 30, 0.80)
-    val ColorPanelStrong = Color(0xEB060C18)  // rgba(6, 12, 24, 0.92)
-    val ColorPanelSoft = Color(0x8C141E30)    // rgba(20, 30, 48, 0.55)
+    val ColorPanel = Color(OrcaTokens.xrSpatial.panel)
+    val ColorPanelStrong = Color(OrcaTokens.xrSpatial.panelStrong)
+    val ColorPanelSoft = Color(OrcaTokens.xrSpatial.panelSoft)
 
-    // Hairline boundary strokes
-    val ColorLine = Color(0x1AB4C8E6)         // rgba(180, 200, 230, 0.10)
-    val ColorLineStrong = Color(0x33B4C8E6)   // rgba(180, 200, 230, 0.20)
+    // Hairline boundary strokes (lineStrong meets WCAG 2.2 AA 3:1 over panel/panelSoft)
+    val ColorLine = Color(OrcaTokens.xrSpatial.line)
+    val ColorLineStrong = Color(OrcaTokens.xrSpatial.lineStrong)
 
-    // Text hierarchy
-    val ColorText = Color(0xFFEEF2F7)
-    val ColorTextMuted = Color(0xFF93A3B8)
-    val ColorTextDim = Color(0xFF5C6A82)
+    // Text hierarchy (textDim meets WCAG 2.2 AA 4.5:1 over panel/panelSoft)
+    val ColorText = Color(OrcaTokens.xrSpatial.text)
+    val ColorTextMuted = Color(OrcaTokens.xrSpatial.textMuted)
+    val ColorTextDim = Color(OrcaTokens.xrSpatial.textDim)
 }
 
 /** Applies standard frosted-glass spatial card styling to a composable. */

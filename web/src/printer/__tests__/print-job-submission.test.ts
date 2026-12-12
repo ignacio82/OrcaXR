@@ -201,13 +201,18 @@ await test('surfaces upload and start failures without claiming success', async 
     (error: unknown) => error instanceof PrintSubmissionError && error.code === 'upload-failed',
   );
 
-  const failedStart = fakeTransport({ failStart: new MoonrakerTransportError('protocol_error', 'start_print') });
+  const failedStart = fakeTransport({
+    failStart: new MoonrakerTransportError('protocol_error', 'start_print', {
+      detail: 'No trigger on probe after full movement',
+    }),
+  });
   await assert.rejects(
     () => submitPrintJob(failedStart.transport, { filename: 'plate.gcode', gcode: 'G28\n', startPrint: true }),
     (error: unknown) =>
       error instanceof PrintSubmissionError &&
       error.code === 'start-uncertain' &&
-      /uncertain outcome/.test(error.message),
+      /uncertain outcome/.test(error.message) &&
+      /No trigger on probe after full movement/.test(error.message),
   );
 });
 

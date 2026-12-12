@@ -379,8 +379,9 @@ export async function submitPrintJob(
         validate: () => validateBeforeMutation('preparing'),
       }).catch((error: unknown) => {
         if (!(error instanceof PrintPreparationUncertainError)) throw error;
+        const detail = error.detail ? ` (${error.detail})` : '';
         throw new PrintSubmissionError(
-          `${path} is stored. The ${step.label} request has an uncertain outcome; check fresh printer status before trying again. Nothing was retried.`,
+          `${path} is stored. The ${step.label} request has an uncertain outcome${detail}; check fresh printer status before trying again. Nothing was retried.`,
           'preparation-uncertain',
         );
       });
@@ -396,9 +397,10 @@ export async function submitPrintJob(
         ...(request.signal ? { signal: request.signal } : {}),
       });
       startedPrint = true;
-    } catch {
+    } catch (error) {
+      const detail = error instanceof MoonrakerTransportError && error.detail ? ` (${error.detail})` : '';
       throw new PrintSubmissionError(
-        `${path} is stored. The print-start request has an uncertain outcome; check fresh printer status before trying again. It was not retried.`,
+        `${path} is stored. The print-start request has an uncertain outcome${detail}; check fresh printer status before trying again. It was not retried.`,
         'start-uncertain',
       );
     }

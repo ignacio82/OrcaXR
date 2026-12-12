@@ -58,7 +58,7 @@ fn print_workflow_steps_as_the_browser_does() {
         }
         assert!(!flow.busy(), "{name} ends with nothing running");
     }
-    assert_eq!((scenarios.len(), steps, refusals), (402, 19688, 13));
+    assert_eq!((scenarios.len(), steps, refusals), (403, 19772, 13));
     // The recorder checked the browser's own words for a refused send.
     assert_eq!(
         Refusal::Unavailable.message(),

@@ -25,8 +25,78 @@ object SendGuard {
         published === sent && activePlateId == sent.plateId && revision == sent.revision
 }
 
-/** The send as the Prepare area shows it: whether one runs, and the browser's status line for it. */
-data class SendState(val busy: Boolean = false, val status: String? = null)
+/** The send as the UI shows it: active phase, byte-accurate upload progress, and any stored file for recovery. */
+data class SendState(
+    val busy: Boolean = false,
+    val status: String? = null,
+    val phase: ProjectIntents.PrintSubmissionPhase? = null,
+    /** Determinate upload progress in `0f..1f` while streaming bytes, or `null` for indeterminate phases. */
+    val progress: Float? = null,
+    val uploadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long? = null,
+    val etaSeconds: Long? = null,
+    val error: Boolean = false,
+    val cancelled: Boolean = false,
+    /** Whether the last failed send can be retried with one tap (slice still current and not yet stored). */
+    val canRetry: Boolean = false,
+    /** File path stored on the printer (populated on upload-only or post-upload failures so it can be started without re-uploading). */
+    val storedPath: String? = null,
+)
+
+/** Computed snapshot for one byte-tracked upload tick. */
+data class UploadProgressSnapshot(
+    val status: String,
+    val progress: Float,
+    val percent: Int,
+    val speedBytesPerSec: Long?,
+    val etaSeconds: Long?,
+    val detail: String,
+)
+
+/** Inspects a sliced G-code's start sequence to detect built-in bed leveling before layer moves. */
+object SendGcodeInspection {
+    private const val MAX_HEADER_BYTES = 1024 * 1024
+    private val LEVELING_COMMANDS = setOf("BED_MESH_CALIBRATE", "AUTO_BED_MESH_CALIBRATE", "G29")
+
+    fun hasBuiltInBedLeveling(file: File): Boolean = runCatching {
+        val limit = minOf(file.length(), MAX_HEADER_BYTES.toLong()).toInt()
+        if (limit <= 0) return@runCatching false
+        file.inputStream().bufferedReader(Charsets.UTF_8).use { reader ->
+            var scanned = 0
+            while (scanned < limit) {
+                val line = reader.readLine() ?: break
+                scanned += line.length + 1
+                val result = inspectLine(line)
+                if (result != null) return@runCatching result
+            }
+        }
+        false
+    }.getOrDefault(false)
+
+    fun hasBuiltInBedLeveling(gcodeHeader: String): Boolean {
+        for (rawLine in gcodeHeader.lineSequence()) {
+            val result = inspectLine(rawLine)
+            if (result != null) return result
+        }
+        return false
+    }
+
+    /** Returns `true` if a leveling command is found, `false` if print layers began, or `null` to keep scanning. */
+    private fun inspectLine(rawLine: String): Boolean? {
+        val trimmed = rawLine.trim()
+        if (trimmed.startsWith(";LAYER:0", ignoreCase = true) ||
+            trimmed.startsWith(";LAYER_CHANGE", ignoreCase = true) ||
+            (trimmed.startsWith(";TYPE:", ignoreCase = true) && !trimmed.equals(";TYPE:Custom", ignoreCase = true))
+        ) {
+            return false
+        }
+        val code = trimmed.substringBefore(';').trim()
+        if (code.isEmpty()) return null
+        val command = code.takeWhile { !it.isWhitespace() }.uppercase(Locale.ROOT)
+        return if (command in LEVELING_COMMANDS) true else null
+    }
+}
 
 /**
  * The browser's words for a send (`web/src/main.ts`'s submission handler). The
@@ -58,6 +128,98 @@ object SendWords {
         val seconds = elapsedMs / 1000
         val clock = "${seconds / 60}m ${(seconds % 60).toString().padStart(2, '0')}s"
         return "Uploading $filename (${fixed(totalBytes / 1048576.0, 1)} MB) — $clock elapsed. Press Cancel send to stop."
+    }
+
+    /** Byte-accurate upload progress with percentage, size, throughput, and ETA. */
+    fun uploadProgress(
+        filename: String,
+        writtenBytes: Long,
+        totalBytes: Long,
+        elapsedMs: Long,
+    ): UploadProgressSnapshot {
+        val clampedTotal = totalBytes.coerceAtLeast(0L)
+        val clampedWritten = if (clampedTotal > 0L) writtenBytes.coerceIn(0L, clampedTotal) else 0L
+        val progress = if (clampedTotal > 0L) {
+            (clampedWritten.toDouble() / clampedTotal.toDouble()).toFloat().coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val finished = clampedTotal > 0L && clampedWritten >= clampedTotal
+        val percent = if (finished) 100 else (progress * 100f).toInt().coerceIn(0, 99)
+        val speed = if (!finished && elapsedMs >= 1000L && clampedWritten > 0L) {
+            (clampedWritten * 1000L) / elapsedMs
+        } else {
+            null
+        }
+        val eta = if (speed != null && speed > 0L && clampedTotal > clampedWritten) {
+            (clampedTotal - clampedWritten + speed - 1L) / speed
+        } else {
+            null
+        }
+        val detail = if (finished) {
+            "${bytes(clampedTotal)} · saving on printer"
+        } else {
+            buildList {
+                add("${bytes(clampedWritten)} / ${bytes(clampedTotal)}")
+                if (speed != null) add(rate(speed))
+                if (eta != null) add("${duration(eta)} left")
+            }.joinToString(" · ")
+        }
+        val status = if (finished) {
+            "Uploaded $filename (${bytes(clampedTotal)}) — waiting for printer to save…"
+        } else {
+            "Uploading $filename — $percent% ($detail)"
+        }
+        return UploadProgressSnapshot(
+            status = status,
+            progress = progress,
+            percent = percent,
+            speedBytesPerSec = speed,
+            etaSeconds = eta,
+            detail = detail,
+        )
+    }
+
+    /** Transfer speed formatted cleanly (`B/s`, `KB/s`, or `MB/s`). */
+    fun rate(bytesPerSec: Long): String = when {
+        bytesPerSec < 1024 -> "$bytesPerSec B/s"
+        bytesPerSec < 1024 * 1024 -> "${fixed(bytesPerSec / 1024.0, 0)} KB/s"
+        else -> "${fixed(bytesPerSec / (1024.0 * 1024.0), 1)} MB/s"
+    }
+
+    /** Short remaining duration (`42s` or `3m 05s`). */
+    fun duration(seconds: Long): String {
+        val clamped = seconds.coerceAtLeast(0L)
+        return if (clamped < 60) "${clamped}s" else "${clamped / 60}m ${(clamped % 60).toString().padStart(2, '0')}s"
+    }
+
+    /** Short header label for the send progress banner. */
+    fun bannerTitle(state: SendState): String = when {
+        !state.busy && state.error -> "Send failed"
+        !state.busy && state.cancelled -> "Send cancelled"
+        !state.busy -> "Send complete"
+        state.phase == ProjectIntents.PrintSubmissionPhase.Uploading -> {
+            val pct = state.progress?.let { (it * 100f).toInt().coerceIn(0, 100) }
+            if (pct != null) "Uploading · $pct%" else "Uploading"
+        }
+        state.phase == ProjectIntents.PrintSubmissionPhase.Checking -> "Checking printer"
+        state.phase == ProjectIntents.PrintSubmissionPhase.Confirming -> "Waiting for confirmation"
+        state.phase == ProjectIntents.PrintSubmissionPhase.Verifying -> "Verifying file"
+        state.phase == ProjectIntents.PrintSubmissionPhase.Preparing -> "Preparing printer"
+        state.phase == ProjectIntents.PrintSubmissionPhase.Starting -> "Starting print"
+        else -> "Sending to printer"
+    }
+
+    private val UPLOADED_FILE_PATTERN = Regex("""Uploaded file:\s+(.+?)\.(?:\s|$)""")
+    private val STORED_PREFIX_PATTERN = Regex("""^(.+?\.gcode)\s+is stored\.""")
+
+    /** Extracts a stored G-code path from a post-upload failure message so the operator can start it directly. */
+    fun extractStoredPath(message: String?): String? {
+        if (message.isNullOrBlank()) return null
+        val uploaded = UPLOADED_FILE_PATTERN.find(message)?.groupValues?.getOrNull(1)?.trim()
+        if (!uploaded.isNullOrEmpty()) return uploaded
+        val prefixed = STORED_PREFIX_PATTERN.find(message)?.groupValues?.getOrNull(1)?.trim()
+        return prefixed?.takeIf { it.isNotEmpty() }
     }
 
     /** What a finished send did. */
@@ -150,6 +312,9 @@ data class SendOption(
 class SendDialogView(
     val input: ProjectIntents.PrintWorkflowConfirmation,
     val spoolmanReply: ProjectIntents.SpoolmanCheckReply? = null,
+    val gcodeAlreadyLevelsBed: Boolean = false,
+    /** Verified remote path on this printer whose SHA-256 and byte length already match this exact slice. */
+    val alreadyUploadedPath: String? = null,
 ) {
     val stored = input.stored
     val title = if (stored) "Start stored file" else "Send to printer"
@@ -158,8 +323,18 @@ class SendDialogView(
     val requiresSpoolmanConfirmation = spoolmanReply?.requiresConfirmation == true
     val warnings = input.warnings.map(::text) + spoolmanWarnings
     val options = input.startOptions.map { option ->
+        val baseText = text(if (option.available) option.detail else option.reason)
+        val detailText = if (
+            gcodeAlreadyLevelsBed &&
+            option.available &&
+            option.id == ProjectIntents.PrintStartOptionId.BedLeveling
+        ) {
+            "$baseText Note: this sliced G-code already runs heated bed levelling at print start, so this extra pre-print probe is usually unnecessary."
+        } else {
+            baseText
+        }
         SendOption(
-            option.id, text(option.label), text(if (option.available) option.detail else option.reason), option.available,
+            option.id, text(option.label), detailText, option.available,
             option.available && option.defaultEnabled,
         )
     }

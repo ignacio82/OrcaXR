@@ -34,6 +34,8 @@ object UiInspector {
         val checked: Boolean?,
         val bounds: List<Int>, // [left, top, right, bottom]
         val id: Int,
+        val testTag: String? = null,
+        val stateDescription: String? = null,
     ) {
         fun toMap(): Map<String, Any?> {
             val map = mutableMapOf<String, Any?>(
@@ -46,6 +48,8 @@ object UiInspector {
             if (!text.isNullOrBlank()) map["text"] = text
             if (!description.isNullOrBlank()) map["description"] = description
             if (checked != null) map["checked"] = checked
+            if (!testTag.isNullOrBlank()) map["test_tag"] = testTag
+            if (!stateDescription.isNullOrBlank()) map["state_description"] = stateDescription
             return map
         }
     }
@@ -163,6 +167,8 @@ object UiInspector {
         if (!text.isNullOrBlank()) map["text"] = text
         if (!desc.isNullOrBlank()) map["description"] = desc
         extractChecked(node.config)?.let { map["checked"] = it }
+        node.config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.isNotBlank() }?.let { map["test_tag"] = it }
+        node.config.getOrNull(SemanticsProperties.StateDescription)?.takeIf { it.isNotBlank() }?.let { map["state_description"] = it }
         if (children.isNotEmpty()) map["children"] = children
         return map
     }
@@ -189,6 +195,8 @@ object UiInspector {
                         checked = checked,
                         bounds = listOf(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt()),
                         id = node.id,
+                        testTag = node.config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.isNotBlank() },
+                        stateDescription = node.config.getOrNull(SemanticsProperties.StateDescription)?.takeIf { it.isNotBlank() },
                     )
                 )
             }

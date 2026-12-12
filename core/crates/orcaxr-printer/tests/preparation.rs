@@ -82,6 +82,6 @@ fn printer_preparation_answers_as_the_browser_does() {
                 .unwrap()
         }),
     ];
-    assert_eq!(counts, [294, 110, 5, 221, 18, 20, 196, 14]);
+    assert_eq!(counts, [336, 140, 6, 221, 18, 20, 196, 14]);
     assert_eq!(cases(&corpus, "capabilities").len(), 51);
 }

@@ -170,8 +170,9 @@ try:
     find("hexagon.3mf · No unsaved changes", timeout=60)
     tap("Prepare")
     find("Plate 1 · 1 object(s)", timeout=30)
-    type_into("External slicer URL", endpoint)
-    type_into("Access token (only if the server requires one)", TOKEN)
+    tap("Slicing Route")
+    screen.type_into("External slicer URL", endpoint)
+    screen.type_into("Access token (only if the server requires one)", TOKEN)
     tap("Connect")
     find("Online — attested (the native Snapmaker Orca CLI at", exact=False, timeout=30)
     assert enabled("Slice"), "Slice was not offered for a plate the preflight passes"

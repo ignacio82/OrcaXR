@@ -638,8 +638,26 @@ fn remap<E>(
             "Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.5",
         ));
     }
+    let mut collapsed_mixed: Vec<MixedFilamentId> = Vec::new();
+    let mut mixed = state.filaments.mixed.to_vec();
+    for filament in mixed.iter_mut() {
+        if filament
+            .components
+            .iter()
+            .any(|c| is_source(c.filament_id.as_utf16()))
+            && !remap_components(Arc::make_mut(filament), &is_source, destination)?
+        {
+            collapsed_mixed.push(filament.id.clone());
+        }
+    }
+    let is_remapped = |id: &[u16]| {
+        is_source(id)
+            || collapsed_mixed
+                .iter()
+                .any(|mixed_id| mixed_id.as_utf16() == id)
+    };
     let replace = |id: &Option<FilamentId>| match id {
-        Some(id) if is_source(id.as_utf16()) => Some(destination.clone()),
+        Some(id) if is_remapped(id.as_utf16()) => Some(destination.clone()),
         other => other.clone(),
     };
     let mut plates = state.plates.to_vec();
@@ -660,7 +678,7 @@ fn remap<E>(
                 let volume = Arc::make_mut(volume);
                 volume.filament_id = replace(&volume.filament_id);
                 remap_paint(volume, &mut |id| {
-                    is_source(id).then(|| destination.as_utf16().to_vec())
+                    is_remapped(id).then(|| destination.as_utf16().to_vec())
                 })?;
             }
             object.volumes = volumes.into();
@@ -676,16 +694,6 @@ fn remap<E>(
         plate.objects = objects.into();
     }
     state.plates = plates.into();
-    let mut mixed = state.filaments.mixed.to_vec();
-    for filament in mixed.iter_mut() {
-        if filament
-            .components
-            .iter()
-            .any(|c| is_source(c.filament_id.as_utf16()))
-        {
-            remap_components(Arc::make_mut(filament), &is_source, destination)?;
-        }
-    }
     let mut filaments = state.filaments.clone();
     filaments.mixed = mixed.into();
     state.filaments = filaments;
@@ -759,12 +767,15 @@ fn remap_paint<E>(
 }
 
 /// `remapMixedComponents`: colliding components merge, in first-seen order,
-/// summing weights (and gradient endpoint weights).
+/// summing weights (and gradient endpoint weights). Full-Spectrum recipe fields
+/// are rewritten in lockstep. Returns `Ok(false)` without mutating the recipe
+/// when remapping would collapse it to fewer than two distinct components; the
+/// caller then redirects any assignments of that recipe directly to `destination`.
 fn remap_components<E>(
     filament: &mut MixedFilament,
     is_source: &impl Fn(&[u16]) -> bool,
     destination: &FilamentId,
-) -> Result<(), CommandError<E>> {
+) -> Result<bool, CommandError<E>> {
     let gradient = match &filament.distribution {
         MixedDistribution::Gradient(g) => Some(g.clone()),
         _ => None,
@@ -789,6 +800,9 @@ fn remap_components<E>(
             }
             None => groups.push((id, component.weight.get(), start, end)),
         }
+    }
+    if groups.len() < 2 {
+        return Ok(false);
     }
     filament.components = groups
         .iter()
@@ -815,7 +829,61 @@ fn remap_components<E>(
             .into();
         filament.distribution = MixedDistribution::Gradient(gradient);
     }
-    Ok(())
+    if let Some(full_spectrum) = filament.full_spectrum.as_mut() {
+        let fs = Arc::make_mut(full_spectrum);
+        let dest_phys: PhysicalFilamentId =
+            EntityId::try_from_utf16(destination.as_utf16().to_vec())
+                .map_err(|_| non_serializable())?;
+        let remap_phys = |id: &PhysicalFilamentId| {
+            if is_source(id.as_utf16()) {
+                dest_phys.clone()
+            } else {
+                id.clone()
+            }
+        };
+        let mut comp_a = remap_phys(&fs.component_a_id);
+        let mut comp_b = remap_phys(&fs.component_b_id);
+        if comp_a == comp_b {
+            comp_a = filament.components[0].filament_id.clone();
+            comp_b = filament.components[1].filament_id.clone();
+        }
+        fs.component_a_id = comp_a;
+        fs.component_b_id = comp_b;
+        fs.manual_pattern_groups = fs
+            .manual_pattern_groups
+            .iter()
+            .map(|group| group.iter().map(&remap_phys).collect::<Vec<_>>().into())
+            .collect::<Vec<List<PhysicalFilamentId>>>()
+            .into();
+        if !fs.gradient_component_ids.is_empty() {
+            let has_weights = !fs.gradient_component_weights.is_empty();
+            let mut grad_groups: Vec<(PhysicalFilamentId, f64)> = Vec::new();
+            for (index, id) in fs.gradient_component_ids.iter().enumerate() {
+                let mapped = remap_phys(id);
+                let weight = fs
+                    .gradient_component_weights
+                    .get(index)
+                    .map_or(0.0, |w| w.get());
+                match grad_groups.iter_mut().find(|g| g.0 == mapped) {
+                    Some(existing) => existing.1 += weight,
+                    None => grad_groups.push((mapped, weight)),
+                }
+            }
+            fs.gradient_component_ids = grad_groups
+                .iter()
+                .map(|(id, _)| id.clone())
+                .collect::<Vec<_>>()
+                .into();
+            if has_weights {
+                fs.gradient_component_weights = grad_groups
+                    .iter()
+                    .map(|(_, weight)| number(*weight))
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into();
+            }
+        }
+    }
+    Ok(true)
 }
 
 const LIFECYCLE: &str = "orcaxrFilamentLifecycle";

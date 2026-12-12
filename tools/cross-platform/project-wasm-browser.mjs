@@ -1109,8 +1109,8 @@ try {
     [result.printerToolUsages, result.printerSlotReplies, result.printerMappings],
     [100, 20, 1552],
   );
-  assert.equal(result.printerPreparationAnswers, 929);
-  assert.deepEqual(result.printerWorkflow, [402, 19688, 13]);
+  assert.equal(result.printerPreparationAnswers, 1002);
+  assert.deepEqual(result.printerWorkflow, [403, 19772, 13]);
   assert.deepEqual(result.printerSession, [80, 3254, 557, 8]);
   assert.equal(result.moonrakerPolicyAnswers, 853);
   assert.deepEqual(result.moonrakerTransport, [88, 2533, 94, 20, 64]);

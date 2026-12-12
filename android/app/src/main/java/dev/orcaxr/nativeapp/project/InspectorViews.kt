@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
@@ -21,8 +22,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -74,6 +77,27 @@ fun LazyListScope.inspectorPanel(inspector: InspectorModel, wide: Boolean) {
         is InspectorPanel.HeightRanges -> inspector.rangesShell?.let { rangesItems(it, inspector) }
         null -> Unit
     }
+}
+
+/** Exact number of lazy items [inspectorPanel] currently emits, for ordered section-index lookups. */
+fun inspectorPanelItemCount(inspector: InspectorModel): Int = when (inspector.panel) {
+    is InspectorPanel.Settings -> inspector.settingsShell?.let { shell ->
+        val view = shell.view
+        var count = 2 // settings:head + settings:foot
+        if (view != null && view.shown == 0) count += 1
+        view?.sections?.forEach { section -> count += 1 + section.rows.size }
+        count
+    } ?: 0
+    is InspectorPanel.HeightRanges -> inspector.rangesShell?.let { shell ->
+        val projection = shell.projection ?: return@let 1
+        var count = 1 // ranges:head
+        if (projection.ranges.isEmpty()) count += 1
+        count += projection.ranges.size
+        count += 1 // ranges:add
+        count += 1 // ranges:hint or ranges:selected:*
+        count
+    } ?: 0
+    null -> 0
 }
 
 // ---- The scoped settings panel (ScopedSettingsPanel + GeneratedSettingsPanel) ----
@@ -135,11 +159,14 @@ private fun SettingsHead(shell: SettingsShell, inspector: InspectorModel) {
             }
         }
         Text(stringResource(R.string.settings_detail_level), style = MaterialTheme.typography.labelMedium)
+        val minTouch = LocalMinimumInteractiveComponentSize.current
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (mode in SettingsPanelMode.entries) {
                 val label = stringResource(modeLabel(mode))
                 Row(
-                    Modifier.selectable(selected = shell.mode == mode, enabled = shell.interactive, role = Role.RadioButton) { inspector.chooseMode(mode) },
+                    Modifier
+                        .heightIn(min = minTouch)
+                        .selectable(selected = shell.mode == mode, enabled = shell.interactive, role = Role.RadioButton) { inspector.chooseMode(mode) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = shell.mode == mode, onClick = null, enabled = shell.interactive)
@@ -475,8 +502,13 @@ private fun HeightField(value: String, label: String, enabled: Boolean, invalid:
 /** A form of one or two Z fields, its check's words and its button. */
 @Composable
 private fun RangeFormCard(content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.outlinedCardColors(), border = CardDefaults.outlinedCardBorder()) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
     }
 }
 
@@ -600,13 +632,21 @@ private fun RolesHead(shell: RolesShell) {
 /** "Convert to": one radio choice per role; choosing an offered one converts the part, as the browser's role buttons do. */
 @Composable
 private fun RoleChoices(shell: RolesShell, projection: VolumeRoleProjection, inspector: InspectorModel) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(), border = CardDefaults.outlinedCardBorder()) {
-        Column(Modifier.padding(10.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(12.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.roles_convert_to), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
             for (choice in projection.choices) {
                 val enabled = VolumeRoleSection.choosable(choice, shell.pending)
                 Row(
-                    Modifier.fillMaxWidth()
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouch)
                         .selectable(selected = choice.current, enabled = enabled, role = Role.RadioButton) { inspector.convertRole(choice.role) }
                         .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,

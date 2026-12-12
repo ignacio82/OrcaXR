@@ -59,6 +59,11 @@ def import_cube(objects):
     tap("Import")
 
 
+def project_overflow(action):
+    tap("Actions for Project")
+    tap(action)
+
+
 assert adb("shell", "getprop", "sys.boot_completed") == "1", "Emulator is not ready"
 cube = json.loads((ROOT / "testdata/cross-platform/model-import-vectors.json").read_text())
 cube_bytes = next(case for case in cube["cases"] if case["name"] == "stl-binary/cube")["bytesBase64"]
@@ -128,14 +133,14 @@ find("0 objects", timeout=30)
 adb("shell", "input", "keycombination", "113", "53")
 find("1 object", timeout=30)
 # Save as: the system's picker creates the document; the project is then clean.
-tap("Save Project As…")
+project_overflow("Save Project As…")
 find(SAVED, timeout=30)
 tap("SAVE")
 find(f"Saved {SAVED}.", timeout=30)
 find(f"{SAVED} · No unsaved changes")
 assert adb("shell", f"head -c 2 '/sdcard/Download/{SAVED}'") == "PK", "The saved project is not a ZIP package"
 # New project, then the saved one again from the recent documents.
-tap("New Project")
+project_overflow("New Project")
 find("0 objects", timeout=30)
 tap(SAVED)
 find("1 object", timeout=30)
@@ -144,11 +149,11 @@ find(f"{SAVED} · No unsaved changes")
 # created before the new project replaces them; dropped only on Discard.
 import_cube(2)
 find("2 objects", timeout=30)
-tap("New Project")
+project_overflow("New Project")
 find("Save changes to Untitled project?")
 tap("Cancel")
 find("2 objects")
-tap("New Project")
+project_overflow("New Project")
 find("Save changes to Untitled project?")
 tap("Save")
 find("0 objects", timeout=30)
@@ -188,7 +193,7 @@ find(f"Saved {SAVED}.", timeout=30)
 assert adb("shell", f"head -c 2 '/sdcard/Download/{SAVED}'") == "PK", "Overwrite did not write a package"
 import_cube(3)
 find("3 objects", timeout=30)
-tap("New Project")
+project_overflow("New Project")
 tap("Discard")
 find("0 objects", timeout=30)
 # A document handed over outside the system's sharing is refused.
@@ -203,7 +208,7 @@ find("2 objects", timeout=30)
 # a copy shared through the system's share sheet leaves the project unsaved.
 import_cube(3)
 find("3 objects", timeout=30)
-tap("Share")
+project_overflow("Share")
 deadline = time.monotonic() + 20
 while "Chooser" not in focused():
     assert time.monotonic() < deadline, f"No share sheet: {focused()}"

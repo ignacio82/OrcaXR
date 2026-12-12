@@ -30,6 +30,7 @@ captures/
 *.apks
 output.json
 release/
+!android/app/src/release/
 build_native_work/
 
 # IntelliJ

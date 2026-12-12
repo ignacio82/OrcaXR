@@ -362,4 +362,94 @@ test('re-enabling a disabled filament restores it exactly', () => {
   );
 });
 
+test('remaps Full-Spectrum mixed recipes and collapses degenerate pairs without failing validation', () => {
+  const fixture = createProjectFixture();
+  const state = cloneProjectState(fixture.state);
+  const physical2: PhysicalFilament = {
+    id: new UuidIdSource(seededRandom(0x5521)).next('physical-filament'),
+    name: 'Pink PLA',
+    toolId: 2,
+    material: 'PLA',
+    color: '#D81B60',
+    config: {},
+    enabled: true,
+  };
+  state.printer.toolCount = 3;
+  state.filaments.physical.push(physical2);
+  const collapsingPairId = new UuidIdSource(seededRandom(0x5522)).next('mixed-filament');
+  // mixed[0] mixes physical0 + physical1 with fullSpectrum metadata; remapping physical1 -> physical2 updates it to (physical0, physical2)
+  state.filaments.mixed[0].fullSpectrum = {
+    schemaVersion: 1,
+    upstreamStableId: '19',
+    uiMode: 0,
+    componentAId: fixture.ids.physical0,
+    componentBId: fixture.ids.physical1,
+    ratioA: 1,
+    ratioB: 1,
+    mixBPercent: 50,
+    manualPatternGroups: [[fixture.ids.physical0, fixture.ids.physical1]],
+    gradientComponentIds: [fixture.ids.physical0, fixture.ids.physical1],
+    gradientComponentWeights: [50, 50],
+    pointillismAllFilaments: false,
+    distributionMode: 0,
+    localZMaxSublayers: 0,
+    gradientEnabled: false,
+    gradientStart: 0.2,
+    gradientEnd: 0.8,
+    componentASurfaceOffsetMm: 0,
+    componentBSurfaceOffsetMm: 0,
+    deleted: false,
+    custom: false,
+    originAuto: true,
+  };
+  // Second mixed filament pairs physical1 + physical2 (collapses to [physical2] when remapping physical1 -> physical2)
+  state.filaments.mixed.push({
+    ...structuredClone(state.filaments.mixed[0]),
+    id: collapsingPairId,
+    name: 'Auto Pair 2+3',
+    components: [
+      { filamentId: fixture.ids.physical1, weight: 1 },
+      { filamentId: physical2.id, weight: 1 },
+    ],
+    fullSpectrum: {
+      ...structuredClone(state.filaments.mixed[0].fullSpectrum!),
+      upstreamStableId: '21',
+      componentAId: fixture.ids.physical1,
+      componentBId: physical2.id,
+      manualPatternGroups: [[fixture.ids.physical1, physical2.id]],
+      gradientComponentIds: [fixture.ids.physical1, physical2.id],
+    },
+  });
+  state.plates[0].objects[0].filamentId = collapsingPairId;
+  state.plates[0].objects[0].volumes[0].annotations.color = [
+    { value: fixture.ids.physical1, triangles: [0] },
+  ];
+
+  const { project, bus } = harness(state);
+  const before = bytes(project);
+  bus.execute(new RemapFilamentsCommand([fixture.ids.physical1], physical2.id));
+
+  const remapped = project.getSnapshot().state;
+  assert.equal(remapped.plates[0].objects[0].filamentId, physical2.id);
+  assert.deepEqual(remapped.plates[0].objects[0].volumes[0].annotations.color, [
+    { value: physical2.id, triangles: [0] },
+  ]);
+  assert.equal(remapped.filaments.mixed[0].fullSpectrum?.componentAId, fixture.ids.physical0);
+  assert.equal(remapped.filaments.mixed[0].fullSpectrum?.componentBId, physical2.id);
+  assert.deepEqual(remapped.filaments.mixed[0].fullSpectrum?.manualPatternGroups, [
+    [fixture.ids.physical0, physical2.id],
+  ]);
+  assert.deepEqual(remapped.filaments.mixed[0].fullSpectrum?.gradientComponentIds, [
+    fixture.ids.physical0,
+    physical2.id,
+  ]);
+  // Collapsing pair stays a valid 2-component definition instead of failing validation
+  assert.equal(remapped.filaments.mixed[1].components.length, 2);
+  assert.equal(remapped.filaments.mixed[1].fullSpectrum?.componentAId, fixture.ids.physical1);
+  assert.equal(remapped.filaments.mixed[1].fullSpectrum?.componentBId, physical2.id);
+
+  bus.undo();
+  assert.equal(bytes(project), before);
+});
+
 console.log(`\nFilament commands: ${passed} tests passed.`);

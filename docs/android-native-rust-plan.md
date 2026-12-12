@@ -86,7 +86,18 @@ physical-device gate below is still open.
   the configuration, the toolpaths as OBJ and diagnostics) with Download
   (all verified across both emulator suites: API 34 4 KB and API 37 16 KB;
   Phase 7 exit gate qualified on physical Samsung Galaxy XR SM-I610 via FullWorkflowDeviceTest).
-  Remains: *Resume here* items 2 to 4; Googlebook physical hardware remains.
+  Pixel Fold-first Studio UI redesign (`docs/designs/android-pixel-fold-studio-ui-redesign.md`)
+  is implemented across Waves 0–4: WCAG 2.2 AA `studioDark`/`studioLight`/`xrSpatial` tokens
+  generated from `web/src/ui/tokens.ts`, vendored offline `JetBrains Mono` subset (`<= 300 KB`,
+  license at `android/app/LICENSE-JetBrains-Mono.txt`), 4-posture `StudioShell` (`Folded`,
+  `FlatUnfolded`, `BookHorizontalSplit`, `TabletopVerticalSplit`) with invariant hoisted
+  `Workspace`/`Preview`/`Camera` viewports and `RendererTelemetryHost`, unified `StudioHeaderBar`
+  and `VoiceAssistantViewModel`, compact `ui/studio` slicer primitives, screen-by-screen narrow-pane
+  refactors, 12 updated emulator smokes, and `FoldPostureContinuityDeviceTest` +
+  `XrSharedScreenHarnessActivity`.
+  Remains: *Resume here* items 2 to 4; physical Pixel Fold (4-posture/display-handoff/ergonomics)
+  and physical Galaxy XR (`SM-I610` visual/58 dp re-qualification) hardware gates remain open;
+  Googlebook physical hardware remains.
 - **Phase 8, Android XR: fully qualified on Samsung Galaxy XR.** `XrCapabilityAdapter`
   (sharing `Session` via `androidx.xr.compose.R.id.compose_xr_session` and managing
   `SpatialCapability.PASSTHROUGH_CONTROL` / `preferredPassthroughOpacity`) and multi-panel

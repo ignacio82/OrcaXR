@@ -85,14 +85,14 @@ assert.deepEqual(
   [result.printerToolUsages, result.printerSlotReplies, result.printerMappings],
   [100, 20, 1552],
 );
-assert.equal(result.printerPreparationAnswers, 929);
+assert.equal(result.printerPreparationAnswers, 1002);
 assert.deepEqual(
   [
     result.printerWorkflowScenarios,
     result.printerWorkflowSteps,
     result.printerWorkflowRefusals,
   ],
-  [402, 19688, 13],
+  [403, 19772, 13],
 );
 assert.deepEqual(
   [

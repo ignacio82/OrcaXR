@@ -127,16 +127,30 @@ internal fun MeasureCard(model: ProjectModel, modifier: Modifier = Modifier) {
     // A share of the window's height, as the paint panel bounds itself (unbounded until the window is measured).
     val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val bounded = if (tall > 0.dp) Modifier.heightIn(max = tall * PANEL_SHARE) else Modifier
-    Card(modifier.padding(16.dp)) {
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
             bounded.verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.project_measure), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-                TextButton(onClick = model::clearMeasure) { Text(stringResource(R.string.measure_clear)) }
-                TextButton(onClick = { model.measure(false) }) { Text(stringResource(R.string.workspace_lay_flat_done)) }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.project_measure), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = model::clearMeasure) { Text(stringResource(R.string.measure_clear)) }
+                    TextButton(onClick = { model.measure(false) }) { Text(stringResource(R.string.workspace_lay_flat_done)) }
+                }
             }
             model.measureStatus?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium) }
             Text(
@@ -280,14 +294,21 @@ private const val EXPLOSION_STEP = 0.05
  */
 @Composable
 internal fun SimplifyCard(model: ProjectModel, preview: SimplifyPreview, modifier: Modifier = Modifier) {
-    Card(modifier.padding(16.dp)) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 ModelToolStatus.previewing(preview.parts.size, preview.beforeTriangles, preview.afterTriangles, preview.stoppedOnError),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = model::applySimplify, enabled = !model.busy) { Text(stringResource(R.string.simplify_apply)) }
                 TextButton(onClick = model::cancelSimplify, enabled = !model.busy) { Text(stringResource(R.string.device_cancel)) }
             }
@@ -302,15 +323,29 @@ internal fun SimplifyCard(model: ProjectModel, preview: SimplifyPreview, modifie
  */
 @Composable
 internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = Modifier) {
-    Card(modifier.padding(16.dp)) {
+    val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val bounded = if (tall > 0.dp) Modifier.heightIn(max = tall * PANEL_SHARE) else Modifier
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            bounded.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     stringResource(R.string.workspace_variable_layer_height),
-                    Modifier.weight(1f).semantics { heading() },
+                    Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
                 TextButton(onClick = { model.variableLayerHeight(false) }) {
@@ -324,7 +359,7 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
             // Adaptive section: Quality/Speed slider + Adaptive button
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.vlh_quality), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(String.format(Locale.US, "%.2f", model.vlhQuality), style = MaterialTheme.typography.bodySmall)
+                Text(String.format(Locale.US, "%.2f", model.vlhQuality), style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle)
             }
             Slider(
                 value = model.vlhQuality,
@@ -332,10 +367,11 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
                 valueRange = 0f..1f,
                 modifier = Modifier.fillMaxWidth().focusRing(MaterialTheme.colorScheme.primary),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = model::applyAdaptiveLayerHeight,
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary),
                 ) {
                     Text(stringResource(R.string.vlh_adaptive))
@@ -343,6 +379,7 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
                 OutlinedButton(
                     onClick = model::applyResetLayerHeight,
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary),
                 ) {
                     Text(stringResource(R.string.vlh_reset))
@@ -352,7 +389,7 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
             // Smooth section: Radius slider + Smooth button
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.vlh_radius), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(String.format(Locale.US, "%.1f", model.vlhRadius), style = MaterialTheme.typography.bodySmall)
+                Text(String.format(Locale.US, "%.1f", model.vlhRadius), style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle)
             }
             Slider(
                 value = model.vlhRadius,
@@ -363,6 +400,7 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
             OutlinedButton(
                 onClick = model::applySmoothLayerHeight,
                 enabled = !model.busy,
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary),
             ) {
                 Text(stringResource(R.string.vlh_smooth))
@@ -379,15 +417,29 @@ internal fun VariableLayerHeightCard(model: ProjectModel, modifier: Modifier = M
 @Composable
 internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
     val cfg = model.cutConfiguration
-    Card(modifier.padding(16.dp)) {
+    val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val bounded = if (tall > 0.dp) Modifier.heightIn(max = tall * PANEL_SHARE) else Modifier
+    androidx.compose.material3.OutlinedCard(
+        modifier = modifier.padding(12.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            bounded.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     stringResource(R.string.cut_title),
-                    Modifier.weight(1f).semantics { heading() },
+                    Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
                 TextButton(onClick = { model.cutTool(false) }) {
@@ -400,7 +452,7 @@ internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cut_plane_z), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(String.format(Locale.US, "%.1f mm", cfg.zMm), style = MaterialTheme.typography.bodySmall)
+                Text(String.format(Locale.US, "%.1f mm", cfg.zMm), style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle)
             }
             Slider(
                 value = cfg.zMm.toFloat(),
@@ -409,10 +461,11 @@ internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth().focusRing(MaterialTheme.colorScheme.primary),
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = { model.cutConfiguration = cfg.copy(toObjects = !cfg.toObjects) },
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Text(
                         if (cfg.toObjects) {
@@ -428,12 +481,13 @@ internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
                         model.cutConfiguration = cfg.copy(placeUpperOnCut = next, placeLowerOnCut = next)
                     },
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Text(stringResource(R.string.cut_place_upper_on_cut) + if (cfg.placeUpperOnCut) " ✓" else "")
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = {
                         if (cfg.keepLower || !cfg.keepUpper) {
@@ -441,6 +495,7 @@ internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Text(stringResource(R.string.cut_keep_upper) + if (cfg.keepUpper) " ✓" else "")
                 }
@@ -451,12 +506,14 @@ internal fun CutToolCard(model: ProjectModel, modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Text(stringResource(R.string.cut_keep_lower) + if (cfg.keepLower) " ✓" else "")
                 }
                 OutlinedButton(
                     onClick = model::applyCut,
                     enabled = !model.busy,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.focusRing(MaterialTheme.colorScheme.primary),
                 ) {
                     Text(stringResource(R.string.cut_apply))

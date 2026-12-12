@@ -115,9 +115,54 @@ object UiTools {
                 )
             }
 
+            val shell = context.shellLayout
+            val voice = context.voiceStatus
+            val wsMetrics = context.workspaceMetrics
+            val pvMetrics = context.previewMetrics
+            val gatedActions = context.gatedActionsForActiveArea().map { action ->
+                mapOf(
+                    "id" to action.id,
+                    "enabled" to action.enabled,
+                    "reason" to action.reason,
+                )
+            }
+
             val state = mapOf(
                 "active_area" to activeArea,
                 "active_dialog" to activeDialog,
+                "folding_posture" to context.foldingPosture,
+                "shell_layout" to mapOf(
+                    "window_w_dp" to shell.windowWDp,
+                    "window_h_dp" to shell.windowHDp,
+                    "nav" to shell.nav,
+                    "panel_w_dp" to shell.panelWDp,
+                    "viewport" to shell.viewport,
+                    "hinge_dp" to shell.hingeDp,
+                ),
+                "printer_drawer_open" to context.printerDrawerOpen,
+                "voice_status" to mapOf(
+                    "available" to voice.available,
+                    "listening" to voice.listening,
+                    "executing" to voice.executing,
+                    "has_error" to voice.hasError,
+                ),
+                "renderer_metrics" to mapOf(
+                    "workspace" to wsMetrics?.let {
+                        mapOf(
+                            "engine_epoch" to it.engineEpoch,
+                            "swap_chain_recreations" to it.swapChainRecreations,
+                            "frames" to it.frames,
+                        )
+                    },
+                    "preview" to pvMetrics?.let {
+                        mapOf(
+                            "engine_epoch" to it.engineEpoch,
+                            "swap_chain_recreations" to it.swapChainRecreations,
+                            "frames" to it.frames,
+                        )
+                    },
+                ),
+                "gated_actions" to gatedActions,
                 "send_confirmation_dialog" to sendConfirmationMap,
                 "send_state" to mapOf(
                     "busy" to (device?.sendState?.busy ?: false),

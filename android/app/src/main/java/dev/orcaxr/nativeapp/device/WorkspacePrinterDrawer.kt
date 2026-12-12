@@ -1,5 +1,6 @@
 package dev.orcaxr.nativeapp.device
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,12 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,12 +43,15 @@ fun WorkspacePrinterDrawer(
     val state = model.state
     val activePrinter = state.printers.firstOrNull { it.id == state.activeId }
 
-    Surface(
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    OutlinedCard(
         modifier = modifier.widthIn(min = 280.dp, max = 400.dp),
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.outlinedCardElevation(defaultElevation = 6.dp),
     ) {
         Column(
             modifier = Modifier
@@ -77,10 +82,10 @@ fun WorkspacePrinterDrawer(
                 }
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(minTouch),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_symbol_disabled_by_default),
+                        painter = painterResource(R.drawable.ic_symbol_close),
                         contentDescription = stringResource(R.string.xr_printer_monitor_close),
                     )
                 }

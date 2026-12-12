@@ -10,10 +10,10 @@ colors:
   panel-strong: "rgba(6, 12, 24, 0.92)"
   panel-soft: "rgba(20, 30, 48, 0.55)"
   line: "rgba(180, 200, 230, 0.10)"
-  line-strong: "rgba(180, 200, 230, 0.20)"
+  line-strong: "rgba(180, 200, 230, 0.45)"
   text: "#EEF2F7"
   text-muted: "#93A3B8"
-  text-dim: "#5C6A82"
+  text-dim: "#7D8FA8"
   role-outer-wall: "#F25959"
   role-inner-wall: "#40BF73"
   role-infill: "#F2D959"
@@ -105,8 +105,9 @@ The system uses a purposeful, tri-font typographic scale to establish a clear vi
 
 ## Color and Contrast
 - **Mint** is the primary accent and interaction color. It provides stark, luminous contrast against the dark navy panels, clearly identifying active states, primary buttons, selected tabs, and interactive gizmos.
-- **Text Hierarchy** is stratified into three layers of emphasis: a stark white-blue for primary readouts, a secondary cool gray for descriptions, and a recessed dim blue for section labels and hints.
-- Thin, low-opacity **Line borders** are used to separate structural sections within panels or list items without adding heavy visual clutter.
+- **Text Hierarchy** is stratified into three WCAG 2.2 AA layers of emphasis: a stark white-blue (`#EEF2F7`) for primary readouts, a secondary cool gray (`#93A3B8`) for descriptions, and a recessed dim blue (`#7D8FA8`, `>= 4.5:1` over dark panels) for section labels and hints.
+- **Structural Borders:** Thin low-opacity hairlines (`line`) separate list items, while `line-strong` (`rgba(180, 200, 230, 0.45)`, `>= 3.0:1` alpha-composited over dark XR panels) defines interactive control boundaries.
+- **2D / Foldable Studio Layering:** Opaque 2D/foldable Android surfaces (`studioDark` and `studioLight` in `web/src/ui/tokens.ts`, generated into `OrcaTokens.kt`) establish depth via strictly monotonic opaque container tiers (`bg -> bgElevated -> bgCard -> surface`) and `1 dp` strokes rather than `SurfaceView` backdrop blur, while Galaxy XR Full Space Mode consumes the translucent `xrSpatial` palette from the same token generator.
 
 ## Slicer Extrusion Role Colors
 The 3D toolpath visualization intentionally inherits its palette from standard desktop slicer conventions. This ensures immediate familiarity for existing makers transitioning to an XR workflow. For example:

@@ -31,6 +31,7 @@ import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.send.PrintSendService
 import dev.orcaxr.nativeapp.send.SendDialogView
+import dev.orcaxr.nativeapp.send.SendGcodeInspection
 import dev.orcaxr.nativeapp.send.SendState
 import dev.orcaxr.nativeapp.send.SendWords
 import dev.orcaxr.nativeapp.send.SliceToSend
@@ -184,6 +185,9 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     }
     private val cameraFetch = CameraFetchCoordinator()
     private var searched = false
+    @Volatile private var lastTransportError: String? = null
+    @Volatile private var lastSentSlice: SliceToSend? = null
+    @Volatile private var pendingStartStoredAfterCancel: String? = null
 
     init {
         work {
@@ -201,6 +205,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRPrinter", text)
                 },
                 confirmSend = ::confirmSend,
+                onTransportError = { op, detail ->
+                    lastTransportError = "$op: $detail"
+                    dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRPrinter", "Transport IO error ($op): $detail")
+                },
             )
             finder = AndroidPrinterDiscovery(application, workspace.discovery) { work { publish() } }
             subscription = workspace.subscribe { work { publish() } }
@@ -562,6 +570,34 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     // --- Send --------------------------------------------------------------------------------
 
     @Volatile private var pendingSendToolWeights: List<ProjectIntents.ToolWeight> = emptyList()
+    @Volatile private var pendingSendAlreadyLevelsBed: Boolean = false
+    @Volatile private var pendingSendAlreadyUploadedPath: String? = null
+
+    private val verifiedUploadPrefs by lazy {
+        getApplication<Application>().getSharedPreferences("orcaxr_verified_uploads", Context.MODE_PRIVATE)
+    }
+
+    private fun rememberVerifiedUpload(printerId: String?, outputHash: String, remotePath: String, byteLength: Long) {
+        if (printerId.isNullOrBlank() || outputHash.isBlank() || remotePath.isBlank() || byteLength <= 0L) return
+        verifiedUploadPrefs.edit().putString("$printerId|$outputHash", "$remotePath|$byteLength").apply()
+    }
+
+    private fun lookupVerifiedUpload(printerId: String?, outputHash: String, byteLength: Long): String? {
+        if (printerId.isNullOrBlank() || outputHash.isBlank() || byteLength <= 0L) return null
+        val saved = verifiedUploadPrefs.getString("$printerId|$outputHash", null) ?: return null
+        val sep = saved.lastIndexOf('|')
+        if (sep <= 0) return null
+        val path = saved.substring(0, sep)
+        val savedBytes = saved.substring(sep + 1).toLongOrNull() ?: return null
+        if (savedBytes != byteLength) return null
+        return runCatching {
+            val res = exchanges().storage(ProjectIntents.PrinterStorageOperation.Metadata(ProjectIntents.PrinterText(units(path))))
+                .get(3, java.util.concurrent.TimeUnit.SECONDS).result
+            val meta = (res as? ProjectIntents.PrinterStorageResult.Metadata)?.value ?: return@runCatching null
+            val remoteSize = (meta.sizeBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong()
+            if (remoteSize == byteLength) path else null
+        }.getOrNull()
+    }
 
     /** Asks the operator; a send that stops waiting (cancelled, its session ended) withdraws the dialog, sending nothing. */
     private fun confirmSend(
@@ -588,7 +624,17 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             )
         }.getOrNull()
         val answer = CompletableFuture<ProjectIntents.PrintWorkflowDecision>()
-        val pending = PendingSend(SendDialogView(input, spoolmanReply), answer)
+        val alreadyLevels = !input.stored && pendingSendAlreadyLevelsBed
+        val alreadyUploaded = if (input.stored) null else pendingSendAlreadyUploadedPath
+        val pending = PendingSend(
+            SendDialogView(
+                input,
+                spoolmanReply,
+                gcodeAlreadyLevelsBed = alreadyLevels,
+                alreadyUploadedPath = alreadyUploaded,
+            ),
+            answer,
+        )
         withdrawn.whenComplete { _, _ -> answer.complete(SendDialogView.CANCEL) }
         main.post { if (!answer.isDone) sendConfirmation = pending }
         answer.whenComplete { _, _ -> main.post { if (sendConfirmation === pending) sendConfirmation = null } }
@@ -598,6 +644,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     /** The operator's answer to the send dialog. */
     fun answerSend(decision: ProjectIntents.PrintWorkflowDecision) {
         sendConfirmation?.answer?.complete(decision)
+    }
+
+    /** Cancels a redundant upload confirmation and immediately starts the verified already-uploaded file on the printer. */
+    fun useAlreadyUploaded(path: String) {
+        pendingStartStoredAfterCancel = path
+        answerSend(SendDialogView.CANCEL)
+    }
+
+    /** Retries the most recent failed send if the slice is still current. */
+    fun retryLastSend() {
+        val slice = lastSentSlice
+        if (slice != null && slice.isCurrent()) {
+            send(slice)
+        } else {
+            sendState = SendState(status = SendWords.SLICE_FIRST)
+        }
     }
 
     /**
@@ -616,11 +678,23 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val printerLabel = state.activeId?.let { id -> state.printers.firstOrNull { it.id == id }?.name } ?: "Printer"
+        lastSentSlice = slice
+        lastTransportError = null
+        pendingStartStoredAfterCancel = null
+        cancelCameraFrame()
         PrintSendService.start(app, printerLabel, slice.filename)
         PrintSendService.onCancel = { cancelSend() }
-        sendState = SendState(busy = true)
-        val finish = { status: String, startMonitorFor: Pair<ProjectIntents.PrinterEntry, String>? ->
+        val totalFileBytes = slice.file.length().coerceAtLeast(0L)
+        sendState = SendState(
+            busy = true,
+            status = SendWords.phase(ProjectIntents.PrintSubmissionPhase.Checking, slice.filename),
+            phase = ProjectIntents.PrintSubmissionPhase.Checking,
+            totalBytes = totalFileBytes,
+        )
+        val finish = { status: String, error: Boolean, cancelled: Boolean, storedPath: String?, startMonitorFor: Pair<ProjectIntents.PrinterEntry, String>? ->
             stopPrepareTicker()
+            pendingSendAlreadyLevelsBed = false
+            pendingSendAlreadyUploadedPath = null
             PrintSendService.onCancel = null
             if (startMonitorFor != null && keepLiveUpdateWhilePrinting()) {
                 val (printer, startedFile) = startMonitorFor
@@ -635,10 +709,24 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             } else {
                 PrintSendService.stop(app)
             }
-            main.post { sendState = SendState(status = status) }
+            main.post {
+                val succeeded = !error && !cancelled
+                sendState = SendState(
+                    busy = false,
+                    status = status,
+                    phase = if (succeeded) ProjectIntents.PrintSubmissionPhase.Completed else if (error) sendState.phase else null,
+                    progress = if (succeeded) 1f else null,
+                    error = error,
+                    cancelled = cancelled,
+                    canRetry = error && storedPath == null && lastSentSlice?.isCurrent() == true,
+                    storedPath = storedPath,
+                )
+            }
         }
         work {
+            val activePrinterId = workspace.active?.let { text(it.id) }
             val artifact = try {
+                pendingSendAlreadyLevelsBed = SendGcodeInspection.hasBuiltInBedLeveling(slice.file)
                 pendingSendToolWeights = runCatching {
                     val maxScan = minOf(slice.file.length(), 16L * 1024L * 1024L).toInt()
                     val headTail = if (slice.file.length() <= maxScan) {
@@ -659,9 +747,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             } catch (failure: Exception) {
                 val msg = failure.message?.trim()?.ifEmpty { null } ?: failure.javaClass.simpleName
                 android.util.Log.e("OrcaXRSend", "Opening artifact failed: $msg", failure)
-                finish(SendWords.failed(msg), null)
+                finish(SendWords.failed(msg), true, false, null, null)
                 return@work
             }
+            pendingSendAlreadyUploadedPath = lookupVerifiedUpload(activePrinterId, artifact.outputHash, artifact.byteLength)
+            var lastNotifiedPercent = -1
+            var lastNotifiedAtMs = 0L
             val progress = PrintSendProgress(
                 onPhase = { phase ->
                     main.post {
@@ -669,8 +760,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                             stopPrepareTicker()
                             val baseText = SendWords.phase(phase, slice.filename)
                             dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Phase: $phase - $baseText")
-                            sendState = sendState.copy(status = baseText)
-                            PrintSendService.update(app, baseText)
+                            val isUploading = phase == ProjectIntents.PrintSubmissionPhase.Uploading
+                            sendState = sendState.copy(
+                                status = baseText,
+                                phase = phase,
+                                progress = if (isUploading) 0f else null,
+                                uploadedBytes = if (isUploading) 0L else sendState.uploadedBytes,
+                                totalBytes = if (isUploading) artifact.byteLength else sendState.totalBytes,
+                                speedBytesPerSec = null,
+                                etaSeconds = null,
+                            )
+                            PrintSendService.update(
+                                app,
+                                baseText,
+                                progressPercent = if (isUploading) 0 else -1,
+                                indeterminate = !isUploading,
+                            )
 
                             if (phase == ProjectIntents.PrintSubmissionPhase.Preparing) {
                                 val started = System.currentTimeMillis()
@@ -682,7 +787,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                                         val clock = "${seconds / 60}m ${(seconds % 60).toString().padStart(2, '0')}s"
                                         val text = "$baseText ($clock elapsed)"
                                         sendState = sendState.copy(status = text)
-                                        PrintSendService.update(app, text)
+                                        PrintSendService.update(app, text, progressPercent = -1, indeterminate = true)
                                         main.postDelayed(this, 1000)
                                     }
                                 }
@@ -692,13 +797,33 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 },
-                onUploadElapsed = { elapsed, total ->
+                onUploadProgress = { written, total, elapsedMs ->
+                    val snapshot = SendWords.uploadProgress(slice.filename, written, total, elapsedMs)
+                    val now = System.currentTimeMillis()
+                    val shouldNotify = snapshot.percent != lastNotifiedPercent || now - lastNotifiedAtMs >= 1000L
+                    if (shouldNotify) {
+                        lastNotifiedPercent = snapshot.percent
+                        lastNotifiedAtMs = now
+                        dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Upload progress: ${snapshot.status}")
+                    }
                     main.post {
-                        if (sendState.busy) {
-                            val text = SendWords.uploadElapsed(slice.filename, elapsed, total)
-                            dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Upload progress: $text")
-                            sendState = sendState.copy(status = text)
-                            PrintSendService.update(app, text)
+                        if (sendState.busy && sendState.phase == ProjectIntents.PrintSubmissionPhase.Uploading) {
+                            sendState = sendState.copy(
+                                status = snapshot.status,
+                                progress = snapshot.progress,
+                                uploadedBytes = written,
+                                totalBytes = total,
+                                speedBytesPerSec = snapshot.speedBytesPerSec,
+                                etaSeconds = snapshot.etaSeconds,
+                            )
+                            if (shouldNotify) {
+                                PrintSendService.update(
+                                    app,
+                                    snapshot.status,
+                                    progressPercent = snapshot.percent,
+                                    indeterminate = false,
+                                )
+                            }
                         }
                     }
                 },
@@ -709,9 +834,18 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 CompletableFuture.failedFuture(failure)
             }
             sent.whenComplete { result, thrown ->
+                val artifactHash = artifact.outputHash
+                val artifactBytes = artifact.byteLength
                 artifact.close()
+                val nextStored = pendingStartStoredAfterCancel
+                if (nextStored != null) {
+                    pendingStartStoredAfterCancel = null
+                    finish(SendWords.DECLINED, false, true, null, null)
+                    printFile(nextStored)
+                    return@whenComplete
+                }
                 val cause = (thrown as? CompletionException)?.cause ?: thrown
-                val errorMsg = cause?.let {
+                val baseErrorMsg = cause?.let {
                     val direct = it.message?.trim()?.ifEmpty { null }
                     val inner = it.cause?.let { c -> c.message?.trim()?.ifEmpty { null } ?: c.javaClass.simpleName }
                     when {
@@ -720,6 +854,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                         inner != null -> "${it.javaClass.simpleName}: $inner"
                         else -> it.javaClass.simpleName
                     }
+                }
+                val transportDetail = lastTransportError
+                val errorMsg = if (baseErrorMsg != null && transportDetail != null && baseErrorMsg.contains("(network)")) {
+                    "$baseErrorMsg [$transportDetail]"
+                } else {
+                    baseErrorMsg
                 }
                 if (cause != null) {
                     android.util.Log.e("OrcaXRSend", "DeviceModel send failed: $errorMsg", cause)
@@ -730,13 +870,28 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     result == null -> SendWords.DECLINED
                     else -> SendWords.result(result)
                 }
+                val storedPath = when {
+                    cause != null -> SendWords.extractStoredPath(baseErrorMsg)
+                    result != null && !result.startedPrint -> text(result.path).ifEmpty { null }
+                    else -> null
+                }
+                val verifiedPath = when {
+                    result != null -> text(result.path).ifEmpty { null }
+                    else -> storedPath
+                }
+                if (verifiedPath != null) {
+                    rememberVerifiedUpload(activePrinterId, artifactHash, verifiedPath, artifactBytes)
+                }
                 dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Send completed: $finishStatus")
                 val monitorTarget = if (cause == null && result != null && result.startedPrint) {
                     workspace.active?.let { active -> active to text(result.path).ifEmpty { slice.filename } }
                 } else {
                     null
                 }
-                finish(finishStatus, monitorTarget)
+                val cancelled = (cause as? dev.orcaxr.core.PrintSubmissionException)?.code == ProjectIntents.PrintSubmissionErrorCode.Cancelled ||
+                    (cause == null && result == null)
+                val isError = cause != null && !cancelled
+                finish(finishStatus, isError, cancelled, storedPath, monitorTarget)
             }
         }
     }
@@ -961,6 +1116,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
      * a failed route gives way to the next until every route has failed.
      */
     fun fetchFrame() {
+        // Never compete with an active G-code upload over the printer's Wi-Fi / 2-slot HTTP budget.
+        if (sendState.busy) return
         val gen = cameraFetch.begin() ?: return
         var handedOff = false
         work {

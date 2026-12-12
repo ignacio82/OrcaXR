@@ -1,39 +1,33 @@
-// The Android app's design tokens, generated from the browser's: the flat
-// shell's two themes (web/src/ui/tokens.ts `domThemes`), its shared spacing,
-// families and motion (`tokens`), the role pairs it holds to WCAG AA
-// (`domContrastPairs`), its type ramp as the stylesheet sets it (web/index.html)
+// The Android app's design tokens, generated from web/src/ui/tokens.ts:
+// the Android 2D/foldable studio themes (`studioThemes`), studio radii
+// (`studioRadius`), 10-role type ramp (`studioType`), alpha-over-backdrop XR
+// spatial palette (`xrSpatialTheme`, `xrSpatialContrastPairs`), shared spacing,
+// families and motion (`tokens`), WCAG AA contrast pairs (`domContrastPairs`),
 // the theme switch's icon (web/public/icons/material), and the glyphs of the
-// catalogue actions the app shows (web/src/actions through web/src/ui/icons.ts:
-// each action's Material symbol and the shortcut the browser's menus show).
+// catalogue actions the app shows (web/src/actions through web/src/ui/icons.ts).
 // Check mode by default; `--write` regenerates.
-//
-// tokens.ts is imported, never parsed, so nothing here has a second idea of the
-// tokens. The type ramp has no token of its own in the browser — the DOM
-// shell's text sizes are its stylesheet's — so each text role is read from the
-// rule that sets it (top-level, or inside the one @media block named for it);
-// a rule that moves or stops setting a size fails here instead of drifting.
 //
 // Outputs:
 //   android/app/src/main/java/dev/orcaxr/nativeapp/theme/OrcaTokens.kt
-//     both themes' colour roles, viewport wash and plate as ARGB; radii, spacing,
-//     the text roles (sp = CSS px, as Chrome on Android draws them), the families
-//     each CSS stack resolves to on Android, motion, and the contrast pairs;
+//     studio light/dark colour roles, viewport wash, plate, radii, spacing,
+//     type ramp, families, motion, contrast pairs, and xrSpatial palette;
 //   android/app/src/main/res/values{,-night}/orca_colors.xml
 //     the window's background before Compose draws, per system theme;
 //   android/app/src/main/res/drawable/ic_theme_dark.xml
-//     the browser's theme switch icon (its `dark_mode` Material symbol);
+//     the theme switch icon (`dark_mode` Material symbol);
 //   android/app/src/main/java/dev/orcaxr/nativeapp/theme/OrcaActionGlyphs.kt
 //   android/app/src/main/res/drawable/ic_symbol_*.xml
-//     the actions the app shows (its toolbar, menus and command palette):
-//     each one's symbol as the browser's shells draw it (`icon(a.icon).xr`) and
-//     the shortcut its menus print (DomShell's `shortcutHint`), and the
-//     palette trigger's search symbol.
+//     action glyphs + UI-only shell symbols (`ANDROID_UI_SYMBOLS`).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   CONTRAST_MINIMUM,
   domContrastPairs,
-  domThemes,
+  studioRadius,
+  studioThemes,
+  studioType,
   tokens,
+  xrSpatialContrastPairs,
+  xrSpatialTheme,
 } from "../../web/src/ui/tokens.ts";
 import { buildRegistry } from "../../web/src/actions/catalog.ts";
 import { ariaShortcutValue } from "../../web/src/actions/ShortcutCatalog.ts";
@@ -115,6 +109,10 @@ const ANDROID_EXTRA_GLYPHS = [
   { id: "help_ai_assistant", symbol: "wand_stars" },
 ];
 
+// Standalone Android shell/chrome Material symbols merged into drawable
+// generation without mutating `OrcaActionGlyphs.actions` (locked to 230 entries).
+const ANDROID_UI_SYMBOLS = ["print", "close"];
+
 const problems = [];
 const problem = (message) => problems.push(message);
 
@@ -130,192 +128,46 @@ function argb(hex, where) {
   return `0xFF${match[1].toUpperCase()}`;
 }
 
-const ROLES = Object.keys(domThemes.light.color);
-for (const name of Object.keys(domThemes))
+/** `#rrggbb` or `rgba(r, g, b, a)` (strictly for `xrSpatialTheme`) as a Kotlin ARGB Long literal. */
+function argbAlpha(value, where) {
+  const hex = /^#([0-9a-fA-F]{6})$/.exec(value);
+  if (hex) return `0xFF${hex[1].toUpperCase()}`;
+  const rgba =
+    /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)$/.exec(value);
+  if (!rgba) {
+    problem(`${where}: ${value} is not #rrggbb or rgba(r,g,b,a)`);
+    return "0xFF000000";
+  }
+  const [r, g, b] = [Number(rgba[1]), Number(rgba[2]), Number(rgba[3])];
+  const a = Math.round(Number(rgba[4]) * 255);
+  if ([r, g, b, a].some((c) => c < 0 || c > 255)) {
+    problem(`${where}: channel out of 0..255 range in ${value}`);
+    return "0xFF000000";
+  }
+  const h2 = (n) => n.toString(16).toUpperCase().padStart(2, "0");
+  return `0x${h2(a)}${h2(r)}${h2(g)}${h2(b)}`;
+}
+
+const ROLES = Object.keys(studioThemes.light.color);
+for (const name of Object.keys(studioThemes))
   if (
-    JSON.stringify(Object.keys(domThemes[name].color)) !== JSON.stringify(ROLES)
+    JSON.stringify(Object.keys(studioThemes[name].color)) !==
+    JSON.stringify(ROLES)
   )
-    problem(`domThemes.${name}.color does not have light's roles in order`);
+    problem(`studioThemes.${name}.color does not have light's roles in order`);
 
-/** `linear-gradient(180deg, #top 0%, #bottom 100%)`: the viewport wash, top then bottom. */
-function wash(gradient, where) {
-  const match =
-    /^linear-gradient\(180deg, (#[0-9a-fA-F]{6}) 0%, (#[0-9a-fA-F]{6}) 100%\)$/.exec(
-      gradient,
-    );
-  if (!match) {
-    problem(
-      `${where}: ${gradient} is not a two-stop vertical wash this generator draws`,
-    );
-    return ["#000000", "#000000"];
-  }
-  return [match[1], match[2]];
-}
-
-// ---- the stylesheet's type ramp --------------------------------------------
-
-/**
- * The rules of web/index.html's stylesheet, by their condition and selector
- * list: `"<selectors>"` for a top-level rule, `"@media <query> <selectors>"`
- * for one inside a media block (whitespace collapsed, selectors joined by
- * ", "). Declarations merge in source order, as the cascade merges equal
- * selectors. @keyframes and other at-rules are left out.
- */
-function stylesheetRules() {
-  const html = read("web/index.html");
-  const style = /<style>([\s\S]*?)<\/style>/.exec(html);
-  if (!style) throw new Error("web/index.html has no <style> block");
-  const css = style[1].replace(/\/\*[\s\S]*?\*\//g, "");
-  const normal = (text) => text.trim().replace(/\s+/g, " ");
-  const rules = new Map();
-  // The open blocks: each a media query, a selector list, or null for one left out.
-  const open = [];
-  let start = 0;
-  for (let index = 0; index < css.length; index++) {
-    const character = css[index];
-    if (character === "{") {
-      const prelude = normal(css.slice(start, index));
-      const inside = open.at(-1);
-      if (open.length === 0)
-        open.push(
-          prelude.startsWith("@media ")
-            ? { media: prelude }
-            : prelude.startsWith("@")
-              ? null
-              : { selector: prelude },
-        );
-      else if (open.length === 1 && inside?.media)
-        open.push({ media: inside.media, selector: prelude });
-      else open.push(null);
-      start = index + 1;
-    } else if (character === "}") {
-      const block = open.pop();
-      if (block === undefined)
-        throw new Error("web/index.html's stylesheet is unbalanced");
-      if (block?.selector !== undefined) {
-        const selectors = block.selector
-          .split(",")
-          .map((part) => part.trim())
-          .join(", ");
-        const key = block.media ? `${block.media} ${selectors}` : selectors;
-        const declarations = rules.get(key) ?? new Map();
-        for (const declaration of css.slice(start, index).split(";")) {
-          const colon = declaration.indexOf(":");
-          if (colon < 0) continue;
-          declarations.set(
-            declaration.slice(0, colon).trim(),
-            declaration.slice(colon + 1).trim(),
-          );
-        }
-        rules.set(key, declarations);
-      }
-      start = index + 1;
-    }
-  }
-  if (open.length !== 0)
-    throw new Error("web/index.html's stylesheet is unbalanced");
-  return rules;
-}
-
-/**
- * The shell's text roles, each the stylesheet rule that sets it, and the
- * Material roles the app draws in it. Every Material role takes the browser
- * role of the same purpose: page titles, card headings (the sidebar's Printer,
- * Process, Objects bands), section headings (the inspector's Move/Rotate/Scale),
- * body text, field notes and status lines, buttons, the workspace tabs (the
- * app's bar and rail), field labels, units and code.
- */
-const TEXT_ROLES = [
-  {
-    name: "pageTitle",
-    selector: ".page-title",
-    doc: "Page titles (the Device and Project pages).",
-  },
-  {
-    name: "cardHeading",
-    selector: ".card-head > h2",
-    doc: "A sidebar card's heading band (Printer, Filament, Process, Objects).",
-  },
-  {
-    name: "sectionHeading",
-    selector: ".insp-section > summary",
-    doc: "An inspector section's heading (Move, Rotate, Scale).",
-  },
-  {
-    name: "body",
-    selector: "html, body",
-    doc: "Body text: the shell's 13 px.",
-  },
-  {
-    name: "note",
-    selector: ".field-note",
-    doc: "Field notes and status lines.",
-  },
-  { name: "button", selector: ".action-btn", doc: "A button's label." },
-  {
-    // The app's bar and rail exist only below 600 dp and 840 dp: the browser's
-    // narrow-window tab strip is the one they stand for.
-    name: "tab",
-    selector: ".view-tab",
-    media: "@media (max-width: 768px)",
-    doc: "A workspace tab's label (Prepare, Preview, Device, Project) in a narrow window.",
-  },
-  {
-    name: "fieldLabel",
-    selector: ".field-row > .field-label",
-    doc: "A field's label.",
-  },
-  { name: "unit", selector: ".field-unit", doc: "A value's unit." },
-  { name: "code", selector: "code", doc: "Code and G-code text." },
+const TEXT_ROLE_NAMES = [
+  "pageTitle",
+  "cardHeading",
+  "sectionHeading",
+  "body",
+  "note",
+  "button",
+  "tab",
+  "fieldLabel",
+  "unit",
+  "code",
 ];
-
-function textRole(rules, { name, selector, media }) {
-  const base = rules.get(selector);
-  const narrow = media ? rules.get(`${media} ${selector}`) : undefined;
-  if (!base || (media && !narrow)) {
-    problem(
-      `web/index.html has no rule '${media ? `${media} ` : ""}${selector}' for ${name}`,
-    );
-    return { size: 13, weight: 400, lineHeight: null, mono: false };
-  }
-  // The media rule wins where it applies, as the cascade has it.
-  const rule = new Map([...base, ...(narrow ?? [])]);
-  const size = /^(\d+(?:\.\d+)?)px$/.exec(rule.get("font-size") ?? "");
-  if (!size)
-    problem(
-      `'${selector}' sets no font-size in px (${rule.get("font-size") ?? "none"})`,
-    );
-  const sizePx = size ? Number(size[1]) : 13;
-  const weightText = rule.get("font-weight") ?? "400";
-  const weight =
-    weightText === "normal"
-      ? 400
-      : weightText === "bold"
-        ? 700
-        : Number(weightText);
-  if (!Number.isInteger(weight) || weight < 100 || weight > 900)
-    problem(`'${selector}' has an unsupported font-weight ${weightText}`);
-  const lineText = rule.get("line-height");
-  let lineHeight = null;
-  if (lineText !== undefined) {
-    const px = /^(\d+(?:\.\d+)?)px$/.exec(lineText);
-    if (px) lineHeight = Number(px[1]);
-    else if (/^\d+(?:\.\d+)?$/.test(lineText))
-      lineHeight = Math.round(Number(lineText) * sizePx * 1000) / 1000;
-    else if (lineText !== "normal")
-      problem(`'${selector}' has an unsupported line-height ${lineText}`);
-  }
-  const family = rule.get("font-family");
-  const mono = family !== undefined && family.includes("--oxr-font-mono");
-  if (
-    family !== undefined &&
-    !mono &&
-    !family.includes("--oxr-font-sans") &&
-    family !== "inherit"
-  )
-    problem(`'${selector}' sets a family no token names: ${family}`);
-  return { size: sizePx, weight, lineHeight, mono };
-}
 
 // ---- families --------------------------------------------------------------
 
@@ -331,7 +183,6 @@ const ANDROID_FAMILIES = new Map([
   ["ui-serif", "SERIF"],
 ]);
 
-/** The first family of a CSS stack that Android has: what Chrome on Android draws it in. */
 function family(stack, where) {
   for (const entry of stack.split(",")) {
     const name = entry
@@ -458,40 +309,36 @@ const float = (value) => {
 };
 
 function palette(name) {
-  const theme = domThemes[name];
+  const theme = studioThemes[name];
   const colours = ROLES.map(
     (role) =>
-      `            ${role} = ${argb(theme.color[role], `domThemes.${name}.color.${role}`)},`,
+      `            ${role} = ${argb(theme.color[role], `studioThemes.${name}.color.${role}`)},`,
   ).join("\n");
-  const [top, bottom] = wash(
-    theme.gradient.viewport,
-    `domThemes.${name}.gradient.viewport`,
-  );
   const plate = theme.plate;
   return `    val ${name} = OrcaThemeTokens(
         color = OrcaPalette(
 ${colours}
         ),
-        viewportTop = ${argb(top, `${name} viewport`)},
-        viewportBottom = ${argb(bottom, `${name} viewport`)},
+        viewportTop = ${argb(theme.viewportTop, `studioThemes.${name}.viewportTop`)},
+        viewportBottom = ${argb(theme.viewportBottom, `studioThemes.${name}.viewportBottom`)},
         plate = OrcaPlate(
-            fill = ${argb(plate.fill, `${name}.plate.fill`)},
-            gridMajor = ${argb(plate.gridMajor, `${name}.plate.gridMajor`)},
-            gridMinor = ${argb(plate.gridMinor, `${name}.plate.gridMinor`)},
-            origin = ${argb(plate.origin, `${name}.plate.origin`)},
+            fill = ${argb(plate.fill, `studioThemes.${name}.plate.fill`)},
+            gridMajor = ${argb(plate.gridMajor, `studioThemes.${name}.plate.gridMajor`)},
+            gridMinor = ${argb(plate.gridMinor, `studioThemes.${name}.plate.gridMinor`)},
+            origin = ${argb(plate.origin, `studioThemes.${name}.plate.origin`)},
         ),
     )`;
 }
 
 function renderKotlin() {
-  const rules = stylesheetRules();
-  const roles = TEXT_ROLES.map((role) => ({
-    ...role,
-    value: textRole(rules, role),
-  }));
-  const radius = domThemes.light.radius;
-  if (JSON.stringify(radius) !== JSON.stringify(domThemes.dark.radius))
-    problem("The two DOM themes' radii differ");
+  const roles = TEXT_ROLE_NAMES.map((name) => {
+    const role = studioType[name];
+    if (!role) {
+      problem(`studioType is missing required text role '${name}'`);
+      return { name, sizeSp: 13, weight: 400, lineHeightSp: 18, mono: false, doc: "" };
+    }
+    return { name, ...role };
+  });
   const [x1, y1, x2, y2] = bezier(tokens.motion.ease);
   const fields = ROLES.map((role) => `    val ${role}: Long,`).join("\n");
   const lookup = ROLES.map((role) => `        "${role}" -> ${role}`).join("\n");
@@ -501,10 +348,10 @@ function renderKotlin() {
     )
     .join("\n");
   const typeValues = roles
-    .map(({ name, value }) => {
-      const line = value.lineHeight === null ? "null" : float(value.lineHeight);
-      return `        ${name} = OrcaTextRole(${float(value.size)}, ${value.weight}, ${line}${value.mono ? ", mono = true" : ""}),`;
-    })
+    .map(
+      (role) =>
+        `        ${role.name} = OrcaTextRole(${float(role.sizeSp)}, ${role.weight}, ${float(role.lineHeightSp)}${role.mono ? ", mono = true" : ""}),`,
+    )
     .join("\n");
   const pairs = domContrastPairs
     .map(
@@ -512,10 +359,25 @@ function renderKotlin() {
         `        OrcaContrastPair("${pair.fg}", "${pair.bg}", OrcaContrastUse.${pair.use.toUpperCase()}),`,
     )
     .join("\n");
-  return `// Generated by ${GENERATOR} from web/src/ui/tokens.ts and web/index.html. Do not edit.
+  const xrKeys = Object.keys(xrSpatialTheme);
+  const xrFields = xrKeys.map((key) => `    val ${key}: Long,`).join("\n");
+  const xrValues = xrKeys
+    .map(
+      (key) =>
+        `        ${key} = ${argbAlpha(xrSpatialTheme[key], `xrSpatialTheme.${key}`)},`,
+    )
+    .join("\n");
+  const xrPairs = xrSpatialContrastPairs
+    .map(
+      (pair) =>
+        `        OrcaXrContrastPair(${JSON.stringify(pair.name)}, ${argbAlpha(xrSpatialTheme[pair.fg], `xr.${pair.fg}`)}, ${argbAlpha(xrSpatialTheme[pair.bg], `xr.${pair.bg}`)}, ${argbAlpha(xrSpatialTheme[pair.backdrop], `xr.${pair.backdrop}`)}, ${pair.minRatio.toFixed(1)}),`,
+    )
+    .join("\n");
+
+  return `// Generated by ${GENERATOR} from web/src/ui/tokens.ts. Do not edit.
 package dev.orcaxr.nativeapp.theme
 
-/** One theme's colour roles (\`ColorTable\`, web/src/ui/tokens.ts) as opaque ARGB. */
+/** One studio theme's colour roles (\`ColorTable\`, web/src/ui/tokens.ts) as opaque ARGB. */
 data class OrcaPalette(
 ${fields}
 ) {
@@ -526,10 +388,10 @@ ${lookup}
     }
 }
 
-/** The build plate as the browser's window dresses it (\`DomTheme.plate\`). */
+/** The build plate skin (\`AndroidStudioTheme.plate\`). */
 data class OrcaPlate(val fill: Long, val gridMajor: Long, val gridMinor: Long, val origin: Long)
 
-/** One flat-shell theme: its colours, the viewport's vertical wash (top, bottom) and the plate. */
+/** One Android studio theme: its colours, viewport vertical wash, and build plate. */
 data class OrcaThemeTokens(
     val color: OrcaPalette,
     val viewportTop: Long,
@@ -537,10 +399,24 @@ data class OrcaThemeTokens(
     val plate: OrcaPlate,
 )
 
-/** A text role: size in sp (the stylesheet's px), CSS weight, line height in sp (null: the font's own). */
+/** Android XR Full Space spatial palette (\`xrSpatialTheme\`, web/src/ui/tokens.ts) as ARGB. */
+data class OrcaXrSpatialPalette(
+${xrFields}
+)
+
+/** An alpha-over-backdrop WCAG 2.2 AA contrast pair for Android XR (\`xrSpatialContrastPairs\`). */
+data class OrcaXrContrastPair(
+    val name: String,
+    val fg: Long,
+    val bg: Long,
+    val backdrop: Long,
+    val minRatio: Double,
+)
+
+/** A text role: size in sp, weight, line height in sp, and mono flag. */
 data class OrcaTextRole(val sizeSp: Float, val weight: Int, val lineHeightSp: Float?, val mono: Boolean = false)
 
-/** The browser's text roles, from its stylesheet. */
+/** The Android studio 10-role text ramp (\`studioType\`). */
 data class OrcaTypeRamp(
 ${typeFields}
 )
@@ -551,7 +427,7 @@ enum class OrcaFamily { SANS, MONO, SERIF }
 /** What a contrast pair carries, with WCAG 2.2 AA's minimum for it (\`CONTRAST_MINIMUM\`). */
 enum class OrcaContrastUse(val minimum: Double) { TEXT(${CONTRAST_MINIMUM.text}), UI(${CONTRAST_MINIMUM.ui}.0) }
 
-/** A foreground role the browser draws on a background role (\`domContrastPairs\`). */
+/** A foreground role drawn on a background role (\`domContrastPairs\`). */
 data class OrcaContrastPair(val fg: String, val bg: String, val use: OrcaContrastUse)
 
 object OrcaTokens {
@@ -559,10 +435,20 @@ ${palette("light")}
 
 ${palette("dark")}
 
-    /** Corner radii in dp (the flat shell's, \`DOM_RADIUS\`). */
-    const val RADIUS_SM = ${radius.sm}
-    const val RADIUS_MD = ${radius.md}
-    const val RADIUS_LG = ${radius.lg}
+    val xrSpatial = OrcaXrSpatialPalette(
+${xrValues}
+    )
+
+    val xrContrastPairs = listOf(
+${xrPairs}
+    )
+
+    /** Studio corner radii in dp (\`studioRadius\`, mapped 1-to-1 to Material 3 Shapes). */
+    const val RADIUS_XS = ${studioRadius.extraSmall}
+    const val RADIUS_SM = ${studioRadius.small}
+    const val RADIUS_MD = ${studioRadius.medium}
+    const val RADIUS_LG = ${studioRadius.large}
+    const val RADIUS_XL = ${studioRadius.extraLarge}
 
     /** Spacing in dp (\`tokens.space\`). */
     const val SPACE_XS = ${tokens.space.xs}
@@ -585,7 +471,7 @@ ${typeValues}
     const val MOTION_SLOW_MS = ${millis(tokens.motion.durSlow, "tokens.motion.durSlow")}
     val ease = floatArrayOf(${[x1, y1, x2, y2].map(float).join(", ")})
 
-    /** Every role pair the browser's flat shell draws, held to WCAG AA in both themes. */
+    /** Every role pair held to WCAG AA in both studio themes. */
     val contrastPairs = listOf(
 ${pairs}
     )
@@ -594,12 +480,12 @@ ${pairs}
 }
 
 function renderColours(name) {
-  const theme = domThemes[name];
+  const theme = studioThemes[name];
   return `<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated by ${GENERATOR} from web/src/ui/tokens.ts. Do not edit.
-     The window's background before Compose draws: the ${name} theme's window (bg). -->
+     The window's background before Compose draws: the ${name} studio theme's window (bg). -->
 <resources>
-    <color name="orca_window">#${argb(theme.color.bg, `${name}.bg`).slice(2)}</color>
+    <color name="orca_window">#${argb(theme.color.bg, `studioThemes.${name}.bg`).slice(2)}</color>
 </resources>
 `;
 }
@@ -608,7 +494,11 @@ function renderColours(name) {
 
 const glyphs = actionGlyphs();
 const symbols = [
-  ...new Set([...glyphs.map((g) => g.symbol), icon("search").xr]),
+  ...new Set([
+    ...glyphs.map((g) => g.symbol),
+    icon("search").xr,
+    ...ANDROID_UI_SYMBOLS,
+  ]),
 ].sort();
 const outputs = new Map([
   [KOTLIN, renderKotlin()],
@@ -623,7 +513,7 @@ const outputs = new Map([
 ]);
 if (problems.length > 0) {
   console.error(
-    `Android tokens cannot follow the browser's:\n${problems.map((line) => `  ${line}`).join("\n")}`,
+    `Android tokens cannot follow tokens.ts:\n${problems.map((line) => `  ${line}`).join("\n")}`,
   );
   process.exit(1);
 }
@@ -646,7 +536,8 @@ if (write) {
   }
 }
 console.log(
-  `Android tokens: ${ROLES.length} colour roles in ${Object.keys(domThemes).length} themes, ` +
-    `${TEXT_ROLES.length} text roles, ${domContrastPairs.length} contrast pairs, ` +
+  `Android tokens: ${ROLES.length} colour roles in ${Object.keys(studioThemes).length} studio themes, ` +
+    `${Object.keys(xrSpatialTheme).length} XR spatial colours, ${TEXT_ROLE_NAMES.length} text roles, ` +
+    `${domContrastPairs.length} studio + ${xrSpatialContrastPairs.length} XR contrast pairs, ` +
     `${glyphs.length} action glyphs in ${symbols.length} symbols.`,
 );

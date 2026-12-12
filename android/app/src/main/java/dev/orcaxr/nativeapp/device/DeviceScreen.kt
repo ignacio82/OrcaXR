@@ -8,10 +8,15 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,11 +28,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -55,6 +63,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.R
+import dev.orcaxr.nativeapp.send.SendProgressBanner
 
 private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
 
@@ -66,11 +75,13 @@ enum class DeviceDisplayMode {
 }
 
 /** The Device area: saved printers, the active one's key and connection, its status and job commands. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeviceScreen(
     model: DeviceModel,
     modifier: Modifier = Modifier,
     displayMode: DeviceDisplayMode = DeviceDisplayMode.Adaptive2D,
+    cameraPaneActive: Boolean = false,
 ) {
     val state = model.state
     val context = LocalContext.current
@@ -107,13 +118,21 @@ fun DeviceScreen(
         }
     }
     var adding by rememberSaveable { mutableStateOf(false) }
+    val visibleTabs = remember(cameraPaneActive) {
+        if (cameraPaneActive) DeviceTab.entries.filter { it != DeviceTab.Camera } else DeviceTab.entries
+    }
     var tab by rememberSaveable { mutableStateOf(model.requestedTab ?: DeviceTab.Status) }
-    LaunchedEffect(model.requestedTab) {
-        model.requestedTab?.let {
-            tab = it
+    LaunchedEffect(model.requestedTab, cameraPaneActive) {
+        model.requestedTab?.let { requested ->
+            tab = if (cameraPaneActive && requested == DeviceTab.Camera) DeviceTab.Status else requested
             model.requestedTab = null
         }
     }
+    LaunchedEffect(cameraPaneActive) {
+        if (cameraPaneActive && tab == DeviceTab.Camera) tab = DeviceTab.Status
+    }
+    val effectiveTab = if (tab in visibleTabs) tab else DeviceTab.Status
+    val minTouch = LocalMinimumInteractiveComponentSize.current
     var removing by rememberSaveable { mutableStateOf(false) }
 
     val showPrintersSection = displayMode != DeviceDisplayMode.ActivePrinterOnly
@@ -130,11 +149,14 @@ fun DeviceScreen(
             }
             items(state.printers, key = { it.id }) { printer ->
                 Row(
-                    Modifier.fillMaxWidth().selectable(
-                        selected = printer.id == state.activeId,
-                        onClick = { model.activate(printer.id) },
-                        role = Role.RadioButton,
-                    ),
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouch)
+                        .selectable(
+                            selected = printer.id == state.activeId,
+                            onClick = { model.activate(printer.id) },
+                            role = Role.RadioButton,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = printer.id == state.activeId, onClick = null)
@@ -145,9 +167,21 @@ fun DeviceScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.device_add_printer)) }
-                    OutlinedButton(onClick = find, enabled = !state.discovery.searching) { Text(stringResource(R.string.device_find_printers)) }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { adding = true },
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) { Text(stringResource(R.string.device_add_printer)) }
+                    OutlinedButton(
+                        onClick = find,
+                        enabled = !state.discovery.searching,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) { Text(stringResource(R.string.device_find_printers)) }
                 }
             }
             if (state.discovery.searching) {
@@ -168,6 +202,19 @@ fun DeviceScreen(
             }
         }
         if (showActivePrinterSection && state.activeId != null) {
+            val sendState = model.sendState
+            if (sendState.busy || sendState.status != null) {
+                item(key = "send_progress_banner") {
+                    SendProgressBanner(
+                        state = sendState,
+                        onCancel = model::cancelSend,
+                        onDismiss = model::dismissSend,
+                        canStartStored = state.connected,
+                        onStartStored = model::printFile,
+                        onRetry = model::retryLastSend,
+                    )
+                }
+            }
             if (state.localNetworkBlocked) {
                 item {
                     Card(Modifier.fillMaxWidth()) {
@@ -192,15 +239,23 @@ fun DeviceScreen(
             item { CredentialFields(state, model) }
             if (state.connected) {
                 item {
-                    PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-                        for (each in DeviceTab.entries) {
-                            Tab(selected = tab == each, onClick = { tab = each }, text = { Text(stringResource(each.label)) })
+                    PrimaryScrollableTabRow(
+                        selectedTabIndex = visibleTabs.indexOf(effectiveTab).coerceAtLeast(0),
+                        edgePadding = 0.dp,
+                    ) {
+                        for (each in visibleTabs) {
+                            Tab(
+                                selected = effectiveTab == each,
+                                onClick = { tab = each },
+                                modifier = Modifier.heightIn(min = minTouch),
+                                text = { Text(stringResource(each.label), maxLines = 1) },
+                            )
                         }
                     }
                 }
             }
             item {
-                when (if (state.connected) tab else DeviceTab.Status) {
+                when (if (state.connected) effectiveTab else DeviceTab.Status) {
                     DeviceTab.Status -> Connection(state, model)
                     DeviceTab.Files -> FilesTab(model)
                     DeviceTab.History -> HistoryTab(model)
@@ -288,7 +343,15 @@ private fun Proposal(proposal: ProposalRow, model: DeviceModel) {
 private fun CredentialFields(state: DeviceState, model: DeviceModel) {
     // A draft the field edits; it is the active printer's key once applied.
     var key by remember(state.activeId, state.apiKey) { mutableStateOf(state.apiKey) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val collapseByDefault = state.apiKey.isNotEmpty() || state.connected
+    var expanded by rememberSaveable(state.activeId, collapseByDefault) { mutableStateOf(!collapseByDefault) }
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    dev.orcaxr.nativeapp.ui.studio.StudioCollapsibleCard(
+        title = stringResource(R.string.device_connection_api_key),
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+        subtitle = if (state.connected) state.connection.ifBlank { null } else null,
+    ) {
         OutlinedTextField(
             value = key,
             onValueChange = { key = it },
@@ -298,12 +361,20 @@ private fun CredentialFields(state: DeviceState, model: DeviceModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedButton(onClick = { model.setApiKey(key) }, enabled = key.trim() != state.apiKey) {
+        OutlinedButton(
+            onClick = { model.setApiKey(key) },
+            enabled = key.trim() != state.apiKey,
+            shape = MaterialTheme.shapes.small,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
             Text(stringResource(R.string.device_save_key))
         }
         // The whole row is the switch, so it is named by its words.
         Row(
-            Modifier.toggleable(value = state.remember, role = Role.Switch, onValueChange = model::setRemember),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = minTouch)
+                .toggleable(value = state.remember, role = Role.Switch, onValueChange = model::setRemember),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -314,41 +385,131 @@ private fun CredentialFields(state: DeviceState, model: DeviceModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Connection(state: DeviceState, model: DeviceModel) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(state.connection, style = MaterialTheme.typography.labelLarge)
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    val compactBtnPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+    val safetyCommands = state.commands.filter {
+        it.command == ProjectIntents.PrintJobCommand.EmergencyStop ||
+            it.command == ProjectIntents.PrintJobCommand.FirmwareRestart
+    }
+    val activeJobCommands = state.commands.filter {
+        it.command == ProjectIntents.PrintJobCommand.Pause ||
+            it.command == ProjectIntents.PrintJobCommand.Resume ||
+            it.command == ProjectIntents.PrintJobCommand.Cancel
+    }
+    val visibleJobCommands = activeJobCommands.filter { it.allowed }
+
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.connection.isNotBlank()) {
+                dev.orcaxr.nativeapp.ui.studio.StudioBadge(
+                    text = state.connection,
+                    tone = when {
+                        state.connected -> dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Ok
+                        state.connecting -> dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Accent
+                        else -> dev.orcaxr.nativeapp.ui.studio.StudioBadgeTone.Neutral
+                    },
+                )
+            }
             state.summary?.let { summary ->
                 Text(text(summary.headline), style = MaterialTheme.typography.titleMedium)
                 Text(text(summary.detail), style = MaterialTheme.typography.bodyMedium)
-                (summary.progressLabel as? ProjectIntents.OptionalText.Value)?.let { Text(text(it.value)) }
+                (summary.progressLabel as? ProjectIntents.OptionalText.Value)?.let {
+                    Text(text(it.value), style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle)
+                }
                 state.estimatedFinishTime?.let { finish ->
                     Text(
                         stringResource(R.string.device_estimated_finish, finish),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                for (fact in summary.facts) Text("${text(fact.label)}: ${text(fact.value)}", style = MaterialTheme.typography.bodySmall)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.connected || state.connecting) {
-                    OutlinedButton(onClick = model::disconnect) { Text(stringResource(R.string.device_disconnect)) }
-                } else {
-                    Button(onClick = model::connect) { Text(stringResource(R.string.device_connect)) }
+                if (summary.facts.isNotEmpty()) {
+                    dev.orcaxr.nativeapp.ui.studio.StudioMetricStrip(
+                        items = summary.facts.map { fact -> text(fact.label) to text(fact.value) },
+                    )
                 }
             }
-            // Every command the printer could take, with why one is not available now.
-            for (command in state.commands) {
-                OutlinedButton(onClick = { model.command(command.command) }, enabled = command.allowed) { Text(text(command.label)) }
-                (command.reason as? ProjectIntents.OptionalText.Value)?.let {
-                    Text(text(it.value), style = MaterialTheme.typography.bodySmall)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (state.connected || state.connecting) {
+                    OutlinedButton(
+                        onClick = model::disconnect,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
+                    ) { Text(stringResource(R.string.device_disconnect)) }
+                } else {
+                    Button(
+                        onClick = model::connect,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
+                    ) { Text(stringResource(R.string.device_connect)) }
+                }
+            }
+            // Active print controls: shown only during active/paused prints.
+            if (visibleJobCommands.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (command in visibleJobCommands) {
+                        OutlinedButton(
+                            onClick = { model.command(command.command) },
+                            enabled = command.allowed,
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = compactBtnPadding,
+                        ) { Text(text(command.label)) }
+                    }
+                }
+            }
+            // Permanent safety row: Emergency Stop & Firmware Restart remain reachable whenever reported.
+            if (safetyCommands.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (command in safetyCommands) {
+                        val isEstop = command.command == ProjectIntents.PrintJobCommand.EmergencyStop
+                        OutlinedButton(
+                            onClick = { model.command(command.command) },
+                            enabled = command.allowed,
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = compactBtnPadding,
+                            border = if (isEstop && command.allowed) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                            } else {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            },
+                        ) {
+                            Text(
+                                text(command.label),
+                                color = if (isEstop && command.allowed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                for (command in safetyCommands) {
+                    (command.reason as? ProjectIntents.OptionalText.Value)?.let {
+                        Text(text(it.value), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             if (state.connected) {
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .heightIn(min = minTouch)
                         .toggleable(
                             value = state.keepLiveUpdateWhilePrinting,
                             role = Role.Switch,

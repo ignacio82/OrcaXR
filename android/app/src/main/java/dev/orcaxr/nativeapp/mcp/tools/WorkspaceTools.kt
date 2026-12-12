@@ -277,12 +277,20 @@ object WorkspaceTools {
             val scope = (args["scope"] as? String) ?: "model"
             val physical = project.view.filaments.options.filter { !it.mixed }
 
+            fun resolveSlot(raw: Any?): Int? {
+                val asNumber = (raw as? Number)?.toInt()
+                if (asNumber != null) return asNumber
+                val rawStr = raw?.toString()?.trim().orEmpty()
+                rawStr.toIntOrNull()?.let { return it }
+                return ColorNames.findSlotByColorOrNumber(rawStr, physical)?.toIntOrNull()
+            }
+
             if (scope == "palette") {
                 val oldSlots = project.view.filamentSlots.palette
                 val edits = mutableListOf<String>()
                 for ((src, dst) in mappingArg) {
-                    val srcSlot = src.toString().toIntOrNull()
-                    val dstSlot = (dst as? Number)?.toInt() ?: dst.toString().toIntOrNull()
+                    val srcSlot = resolveSlot(src)
+                    val dstSlot = resolveSlot(dst)
                     if (srcSlot == null || dstSlot == null || srcSlot !in 1..oldSlots.size || dstSlot !in 1..oldSlots.size) {
                         return@registerTool McpToolResult.error("Invalid slot number in mapping: $src -> $dst. Must be between 1 and ${oldSlots.size}.")
                     }
@@ -300,10 +308,10 @@ object WorkspaceTools {
             val humanLog = mutableListOf<String>()
 
             for ((src, dst) in mappingArg) {
-                val srcSlot = src.toString().toIntOrNull()
-                val dstSlot = (dst as? Number)?.toInt() ?: dst.toString().toIntOrNull()
+                val srcSlot = resolveSlot(src)
+                val dstSlot = resolveSlot(dst)
                 if (srcSlot == null || dstSlot == null) {
-                    return@registerTool McpToolResult.error("Slot numbers must be integers (got '$src' -> '$dst')")
+                    return@registerTool McpToolResult.error("Could not resolve filament slot in mapping (got '$src' -> '$dst')")
                 }
                 if (srcSlot == dstSlot) continue
                 if (srcSlot !in 1..physical.size || dstSlot !in 1..physical.size) {
@@ -312,7 +320,7 @@ object WorkspaceTools {
                 val srcOpt = physical[srcSlot - 1]
                 val dstOpt = physical[dstSlot - 1]
                 filamentIdMapping[srcOpt.id] = dstOpt.id
-                humanLog.add("Slot $srcSlot ('${srcOpt.name}') -> Slot $dstSlot ('${dstOpt.name}')")
+                humanLog.add("Slot $srcSlot (${ColorNames.nameOf(srcOpt.color)}, '${srcOpt.name}') -> Slot $dstSlot (${ColorNames.nameOf(dstOpt.color)}, '${dstOpt.name}')")
             }
 
             if (filamentIdMapping.isEmpty()) {
@@ -407,11 +415,13 @@ object WorkspaceTools {
             val targetY: Double
             val targetZ: Double
 
+            val hasExplicitFactor = rawFactor != null && (rawPercent == null || kotlin.math.abs(rawFactor - 1.0) > 1e-6)
             when {
-                rawFactor != null -> {
-                    targetX = (currentScales.getOrElse(0) { currentUniform }) * rawFactor
-                    targetY = (currentScales.getOrElse(1) { currentUniform }) * rawFactor
-                    targetZ = (currentScales.getOrElse(2) { currentUniform }) * rawFactor
+                hasExplicitFactor -> {
+                    val factor = rawFactor!!
+                    targetX = (currentScales.getOrElse(0) { currentUniform }) * factor
+                    targetY = (currentScales.getOrElse(1) { currentUniform }) * factor
+                    targetZ = (currentScales.getOrElse(2) { currentUniform }) * factor
                 }
                 rawPercent != null -> {
                     targetX = rawPercent

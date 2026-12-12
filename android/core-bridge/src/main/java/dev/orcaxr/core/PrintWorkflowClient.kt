@@ -11,6 +11,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** Why a send failed or was refused: the workflow's code and sentence. */
 class PrintSubmissionException(val code: ProjectIntents.PrintSubmissionErrorCode, message: String) : Exception(message)
@@ -50,6 +51,8 @@ class PrintSendProgress(
     val onPhase: (ProjectIntents.PrintSubmissionPhase) -> Unit = {},
     /** Elapsed milliseconds and total bytes, every second while the upload runs. */
     val onUploadElapsed: ((Long, Long) -> Unit)? = null,
+    /** Bytes written, total bytes, and elapsed milliseconds as the upload streams. */
+    val onUploadProgress: ((writtenBytes: Long, totalBytes: Long, elapsedMs: Long) -> Unit)? = null,
 )
 
 /**
@@ -277,18 +280,34 @@ class PrintWorkflowClient(
                     add("print" to if (upload.print) "true" else "false")
                     (upload.checksum as? ProjectIntents.OptionalText.Value)?.let { add("checksum" to text(it.value)) }
                 }
-                operation.progress.onUploadElapsed?.let { report ->
-                    val startedAt = System.currentTimeMillis()
+                val startedAt = System.currentTimeMillis()
+                val writtenBytes = AtomicLong(0L)
+                val elapsedCb = operation.progress.onUploadElapsed
+                val progressCb = operation.progress.onUploadProgress
+                if (elapsedCb != null || progressCb != null) {
                     operation.ticker = executor.scheduleAtFixedRate(
-                        { runCatching { report(System.currentTimeMillis() - startedAt, upload.size) } }, 1, 1, TimeUnit.SECONDS,
+                        {
+                            val elapsed = System.currentTimeMillis() - startedAt
+                            elapsedCb?.let { report -> runCatching { report(elapsed, upload.size) } }
+                            progressCb?.let { report -> runCatching { report(writtenBytes.get(), upload.size, elapsed) } }
+                        },
+                        1,
+                        1,
+                        TimeUnit.SECONDS,
                     )
+                }
+                val streamProgress: ((Long, Long) -> Unit)? = progressCb?.let { report ->
+                    { written, total ->
+                        writtenBytes.set(written)
+                        runCatching { report(written, total, System.currentTimeMillis() - startedAt) }
+                    }
                 }
                 val operationName = text(upload.operation)
                 exchange(id, operation, track = true, done = { operation.ticker?.cancel(false) }) {
                     it.upload(
                         text(upload.path),
-                        if (artifact == null) MoonrakerUpload(fields, text(upload.filename), ByteArray(0))
-                        else MoonrakerUpload(fields, text(upload.filename), artifact.byteLength, artifact.open),
+                        if (artifact == null) MoonrakerUpload(fields, text(upload.filename), ByteArray(0), onProgress = streamProgress)
+                        else MoonrakerUpload(fields, text(upload.filename), artifact.byteLength, artifact.open, onProgress = streamProgress),
                         MoonrakerRequestOptions(operation = operationName.ifEmpty { null }, timeoutMs = MoonrakerClient.UNBOUNDED),
                     )
                 }

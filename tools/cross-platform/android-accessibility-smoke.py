@@ -40,10 +40,29 @@ WORKSPACE = "Import a model in the Project area to see it here."
 VIEW = "Build plate"
 TO_DARK, TO_LIGHT = "Switch to dark mode", "Switch to light mode"
 ADD_FIELDS = ("Name", "Address", "Port (7125 if empty)")
-# The browser's tokens (web/src/ui/tokens.ts, generated into OrcaTokens.kt): the window and the viewport's wash.
-LIGHT_BG, DARK_BG = (0xE9, 0xEB, 0xEC), (0x19, 0x1C, 0x1E)
-LIGHT_WASH = ((0xF4, 0xF6, 0xF7), (0xC8, 0xCE, 0xD2))
-DARK_WASH = ((0x2F, 0x34, 0x37), (0x15, 0x18, 0x1A))
+def _parse_studio_rgb():
+    """Parse generated light/dark window bg and viewport wash RGB tuples from OrcaTokens.kt."""
+    text = (ROOT / "android/app/src/main/java/dev/orcaxr/nativeapp/theme/OrcaTokens.kt").read_text()
+    def extract_block(name):
+        m = re.search(rf"val {name} = OrcaThemeTokens\((.*?)\n    \)", text, re.S)
+        assert m, f"OrcaTokens.{name} block not found"
+        return m.group(1)
+    def rgb(block, field):
+        m = re.search(rf"\b{field}\s*=\s*0xFF([0-9A-Fa-f]{{6}})", block)
+        assert m, f"Field {field} not found in OrcaTokens"
+        h = m.group(1)
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    light, dark = extract_block("light"), extract_block("dark")
+    return (
+        rgb(light, "bg"),
+        rgb(dark, "bg"),
+        (rgb(light, "viewportTop"), rgb(light, "viewportBottom")),
+        (rgb(dark, "viewportTop"), rgb(dark, "viewportBottom")),
+    )
+
+
+# Studio tokens parsed directly from generated OrcaTokens.kt: window bg and viewport wash.
+LIGHT_BG, DARK_BG, LIGHT_WASH, DARK_WASH = _parse_studio_rgb()
 TOLERANCE = 8
 
 screen = Screen(args.serial, output, "accessibility")
@@ -152,11 +171,30 @@ def close(colour, expected, tolerance=TOLERANCE):
     return all(abs(a - b) <= tolerance for a, b in zip(colour, expected))
 
 
+def no_chrome_collisions(where):
+    """Pairwise check that top-chrome actionable controls never overlap."""
+    chrome = []
+    for node in nodes():
+        if node.get("package") != PACKAGE or node.get("clickable") != "true":
+            continue
+        left, top, right, bottom = bounds(node)
+        if right <= left or bottom <= top:
+            continue
+        if bottom <= 260:
+            chrome.append(((node.get("content-desc") or node.get("text") or node.get("class")), (left, top, right, bottom)))
+    for i, (na, a) in enumerate(chrome):
+        for nb, b in chrome[i + 1:]:
+            overlap_x = min(a[2], b[2]) - max(a[0], b[0])
+            overlap_y = min(a[3], b[3]) - max(a[1], b[1])
+            assert overlap_x <= 2 or overlap_y <= 2, f"{where}: top chrome collision between '{na}' {a} and '{nb}' {b}"
+    return len(chrome)
+
+
 def page_background(expected, where):
     """A pixel of the Project area's own background is [expected]: at the end edge, in the list's 16 dp
     margin, level with its first buttons (nothing the list draws reaches that margin)."""
     tap("Project")
-    y = screen.center(find("New Project", timeout=30))[1]
+    y = screen.center(find("Import Model…", timeout=30))[1]
     time.sleep(1)
     image = screen.screenshot()
     sample = pixel(image, image[0] - 8, y)
@@ -229,7 +267,7 @@ saved = {
     ("system", "user_rotation"): settings("system", "user_rotation"),
 }
 report = {"evidenceKind": "emulator-only"}
-KEYS = {"Workspace": WORKSPACE, "Prepare": "Slice", "Preview": "Open G-code file…", "Device": "Add printer", "Project": "New Project"}
+KEYS = {"Workspace": WORKSPACE, "Prepare": "Slice", "Preview": "Open G-code file…", "Device": "Add printer", "Project": "Import Model…"}
 try:
     adb("shell", "cmd", "uimode", "night", "no")
     adb("install", "-r", str(app_apk))
@@ -246,6 +284,7 @@ try:
         tap(area)
         find(KEYS[area], timeout=30)
         audited[area] = audit(area)
+        no_chrome_collisions(f"portrait {area}")
         report.setdefault("barsChecked", clear_of_bars(f"portrait {area}"))
     tap("Preview")
     find(VIEW)
@@ -319,6 +358,7 @@ try:
         find(KEYS[area], timeout=30)
         clear_of_bars(f"landscape {area}")
     tap("Prepare")
+    tap("Slicing Route")
     report["landscapePrepareField"] = above_keyboard("Access token (only if the server requires one)", "landscape Prepare")
     tap("Device")
     tap("Add printer")

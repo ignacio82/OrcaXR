@@ -48,6 +48,8 @@ class DeviceWorkspace(
      */
     confirmSend: (ProjectIntents.PrintWorkflowConfirmation, CompletableFuture<Unit>) -> CompletableFuture<ProjectIntents.PrintWorkflowDecision> =
         { _, _ -> CompletableFuture.completedFuture(DECLINE) },
+    /** Optional diagnostic hook for underlying HTTP/WebSocket IO exceptions. */
+    private val onTransportError: ((operation: String, detail: String) -> Unit)? = null,
 ) : AutoCloseable {
     /** A workspace whose record no other area shares. */
     constructor(
@@ -60,7 +62,8 @@ class DeviceWorkspace(
         logger: ((ProjectIntents.MoonrakerLog) -> Unit)? = null,
         confirmSend: (ProjectIntents.PrintWorkflowConfirmation, CompletableFuture<Unit>) -> CompletableFuture<ProjectIntents.PrintWorkflowDecision> =
             { _, _ -> CompletableFuture.completedFuture(DECLINE) },
-    ) : this(directoryStore, SharedCredentials(vault), localNetwork, newId, http, clock, logger, confirmSend)
+        onTransportError: ((operation: String, detail: String) -> Unit)? = null,
+    ) : this(directoryStore, SharedCredentials(vault), localNetwork, newId, http, clock, logger, confirmSend, onTransportError)
 
     private companion object {
         val DECLINE = ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList())
@@ -451,6 +454,7 @@ class DeviceWorkspace(
             clock,
             logger = logger,
             localNetwork = localNetwork,
+            onTransportError = onTransportError,
         )
         (selection.apiKey as? ProjectIntents.OptionalText.Value)?.let { client.setCredentials(apiKey = text(it.value)) }
         return client

@@ -16,11 +16,15 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import {
   CONTRAST_MINIMUM,
+  compositeOver,
   contrastRatio,
   domContrastPairs,
   domThemes,
   relativeLuminance,
+  studioThemes,
   tokenCssVars,
+  xrSpatialContrastPairs,
+  xrSpatialTheme,
   type DomThemeName,
 } from '../tokens';
 
@@ -66,6 +70,41 @@ test('the flat plate skins are the themes’ tokens', () => {
     for (const value of Object.values(theme.plate)) assert.match(value, /^#[0-9a-f]{6}$/);
   }
   assert.notEqual(domThemes.light.plate.fill, domThemes.dark.plate.fill);
+});
+
+for (const theme of Object.keys(studioThemes) as DomThemeName[]) {
+  test(`studio ${theme}: every role pair meets WCAG AA and monotonic surface ramps`, () => {
+    const colours = studioThemes[theme].color;
+    const failures = domContrastPairs
+      .map((pair) => ({ ...pair, ratio: contrastRatio(colours[pair.fg], colours[pair.bg]) }))
+      .filter((pair) => pair.ratio < CONTRAST_MINIMUM[pair.use])
+      .map((pair) => `${pair.fg} on ${pair.bg} (${pair.use}): ${pair.ratio.toFixed(2)}:1`);
+    assert.deepEqual(failures, []);
+    const ramp = [colours.bgSunken, colours.bgChrome, colours.bgCard, colours.bgElevated, colours.surface].map(
+      relativeLuminance,
+    );
+    if (theme === 'dark') {
+      for (let i = 1; i < ramp.length; i++) assert.ok(ramp[i] > ramp[i - 1], `dark ramp[${i}] not ascending`);
+    } else {
+      const lightRamp = [colours.bgCard, colours.bgChrome, colours.bgSunken, colours.bgElevated, colours.surface].map(
+        relativeLuminance,
+      );
+      for (let i = 1; i < lightRamp.length; i++)
+        assert.ok(lightRamp[i] < lightRamp[i - 1], `light ramp[${i}] not descending`);
+    }
+  });
+}
+
+test('xrSpatial: every alpha-over-backdrop pair meets WCAG AA', () => {
+  const failures = xrSpatialContrastPairs
+    .map((pair) => {
+      const bgOverBackdrop = compositeOver(xrSpatialTheme[pair.bg], xrSpatialTheme[pair.backdrop]);
+      const fgOverBg = compositeOver(xrSpatialTheme[pair.fg], bgOverBackdrop);
+      return { ...pair, ratio: contrastRatio(fgOverBg, bgOverBackdrop) };
+    })
+    .filter((pair) => pair.ratio < pair.minRatio)
+    .map((pair) => `${pair.name}: ${pair.ratio.toFixed(2)}:1 < ${pair.minRatio}:1`);
+  assert.deepEqual(failures, []);
 });
 
 // Every `var(--name)` a stylesheet or panel reads must resolve: to a token, or to

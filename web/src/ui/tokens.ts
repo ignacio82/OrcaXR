@@ -306,6 +306,200 @@ export const domThemes: Readonly<Record<DomThemeName, DomTheme>> = {
 };
 
 /**
+ * Native Android 2D/foldable studio theme. Pre-composites DESIGN.md's translucent
+ * depth hierarchy into five strictly monotonic opaque surface container tiers
+ * (ascending luminance in dark, descending in light) while leaving Web DOM
+ * `domThemes` untouched.
+ */
+export interface AndroidStudioTheme {
+  color: ColorTable;
+  viewportTop: string;
+  viewportBottom: string;
+  plate: { fill: string; gridMajor: string; gridMinor: string; origin: string };
+}
+
+const STUDIO_DARK: ColorTable = {
+  bg: '#070d18',
+  bgSunken: '#0b1322',
+  bgChrome: '#0c1526',
+  bgCard: '#111c2f',
+  bgElevated: '#17253d',
+  surface: '#1d2d47',
+  surfaceHover: '#243654',
+  surfaceActive: '#2c4164',
+  surfaceDisabled: '#141f33',
+  selection: '#12363a',
+  stroke: '#243552',
+  strokeStrong: '#7287a6',
+  accent: '#6fd1c6',
+  accentSoft: '#94e2d6',
+  accent2: '#4db6ac',
+  danger: '#f57c7c',
+  dangerSurface: '#3b161e',
+  ok: '#5cd68d',
+  warn: '#ffb86b',
+  warnSurface: '#382816',
+  text: '#eef2f7',
+  textMuted: '#9fb0c7',
+  onAccent: '#070d18',
+  ...ROLE_COLORS,
+};
+
+const STUDIO_LIGHT: ColorTable = {
+  bg: '#ebf0f4',
+  bgSunken: '#f2f5f8',
+  bgChrome: '#f8fafc',
+  bgCard: '#ffffff',
+  bgElevated: '#ebf0f4',
+  surface: '#e4ebf1',
+  surfaceHover: '#d9e3ec',
+  surfaceActive: '#cddae5',
+  surfaceDisabled: '#f1f4f7',
+  selection: '#cce7e3',
+  stroke: '#d5dee6',
+  strokeStrong: '#667585',
+  accent: '#007266',
+  accentSoft: '#009688',
+  accent2: '#00584e',
+  danger: '#c33129',
+  dangerSurface: '#fdecea',
+  ok: '#24743b',
+  warn: '#975a00',
+  warnSurface: '#fff4e5',
+  text: '#1b2430',
+  textMuted: '#4f5e6e',
+  onAccent: '#ffffff',
+  ...ROLE_COLORS,
+};
+
+export const studioThemes: Readonly<Record<DomThemeName, AndroidStudioTheme>> = {
+  light: {
+    color: STUDIO_LIGHT,
+    viewportTop: '#f3f6f9',
+    viewportBottom: '#cfd8e1',
+    plate: { fill: '#dde5ed', gridMajor: '#7f90a3', gridMinor: '#a8b6c5', origin: '#007266' },
+  },
+  dark: {
+    color: STUDIO_DARK,
+    viewportTop: '#121f34',
+    viewportBottom: '#060b14',
+    plate: { fill: '#18253a', gridMajor: '#4f6382', gridMinor: '#31415c', origin: '#6fd1c6' },
+  },
+};
+
+/** Native Android studio radii mapping 1-to-1 to Material 3 Shapes (dp). */
+export const studioRadius = {
+  extraSmall: 4,
+  small: 6,
+  medium: 10,
+  large: 12,
+  extraLarge: 12,
+} as const;
+
+export interface StudioTextRole {
+  readonly sizeSp: number;
+  readonly weight: number;
+  readonly lineHeightSp: number;
+  readonly mono?: boolean;
+  readonly doc: string;
+}
+
+/** Native Android 10-role studio type ramp mapped onto Material 3's 15 Typography slots. */
+export const studioType: Readonly<Record<string, StudioTextRole>> = {
+  pageTitle: { sizeSp: 18, weight: 600, lineHeightSp: 24, doc: 'Page titles (Device, Project, Prepare headers).' },
+  cardHeading: { sizeSp: 14, weight: 600, lineHeightSp: 20, doc: 'Collapsible card heading.' },
+  sectionHeading: { sizeSp: 13, weight: 600, lineHeightSp: 18, doc: 'Inspector and sub-card section heading.' },
+  body: { sizeSp: 13, weight: 400, lineHeightSp: 18, doc: 'Primary body copy.' },
+  note: { sizeSp: 11.5, weight: 400, lineHeightSp: 16, doc: 'Helper notes, hints, and secondary captions.' },
+  button: { sizeSp: 13, weight: 600, lineHeightSp: 18, doc: 'Button and primary action labels.' },
+  tab: { sizeSp: 12, weight: 600, lineHeightSp: 16, doc: 'Bottom navigation bar and rail labels.' },
+  fieldLabel: { sizeSp: 12, weight: 500, lineHeightSp: 16, doc: 'Form field labels.' },
+  unit: { sizeSp: 11, weight: 500, lineHeightSp: 14, doc: 'Units, badges, and compact status labels.' },
+  code: { sizeSp: 12, weight: 500, lineHeightSp: 16, mono: true, doc: 'Code, console, and G-code lines.' },
+};
+
+/** Android XR Full Space spatial palette (`XrSpatialTokens.kt` delegates all 14 colors here). */
+export interface XrSpatialTheme {
+  readonly mint: string;
+  readonly mintBright: string;
+  readonly mintDeep: string;
+  readonly warn: string;
+  readonly red: string;
+  readonly bgDeep: string;
+  readonly panel: string;
+  readonly panelStrong: string;
+  readonly panelSoft: string;
+  readonly line: string;
+  readonly lineStrong: string;
+  readonly text: string;
+  readonly textMuted: string;
+  readonly textDim: string;
+}
+
+export const xrSpatialTheme: XrSpatialTheme = {
+  mint: '#79d0c7',
+  mintBright: '#94e2d6',
+  mintDeep: '#4db6ac',
+  warn: '#ffb86b',
+  red: '#f25c5c',
+  bgDeep: '#000814',
+  panel: 'rgba(8, 16, 30, 0.80)',
+  panelStrong: 'rgba(6, 12, 24, 0.92)',
+  panelSoft: 'rgba(20, 30, 48, 0.55)',
+  line: 'rgba(180, 200, 230, 0.10)',
+  lineStrong: 'rgba(180, 200, 230, 0.45)',
+  text: '#eef2f7',
+  textMuted: '#93a3b8',
+  textDim: '#7d8fa8',
+};
+
+export interface XrSpatialContrastPair {
+  readonly name: string;
+  readonly fg: keyof XrSpatialTheme;
+  readonly bg: keyof XrSpatialTheme;
+  readonly backdrop: keyof XrSpatialTheme;
+  readonly minRatio: number;
+}
+
+export const xrSpatialContrastPairs: readonly XrSpatialContrastPair[] = Object.freeze([
+  ...(['text', 'textMuted', 'textDim', 'mint', 'warn', 'red'] as const).flatMap((fg) =>
+    (['panel', 'panelStrong', 'panelSoft'] as const).map((bg) => ({
+      name: `${fg} on ${bg}`,
+      fg,
+      bg,
+      backdrop: 'bgDeep' as const,
+      minRatio: 4.5,
+    })),
+  ),
+  ...(['panel', 'panelSoft'] as const).map((bg) => ({
+    name: `lineStrong on ${bg}`,
+    fg: 'lineStrong' as const,
+    bg,
+    backdrop: 'bgDeep' as const,
+    minRatio: 3,
+  })),
+]);
+
+function parseRgba(color: string): [number, number, number, number] {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color);
+  if (hex) {
+    return [parseInt(hex[1].slice(0, 2), 16), parseInt(hex[1].slice(2, 4), 16), parseInt(hex[1].slice(4, 6), 16), 1];
+  }
+  const rgba = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)$/i.exec(color);
+  if (!rgba) throw new Error(`tokens: expected #rrggbb or rgba(r,g,b,a), got ${color}`);
+  return [Number(rgba[1]), Number(rgba[2]), Number(rgba[3]), Number(rgba[4])];
+}
+
+/** Alpha-composite `fg` (`#rrggbb` or `rgba(r,g,b,a)`) over opaque `bgHex` (`#rrggbb`). */
+export function compositeOver(fg: string, bgHex: string): string {
+  const [fr, fgC, fb, alpha] = parseRgba(fg);
+  const [br, bgC, bb] = parseRgba(bgHex);
+  const mix = (f: number, b: number) => Math.round(f * alpha + b * (1 - alpha));
+  const hex2 = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${hex2(mix(fr, br))}${hex2(mix(fgC, bgC))}${hex2(mix(fb, bb))}`;
+}
+
+/**
  * How strongly a pair must contrast, by WCAG 2.2 AA: `text` is 4.5:1 (1.4.3; the
  * shell's 11–17 px text is never "large"), `ui` 3:1 for what identifies a
  * control or its state — a field's boundary, a switch's track and knob, the

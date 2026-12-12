@@ -58,6 +58,17 @@ test('a bed_mesh section offers levelling and names the command it will run', ()
   assert.match(leveling.detail, /BED_MESH_CALIBRATE/);
 });
 
+test('a printer that advertises AUTO_BED_MESH_CALIBRATE prefers it over bare BED_MESH_CALIBRATE', () => {
+  const options = assessPrintStartOptions({
+    objects: ['bed_mesh', 'toolhead'],
+    commands: ['G28', 'BED_MESH_CALIBRATE', 'AUTO_BED_MESH_CALIBRATE'],
+  });
+  const leveling = option(options, 'bed-leveling');
+  assert.equal(leveling.available, true);
+  assert.equal(leveling.command, 'AUTO_BED_MESH_CALIBRATE');
+  assert.match(leveling.detail, /AUTO_BED_MESH_CALIBRATE/);
+});
+
 test('a printer that only reports G29 runs G29, not the command it never named', () => {
   const options = assessPrintStartOptions({ objects: ['toolhead'], commands: ['G28', 'G29'] });
   const leveling = option(options, 'bed-leveling');

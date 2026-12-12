@@ -92,12 +92,18 @@ try:
     assert contract["resources"]["nav_workspace"]["key"] not in german
     find(words("nav_workspace", english))
     tap(words("nav_project", german))
-    for name in ("project_new", "project_open", "project_save", "project_undo"):
+    for name in ("project_open", "project_save", "project_undo"):
         find(words(name, german), timeout=30)
         checked.append(name)
+    # project_new lives in the Project primary bar's overflow menu ("Actions for <Project>").
+    tap(f"Actions for {words('nav_project', german)}")
+    find(words("project_new", german), timeout=30)
+    checked.append("project_new")
+    screen.key(4)
     # A resource the browser has no message for, in English beside them.
     find("Plates and objects")
     tap(words("nav_prepare", german))
+    tap("Slicing Route")
     find(words("prepare_remove", german), timeout=30)
     checked.append("prepare_remove")
     find("External slicer")

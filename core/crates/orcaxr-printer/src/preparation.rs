@@ -115,7 +115,12 @@ fn section_names(list: &wire::OptionalTextList) -> Option<Vec<Vec<u16>>> {
         wire::OptionalTextList::Absent(_) => None,
     }
 }
-const LEVELING_COMMANDS: [&str; 2] = ["BED_MESH_CALIBRATE", "G29"];
+const DEFAULT_MESH_LEVELING_COMMAND: &str = "BED_MESH_CALIBRATE";
+const LEVELING_COMMANDS: [&str; 3] = [
+    "AUTO_BED_MESH_CALIBRATE",
+    DEFAULT_MESH_LEVELING_COMMAND,
+    "G29",
+];
 /// A mesh probe legitimately takes minutes; it must not be cut off as a hang.
 const LEVELING_TIMEOUT_MS: f64 = 15.0 * 60.0 * 1000.0;
 
@@ -137,7 +142,7 @@ pub fn start_options(report: &wire::PrinterCapabilityReport) -> Vec<wire::PrintS
     let has_mesh = has(&objects, "bed_mesh");
     let leveling_known = objects.is_some() || commands.is_some();
     let leveling_available = command.is_some() || has_mesh;
-    let leveling_command = command.or(has_mesh.then_some(LEVELING_COMMANDS[0]));
+    let leveling_command = command.or(has_mesh.then_some(DEFAULT_MESH_LEVELING_COMMAND));
     let timelapse_known = components.is_some();
     let timelapse_available = has(&components, "timelapse");
     vec![
@@ -471,7 +476,7 @@ pub fn sanitize_filename(filename: &[u16]) -> Vec<u16> {
 }
 
 /// `summarizeServerDetail`: a server's error text as one short printable line.
-fn server_detail(text: &[u16]) -> Option<Vec<u16>> {
+pub(crate) fn server_detail(text: &[u16]) -> Option<Vec<u16>> {
     let mut collapsed: Vec<u16> = Vec::with_capacity(text.len());
     for decoded in char::decode_utf16(text.iter().copied()) {
         let (code, encoded): (u32, Vec<u16>) = match decoded {

@@ -32,6 +32,20 @@ class ColorNamesTest {
         assertEquals("2", ColorNames.findSlotByColorOrNumber("blue", filaments))
         assertEquals("3", ColorNames.findSlotByColorOrNumber("orange", filaments))
         assertEquals("4", ColorNames.findSlotByColorOrNumber("green", filaments))
+        assertEquals("2", ColorNames.findSlotByColorOrNumber("Slot 2", filaments))
+        assertEquals("3", ColorNames.findSlotByColorOrNumber("#3", filaments))
+    }
+
+    @Test
+    fun testFindSlotPrefersExactColorMatchOverSubstring() {
+        val filaments = listOf(
+            dev.orcaxr.core.FilamentOption("fil_1", false, "Sky PLA", "#8BD5EE", true, "PLA", null, 0, null, emptyList(), emptyList()),
+            dev.orcaxr.core.FilamentOption("fil_2", false, "Cobalt PLA", "#1E88E5", true, "PLA", null, 1, null, emptyList(), emptyList()),
+        )
+        assertEquals("Light Blue", ColorNames.nameOf(filaments[0].color))
+        assertEquals("Blue", ColorNames.nameOf(filaments[1].color))
+        assertEquals("2", ColorNames.findSlotByColorOrNumber("blue", filaments))
+        assertEquals("1", ColorNames.findSlotByColorOrNumber("light blue", filaments))
     }
 
     @Test

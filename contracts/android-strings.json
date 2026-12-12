@@ -14,6 +14,12 @@
     "nav_workspace": {
       "key": "startup.feature.workspace"
     },
+    "header_printer_monitor": {
+      "key": "ui.workspacePrinterDrawer.heading"
+    },
+    "send_start_stored_file": {
+      "key": "ui.printSubmissionDialog.startStoredFile"
+    },
     "drop_prompt": {
       "key": "app.main.dropA3MFSTLOBJ"
     },
@@ -3119,7 +3125,23 @@
     "send_keep_live_update",
     "send_keep_live_update_detail",
     "project_dropbox_ready_hint",
-    "project_dropbox_claim_placeholder"
+    "project_dropbox_claim_placeholder",
+    "header_collapse_panel",
+    "header_expand_panel",
+    "header_more_actions",
+    "voice_start",
+    "voice_stop",
+    "voice_listening",
+    "voice_thinking",
+    "voice_open_ai_assistant",
+    "voice_permission_required",
+    "voice_dismiss",
+    "printability_delta_summary",
+    "preview_send_to_printer",
+    "preview_connect_printer_hint",
+    "device_filter_files",
+    "prepare_slicing_route_title",
+    "device_connection_api_key"
   ],
   "kotlin": [
     {

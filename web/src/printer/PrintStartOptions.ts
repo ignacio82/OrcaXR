@@ -76,14 +76,17 @@ export const SERVER_INFO_PATH = '/server/info';
 export const TIMELAPSE_SETTINGS_PATH = '/machine/timelapse/settings';
 
 /**
- * Bed levelling, in the order Klipper prefers.
+ * Bed levelling, in the order Klipper printers prefer.
  *
- * `BED_MESH_CALIBRATE` probes a mesh and is what a machine with a `bed_mesh`
- * section is configured for; `G29` is the older single command some
- * configurations still expose. Whichever the printer actually reports is the
- * one that runs — this never sends a command the machine did not name.
+ * `AUTO_BED_MESH_CALIBRATE` is a firmware-provided heated levelling macro
+ * (e.g. Snapmaker U1) that heats the bed before probing; `BED_MESH_CALIBRATE`
+ * probes a mesh directly on a machine with a `bed_mesh` section; `G29` is the
+ * older single command some configurations still expose. Whichever the printer
+ * actually reports is the one that runs — this never sends a command the
+ * machine did not name.
  */
-const LEVELING_COMMANDS = ['BED_MESH_CALIBRATE', 'G29'] as const;
+const DEFAULT_MESH_LEVELING_COMMAND = 'BED_MESH_CALIBRATE';
+const LEVELING_COMMANDS = ['AUTO_BED_MESH_CALIBRATE', DEFAULT_MESH_LEVELING_COMMAND, 'G29'] as const;
 
 /** A mesh probe legitimately takes minutes; it must not be cut off as a hang. */
 const LEVELING_TIMEOUT_MS = 15 * 60 * 1000;
@@ -116,7 +119,7 @@ export function assessPrintStartOptions(report: PrinterCapabilityReport): readon
   // A printer with a mesh section but no reported macro list still levels with
   // the standard command; naming it keeps the confirmation honest about what
   // will run.
-  const levelingCommand = command ?? (hasMesh ? LEVELING_COMMANDS[0] : undefined);
+  const levelingCommand = command ?? (hasMesh ? DEFAULT_MESH_LEVELING_COMMAND : undefined);
 
   const timelapseKnown = components !== undefined;
   const timelapseAvailable = components?.has('timelapse') ?? false;
@@ -257,6 +260,12 @@ export function planPrintPreparation(
 
 export class PrintPreparationUncertainError extends Error {
   override readonly name = 'PrintPreparationUncertainError';
+  constructor(
+    message: string,
+    readonly detail?: string,
+  ) {
+    super(message);
+  }
 }
 
 export async function executePrintPreparationStep(
@@ -283,7 +292,8 @@ export async function executePrintPreparationStep(
       });
     }
   } catch (error) {
-    throw new PrintPreparationUncertainError(describe(error, `The printer did not confirm ${step.label}.`));
+    const detail = error instanceof MoonrakerTransportError ? error.detail : undefined;
+    throw new PrintPreparationUncertainError(describe(error, `The printer did not confirm ${step.label}.`), detail);
   }
 }
 

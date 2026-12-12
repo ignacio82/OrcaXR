@@ -14,6 +14,7 @@ import {
   type PrintUploadPlan,
 } from './PrintJobSubmission';
 import { queryMoonrakerFilamentSlots, type MoonrakerFilamentSlot } from './MoonrakerFilamentSlots';
+import { MoonrakerTransportError } from './MoonrakerTypes';
 import {
   assessPrintStartOptions,
   planPrintPreparation,
@@ -362,9 +363,10 @@ export class PrintWorkflowController implements PrintWorkflow {
           signal,
           operation: 'start_stored_print',
         });
-      } catch {
+      } catch (error) {
+        const detail = error instanceof MoonrakerTransportError && error.detail ? ` (${error.detail})` : '';
         throw new PrintSubmissionError(
-          'The print-start request has an uncertain outcome. It was not retried.',
+          `The print-start request has an uncertain outcome${detail}. It was not retried.`,
           'start-uncertain',
         );
       }

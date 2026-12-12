@@ -4,6 +4,7 @@
              `adb shell am start -n dev.orcaxr.nativeapp/.ViewportExperimentActivity`. -->
         <activity android:name=".ViewportExperimentActivity" android:exported="true" android:resizeableActivity="true"
             android:label="@string/viewport_experiment" />
+        <activity android:name=".XrSharedScreenHarnessActivity" android:exported="false" android:resizeableActivity="true" />
         <activity android:name=".MainActivity">
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/viewport_shortcuts" />
         </activity>

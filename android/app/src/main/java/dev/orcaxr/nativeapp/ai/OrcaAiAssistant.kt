@@ -6,6 +6,7 @@ import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.mcp.McpContent
 import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.nativeapp.mcp.McpManager
+import dev.orcaxr.nativeapp.mcp.McpToolResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -27,8 +28,298 @@ class OrcaAiAssistant(
     private val context: Context,
     private val modelManager: LlmModelManager = LlmModelManager.getInstance(context),
 ) {
+    internal data class FilamentSlotSummary(
+        val slot: Int,
+        val colorHex: String,
+        val colorName: String,
+        val name: String,
+    )
+
     companion object {
         private const val TAG = "OrcaAiAssistant"
+        internal const val MAX_TOOLS_PER_QUERY = 10
+
+        /**
+         * Curated allowlist of user-facing voice/assistant tools.
+         * Excludes internal MCP UI-scraping, diagnostics, and recursive tools (e.g. `ask_local_ai`,
+         * `get_ui_tree`, `click_ui_element`, `ping`, `get_app_logs`) so on-device models stay within
+         * their token budget and maintain high tool-selection accuracy.
+         */
+        internal val ASSISTANT_TOOL_NAMES: Set<String> = setOf(
+            // Colors, filaments & painting
+            "remap_filaments",
+            "assign_filament",
+            "sync_filaments",
+            "smart_paint",
+            "semantic_paint_model",
+            // Geometry & plate layout
+            "scale_model",
+            "transform_model",
+            "duplicate_model",
+            "delete_model",
+            "arrange_bed",
+            "add_primitive",
+            "suggest_best_orientation",
+            // Slicing, settings & printability
+            "slice_active_plate",
+            "cancel_slice",
+            "get_slice_summary",
+            "get_slice_status",
+            "update_print_settings",
+            "get_print_settings",
+            "audit_printability",
+            "disable_wipe_tower",
+            // Printer telemetry & control
+            "get_printer_status",
+            "control_printer",
+            "connect_printer",
+            "disconnect_printer",
+            "send_to_printer",
+            // General canonical actions (undo/redo/repair/etc.)
+            "invoke_action",
+        )
+
+        private val DEFAULT_TOOL_PRIORITY: List<String> = listOf(
+            "remap_filaments",
+            "scale_model",
+            "transform_model",
+            "smart_paint",
+            "semantic_paint_model",
+            "slice_active_plate",
+            "get_printer_status",
+            "get_slice_summary",
+            "update_print_settings",
+            "arrange_bed",
+            "duplicate_model",
+            "delete_model",
+            "assign_filament",
+            "audit_printability",
+            "invoke_action",
+            "control_printer",
+            "send_to_printer",
+        )
+
+        private val TOOL_KEYWORDS: Map<String, List<String>> = mapOf(
+            "remap_filaments" to listOf("replace", "swap", "change", "switch", "turn", "color", "colour", "filament", "slot", "spool", "remap", "red", "blue", "pink", "yellow", "white", "black", "green", "orange", "purple", "gray", "grey", "cyan", "magenta", "brown", "teal"),
+            "assign_filament" to listOf("assign", "filament", "slot", "extruder", "color", "colour", "spool", "material"),
+            "sync_filaments" to listOf("sync", "add filament", "add color", "palette", "filament", "slot"),
+            "smart_paint" to listOf("paint", "smart paint", "top", "bottom", "overhang", "support", "seam", "half", "region", "brush"),
+            "semantic_paint_model" to listOf("paint", "pikachu", "pumpkin", "frog", "fox", "benchy", "character", "theme", "realistic", "spectrum", "like a"),
+            "scale_model" to listOf("scale", "resize", "size", "bigger", "smaller", "double", "half", "shrink", "enlarge", "percent", "%", "fit", "maximize"),
+            "transform_model" to listOf("move", "center", "centre", "rotate", "turn", "spin", "degrees", "drop", "bed", "flat", "position", "reset rotation"),
+            "duplicate_model" to listOf("duplicate", "copy", "copies", "clone", "another"),
+            "delete_model" to listOf("delete", "remove", "clear", "erase"),
+            "arrange_bed" to listOf("arrange", "pack", "nest", "layout", "organize"),
+            "add_primitive" to listOf("add", "create", "cube", "sphere", "cylinder", "cone", "disc", "torus", "primitive"),
+            "suggest_best_orientation" to listOf("orient", "orientation", "rotate", "best angle", "lay", "flat", "overhang"),
+            "slice_active_plate" to listOf("slice", "slicing", "gcode", "prepare"),
+            "cancel_slice" to listOf("cancel", "stop", "abort", "slice", "slicing"),
+            "get_slice_summary" to listOf("slice", "estimate", "how long", "print time", "filament", "weight", "layer", "take to print"),
+            "get_slice_status" to listOf("slice", "slicing", "progress", "status"),
+            "update_print_settings" to listOf("brim", "support", "supports", "tree", "infill", "wall", "walls", "loop", "loops", "layer height", "setting", "settings", "adhesion"),
+            "get_print_settings" to listOf("brim", "support", "supports", "infill", "wall", "setting", "settings", "current"),
+            "audit_printability" to listOf("printability", "print cleanly", "overhang", "bridge", "floating", "thin wall", "audit", "check"),
+            "disable_wipe_tower" to listOf("wipe tower", "prime tower", "tower"),
+            "get_printer_status" to listOf("printer", "print", "finish", "done", "remaining", "time left", "how long", "status", "progress", "temperature", "nozzle", "bed", "temp", "heating"),
+            "control_printer" to listOf("pause", "resume", "cancel", "stop", "emergency", "printer", "print"),
+            "connect_printer" to listOf("connect", "printer", "moonraker", "klipper"),
+            "disconnect_printer" to listOf("disconnect", "printer"),
+            "send_to_printer" to listOf("send", "upload", "print now", "start print", "printer"),
+            "invoke_action" to listOf("undo", "redo", "repair", "split", "center", "drop", "arrange", "action"),
+        )
+
+        /**
+         * Filters MCP tools to the assistant-safe subset and ranks the most relevant tools
+         * for [prompt], returning at most [maxTools] ordered highest-relevance first.
+         */
+        internal fun selectToolsForPrompt(
+            prompt: String,
+            availableTools: List<LlmToolDefinition>,
+            maxTools: Int = MAX_TOOLS_PER_QUERY,
+        ): List<LlmToolDefinition> {
+            if (availableTools.isEmpty() || maxTools <= 0) return emptyList()
+            val nonRecursive = availableTools.filter { it.name != "ask_local_ai" }
+            val candidates = nonRecursive.filter { it.name in ASSISTANT_TOOL_NAMES }
+                .ifEmpty { nonRecursive }
+            if (candidates.size <= maxTools) {
+                return candidates.sortedByDescending { scoreToolForPrompt(prompt, it) }
+            }
+            return candidates
+                .sortedWith(
+                    compareByDescending<LlmToolDefinition> { scoreToolForPrompt(prompt, it) }
+                        .thenBy { tool ->
+                            val idx = DEFAULT_TOOL_PRIORITY.indexOf(tool.name)
+                            if (idx >= 0) idx else Int.MAX_VALUE
+                        }
+                        .thenBy { it.name },
+                )
+                .take(maxTools)
+        }
+
+        private fun scoreToolForPrompt(prompt: String, tool: LlmToolDefinition): Int {
+            val lower = prompt.lowercase()
+            var score = 0
+            val keywords = TOOL_KEYWORDS[tool.name].orEmpty()
+            for (kw in keywords) {
+                if (lower.contains(kw)) {
+                    score += if (kw.contains(' ')) 6 else 4
+                }
+            }
+            val words = Regex("""[a-z0-9]+""").findAll(lower).map { it.value }.filter { it.length >= 3 }.toSet()
+            val nameTokens = tool.name.lowercase().split('_').toSet()
+            for (w in words) {
+                if (w in nameTokens) score += 5
+            }
+            return score
+        }
+
+        private val PAINT_EXCLUSION_REGEX = Regex(
+            """\b(?:smart\s+paint|paint|painted|painting|top|bottom|left|right|front|back|overhang|overhangs|support|supports|seam|seams|half|like\s+a?|pikachu|pumpkin|frog|fox|benchy|eyes|head|face|wings|tail|feet|hands|layer|height)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val SWAP_COLORS_REGEX = Regex(
+            """\b(?:swap|exchange|trade|flip|invert|switch)\s+(?:the\s+)?([a-z0-9# ]+?)\s+(?:and|with)\s+(?:the\s+)?([a-z0-9# ]+?)(?:\s+(?:in|on|for|of)\s+(?:my|the|this)\s+(?:model|object|plate|dragon|print|part|parts).*)?[.!?]*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val REPLACE_COLOR_REGEX = Regex(
+            """\b(?:replace|change|switch|turn|convert|swap\s+out)\s+(?:all\s+)?(?:the\s+)?([a-z0-9# ]+?)\s+(?:for|with|to|into)\s+(?:the\s+)?([a-z0-9# ]+?)(?:\s+(?:in|on|for|of)\s+(?:my|the|this)\s+(?:model|object|plate|dragon|print|part|parts).*)?[.!?]*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val MAKE_COLOR_REGEX = Regex(
+            """\bmake\s+(?:all\s+)?(?:the\s+)?([a-z0-9# ]+?)\s+(?:into\s+|be\s+)?([a-z0-9# ]+?)(?:\s+(?:in|on|for|of)\s+(?:my|the|this)\s+(?:model|object|plate|dragon|print|part|parts).*)?[.!?]*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val FILLER_WORDS_REGEX = Regex(
+            """\b(?:the|my|this|that|all|filament|filaments|color|colour|colors|colours|spool|spools|material|parts?|areas?|sections?|please|model|object)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        private val SLOT_CAPTURE_REGEX = Regex("""^(?:slot|extruder|tool|spool|#)\s*#?\s*(\d+)$""", RegexOption.IGNORE_CASE)
+
+        private fun resolveAllSlotsInSummaries(rawPhrase: String, filaments: List<FilamentSlotSummary>): List<FilamentSlotSummary> {
+            val cleaned = rawPhrase
+                .replace(FILLER_WORDS_REGEX, " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            if (cleaned.isEmpty()) return emptyList()
+
+            val directNum = cleaned.toIntOrNull()
+                ?: SLOT_CAPTURE_REGEX.matchEntire(cleaned)?.groupValues?.get(1)?.toIntOrNull()
+            if (directNum != null) {
+                return filaments.filter { it.slot == directNum }
+            }
+
+            val norm = cleaned.lowercase().replace("grey", "gray")
+            val exact = filaments.filter { it.colorName.lowercase().replace("grey", "gray") == norm }
+            if (exact.isNotEmpty()) return exact
+            return filaments.filter {
+                val c = it.colorName.lowercase().replace("grey", "gray")
+                c.contains(norm) || norm.contains(c)
+            }
+        }
+
+        private fun resolveSlotInSummaries(rawPhrase: String, filaments: List<FilamentSlotSummary>): FilamentSlotSummary? {
+            val matches = resolveAllSlotsInSummaries(rawPhrase, filaments)
+            return if (matches.size == 1) matches.first() else matches.firstOrNull()
+        }
+
+        /**
+         * Deterministic parser for unambiguous whole-model filament replacement / swap voice commands
+         * (e.g. "replace the blue for pink", "change blue to pink", "swap yellow and blue").
+         * When multiple slots share the source color name (e.g. two Blue slots in a 3MF), all matching
+         * source slots are remapped to the target slot.
+         * Excludes regional/character paint requests so those stay routed to `smart_paint` / `semantic_paint_model`.
+         */
+        internal fun parseFilamentRemapCall(
+            prompt: String,
+            filaments: List<FilamentSlotSummary>,
+        ): LlmToolCall? {
+            if (filaments.size < 2) return null
+            val trimmed = prompt.trim()
+            if (trimmed.isEmpty() || PAINT_EXCLUSION_REGEX.containsMatchIn(trimmed)) return null
+
+            // Check swap first ("swap blue and pink", "switch blue and pink")
+            SWAP_COLORS_REGEX.find(trimmed)?.let { match ->
+                val a = resolveSlotInSummaries(match.groupValues[1], filaments)
+                val b = resolveSlotInSummaries(match.groupValues[2], filaments)
+                if (a != null && b != null && a.slot != b.slot) {
+                    val args = McpJson.stringify(
+                        mapOf("mapping" to mapOf(a.slot.toString() to b.slot, b.slot.toString() to a.slot)),
+                    )
+                    return LlmToolCall(name = "remap_filaments", arguments = args)
+                }
+            }
+
+            // Check directional replace ("replace the blue for pink", "change blue to pink")
+            val replaceMatch = REPLACE_COLOR_REGEX.find(trimmed) ?: MAKE_COLOR_REGEX.find(trimmed)
+            if (replaceMatch != null) {
+                val dst = resolveSlotInSummaries(replaceMatch.groupValues[2], filaments) ?: return null
+                val sources = resolveAllSlotsInSummaries(replaceMatch.groupValues[1], filaments)
+                    .filter { it.slot != dst.slot }
+                if (sources.isNotEmpty()) {
+                    val mapping = linkedMapOf<String, Any>()
+                    for (src in sources) {
+                        mapping[src.slot.toString()] = dst.slot
+                    }
+                    val args = McpJson.stringify(mapOf("mapping" to mapping))
+                    return LlmToolCall(name = "remap_filaments", arguments = args)
+                }
+            }
+            return null
+        }
+
+        internal fun buildCommandRules(selectedToolNames: Set<String>): String = buildString {
+            if ("remap_filaments" in selectedToolNames) {
+                appendLine("- Replace color (e.g. 'replace blue for pink'): call `remap_filaments` with mapping={\"<src_slot>\": <dst_slot>} (ONLY changed slots).")
+                appendLine("- Swap two colors (e.g. 'swap blue and pink'): call `remap_filaments` with mapping={\"<slotA>\": <slotB>, \"<slotB>\": <slotA>}.")
+            }
+            if ("assign_filament" in selectedToolNames) {
+                appendLine("- Assign slot to selected model/part: call `assign_filament` with slot=<slot_number>.")
+            }
+            if ("smart_paint" in selectedToolNames) {
+                appendLine("- Paint a region (e.g. 'paint top half white', 'paint overhangs'): call `smart_paint` with prompt and assignments.")
+            }
+            if ("semantic_paint_model" in selectedToolNames) {
+                appendLine("- Paint as character/theme (e.g. 'paint like Pikachu'): call `semantic_paint_model` with character.")
+            }
+            if ("scale_model" in selectedToolNames) {
+                appendLine("- Scale/resize: call `scale_model` with percent=<num>, factor=<num>, or action=\"fit_volume\"|\"reset\".")
+            }
+            if ("transform_model" in selectedToolNames) {
+                appendLine("- Move/center/drop/rotate: call `transform_model` with operation=\"center\"|\"drop_to_bed\"|\"rotate\"|\"reset_rotation\" (and z_deg for rotate).")
+            }
+            if ("duplicate_model" in selectedToolNames) {
+                appendLine("- Duplicate/copy: call `duplicate_model` with count=<num>.")
+            }
+            if ("delete_model" in selectedToolNames) {
+                appendLine("- Delete/remove model: call `delete_model`.")
+            }
+            if ("arrange_bed" in selectedToolNames) {
+                appendLine("- Auto-arrange bed: call `arrange_bed`.")
+            }
+            if ("slice_active_plate" in selectedToolNames) {
+                appendLine("- Slice active plate: call `slice_active_plate`.")
+            }
+            if ("update_print_settings" in selectedToolNames) {
+                appendLine("- Change brim/supports/infill/walls: call `update_print_settings`.")
+            }
+            if ("get_printer_status" in selectedToolNames) {
+                appendLine("- Live printer progress/time left/temps: call `get_printer_status`.")
+            }
+            if ("get_slice_summary" in selectedToolNames) {
+                appendLine("- Sliced print time/filament estimate: call `get_slice_summary`.")
+            }
+            if ("audit_printability" in selectedToolNames) {
+                appendLine("- Check printability/overhangs/bridges: call `audit_printability`.")
+            }
+            if ("invoke_action" in selectedToolNames) {
+                appendLine("- Undo/redo: call `invoke_action` with action_id=\"edit_undo\" or \"edit_redo\".")
+            }
+        }.trim()
 
         /**
          * Normalizes speech recognition mishearings and phonetic typos (e.g. "how kong" -> "how long").
@@ -291,31 +582,42 @@ class OrcaAiAssistant(
             )
         }
 
-        // 1. Fetch current workspace state for context snapshot
-        val workspaceSnapshot = try {
-            val res = McpManager.registry?.callTool("get_workspace_state", emptyMap())
-            res?.content?.firstOrNull()?.let { (it as? McpContent.Text)?.text } ?: "{}"
-        } catch (t: Throwable) {
-            "{}"
+        // 1. Prepare compact structured context (no duplicate raw workspace JSON blob)
+        val project = McpManager.context?.project
+        val filamentSummaries = project?.view?.filaments?.options
+            ?.filter { !it.mixed }
+            ?.mapIndexed { idx, opt ->
+                FilamentSlotSummary(
+                    slot = idx + 1,
+                    colorHex = opt.color,
+                    colorName = ColorNames.nameOf(opt.color),
+                    name = opt.name,
+                )
+            }
+            .orEmpty()
+
+        val filamentsSummary = filamentSummaries.joinToString("\n") { f ->
+            "- Slot ${f.slot}: ${f.colorName} (${f.colorHex}) - ${f.name}"
         }
 
-        // 2. Prepare structured summary of physical filaments with color names
-        val project = McpManager.context?.project
-        val filamentsSummary = project?.view?.filaments?.options?.filter { !it.mixed }?.mapIndexed { idx, opt ->
-            val colorName = ColorNames.nameOf(opt.color)
-            val slot = idx + 1
-            "• Slot $slot: $colorName (${opt.color}) - ${opt.name}"
-        }?.joinToString("\n").orEmpty()
-
-        val activePlateObjects = project?.view?.rows?.filter { it.kind.name == "Object" }?.map { row ->
+        val allObjects = project?.view?.rows?.filter { it.kind.name == "Object" }.orEmpty()
+        val activePlateObjects = allObjects.take(12).joinToString("\n") { row ->
             val label = String(CharArray(row.label.size) { row.label[it].toChar() })
             val fil = (row.indicators.filament as? ProjectIntents.OptionalObjectTreeFilament.Value)?.value?.let { f ->
                 val color = String(CharArray(f.color.size) { f.color[it].toChar() })
                 val colorName = ColorNames.nameOf(color)
-                "using $colorName ($color)"
+                val slotMatch = filamentSummaries.firstOrNull { it.colorHex.equals(color, ignoreCase = true) }
+                if (slotMatch != null) "using Slot ${slotMatch.slot} $colorName ($color)" else "using $colorName ($color)"
             } ?: "default filament"
-            "• Object \"$label\": $fil"
-        }?.joinToString("\n").orEmpty()
+            "- \"$label\": $fil"
+        }.let { list ->
+            if (allObjects.size > 12) "$list\n- (+${allObjects.size - 12} more objects)" else list
+        }
+
+        val workspaceHeader = project?.view?.let { v ->
+            val activePlateName = v.activePlate?.name ?: "Plate 1"
+            "Project: \"${v.name}\" | Plate: $activePlateName (${v.plates} total) | Objects: ${allObjects.size} | Selected: ${v.selection.total}"
+        }.orEmpty()
 
         val printerTelemetry = try {
             val device = McpManager.context?.device
@@ -324,12 +626,12 @@ class OrcaAiAssistant(
                 val summary = state.summary
                 val headline = summary?.headline?.let { String(CharArray(it.size) { i -> it[i].toChar() }) }.orEmpty()
                 val progress = (summary?.progress as? ProjectIntents.OptionalFinite.Value)?.let { " ${(it.value * 100).toInt()}%" }.orEmpty()
-                val facts = summary?.facts?.joinToString(", ") { fact ->
+                val facts = summary?.facts?.take(3)?.joinToString(", ") { fact ->
                     val label = String(CharArray(fact.label.size) { i -> fact.label[i].toChar() })
                     val value = String(CharArray(fact.value.size) { i -> fact.value[i].toChar() })
                     "$label: $value"
                 }.orEmpty()
-                "Printer: Connected ($headline$progress, $facts)"
+                "Printer: Connected ($headline$progress${if (facts.isNotBlank()) ", $facts" else ""})"
             } else "Printer: Disconnected"
         } catch (_: Throwable) {
             "Printer: Disconnected"
@@ -341,14 +643,14 @@ class OrcaAiAssistant(
             if (res != null) {
                 "Slice ready: ${res.row.ifBlank { res.summary }}"
             } else if (prep?.state?.job != null) {
-                "Slicing in progress: ${prep.state.job?.percent ?: 0}%"
+                "Slicing: ${prep.state.job?.percent ?: 0}%"
             } else "Plate not sliced"
         } catch (_: Throwable) {
             "Plate not sliced"
         }
 
-        // 3. Prepare tool definitions
-        val tools = McpManager.registry?.listTools()?.map { mcpTool ->
+        // 2. Filter and rank assistant-safe tools so on-device models stay within token limits
+        val allTools = McpManager.registry?.listTools()?.map { mcpTool ->
             @Suppress("UNCHECKED_CAST")
             LlmToolDefinition(
                 name = mcpTool.name,
@@ -356,97 +658,63 @@ class OrcaAiAssistant(
                 inputSchema = mcpTool.inputSchema as Map<String, Any>,
             )
         }.orEmpty()
+        val tools = selectToolsForPrompt(normalizedPrompt, allTools)
+        val selectedToolNames = tools.map { it.name }.toSet()
+        val commandRules = buildCommandRules(selectedToolNames)
 
         val promptWithContext = buildString {
             if (history.isNotEmpty()) {
-                appendLine("RECENT CONVERSATION HISTORY:")
-                val recent = history.takeLast(4)
-                for (msg in recent) {
+                appendLine("RECENT HISTORY:")
+                for (msg in history.takeLast(4)) {
                     val role = if (msg.isUser) "User" else "Assistant"
-                    appendLine("$role: ${msg.text.trim()}")
+                    appendLine("$role: ${msg.text.trim().take(160)}")
                 }
                 appendLine()
             }
+            if (workspaceHeader.isNotBlank()) {
+                appendLine("WORKSPACE: $workspaceHeader")
+            }
             if (filamentsSummary.isNotBlank()) {
-                appendLine("LOADED PRINTER FILAMENTS / SLOTS:")
+                appendLine("LOADED FILAMENTS:")
                 appendLine(filamentsSummary)
-                appendLine()
             }
             if (activePlateObjects.isNotBlank()) {
-                appendLine("OBJECTS ON BUILD PLATE:")
+                appendLine("OBJECTS ON PLATE:")
                 appendLine(activePlateObjects)
-                appendLine()
             }
-            appendLine("DEVICE & SLICING TELEMETRY:")
-            appendLine("• $printerTelemetry")
-            appendLine("• $sliceTelemetry")
-            appendLine()
-            appendLine("WORKSPACE STATE JSON:")
-            appendLine(workspaceSnapshot)
-            appendLine()
-            appendLine("COMMAND RULES:")
-            appendLine("• To resize or scale a 3D model:")
-            appendLine("  - For specific percentages (e.g. 'resize to 150%', 'scale model 50%', 'make it 80%'):")
-            appendLine("    Call `scale_model` with percent = <number>.")
-            appendLine("  - For relative multiplier factors (e.g. 'double the size', 'make it twice as big', 'shrink by half', 'half size'):")
-            appendLine("    Call `scale_model` with factor = <number> (e.g. 2.0 for double, 0.5 for half).")
-            appendLine("  - To scale to fit the print bed (e.g. 'scale to fit', 'maximize model on bed'):")
-            appendLine("    Call `scale_model` with action = \"fit_volume\".")
-            appendLine("  - To reset scale to default 100% (e.g. 'reset scale', 'reset size', 'restore original size'):")
-            appendLine("    Call `scale_model` with action = \"reset\".")
-            appendLine("• To duplicate a model (e.g. 'duplicate the model', 'make 2 copies of this', 'copy model 3 times'):")
-            appendLine("  Call `duplicate_model` with count = <number> (default 1).")
-            appendLine("• To delete or remove a model (e.g. 'delete this model', 'remove model', 'clear selected'):")
-            appendLine("  Call `delete_model`.")
-            appendLine("• To arrange all models on the plate (e.g. 'auto arrange the bed', 'arrange all models', 'nest objects'):")
-            appendLine("  Call `arrange_bed`.")
-            appendLine("• To move, center, or rotate a model on the plate:")
-            appendLine("  - To center (e.g. 'center the model', 'center on plate'):")
-            appendLine("    Call `transform_model` with operation = \"center\".")
-            appendLine("  - To drop to bed (e.g. 'drop to bed', 'place flat on bed'):")
-            appendLine("    Call `transform_model` with operation = \"drop_to_bed\".")
-            appendLine("  - To rotate (e.g. 'rotate 90 degrees', 'turn 45 degrees'):")
-            appendLine("    Call `transform_model` with operation = \"rotate\" and z_deg = <degrees>.")
-            appendLine("  - To reset rotation (e.g. 'reset rotation'):")
-            appendLine("    Call `transform_model` with operation = \"reset_rotation\".")
-            appendLine("• To change/replace colors on a model (e.g. 'change the orange for the blue filament'):")
-            appendLine("  1. Find slot of source color (e.g. Orange -> Slot 3) and target color (e.g. Blue -> Slot 1).")
-            appendLine("  2. Call `remap_filaments` with mapping = {\"<source_slot>\": <target_slot>} (e.g. {\"3\": 1}).")
-            appendLine("  3. ONLY include the changed slot(s) in mapping. Do NOT include unchanged slots.")
-            appendLine("• To swap two colors on a model (e.g. 'swap orange and blue'):")
-            appendLine("  Call `remap_filaments` with mapping = {\"3\": 1, \"1\": 3}.")
-            appendLine("• To assign a filament slot to the selected model/part:")
-            appendLine("  Call `assign_filament` with slot = <slot_number>.")
-            appendLine("• To smart paint specific regions of a model (e.g. 'smart paint the top half white', 'paint overhangs blue', 'paint the bottom red'):")
-            appendLine("  Call `smart_paint` with prompt = \"<region_description>\" and assignments = {\"<region>\": \"<color_or_slot_number>\"}.")
-            appendLine("  Example: For 'smart paint the top half white', call `smart_paint` with prompt = \"top half\" and assignments = {\"top\": \"white\"}.")
-            appendLine("  Example: For 'paint overhangs for support', call `smart_paint` with channel = \"support\", prompt = \"overhangs\", assignments = {\"overhang\": \"enforce\"}.")
-            appendLine("• To paint an uncolored model as an iconic character or theme (e.g. 'paint this model like Pikachu', 'paint like a pumpkin', 'color as a frog', 'paint like Pikachu using available filaments only', 'paint Pikachu with full spectrum'):")
-            appendLine("  Call `semantic_paint_model` with character = \"<character_name>\" (e.g. \"pikachu\", \"pumpkin\", \"frog\", \"fox\", \"benchy\").")
-            appendLine("  Set palette_mode = \"full_spectrum\" if user mentions 'full spectrum', 'all colors', 'exact colors', or doesn't restrict to current filaments.")
-            appendLine("  Set palette_mode = \"available_only\" if user mentions 'available filaments', 'loaded filaments only', 'current colors only', or 'without adding colors'.")
-            appendLine("• To slice the plate:")
-            appendLine("  Call `slice_active_plate`.")
-            appendLine("• To check how long until the current print finishes, time remaining, or printer progress on the connected 3D printer (e.g. 'how long until the printer finishes', 'how kong until the printer finishes', 'when will the print finish', 'how much time is left on the printer', 'is the printer still printing', 'printer status'):")
-            appendLine("  Call `get_printer_status`.")
-            appendLine("• To check slicer estimates for the 3D model on the build plate in the editor (e.g. 'how long will this model take to print', 'how long will this plate take to print', 'how much filament does this slice need', 'slice summary'):")
-            appendLine("  Call `get_slice_summary`.")
-            appendLine("• To check printer temperatures, connection, or hardware state (e.g. 'what is the nozzle temperature', 'is the bed heated', 'what is the printer doing'):")
-            appendLine("  Call `get_printer_status`.")
+            appendLine("TELEMETRY: $printerTelemetry | $sliceTelemetry")
+            if (commandRules.isNotBlank()) {
+                appendLine()
+                appendLine("RULES:")
+                appendLine(commandRules)
+            }
             appendLine()
             appendLine("USER INSTRUCTION:")
             append(normalizedPrompt)
         }.trim()
 
-        Log.i(TAG, "Running tool inference on ${engine.backendName} with ${tools.size} tools...")
+        Log.i(TAG, "Running tool inference on ${engine.backendName} with ${tools.size}/${allTools.size} tools (contextChars=${promptWithContext.length})...")
+        var toolCallError: Throwable? = null
         var toolCall = try {
             engine.runToolCall(promptWithContext, tools, LlmInferenceProfile.COMMAND)
         } catch (t: Throwable) {
-            Log.w(TAG, "runToolCall threw, falling back to conversational inference", t)
+            toolCallError = t
+            Log.w(TAG, "runToolCall threw: ${t.message}", t)
             null
         }
 
-        // Resilient routing safeguard for printer status and time remaining queries
+        // Normalize direct canonical action IDs (e.g. Gemini Nano emitting {"tool":"edit_undo"} instead of invoke_action)
+        if (toolCall != null &&
+            McpManager.registry?.getTool(toolCall.name) == null &&
+            McpManager.registry?.getTool("invoke_action") != null &&
+            toolCall.name in setOf("edit_undo", "edit_redo", "arrange_all", "center_on_plate", "drop_to_bed", "split_to_objects", "repair_mesh")
+        ) {
+            val actionId = toolCall.name
+            Log.i(TAG, "Normalizing direct action tool '$actionId' to invoke_action")
+            toolCall = LlmToolCall(name = "invoke_action", arguments = McpJson.stringify(mapOf("action_id" to actionId)))
+        }
+
+        // Resilient routing safeguards for unambiguous slicer/printer/color-remap commands
         if (isPrintabilityQuery(normalizedPrompt)) {
             if (toolCall == null || toolCall.name == "get_slice_summary") {
                 Log.i(TAG, "Routing query to audit_printability (was: ${toolCall?.name})")
@@ -457,6 +725,23 @@ class OrcaAiAssistant(
                 Log.i(TAG, "Routing query to get_printer_status (was: ${toolCall?.name})")
                 toolCall = LlmToolCall(name = "get_printer_status", arguments = "{}")
             }
+        } else {
+            val parsedRemap = parseFilamentRemapCall(normalizedPrompt, filamentSummaries)
+            if (parsedRemap != null && McpManager.registry?.getTool("remap_filaments") != null) {
+                val parsedMap = (McpJson.parseObject(parsedRemap.arguments)?.get("mapping") as? Map<*, *>).orEmpty()
+                val modelMap: Map<*, *> = if (toolCall?.name == "remap_filaments") {
+                    (McpJson.parseObject(toolCall.arguments)?.get("mapping") as? Map<*, *>).orEmpty()
+                } else {
+                    emptyMap<Any?, Any?>()
+                }
+                val needsRedirect = toolCall == null ||
+                    toolCall.name !in setOf("remap_filaments", "smart_paint", "semantic_paint_model") ||
+                    (toolCall.name == "remap_filaments" && parsedMap.size > modelMap.size && modelMap.keys.all { it in parsedMap.keys })
+                if (needsRedirect) {
+                    Log.i(TAG, "Routing color remap query to remap_filaments (was: ${toolCall?.name}): ${parsedRemap.arguments}")
+                    toolCall = parsedRemap
+                }
+            }
         }
 
         if (toolCall != null && McpManager.registry?.getTool(toolCall.name) != null) {
@@ -465,7 +750,7 @@ class OrcaAiAssistant(
             val result = try {
                 McpManager.registry?.callTool(toolCall.name, parsedArgs)
             } catch (t: Throwable) {
-                null
+                McpToolResult.error(t.message ?: "Unexpected tool error")
             }
 
             val resultText = result?.content?.joinToString("\n") {
@@ -488,7 +773,15 @@ class OrcaAiAssistant(
                     "duplicate_model" -> resultText.trim()
                     "delete_model" -> resultText.trim()
                     "arrange_bed" -> resultText.trim()
-                    "remap_filaments" -> "Updated model filament colors."
+                    "remap_filaments" -> {
+                        if (resultText.contains("0 scopes", ignoreCase = true) ||
+                            resultText.contains("No filament changes", ignoreCase = true)
+                        ) {
+                            VoiceInputManager.sanitizeForTts(resultText.trim())
+                        } else {
+                            "Updated model filament colors."
+                        }
+                    }
                     "smart_paint", "smart_paint_apply" -> "Smart painted the 3D model."
                     "semantic_paint_model" -> resultText.trim()
                     "slice_active_plate" -> "Started slicing the active build plate."
@@ -514,6 +807,15 @@ class OrcaAiAssistant(
                 toolCall = toolCall,
                 toolResultText = resultText,
                 isError = result?.isError ?: false,
+            )
+        }
+
+        // Never fall back to hallucinated chat when tool inference itself errored out.
+        if (toolCallError != null) {
+            val detail = VoiceInputManager.sanitizeForTts(toolCallError.message ?: "inference failed").trim()
+            return@withContext AssistantResponse(
+                text = "Could not process that command: $detail.",
+                isError = true,
             )
         }
 

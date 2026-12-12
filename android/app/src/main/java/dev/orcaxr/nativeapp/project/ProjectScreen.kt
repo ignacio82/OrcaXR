@@ -2,6 +2,7 @@ package dev.orcaxr.nativeapp.project
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,14 +11,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,11 +35,17 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +54,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -76,6 +90,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -171,10 +186,15 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
     // The column's width decides whether a setting's name and control share a line.
     var widthDp by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val compactBtnPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+    val minTouch = LocalMinimumInteractiveComponentSize.current
 
     LazyColumn(
         modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { widthDp = with(density) { it.width.toDp().value.toInt() } },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = listState,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -201,44 +221,203 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
             }
         }
         items(model.recoveries, key = { "recovery:" + it.session }) { entry -> Recovered(entry, model, view.ready && !model.busy) }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val enabled = view.ready && !model.busy
-                OutlinedButton(onClick = model::newProject, enabled = enabled) { Text(stringResource(R.string.project_new)) }
-                OutlinedButton(onClick = { open.launch(arrayOf("*/*")) }, enabled = enabled) { Text(stringResource(R.string.project_open)) }
-                Button(onClick = { if (!model.save()) saveAs.launch(suggested) }, enabled = enabled) { Text(stringResource(R.string.project_save)) }
-                OutlinedButton(onClick = { saveAs.launch(suggested) }, enabled = enabled) { Text(stringResource(R.string.project_save_as)) }
-                OutlinedButton(onClick = { import.launch(arrayOf("*/*")) }, enabled = enabled) { Text(stringResource(R.string.project_import)) }
-                OutlinedButton(onClick = model::share, enabled = enabled) { Text(stringResource(R.string.project_share)) }
-                ExportMenu(view, model, prepare)
-                // The browser's command palette, from this page too (its strip's search button).
-                val openPalette = LocalCommandPalette.current
-                ActionTooltip(stringResource(R.string.palette_open_hint)) {
-                    OutlinedButton(onClick = openPalette, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
-                        Icon(painterResource(OrcaActionGlyphs.search), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.palette_open), Modifier.padding(start = 6.dp))
+        // Primary 3-action document bar + overflow menu (bringing Plates & Objects above the fold).
+        item(key = "project_primary_actions") {
+            val enabled = view.ready && !model.busy
+            var overflowOpen by remember { mutableStateOf(false) }
+            var exportOpen by remember { mutableStateOf(false) }
+            val run = LocalActionRunner.current
+            val states = LocalActionStates.current
+            val moreLabel = stringResource(R.string.project_plate_actions, stringResource(R.string.nav_project))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = { import.launch(arrayOf("*/*")) },
+                    enabled = enabled,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) { Text(stringResource(R.string.project_import), maxLines = 1) }
+                OutlinedButton(
+                    onClick = { if (!model.save()) saveAs.launch(suggested) },
+                    enabled = enabled,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) { Text(stringResource(R.string.project_save), maxLines = 1) }
+                OutlinedButton(
+                    onClick = { open.launch(arrayOf("*/*")) },
+                    enabled = enabled,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) { Text(stringResource(R.string.project_open), maxLines = 1) }
+                Box {
+                    IconButton(
+                        onClick = { overflowOpen = true },
+                        enabled = enabled,
+                        modifier = Modifier
+                            .size(minTouch)
+                            .semantics {
+                                contentDescription = moreLabel
+                                testTag = "project-overflow-button"
+                            },
+                    ) {
+                        Text("⋮", style = MaterialTheme.typography.titleMedium)
+                    }
+                    DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.project_new)) },
+                            onClick = { overflowOpen = false; model.newProject() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.project_save_as)) },
+                            onClick = { overflowOpen = false; saveAs.launch(suggested) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.project_share)) },
+                            onClick = { overflowOpen = false; model.share() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.export_menu)) },
+                            onClick = {
+                                overflowOpen = false
+                                exportOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.project_auxiliaries)) },
+                            onClick = {
+                                overflowOpen = false
+                                val auxIndex = listState.layoutInfo.totalItemsCount - 1
+                                if (auxIndex >= 0) coroutineScope.launch { listState.animateScrollToItem(auxIndex) }
+                            },
+                        )
+                        HorizontalDivider()
+                        val openPalette = LocalCommandPalette.current
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.palette_open)) },
+                            onClick = { overflowOpen = false; openPalette() },
+                        )
+                    }
+                    DropdownMenu(expanded = exportOpen, onDismissRequest = { exportOpen = false }) {
+                        FollowSlicing(prepare, model)
+                        for (id in ExportCommands.MENU) {
+                            val action = states(prepare.state.actions[id] ?: ProjectActionState(id, id, false))
+                            ActionMenuItem(action, onClick = {
+                                exportOpen = false
+                                run(id)
+                            })
+                        }
                     }
                 }
             }
         }
+        // Compact Undo/Redo history row + SingleChoiceSegmentedButtonRow opening Edit/Add/View/Help menus.
+        item(key = "project_history_and_menus") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = model::undo,
+                        enabled = view.undo != null && !model.busy,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
+                    ) {
+                        Text(view.undo?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.project_undo_named, it) } ?: stringResource(R.string.project_undo))
+                    }
+                    OutlinedButton(
+                        onClick = model::redo,
+                        enabled = view.redo != null && !model.busy,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
+                    ) {
+                        Text(view.redo?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.project_redo_named, it) } ?: stringResource(R.string.project_redo))
+                    }
+                }
+                ProjectMenusSegmentedRow(view = view, model = model)
+            }
+        }
+        item { Text(stringResource(R.string.project_plates), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
+        itemsIndexed(view.plateList, key = { _, plate -> "plate:" + plate.id }) { index, plate ->
+            PlateRow(plate, index, view, model) { renaming = Renaming.Plate(plate.id, plate.name) }
+        }
         item {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { model.perform("add_plate") },
+                    enabled = !model.busy && ProjectEditing.enabled(view, "add_plate"),
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) {
+                    Text(stringResource(R.string.project_add_plate))
+                }
+                OutlinedButton(
+                    onClick = { model.inspector.open(InspectorPanel.Settings("project")) },
+                    enabled = !model.busy && view.ready,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) {
+                    Text(stringResource(R.string.project_settings_title))
+                }
+            }
+        }
+        item { Text(stringResource(R.string.project_objects), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
+        items(view.rows, key = { "row:" + text(it.key) }) { row -> TreeRow(row, view, model) { renaming = Renaming.Entity(it.entity, it.name) } }
+        if (view.totalRows > view.rows.size) {
+            item { Text(stringResource(R.string.project_more_rows, view.totalRows - view.rows.size), style = MaterialTheme.typography.bodySmall) }
+        }
+        // The selection's filament, one press away (the browser's selection filament bar).
+        item(key = "filament-bar") {
+            SelectionFilamentBar(view.filaments, model.filamentStatus, model.busy) { id, name -> model.assignFilament(id, name) }
+        }
+        // The transform inspector of the selected instance, under the tree.
+        view.inspector?.let { inspector ->
+            items(TransformInspector.TOOLS, key = { "inspector:" + it.name }) { tool ->
+                InspectorTool(tool, inspector.fields(tool).texts, model.inspectorEdits, ProjectEditing.enabled(view, TransformInspector.action(tool))) {
+                    model.editTransform(tool, it)
+                }
+            }
+        }
+        // The semantic editor's volume roles for the selected part (a hint for an object, instance or range).
+        volumeRoleItems(model.inspector)
+        // The inspector's other panels, as the tree's Settings and Layer ranges rows open them.
+        inspectorPanel(model.inspector, settingsSideBySide(widthDp))
+        // The browser's Tools: the Simplify panel.
+        item(key = "simplify") { SimplifyPanel(view, model) }
+        item(key = "dropbox") {
             val enabled = view.ready && !model.busy
             val endpoint = prepare.state.connection.endpoint
             val serverToken = prepare.state.token
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.project_dropbox_heading),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val hasTransfer = model.lastDropboxTransfer != null
+            var dropboxExpanded by rememberSaveable(hasTransfer) { mutableStateOf(hasTransfer) }
+            dev.orcaxr.nativeapp.ui.studio.StudioCollapsibleCard(
+                title = stringResource(R.string.project_dropbox_heading),
+                expanded = dropboxExpanded,
+                onToggle = { dropboxExpanded = !dropboxExpanded },
+                subtitle = model.lastDropboxTransfer?.filename,
+                paneWidthDp = widthDp,
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     OutlinedButton(
                         onClick = { model.sendToDropbox(endpoint, serverToken) },
                         enabled = enabled,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
                     ) { Text(stringResource(R.string.project_dropbox_send)) }
                     OutlinedButton(
                         onClick = { model.receiveLatestFromDropbox(endpoint, serverToken) },
                         enabled = enabled,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
                     ) { Text(stringResource(R.string.project_dropbox_receive)) }
                     OutlinedButton(
                         onClick = {
@@ -246,12 +425,21 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                             claimingDropbox = true
                         },
                         enabled = enabled,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = compactBtnPadding,
                     ) { Text(stringResource(R.string.project_dropbox_claim_code)) }
                 }
                 model.lastDropboxTransfer?.let { receipt ->
-                    Card(Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth().padding(10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -280,57 +468,6 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
                 }
             }
         }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = model::undo, enabled = view.undo != null && !model.busy) {
-                    Text(view.undo?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.project_undo_named, it) } ?: stringResource(R.string.project_undo))
-                }
-                OutlinedButton(onClick = model::redo, enabled = view.redo != null && !model.busy) {
-                    Text(view.redo?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.project_redo_named, it) } ?: stringResource(R.string.project_redo))
-                }
-                EditMenu(view, model)
-                AddMenu(view, model)
-                ViewMenu(view, model)
-                HelpMenu(view, model)
-            }
-        }
-        item { Text(stringResource(R.string.project_plates), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
-        itemsIndexed(view.plateList, key = { _, plate -> "plate:" + plate.id }) { index, plate ->
-            PlateRow(plate, index, view, model) { renaming = Renaming.Plate(plate.id, plate.name) }
-        }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { model.perform("add_plate") }, enabled = !model.busy && ProjectEditing.enabled(view, "add_plate")) {
-                    Text(stringResource(R.string.project_add_plate))
-                }
-                OutlinedButton(onClick = { model.inspector.open(InspectorPanel.Settings("project")) }, enabled = !model.busy && view.ready) {
-                    Text(stringResource(R.string.project_settings_title))
-                }
-            }
-        }
-        item { Text(stringResource(R.string.project_objects), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
-        items(view.rows, key = { "row:" + text(it.key) }) { row -> TreeRow(row, view, model) { renaming = Renaming.Entity(it.entity, it.name) } }
-        if (view.totalRows > view.rows.size) {
-            item { Text(stringResource(R.string.project_more_rows, view.totalRows - view.rows.size), style = MaterialTheme.typography.bodySmall) }
-        }
-        // The selection's filament, one press away (the browser's selection filament bar).
-        item(key = "filament-bar") {
-            SelectionFilamentBar(view.filaments, model.filamentStatus, model.busy) { id, name -> model.assignFilament(id, name) }
-        }
-        // The transform inspector of the selected instance, under the tree.
-        view.inspector?.let { inspector ->
-            items(TransformInspector.TOOLS, key = { "inspector:" + it.name }) { tool ->
-                InspectorTool(tool, inspector.fields(tool).texts, model.inspectorEdits, ProjectEditing.enabled(view, TransformInspector.action(tool))) {
-                    model.editTransform(tool, it)
-                }
-            }
-        }
-        // The semantic editor's volume roles for the selected part (a hint for an object, instance or range).
-        volumeRoleItems(model.inspector)
-        // The inspector's other panels, as the tree's Settings and Layer ranges rows open them.
-        inspectorPanel(model.inspector, settingsSideBySide(widthDp))
-        // The browser's Tools: the Simplify panel.
-        item(key = "simplify") { SimplifyPanel(view, model) }
         item(key = "auxiliaries") {
             AuxiliariesCard(
                 view = view,
@@ -349,7 +486,11 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
             items(model.recent, key = { "recent:" + it.uri }) { entry ->
                 Text(
                     entry.name,
-                    Modifier.fillMaxWidth().clickable(enabled = view.ready && !model.busy) { model.openRecent(entry) }.padding(vertical = 8.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = minTouch)
+                        .clickable(enabled = view.ready && !model.busy) { model.openRecent(entry) }
+                        .padding(vertical = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -528,51 +669,86 @@ private sealed interface Renaming {
     data class Plate(val id: String, override val name: String) : Renaming
 }
 
-/** The browser's Edit menu: its selection and object edits, enabled as the core enables them. */
+private enum class ProjectMenuKind { Edit, Add, View, Help }
+
+/**
+ * Compact `SingleChoiceSegmentedButtonRow` opening the existing `Edit`, `Add`, `View`, and `Help`
+ * `DropdownMenu`s with Back-dismissal and full action-section fidelity.
+ */
 @Composable
-private fun EditMenu(view: ProjectView, model: ProjectModel) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = view.ready && !model.busy) { Text(stringResource(R.string.project_edit_menu)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+private fun ProjectMenusSegmentedRow(view: ProjectView, model: ProjectModel) {
+    var openMenu by remember { mutableStateOf<ProjectMenuKind?>(null) }
+    val enabled = view.ready && !model.busy
+    val entries = listOf(
+        ProjectMenuKind.Edit to R.string.project_edit_menu,
+        ProjectMenuKind.Add to R.string.project_add_menu,
+        ProjectMenuKind.View to R.string.project_view_menu,
+        ProjectMenuKind.Help to R.string.project_help_menu,
+    )
+    Box(Modifier.fillMaxWidth()) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            entries.forEachIndexed { index, (kind, labelRes) ->
+                SegmentedButton(
+                    selected = openMenu == kind,
+                    onClick = { openMenu = if (openMenu == kind) null else kind },
+                    enabled = enabled,
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = entries.size),
+                    icon = {},
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = openMenu == ProjectMenuKind.Edit,
+            onDismissRequest = { openMenu = null },
+        ) {
             fun choose(action: ProjectActionState) {
-                open = false
+                openMenu = null
                 model.perform(action.id)
             }
             for (action in ProjectEditing.editMenu(view)) ActionMenuItem(action, onClick = { choose(action) })
             HorizontalDivider()
-            // Placement: on the selection (centre and scale to fit the active plate's models when
-            // none is selected), Lay flat a tool that stays on until it is chosen again.
             for (action in ProjectEditing.placementMenu(view)) ToolMenuItem(action, model) { choose(action) }
             HorizontalDivider()
-            // The model tools: split and simplify on the selection, Measure a tool that stays on until it is chosen again.
             for (action in ProjectEditing.toolsMenu(view)) ToolMenuItem(action, model) { choose(action) }
         }
-    }
-}
-
-/**
- * The browser's File menu exports and Download All Plates: each enabled as
- * the core's gate judges it with the Prepare area's facts (read afresh while
- * the menu is open), carried out by the shell's export host — the system's
- * picker takes the file.
- */
-@Composable
-private fun ExportMenu(view: ProjectView, model: ProjectModel, prepare: PrepareModel) {
-    var open by remember { mutableStateOf(false) }
-    val run = LocalActionRunner.current
-    val states = LocalActionStates.current
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = view.ready && !model.busy) { Text(stringResource(R.string.export_menu)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // What the exports are judged by: the published slice, a slice running, a blocking preflight.
-            FollowSlicing(prepare, model)
-            for (id in ExportCommands.MENU) {
-                val action = states(prepare.state.actions[id] ?: ProjectActionState(id, id, false))
-                ActionMenuItem(action, onClick = {
-                    open = false
-                    run(id)
-                })
+        DropdownMenu(
+            expanded = openMenu == ProjectMenuKind.Add,
+            onDismissRequest = { openMenu = null },
+        ) {
+            for (action in ProjectEditing.addMenu(view)) {
+                ActionMenuItem(action) {
+                    openMenu = null
+                    model.perform(action.id)
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = openMenu == ProjectMenuKind.View,
+            onDismissRequest = { openMenu = null },
+        ) {
+            for (action in ProjectEditing.viewMenu(view)) {
+                val on = model.viewToggleActive(action.id)
+                ActionMenuItem(action, trailing = if (on) "✓" else null) {
+                    openMenu = null
+                    model.perform(action.id)
+                }
+            }
+        }
+        DropdownMenu(
+            expanded = openMenu == ProjectMenuKind.Help,
+            onDismissRequest = { openMenu = null },
+        ) {
+            for (action in ProjectEditing.helpMenu(view)) {
+                ActionMenuItem(action) {
+                    openMenu = null
+                    model.perform(action.id)
+                }
             }
         }
     }
@@ -588,12 +764,9 @@ private fun ToolMenuItem(action: ProjectActionState, model: ProjectModel, onClic
 }
 
 /**
- * One transform tool of the inspector, as the browser's Tool Settings panel
- * shows it: the tool's title and its X, Y and Z fields with the selected
- * instance's values ([shown], two decimals). A field holding the focus keeps
- * what is typed; Done or leaving a changed field submits the tool's three
- * texts ([onEdit]); every other field follows the selection, and after each
- * edit ([edits]) — a refused one too — shows its value again.
+ * One transform tool of the inspector, using 3-up [dev.orcaxr.nativeapp.ui.studio.StudioNumericField]s
+ * preserving `contentDescription = "$title $axis"`, hardware `Enter` (retaining focus) / `Escape`,
+ * and non-`EditText` semantics for `android-inspector-smoke.py`.
  */
 @Composable
 private fun InspectorTool(tool: TransformTool, shown: List<String>, edits: Int, enabled: Boolean, onEdit: (List<String>) -> Unit) {
@@ -605,112 +778,29 @@ private fun InspectorTool(tool: TransformTool, shown: List<String>, edits: Int, 
         },
     )
     val axes = listOf(stringResource(R.string.project_inspector_x), stringResource(R.string.project_inspector_y), stringResource(R.string.project_inspector_z))
-    var focused by remember { mutableStateOf<Int?>(null) }
-    var typed by remember { mutableStateOf(shown) }
-    // The focused field's text at its last change (or when it took the focus): the input's `change` fires for a new text only.
-    var since by remember { mutableStateOf("") }
-    LaunchedEffect(shown, edits) { typed = TransformInspector.follow(shown, typed, focused) }
-    val focus = LocalFocusManager.current
-    fun submit(axis: Int) {
-        val texts = TransformInspector.change(since, typed, axis) ?: return
-        since = typed[axis]
-        onEdit(texts)
-    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (axis in 0 until TransformInspector.AXES) {
                 val description = "$title ${axes[axis]}"
-                OutlinedTextField(
-                    value = typed[axis],
-                    onValueChange = { next -> typed = typed.toMutableList().also { it[axis] = next } },
-                    label = { Text(axes[axis]) },
-                    singleLine = true,
+                dev.orcaxr.nativeapp.ui.studio.StudioNumericField(
+                    label = axes[axis],
+                    value = shown[axis],
+                    onCommit = { nextText ->
+                        val updated = shown.toMutableList().also { it[axis] = nextText }
+                        val change = TransformInspector.change(shown[axis], updated, axis)
+                        if (change != null) {
+                            onEdit(change)
+                            true
+                        } else {
+                            nextText.trim() == shown[axis]
+                        }
+                    },
+                    contentDescription = description,
                     enabled = enabled,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    // The soft keyboard's Done changes the field and puts the keyboard away.
-                    keyboardActions = KeyboardActions(onDone = {
-                        submit(axis)
-                        focus.clearFocus()
-                    }),
-                    modifier = Modifier.weight(1f)
-                        // Enter from a hardware keyboard changes the field as it changes the browser's input, which
-                        // keeps the focus and its typing; Escape stays the field's, as the browser skips its shortcuts
-                        // while one is edited.
-                        .onPreviewKeyEvent { event ->
-                            val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                            if (enter && event.type == KeyEventType.KeyUp) submit(axis)
-                            enter || event.key == Key.Escape
-                        }
-                        .onFocusChanged { state ->
-                            if (state.isFocused) {
-                                focused = axis
-                                since = typed[axis]
-                            } else if (focused == axis) {
-                                // The input's change event: the focus left a field whose text changed since its last change.
-                                focused = null
-                                val change = TransformInspector.change(since, typed, axis)
-                                if (change != null) onEdit(change) else typed = TransformInspector.follow(shown, typed, null)
-                            }
-                        }
-                        .semantics { contentDescription = description },
+                    resetKey = edits,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-        }
-    }
-}
-
-/**
- * The browser's Add menu: the six primitives, each placed on the project's
- * bed as one undoable step, then the helper volumes for the selected object —
- * enabled as the core enables them.
- */
-@Composable
-private fun AddMenu(view: ProjectView, model: ProjectModel) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = view.ready && !model.busy) { Text(stringResource(R.string.project_add_menu)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (action in ProjectEditing.addMenu(view)) {
-                ActionMenuItem(action) {
-                    open = false
-                    model.perform(action.id)
-                }
-            }
-        }
-    }
-}
-
-/** The browser's View menu: its display and projection toggles. */
-@Composable
-private fun ViewMenu(view: ProjectView, model: ProjectModel) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = view.ready && !model.busy) { Text(stringResource(R.string.project_view_menu)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (action in ProjectEditing.viewMenu(view)) {
-                val on = model.viewToggleActive(action.id)
-                ActionMenuItem(action, trailing = if (on) "✓" else null) {
-                    open = false
-                    model.perform(action.id)
-                }
-            }
-        }
-    }
-}
-
-/** The browser's Help menu: shortcuts, docs, bug reports, about, and language. */
-@Composable
-private fun HelpMenu(view: ProjectView, model: ProjectModel) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = view.ready && !model.busy) { Text(stringResource(R.string.project_help_menu)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (action in ProjectEditing.helpMenu(view)) {
-                ActionMenuItem(action) {
-                    open = false
-                    model.perform(action.id)
-                }
             }
         }
     }
@@ -924,8 +1014,17 @@ private fun AuxiliariesCard(
     onRename: (ProjectIntents.AuxiliaryEntryView) -> Unit,
 ) {
     val busy = !view.ready || model.busy
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    val compactBtnPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.project_auxiliaries),
                 Modifier.semantics { heading() },
@@ -933,12 +1032,22 @@ private fun AuxiliariesCard(
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OutlinedButton(onClick = onImport, enabled = !busy) {
+                OutlinedButton(
+                    onClick = onImport,
+                    enabled = !busy,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) {
                     Text(stringResource(R.string.project_aux_import))
                 }
-                OutlinedButton(onClick = onNewFolder, enabled = !busy) {
+                OutlinedButton(
+                    onClick = onNewFolder,
+                    enabled = !busy,
+                    shape = MaterialTheme.shapes.small,
+                    contentPadding = compactBtnPadding,
+                ) {
                     Text(stringResource(R.string.project_aux_new_folder))
                 }
             }
@@ -954,14 +1063,24 @@ private fun AuxiliariesCard(
                     val name = text(entry.name)
                     val isFolder = entry.kind == ProjectIntents.AuxiliaryEntryKind.Folder
                     val mediaType = (entry.mediaType as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+                    var rowMenuOpen by remember(path) { mutableStateOf(false) }
+                    val actionsLabel = stringResource(R.string.project_plate_actions, name.ifBlank { path })
                     HorizontalDivider()
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = minTouch)
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (isFolder) "$path/" else path, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (isFolder) "$path/" else path,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             val subtitle = if (isFolder) {
                                 stringResource(R.string.project_aux_folder)
                             } else {
@@ -972,19 +1091,41 @@ private fun AuxiliariesCard(
                             }
                             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (!isFolder) {
-                            TextButton(
-                                onClick = { onOpen(path, name.ifBlank { "auxiliary.bin" }) },
+                        Box {
+                            IconButton(
+                                onClick = { rowMenuOpen = true },
                                 enabled = !busy,
+                                modifier = Modifier
+                                    .size(minTouch)
+                                    .semantics { contentDescription = actionsLabel },
                             ) {
-                                Text(stringResource(R.string.project_aux_open))
+                                Text("⋮", style = MaterialTheme.typography.titleMedium)
                             }
-                        }
-                        TextButton(onClick = { onRename(entry) }, enabled = !busy) {
-                            Text(stringResource(R.string.project_rename))
-                        }
-                        TextButton(onClick = { model.deleteAuxiliary(path) }, enabled = !busy) {
-                            Text(stringResource(R.string.prepare_remove))
+                            DropdownMenu(expanded = rowMenuOpen, onDismissRequest = { rowMenuOpen = false }) {
+                                if (!isFolder) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.project_aux_open)) },
+                                        onClick = {
+                                            rowMenuOpen = false
+                                            onOpen(path, name.ifBlank { "auxiliary.bin" })
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.project_rename)) },
+                                    onClick = {
+                                        rowMenuOpen = false
+                                        onRename(entry)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.prepare_remove)) },
+                                    onClick = {
+                                        rowMenuOpen = false
+                                        model.deleteAuxiliary(path)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

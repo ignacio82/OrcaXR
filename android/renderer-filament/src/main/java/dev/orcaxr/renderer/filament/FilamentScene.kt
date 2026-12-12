@@ -31,7 +31,11 @@ import kotlin.math.*
  * indices. Leaves of subdivided facets are a small mesh of their own, drawn
  * over the volume with a polygon offset as the browser draws its paint
  * overlay. */
-class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
+class FilamentScene(
+    private val surface: SurfaceView,
+    private val engineEpoch: Long = 1L,
+    private val onLifecycle: ((String) -> Unit)? = null,
+) : AutoCloseable {
     data class Metrics(
         val state: String, val meshes: Int, val facets: Int, val uploadedFacets: Int,
         val draws: Int, val drawEntities: Int, val gpuBufferBytes: Long, val pendingUploadBytes: Long,
@@ -42,6 +46,8 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
         val volumes: Int = 0,
         val paintedVolumes: Int = 0,
         val paintUploadBytes: Long = 0,
+        val engineEpoch: Long = 1L,
+        val swapChainRecreations: Long = 0L,
     )
     /**
      * The draw [key] a pick met: [facet] of volume [volumeId]'s mesh as placed
@@ -206,9 +212,13 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
             backdrop = createBackdrop()
             helper.renderCallback = object : UiHelper.RendererCallback {
                 override fun onNativeWindowChanged(window: Surface) {
+                    if (hadSwapChain) swapChainRecreations++
                     swapChain?.let { engine.destroySwapChain(it) }
                     swapChain = engine.createSwapChain(window)
+                    hadSwapChain = true
                     surface.display?.let { display.attach(renderer, it) }
+                    publishSnapshot()
+                    onLifecycle?.invoke("onNativeWindowChanged(recreations=$swapChainRecreations)")
                     invalidate()
                 }
                 override fun onDetachedFromSurface() {
@@ -219,6 +229,8 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
                     }
                     swapChain = null
                     unschedule()
+                    publishSnapshot()
+                    onLifecycle?.invoke("onDetachedFromSurface")
                 }
                 override fun onResized(width: Int, height: Int) {
                     if (width <= 0 || height <= 0) return
@@ -226,9 +238,13 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
                     updateProjection()
                     FilamentHelper.synchronizePendingFrames(engine)
                     updateCamera()
+                    publishSnapshot()
+                    onLifecycle?.invoke("onResized(${width}x${height})")
                 }
             }
             updateCamera()
+            publishSnapshot()
+            onLifecycle?.invoke("init(epoch=$engineEpoch)")
             helper.attachTo(surface)
         } catch (failure: Throwable) {
             helper.detach()
@@ -245,14 +261,36 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
         return Material.Builder().payload(ByteBuffer.wrap(bytes), bytes.size).build(engine)
     }
 
+    private var hadSwapChain = false
+    private var swapChainRecreations = 0L
+    @Volatile
+    private var lastPublishedMetrics: Metrics = Metrics(
+        state = "empty", meshes = 0, facets = 0, uploadedFacets = 0, draws = 0, drawEntities = 0,
+        gpuBufferBytes = 0, pendingUploadBytes = 0, peakUploadBytes = 0, totalUploadBytes = 0,
+        bufferUploads = 0, frames = 0, maxFrameCpuMs = 0.0, closed = false,
+        engineEpoch = engineEpoch, swapChainRecreations = 0L,
+    )
+
+    private fun buildMetricsSnapshot(): Metrics = Metrics(
+        state, meshes.size, geometries.values.sumOf { it.mesh.source.facetCount },
+        geometries.values.sumOf { it.uploadedFacets }, placed.size,
+        placed.values.sumOf { it.entities.size + (if (it.leafEntity == null) 0 else 1) } + (if (bed == null) 0 else 1) + (if (bedPlate == null) 0 else 1) + (if (toolpath == null) 0 else 1) + (if (printableBox == null) 0 else 1),
+        geometries.values.sumOf { geometry -> geometry.chunks.sumOf { it.bytes } + (geometry.leaves?.bytes ?: 0) } + (bed?.bytes ?: 0) + (bedPlate?.bytes ?: 0) + (toolpath?.bytes ?: 0) + (printableBox?.bytes ?: 0),
+        pending, peakPending, uploaded, uploads, frames, maxFrameCpuMs, closed, toolpathSegments,
+        geometries.size, geometries.values.count { it.colors != null }, paintUploaded,
+        engineEpoch, swapChainRecreations,
+    )
+
+    private fun publishSnapshot() {
+        lastPublishedMetrics = buildMetricsSnapshot()
+    }
+
+    /** Thread-safe immutable metrics snapshot readable off the UI thread (MCP/tests). */
+    fun latestMetrics(): Metrics = lastPublishedMetrics
+
     fun metrics(): Metrics {
         requireUi()
-        return Metrics(state, meshes.size, geometries.values.sumOf { it.mesh.source.facetCount },
-            geometries.values.sumOf { it.uploadedFacets }, placed.size,
-            placed.values.sumOf { it.entities.size + (if (it.leafEntity == null) 0 else 1) } + (if (bed == null) 0 else 1) + (if (bedPlate == null) 0 else 1) + (if (toolpath == null) 0 else 1) + (if (printableBox == null) 0 else 1),
-            geometries.values.sumOf { geometry -> geometry.chunks.sumOf { it.bytes } + (geometry.leaves?.bytes ?: 0) } + (bed?.bytes ?: 0) + (bedPlate?.bytes ?: 0) + (toolpath?.bytes ?: 0) + (printableBox?.bytes ?: 0),
-            pending, peakPending, uploaded, uploads, frames, maxFrameCpuMs, closed, toolpathSegments,
-            geometries.size, geometries.values.count { it.colors != null }, paintUploaded)
+        return buildMetricsSnapshot().also { lastPublishedMetrics = it }
     }
 
     fun setActive(value: Boolean) {
@@ -1443,6 +1481,7 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
                 renderer.render(view); renderer.endFrame()
                 frames++; dirtyFrames--
                 maxFrameCpuMs = maxOf(maxFrameCpuMs, (System.nanoTime() - start) / 1_000_000.0)
+                publishSnapshot()
             }
             schedule()
         }
@@ -1458,6 +1497,8 @@ class FilamentScene(private val surface: SurfaceView) : AutoCloseable {
     override fun close() {
         requireUi(); if (closed) return
         closed = true; active = false
+        publishSnapshot()
+        onLifecycle?.invoke("close")
         unschedule(); worker.shutdownNow(); helper.detach()
         placed.values.forEach(::destroyPlaced); placed.clear()
         for (chunks in heatmapSplits.values) {

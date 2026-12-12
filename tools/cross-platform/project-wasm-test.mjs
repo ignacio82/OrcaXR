@@ -316,11 +316,11 @@ if (isMainThread) {
       [100, 20, 1552],
     );
     // Print preparation and submission checks.
-    assert.equal(result.printerPreparationAnswers, 929);
+    assert.equal(result.printerPreparationAnswers, 1002);
     // The submission workflow, step for step.
     assert.deepEqual(
       [result.printerWorkflowScenarios, result.printerWorkflowSteps, result.printerWorkflowRefusals],
-      [402, 19688, 13],
+      [403, 19772, 13],
     );
     // The printer session, step, view and reply for each.
     assert.deepEqual(

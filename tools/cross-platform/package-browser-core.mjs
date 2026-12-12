@@ -21,14 +21,22 @@ const walk = (directory) =>
         ? walk(`${directory}/${entry.name}`)
         : [`${directory}/${entry.name}`],
   );
+const CORE_BUILD_SCRIPTS = [
+  "tools/cross-platform/artifacts.py",
+  "tools/cross-platform/build-android.py",
+  "tools/cross-platform/build-wasm.py",
+  "tools/cross-platform/verify-artifacts.py",
+];
 function inputs() {
   const paths = [
     "core/Cargo.toml",
     "core/Cargo.lock",
     "core/rust-toolchain.toml",
     ...walk("core/crates").filter((p) => /\.(rs|toml)$/.test(p)),
-    ...walk("contracts").filter((p) => p.endsWith(".json")),
-    ...walk("tools/cross-platform").filter((p) => p.endsWith(".py")),
+    ...walk("contracts").filter(
+      (p) => p.endsWith(".json") && p !== "contracts/android-strings.json",
+    ),
+    ...CORE_BUILD_SCRIPTS,
   ];
   return Object.fromEntries(paths.sort().map((p) => [p, hash(read(p))]));
 }

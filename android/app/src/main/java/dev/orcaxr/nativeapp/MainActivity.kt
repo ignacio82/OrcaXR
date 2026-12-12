@@ -105,14 +105,15 @@ import dev.orcaxr.nativeapp.send.SendDialog
 import dev.orcaxr.nativeapp.mcp.McpContext
 import dev.orcaxr.nativeapp.mcp.McpManager
 import dev.orcaxr.nativeapp.mcp.UiInspector
-import dev.orcaxr.nativeapp.ai.FloatingVoiceAssistant
 import dev.orcaxr.nativeapp.shell.AboutDialog
 import dev.orcaxr.nativeapp.shell.AiAssistantDialog
 import dev.orcaxr.nativeapp.shell.AppActions
 import dev.orcaxr.nativeapp.shell.CheckUpdatesDialog
 import dev.orcaxr.nativeapp.shell.CommandPalette
+import dev.orcaxr.nativeapp.shell.FoldPostureSource
 import dev.orcaxr.nativeapp.shell.LanguageDialog
 import dev.orcaxr.nativeapp.shell.LocalActionRunner
+import dev.orcaxr.nativeapp.shell.StudioShell
 import dev.orcaxr.nativeapp.shell.LocalActionStates
 import dev.orcaxr.nativeapp.shell.LocalCommandPalette
 import dev.orcaxr.nativeapp.shell.McpSettingsDialog
@@ -182,6 +183,12 @@ class MainActivity : ComponentActivity() {
     private val preview: PreviewModel by viewModels()
     private val prepare: PrepareModel by viewModels()
     private val exports: ExportModel by viewModels()
+    private val voiceModel: dev.orcaxr.nativeapp.ai.VoiceAssistantViewModel by viewModels()
+    internal val telemetryHost = dev.orcaxr.nativeapp.mcp.RendererTelemetryHost()
+    @Volatile private var latestPostureTag: String = FoldingPosture.Flat.telemetryName
+    @Volatile private var latestShellLayout = dev.orcaxr.nativeapp.mcp.McpShellLayoutSnapshot()
+    @Volatile private var latestPrinterDrawerOpen: Boolean = false
+    private var focusManager: androidx.compose.ui.focus.FocusManager? = null
     /** The area shown; an opened or shared document switches to the Project area, a finished slice to Preview. */
     private var area by mutableIntStateOf(R.string.nav_workspace)
     private val themePreference by lazy { ThemePreference(this) }
@@ -244,15 +251,26 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (AppActions.needsExport(id)) {
-            // The File menu's exports: the system's picker takes the file over whichever area shows.
-            exports.perform(id)
+            // Clear focus so any active numeric field commits before export runs.
+            focusManager?.clearFocus(force = true)
+            project.afterPendingWork { exports.perform(id) }
             return
         }
         if (AppActions.needsPrepare(id)) {
-            // Slice, Slice All Plates, Cancel Slice and Send: the Prepare area carries them out as its buttons do,
-            // with their permission prompt, consent, progress and outcome.
-            area = R.string.nav_prepare
-            prepare.ask(id)
+            // Slice, Slice All Plates, Cancel Slice and Send: flush focused numeric edits first.
+            focusManager?.clearFocus(force = true)
+            project.afterPendingWork {
+                area = R.string.nav_prepare
+                prepare.ask(id)
+            }
+            return
+        }
+        if (id == "file_save_project" || id == "file_save_project_as") {
+            focusManager?.clearFocus(force = true)
+            project.afterPendingWork {
+                if (AppActions.needsProject(id)) area = R.string.nav_project
+                project.perform(id)
+            }
             return
         }
         if (AppActions.needsProject(id)) area = R.string.nav_project
@@ -436,8 +454,49 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
 
+                override val foldingPosture: String get() = latestPostureTag
+                override val shellLayout get() = latestShellLayout
+                override val printerDrawerOpen: Boolean get() = latestPrinterDrawerOpen
+                override val voiceStatus get() = voiceModel.latestMcpStatus
+                override val workspaceMetrics get() = telemetryHost.workspace.latestMetrics()
+                override val previewMetrics get() = telemetryHost.preview.latestMetrics()
+
+                override fun gatedActionsForActiveArea(): List<dev.orcaxr.nativeapp.mcp.McpGatedAction> {
+                    val future = CompletableFuture<List<dev.orcaxr.nativeapp.mcp.McpGatedAction>>()
+                    runOnUiThread {
+                        try {
+                            val ids = when (this@MainActivity.area) {
+                                R.string.nav_prepare -> listOf("slice_active_plate", "slice_all_plates", "slice_cancel")
+                                R.string.nav_preview -> listOf("send_to_printer", "file_export_gcode")
+                                R.string.nav_device -> listOf("printer_test_connection", "printer_pause_print", "printer_cancel_print")
+                                R.string.nav_project -> listOf("file_save_project", "file_import_model")
+                                else -> listOf("edit_delete_selected", "edit_undo", "edit_redo")
+                            }
+                            val byId = project.view.actions
+                            val result = ids.mapNotNull { id ->
+                                val base = byId[id] ?: return@mapNotNull null
+                                val evaluated = actionState(base)
+                                dev.orcaxr.nativeapp.mcp.McpGatedAction(
+                                    id = evaluated.id,
+                                    enabled = evaluated.enabled,
+                                    reason = evaluated.reason.orEmpty(),
+                                )
+                            }
+                            future.complete(result)
+                        } catch (_: Throwable) {
+                            future.complete(emptyList())
+                        }
+                    }
+                    return try {
+                        future.get(3, java.util.concurrent.TimeUnit.SECONDS)
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
+                }
+
                 override val activeDialog: String?
                     get() = when {
+                        this@MainActivity.printerDrawerOpen -> "printer_drawer"
                         this@MainActivity.device.sendConfirmation != null -> "send_confirmation"
                         this@MainActivity.palette -> "command_palette"
                         this@MainActivity.project.showMcpSettingsDialog -> "mcp_settings"
@@ -463,6 +522,7 @@ class MainActivity : ComponentActivity() {
                     val current = activeDialog ?: return null
                     runOnUiThread {
                         when (current) {
+                            "printer_drawer" -> this@MainActivity.printerDrawerOpen = false
                             "send_confirmation" -> this@MainActivity.device.answerSend(dev.orcaxr.nativeapp.send.SendDialogView.CANCEL)
                             "command_palette" -> this@MainActivity.palette = false
                             "mcp_settings" -> this@MainActivity.project.dismissMcpSettingsDialog()
@@ -755,7 +815,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val xrCapabilities by xrAdapter.capabilities.collectAsState()
-            OrcaTheme(dark) { CompositionLocalProvider(
+            val inFullSpace = xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+            OrcaTheme(inFullSpace || dark) { CompositionLocalProvider(
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides
+                    if (inFullSpace) dev.orcaxr.nativeapp.xr.ui.XrSpatialTokens.MinTouchTarget else 48.dp,
                 dev.orcaxr.nativeapp.xr.LocalXrAdapter provides xrAdapter,
                 dev.orcaxr.nativeapp.xr.LocalXrCapabilities provides xrCapabilities,
                 LocalThemeSwitch provides switch,
@@ -766,56 +829,24 @@ class MainActivity : ComponentActivity() {
                 LocalActionRunner provides ::runAction,
                 LocalActionStates provides remember { { action: ProjectActionState -> actionState(action) } },
             ) { OrcaMotionScope(reduceMotion) { FocusVisibleTheme {
+                val currentFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                androidx.compose.runtime.SideEffect { focusManager = currentFocusManager }
                 val ready = state == R.string.workspace_development
                 val windowLayoutInfo by remember(this) {
                     WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this)
                 }.collectAsState(initial = null)
                 val density = LocalDensity.current
-                val posture = remember(windowLayoutInfo, density) {
-                    val fold = windowLayoutInfo?.displayFeatures
-                        ?.filterIsInstance<FoldingFeature>()
-                        ?.firstOrNull { it.isSeparating }
-                    if (fold == null) {
-                        FoldingPosture.Flat
-                    } else {
-                        val bounds = fold.bounds
-                        with(density) {
-                            when (fold.orientation) {
-                                FoldingFeature.Orientation.VERTICAL -> FoldingPosture.BookHorizontalSplit(
-                                    hingeLeftDp = bounds.left.toDp().value.toInt(),
-                                    hingeRightDp = bounds.right.toDp().value.toInt(),
-                                )
-                                FoldingFeature.Orientation.HORIZONTAL -> FoldingPosture.TabletopVerticalSplit(
-                                    hingeTopDp = bounds.top.toDp().value.toInt(),
-                                    hingeBottomDp = bounds.bottom.toDp().value.toInt(),
-                                )
-                                else -> FoldingPosture.Flat
-                            }
-                        }
-                    }
+                val debugOverride by FoldPostureSource.override.collectAsState()
+                val posture = remember(windowLayoutInfo, density, debugOverride) {
+                    FoldPostureSource.resolvePosture(windowLayoutInfo, density.density)
                 }
-                val layout = ShellLayout.of(
-                    LocalWindowInfo.current.containerDpSize.width.value.toInt(),
-                    shellArea(area),
-                    posture,
-                )
-                // Hoisted above navigation/posture branches so folding/unfolding reparents FilamentScene
-                // without destroying its SurfaceView, SwapChain, or GPU buffers.
-                val workspaceView = remember(project) {
-                    movableContentOf<Modifier> { workspaceMod ->
-                        WorkspaceScreen(project, workspaceMod)
-                    }
-                }
-                val inFullSpace = xrCapabilities.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
                 LaunchedEffect(area, inFullSpace) {
                     if (inFullSpace || area == R.string.nav_device || area == R.string.nav_project) {
                         printerDrawerOpen = false
                     }
                 }
-                workspaceShown = if (inFullSpace) {
-                    area == R.string.nav_workspace || area == R.string.nav_prepare || area == R.string.nav_project
-                } else {
-                    area == R.string.nav_workspace || layout.viewport == Viewport.Workspace
+                androidx.compose.runtime.SideEffect {
+                    latestPrinterDrawerOpen = printerDrawerOpen
                 }
                 val snackbar = remember { SnackbarHostState() }
                 // A drop's refusals and an export's outcome: each one's own, so the same words shown again show again.
@@ -856,6 +887,7 @@ class MainActivity : ComponentActivity() {
                         .dragAndDropTarget(shouldStartDragAndDrop = { ready }, target = target),
                 ) {
                     if (inFullSpace) {
+                        workspaceShown = area == R.string.nav_workspace || area == R.string.nav_prepare || area == R.string.nav_project
                         dev.orcaxr.nativeapp.xr.ui.SpatialCockpit(
                             activeArea = area,
                             onSelectArea = { area = it },
@@ -867,12 +899,20 @@ class MainActivity : ComponentActivity() {
                             overlayContent = {
                                 Box(Modifier.fillMaxSize()) {
                                     if (ready) {
+                                        dev.orcaxr.nativeapp.ai.VoiceActivePill(
+                                            model = voiceModel,
+                                            onOpenFullAssistant = { project.openAiAssistantDialog() },
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .padding(16.dp),
+                                        )
                                         Box(
                                             Modifier
                                                 .align(Alignment.BottomEnd)
                                                 .padding(16.dp)
                                         ) {
-                                            FloatingVoiceAssistant(
+                                            dev.orcaxr.nativeapp.ai.VoiceHeaderTrigger(
+                                                model = voiceModel,
                                                 onOpenFullAssistant = { project.openAiAssistantDialog() },
                                             )
                                         }
@@ -887,42 +927,39 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        Scaffold(
-                            bottomBar = {
-                                // Every area's whole name: a second row when they do not fit one (enlarged text, a long language).
-                                if (ready && layout.navigation == Navigation.Bar) ShellBar(AREAS, area) { area = it }
+                        StudioShell(
+                            destinations = AREAS,
+                            area = area,
+                            onSelectArea = { area = it },
+                            ready = ready,
+                            startupStateText = state,
+                            posture = posture,
+                            project = project,
+                            prepare = prepare,
+                            preview = preview,
+                            device = device,
+                            voiceModel = voiceModel,
+                            telemetryHost = telemetryHost,
+                            printerDrawerOpen = printerDrawerOpen,
+                            onSetPrinterDrawerOpen = { printerDrawerOpen = it },
+                            snackbar = snackbar,
+                            onOpenPalette = {
+                                paletteFromKeys = false
+                                palette = true
                             },
-                            floatingActionButton = {
-                                if (ready) {
-                                    FloatingVoiceAssistant(
-                                        onOpenFullAssistant = { project.openAiAssistantDialog() },
-                                    )
-                                }
-                            },
-                            snackbarHost = { SnackbarHost(snackbar) },
-                            // Clear of the system bars, a display cutout and (without a bottom bar) the keyboard.
-                            contentWindowInsets = WindowInsets.safeDrawing,
-                        ) { scaffolded ->
-                            // What the Scaffold kept clear is consumed; the keyboard's height beyond it lifts the work area,
-                            // so a focused field stays above the keyboard (the bar, if any, stays under it).
-                            val padding = Modifier.padding(scaffolded).consumeWindowInsets(scaffolded).imePadding()
-                            if (!ready) {
-                                Column(Modifier.fillMaxSize().then(padding),
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-                                    Text(stringResource(state), style = MaterialTheme.typography.bodyLarge)
-                                }
-                            } else if (layout.navigation == Navigation.Rail) {
-                                Row(Modifier.fillMaxSize().then(padding)) {
-                                    // The Scaffold's padding already keeps it clear of the system bars.
-                                    ShellRail(AREAS, area, { area = it })
-                                    WorkWithPrinterDrawer(layout, workspaceView, inFullSpace, Modifier.weight(1f).fillMaxHeight())
-                                }
+                            onRunAction = ::runAction,
+                            onToggleXrSpace = if (xrCapabilities.isSpatialSupported) {
+                                { runAction("spatial_toggle_space") }
                             } else {
-                                WorkWithPrinterDrawer(layout, workspaceView, inFullSpace, Modifier.fillMaxSize().then(padding))
-                            }
-                        }
+                                null
+                            },
+                            onLayoutChanged = { activePosture, snapshot ->
+                                latestPostureTag = activePosture.telemetryName
+                                latestShellLayout = snapshot
+                                workspaceShown = area == R.string.nav_workspace || snapshot.viewport == "workspace"
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     if (over) DropPrompt()
                 }
@@ -935,6 +972,7 @@ class MainActivity : ComponentActivity() {
                         onDecide = device::answerSend,
                         keepLiveUpdate = device.state.keepLiveUpdateWhilePrinting,
                         onKeepLiveUpdateChanged = device::setKeepLiveUpdateWhilePrinting,
+                        onUseAlreadyUploaded = device::useAlreadyUploaded,
                     )
                 }
                 // The command palette, over whichever area is shown, once the app is ready.
@@ -1030,145 +1068,6 @@ class MainActivity : ComponentActivity() {
             } } } }
         }
     }
-
-    /** The work area: the shown area alone, or its panel beside/below [ShellLayout.viewport] with hinge clearance. */
-    @Composable
-    private fun Work(
-        layout: ShellLayout,
-        workspaceView: @Composable (Modifier) -> Unit,
-        modifier: Modifier,
-    ) {
-        val hinge = layout.hingeSpacerDp.dp
-        val isVerticalSplit = layout.splitOrientation == SplitOrientation.Vertical
-        when (layout.viewport) {
-            // One arrangement for every area beside/below the plate, so moving between them or folding keeps its view.
-            Viewport.Workspace -> if (isVerticalSplit) {
-                Column(modifier) {
-                    val topMod = if (layout.topPaneHeightDp > 0) {
-                        Modifier.fillMaxWidth().height(layout.topPaneHeightDp.dp)
-                    } else {
-                        Modifier.fillMaxWidth().weight(1f)
-                    }
-                    workspaceView(topMod)
-                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.height(hinge))
-                    val bottomMod = Modifier.fillMaxWidth().weight(1f)
-                    when (area) {
-                        R.string.nav_project -> ProjectScreen(project, prepare, bottomMod)
-                        else -> PrepareScreen(prepare, project, device, bottomMod)
-                    }
-                }
-            } else {
-                Row(modifier) {
-                    val panel = Modifier.width(layout.panelWidthDp.dp).fillMaxHeight()
-                    when (area) {
-                        R.string.nav_project -> ProjectScreen(project, prepare, panel)
-                        else -> PrepareScreen(prepare, project, device, panel)
-                    }
-                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.width(hinge))
-                    workspaceView(Modifier.weight(1f).fillMaxHeight())
-                }
-            }
-            Viewport.Toolpath -> if (isVerticalSplit) {
-                PreviewScreen(
-                    model = preview,
-                    modifier = modifier,
-                    panelWidth = null,
-                    hingeSpacer = hinge,
-                    topViewportHeight = layout.topPaneHeightDp.takeIf { it > 0 }?.dp,
-                    bed = project.view.bed,
-                    project = project,
-                    prepare = prepare,
-                    device = device,
-                    onNavigateToArea = { area = it },
-                )
-            } else {
-                PreviewScreen(
-                    model = preview,
-                    modifier = modifier,
-                    panelWidth = layout.panelWidthDp.dp,
-                    hingeSpacer = hinge,
-                    bed = project.view.bed,
-                    project = project,
-                    prepare = prepare,
-                    device = device,
-                    onNavigateToArea = { area = it },
-                )
-            }
-            Viewport.Camera -> if (isVerticalSplit) {
-                Column(modifier) {
-                    val topMod = if (layout.topPaneHeightDp > 0) {
-                        Modifier.fillMaxWidth().height(layout.topPaneHeightDp.dp)
-                    } else {
-                        Modifier.fillMaxWidth().weight(1f)
-                    }
-                    Box(topMod.padding(16.dp)) {
-                        CameraTab(device)
-                    }
-                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.height(hinge))
-                    DeviceScreen(device, Modifier.fillMaxWidth().weight(1f))
-                }
-            } else {
-                Row(modifier) {
-                    DeviceScreen(device, Modifier.width(layout.panelWidthDp.dp).fillMaxHeight())
-                    if (layout.hingeSpacerDp > 0) Spacer(Modifier.width(hinge))
-                    Box(Modifier.weight(1f).fillMaxHeight().padding(16.dp)) {
-                        CameraTab(device)
-                    }
-                }
-            }
-            null -> when (area) {
-                R.string.nav_device -> DeviceScreen(device, modifier)
-                R.string.nav_project -> ProjectScreen(project, prepare, modifier)
-                R.string.nav_prepare -> PrepareScreen(prepare, project, device, modifier)
-                R.string.nav_preview -> PreviewScreen(
-                    model = preview,
-                    modifier = modifier,
-                    bed = project.view.bed,
-                    project = project,
-                    prepare = prepare,
-                    device = device,
-                    onNavigateToArea = { area = it },
-                )
-                else -> workspaceView(modifier)
-            }
-        }
-    }
-
-    /** Hosts [Work] in an invariant slot so toggling the floating printer drawer never tears down GPU surfaces. */
-    @Composable
-    private fun WorkWithPrinterDrawer(
-        layout: ShellLayout,
-        workspaceView: @Composable (Modifier) -> Unit,
-        inFullSpace: Boolean,
-        modifier: Modifier,
-    ) {
-        Box(modifier) {
-            Work(layout, workspaceView, Modifier.fillMaxSize())
-            val showTrigger = !inFullSpace && area != R.string.nav_device && area != R.string.nav_project
-            if (showTrigger && !printerDrawerOpen) {
-                FilledTonalIconButton(
-                    onClick = { runAction("printer_show_status") },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_symbol_send),
-                        contentDescription = stringResource(R.string.action_printer_show_status),
-                    )
-                }
-            }
-            if (showTrigger && printerDrawerOpen) {
-                WorkspacePrinterDrawer(
-                    model = device,
-                    onClose = { printerDrawerOpen = false },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp, bottom = 88.dp),
-                )
-            }
-        }
-    }
 }
 
 /** The browser's drop affordance over the window: a dashed outline round its words, read out as they appear. */
@@ -1210,13 +1109,13 @@ private fun shellArea(label: Int): ShellArea = when (label) {
     else -> ShellArea.Workspace
 }
 
-/** The areas in the bar's and rail's order, with their icons. */
+/** The areas in the bar's and rail's order, with generated Material Symbol icons. */
 private val AREAS = listOf(
-    ShellDestination(R.string.nav_workspace, android.R.drawable.ic_menu_gallery),
-    ShellDestination(R.string.nav_prepare, android.R.drawable.ic_menu_upload),
-    ShellDestination(R.string.nav_preview, android.R.drawable.ic_menu_view),
-    ShellDestination(R.string.nav_device, android.R.drawable.ic_menu_share),
-    ShellDestination(R.string.nav_project, android.R.drawable.ic_menu_save),
+    ShellDestination(R.string.nav_workspace, R.drawable.ic_symbol_grid_view),
+    ShellDestination(R.string.nav_prepare, R.drawable.ic_symbol_tune),
+    ShellDestination(R.string.nav_preview, R.drawable.ic_symbol_layers),
+    ShellDestination(R.string.nav_device, R.drawable.ic_symbol_print),
+    ShellDestination(R.string.nav_project, R.drawable.ic_symbol_folder_open),
 )
 
 /** System bars drawn over the app's own background: no scrim. */

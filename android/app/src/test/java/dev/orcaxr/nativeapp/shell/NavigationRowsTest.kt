@@ -33,4 +33,15 @@ class NavigationRowsTest {
         assertEquals(listOf(listOf(200), listOf(200)), NavigationRows.arrange(listOf(150, 260), 200))
         assertEquals(emptyList<List<Int>>(), NavigationRows.arrange(emptyList(), 200))
     }
+
+    @Test fun bookBarPartitionsThreeAndTwoInLtrAndReversesInRtl() {
+        val items = listOf("Workspace", "Prepare", "Preview", "Device", "Project")
+        val (ltrLeft, ltrRight) = partitionBookBar(items, isRtl = false)
+        assertEquals(listOf("Workspace", "Prepare", "Preview"), ltrLeft)
+        assertEquals(listOf("Device", "Project"), ltrRight)
+
+        val (rtlLeft, rtlRight) = partitionBookBar(items, isRtl = true)
+        assertEquals(listOf("Project", "Device"), rtlLeft)
+        assertEquals(listOf("Preview", "Prepare", "Workspace"), rtlRight)
+    }
 }

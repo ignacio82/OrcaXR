@@ -326,10 +326,12 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     private fun work(task: () -> Unit) {
         running++
         busy = true
+        lastWorkFailed = false
         worker.execute {
             try {
                 task()
             } catch (failure: Throwable) {
+                lastWorkFailed = true
                 val reason = cause(failure)
                 DiagnosticsLog.recordError("project", reason)
                 main.post { message = reason.message ?: reason.javaClass.simpleName }
@@ -340,6 +342,21 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                     busy = running > 0
                     advance()
                 }
+            }
+        }
+    }
+
+    @Volatile
+    private var lastWorkFailed = false
+
+    /**
+     * FIFO barrier on [worker] ensuring any blur-triggered settings mutation completes
+     * before [block] runs on the main thread; aborts if the queued mutation failed.
+     */
+    fun afterPendingWork(block: () -> Unit) {
+        worker.execute {
+            if (!lastWorkFailed) {
+                main.post(block)
             }
         }
     }

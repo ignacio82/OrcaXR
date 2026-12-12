@@ -14,7 +14,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,10 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import dev.orcaxr.core.ProjectIntents
+import dev.orcaxr.nativeapp.R
 
 /**
  * The browser's `PrintSubmissionDialog`: the printer and its state, the plate,
@@ -43,6 +47,7 @@ fun SendDialog(
     onDecide: (ProjectIntents.PrintWorkflowDecision) -> Unit,
     keepLiveUpdate: Boolean = true,
     onKeepLiveUpdateChanged: ((Boolean) -> Unit)? = null,
+    onUseAlreadyUploaded: ((String) -> Unit)? = null,
 ) {
     var overwrite by remember(view) { mutableStateOf(false) }
     var spoolmanAcknowledged by remember(view) { mutableStateOf(false) }
@@ -60,6 +65,24 @@ fun SendDialog(
                 }
                 for (message in view.blockers) Notice(message, blocking = true)
                 for (message in view.warnings) Notice(message, blocking = false)
+                val existingPath = view.alreadyUploadedPath
+                if (!view.stored && existingPath != null && onUseAlreadyUploaded != null) {
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "This exact sliced G-code is already stored on the printer ($existingPath). You can start it right away without re-uploading.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            OutlinedButton(onClick = { onUseAlreadyUploaded(existingPath) }) {
+                                Text("Start already-uploaded file")
+                            }
+                        }
+                    }
+                }
                 if (view.requiresSpoolmanConfirmation) {
                     Choice(
                         checked = spoolmanAcknowledged,
@@ -141,6 +164,124 @@ private fun Choice(checked: Boolean, enabled: Boolean, label: String, detail: St
             val color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
             Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/**
+ * Unified send progress & outcome banner shared by Preview, Prepare, and Device screens.
+ * Renders a determinate progress bar with MB / rate / ETA while streaming bytes, an
+ * indeterminate bar during printer-side phases (Checking, Verifying, Preparing, Starting),
+ * and a one-tap "Start stored file" action when a file is already stored on the printer.
+ */
+@Composable
+fun SendProgressBanner(
+    state: SendState,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    canStartStored: Boolean = false,
+    onStartStored: ((String) -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
+) {
+    if (!state.busy && state.status == null) return
+    val containerColor = if (!state.busy && state.error) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = if (!state.busy && state.error) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryColor = if (!state.busy && state.error) {
+        MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (!state.busy && state.error) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor),
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = SendWords.bannerTitle(state),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor,
+                )
+                if (state.busy && state.totalBytes > 0L && state.phase == ProjectIntents.PrintSubmissionPhase.Uploading) {
+                    val metrics = buildList {
+                        add("${SendWords.bytes(state.uploadedBytes)} / ${SendWords.bytes(state.totalBytes)}")
+                        state.speedBytesPerSec?.let { add(SendWords.rate(it)) }
+                        state.etaSeconds?.let { add("${SendWords.duration(it)} left") }
+                    }.joinToString(" · ")
+                    Text(
+                        text = metrics,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = secondaryColor,
+                    )
+                }
+            }
+            if (state.busy) {
+                val p = state.progress
+                if (p != null) {
+                    LinearProgressIndicator(
+                        progress = { p.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+            val statusText = state.status.orEmpty()
+            if (statusText.isNotEmpty()) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryColor,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                if (state.busy) {
+                    TextButton(onClick = onCancel) {
+                        Text(stringResource(R.string.send_cancel))
+                    }
+                } else {
+                    val stored = state.storedPath
+                    if (stored != null && canStartStored && onStartStored != null) {
+                        OutlinedButton(onClick = { onStartStored(stored) }) {
+                            Text(stringResource(R.string.send_start_stored_file))
+                        }
+                    } else if (state.canRetry && canStartStored && onRetry != null) {
+                        OutlinedButton(onClick = onRetry) {
+                            Text("Retry send")
+                        }
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.device_dismiss))
+                    }
+                }
+            }
         }
     }
 }

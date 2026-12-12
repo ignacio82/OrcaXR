@@ -113,6 +113,8 @@ def menu(name, action, timeout=20):
     """An action from the Project area's [name] menu, once enabled."""
     deadline = time.monotonic() + timeout
     while True:
+        if name == "Export":
+            tap("Actions for Project")
         tap(name)
         if enabled(action):
             tap(action)
@@ -318,9 +320,8 @@ try:
     # The external slicer: connected with its token, agreed to, the active plate sliced.
     tap("Prepare")
     find("Plate 1 · 1 object(s)", timeout=30)
-    screen.to_top()
+    tap("Slicing Route")
     screen.type_into("External slicer URL", endpoint)
-    screen.to_top()
     screen.type_into("Access token (only if the server requires one)", TOKEN)
     tap("Connect")
     find("Online — attested (the native Snapmaker Orca CLI at", exact=False, timeout=30)
@@ -414,6 +415,7 @@ try:
     tap("Prepare")
     find("its G-code was withdrawn", exact=False, timeout=30)
     tap("Project")
+    tap("Actions for Project")
     tap("Export")
     assert not enabled("Export G-code…"), "Export G-code… offered for a withdrawn slice"
     assert not enabled("Export Toolpaths as OBJ…"), "Export Toolpaths as OBJ… offered for a withdrawn slice"

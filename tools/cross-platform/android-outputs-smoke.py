@@ -236,9 +236,8 @@ try:
     assert drawn[FIRST][1][2] != drawn[SECOND][1][2], "Both plates' files show the same picture"
 
     # The external slicer: connected with its token, agreed to, its next download cut off halfway.
-    screen.to_top()
+    tap("Slicing Route")
     screen.type_into("External slicer URL", endpoint)
-    screen.to_top()
     screen.type_into("Access token (only if the server requires one)", TOKEN)
     tap("Connect")
     find("Online — attested (the native Snapmaker Orca CLI at", exact=False, timeout=30)
