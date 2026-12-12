@@ -1093,6 +1093,11 @@ export class ProjectSession {
      */
     mesh_packet(request: string): ProjectMeshPacket;
     /**
+     * Distinct filament color usage over a model/plate/project scope:
+     * a `ModelColorUsageRequest`; returns a `ModelColorUsageReply`.
+     */
+    model_color_usage(request: string): string;
+    /**
      * The paint facets of one volume's channel: a `PaintOverlayRequest`.
      * The capture owns its runs, leaves and colours.
      */
@@ -2598,6 +2603,7 @@ export interface InitOutput {
     readonly projectsession_list_auxiliaries: (a: number) => [number, number, number, number];
     readonly projectsession_measure_volume: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_mesh_packet: (a: number, b: number, c: number) => [number, number, number];
+    readonly projectsession_model_color_usage: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_paint_facets: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_paint_overlay: (a: number, b: number, c: number) => [number, number, number];
     readonly projectsession_paint_stroke: (a: number, b: number, c: number, d: number) => [number, number, number];

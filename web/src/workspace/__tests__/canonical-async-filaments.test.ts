@@ -159,4 +159,52 @@ await test('a recreate plan applies as one guarded intent: slots adopted, a reci
   }
 });
 
+await test('remapModelColors swaps atomically and ThreeProjectSurface live preview isolates previewMaterials', async () => {
+  const { controller } = setup();
+  try {
+    const snapshotInitial = controller.getProjectSnapshot();
+    const [f0, f1] = snapshotInitial.state.filaments.physical.map((f) => f.id);
+    const objectId = snapshotInitial.state.plates[0].objects[0].id;
+    const instanceId = snapshotInitial.state.plates[0].objects[0].instances[0].id;
+    const volumeId = snapshotInitial.state.plates[0].objects[0].volumes[0].id;
+    await controller.remapModelColors({ kind: 'objects', objectIds: [objectId] }, [
+      { sourceFilamentId: null, destinationFilamentId: f0 },
+    ]);
+    const snapshotBefore = controller.getProjectSnapshot();
+
+    const usage = await controller.getModelColorUsage({ kind: 'objects', objectIds: [objectId] });
+    assert.equal(usage.scopeObjectCount, 1);
+    assert.ok(usage.entries.some((e) => e.filamentId === f0));
+
+    // Live preview swaps material without mutating canonical filamentMaterials or assertProjectionCurrent.
+    const mesh = controller.surface.getVolumeMesh(instanceId, volumeId)!;
+    const canonicalMaterial = mesh.material;
+    controller.surface.setColorRemapPreview(snapshotBefore.revision, new Set([objectId]), new Map([[f0, '#00ff88']]));
+    assert.notEqual(mesh.material, canonicalMaterial);
+    assert.equal(controller.surface.hasColorRemapPreview, true);
+    controller.surface.assertProjectionCurrent(snapshotBefore);
+
+    // Clearing restores exact canonical material instance.
+    controller.surface.clearColorRemapPreview();
+    assert.equal(mesh.material, canonicalMaterial);
+    assert.equal(controller.surface.hasColorRemapPreview, false);
+
+    // Preview automatically clears on revision bump via atomic remapModelColors.
+    controller.surface.setColorRemapPreview(snapshotBefore.revision, new Set([objectId]), new Map([[f0, '#00ff88']]));
+    const receipt = await controller.remapModelColors({ kind: 'objects', objectIds: [objectId] }, [
+      { sourceFilamentId: f0, destinationFilamentId: f1 },
+      { sourceFilamentId: f1, destinationFilamentId: f0 },
+    ]);
+    assert.equal(receipt.changed, true);
+    assert.equal(receipt.emptyEffectiveDelta, false);
+    assert.equal(controller.surface.hasColorRemapPreview, false);
+
+    // Undo restores exact hash.
+    assert.equal(await controller.undoAsync(), true);
+    assert.equal(controller.getProjectSnapshot().hash, snapshotBefore.hash);
+  } finally {
+    controller.dispose();
+  }
+});
+
 console.log(`canonical async filament tests passed: ${passed}`);

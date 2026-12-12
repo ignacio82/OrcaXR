@@ -233,6 +233,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     private fun show(next: ProjectView) {
         view = next
         inspector.projectChanged(next)
+        onProjectViewUpdatedForChangeColors(next)
     }
 
     /** The Workspace's Emboss Text and SVG Part tools over this project's session. */
@@ -252,6 +253,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             if (variableLayerHeighting) variableLayerHeight(false)
             if (cutting) cutTool(false)
             if (paint.state.active) paint.stop()
+            if (changeModelColors.isOpen) closeChangeModelColors()
         }
     })
 
@@ -995,14 +997,16 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         }
     }
 
-    /** Opens the Recreate Model Colors confirmation dialog with planned matches. */
+    /** Opens the Recreate Model Colors confirmation dialog using canonical Rust `modelColorUsage` (no 8 MiB exportJson). */
     fun openRecreateColors(printerSlots: List<ProjectIntents.MoonrakerFilamentSlot> = emptyList()) {
         if (recreateColorsBusy) return
         recreateColorsBusy = true
         pendingRecreateSlots = printerSlots
         work {
-            val json = runCatching { workspace.exportJson().get() }.getOrNull()
-            if (json == null) {
+            val usage = runCatching {
+                workspace.modelColorUsage(ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty)).get()
+            }.getOrNull()
+            if (usage == null) {
                 main.post {
                     recreateColorsBusy = false
                     message = "Could not read project state for color matching."
@@ -1018,7 +1022,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                     vendor = if (s.vendor.isEmpty()) ProjectIntents.OptionalText.Absent(ProjectIntents.Empty) else ProjectIntents.OptionalText.Value(s.vendor),
                 )
             }
-            val plan = RecreateModelColorsEngine.planRecreateModelColors(view, json, convertedSlots)
+            val plan = RecreateModelColorsEngine.planRecreateModelColorsFromUsage(view, usage, convertedSlots)
             main.post {
                 recreateColorsBusy = false
                 if (plan.matches.isEmpty()) {
@@ -1028,6 +1032,329 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                 }
             }
         }
+    }
+
+    // ---- Change Model Colors (`model_remap_colors`) ----
+
+    var changeModelColors by mutableStateOf(ChangeModelColorsDraftState())
+        private set
+
+    /** True immediately after an atomic remap succeeds so the shell can offer an Undo snackbar action. */
+    var changeModelColorsUndoToken by mutableStateOf(0)
+        private set
+
+    @Volatile private var changeColorsGuard: ProjectIntents.SessionGuard? = null
+    @Volatile private var changeColorsVolumeBindings: Map<String, String?> = emptyMap()
+    private val changeColorsQuerySeq = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** Wired by `WorkspaceScreen` to push live preview tints/paint to `SceneSync` on `"project-scene"`. */
+    var onColorRemapPreviewChanged: ((
+        revision: Long,
+        scopeObjectIds: Set<String>?,
+        volumeFilamentIds: Map<String, String?>,
+        colorBySource: Map<String?, Int>,
+    ) -> Unit)? = null
+
+    /** Wired by `WorkspaceScreen` to clear transient preview tints/paint on `SceneSync`. */
+    var onColorRemapPreviewCleared: (() -> Unit)? = null
+
+    /** Public accessor for selected parent object IDs (used by MCP/Voice scope resolution). */
+    fun selectedObjectIds(): List<String> = selectedObjectIdsOf(view)
+
+    private fun unwrapEntity(opt: ProjectIntents.OptionalObjectTreeEntity): ProjectIntents.ObjectTreeEntity? =
+        (opt as? ProjectIntents.OptionalObjectTreeEntity.Value)?.value
+
+    private fun selectedObjectIdsOf(currentView: ProjectView): List<String> {
+        val ids = LinkedHashSet<String>()
+        val ownerByEntity = HashMap<String, String>()
+        for (row in currentView.rows) {
+            val entity = unwrapEntity(row.entity)
+            val owner = unwrapEntity(row.owner) as? ProjectIntents.ObjectTreeEntity.Object
+            if (owner != null) {
+                val ownerId = textFromUnits(owner.value)
+                when (entity) {
+                    is ProjectIntents.ObjectTreeEntity.Instance -> ownerByEntity[textFromUnits(entity.value)] = ownerId
+                    is ProjectIntents.ObjectTreeEntity.Volume -> ownerByEntity[textFromUnits(entity.value)] = ownerId
+                    is ProjectIntents.ObjectTreeEntity.LayerRange -> ownerByEntity[textFromUnits(entity.value)] = ownerId
+                    else -> {}
+                }
+            }
+        }
+        for (ref in currentView.selection.refs) {
+            when (ref) {
+                is ProjectIntents.SelectionEntity.Object -> ids.add(textFromUnits(ref.value))
+                is ProjectIntents.SelectionEntity.Instance -> ownerByEntity[textFromUnits(ref.value)]?.let(ids::add)
+                is ProjectIntents.SelectionEntity.Volume -> ownerByEntity[textFromUnits(ref.value)]?.let(ids::add)
+                is ProjectIntents.SelectionEntity.LayerRange -> ownerByEntity[textFromUnits(ref.value)]?.let(ids::add)
+                else -> {}
+            }
+        }
+        if (ids.isEmpty() && currentView.selection.refs.isNotEmpty()) {
+            for (row in currentView.rows) {
+                if (row.selected) {
+                    (unwrapEntity(row.entity) as? ProjectIntents.ObjectTreeEntity.Object)?.value?.let { ids.add(textFromUnits(it)) }
+                }
+            }
+        }
+        return ids.toList()
+    }
+
+    private fun textFromUnits(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+
+    private fun onProjectViewUpdatedForChangeColors(next: ProjectView) {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val liveRev = next.revision?.revision
+        val liveHash = next.revision?.semanticHash
+        val becameStale = current.revision > 0L && liveRev != null &&
+            (liveRev != current.revision || (liveHash != null && liveHash != current.semanticHash))
+        val liveSelected = selectedObjectIdsOf(next)
+        val drifted = current.scopeMode == ChangeModelColorsScopeMode.SELECTED &&
+            liveSelected.isNotEmpty() &&
+            liveSelected.toSet() != current.pinnedObjectIds.toSet()
+        if (becameStale) {
+            sceneSync?.clearColorRemapPreview()
+            onColorRemapPreviewCleared?.invoke()
+            changeModelColors = current.copy(stale = true, selectionDrifted = drifted, options = next.filaments.options)
+        } else if (drifted != current.selectionDrifted || next.filaments.options != current.options) {
+            changeModelColors = current.copy(selectionDrifted = drifted, options = next.filaments.options)
+        }
+    }
+
+    /**
+     * Opens the non-blocking Change Model Colors sheet (from toolbar, selection bar, inspector,
+     * Android XR, or Voice ambiguity/stale handoff).
+     */
+    fun openChangeModelColors(
+        initialScope: ChangeModelColorsScopeMode? = null,
+        explicitObjectIds: List<String>? = null,
+        prefillDestinations: Map<String?, String>? = null,
+        handoffNote: String? = null,
+        capturedGuard: ProjectIntents.SessionGuard? = null,
+    ) {
+        val currentView = view
+        val selected = explicitObjectIds?.takeIf { it.isNotEmpty() } ?: selectedObjectIdsOf(currentView)
+        val activePlateId = currentView.activePlate?.id ?: currentView.plateList.firstOrNull()?.id
+        val mode = initialScope ?: when {
+            selected.isNotEmpty() -> ChangeModelColorsScopeMode.SELECTED
+            activePlateId != null -> ChangeModelColorsScopeMode.ACTIVE_PLATE
+            else -> ChangeModelColorsScopeMode.PROJECT
+        }
+        changeColorsGuard = capturedGuard
+        changeModelColors = ChangeModelColorsDraftState(
+            isOpen = true,
+            scopeMode = mode,
+            pinnedObjectIds = selected,
+            activePlateId = activePlateId,
+            loading = true,
+            handoffNote = handoffNote,
+            options = currentView.filaments.options,
+        )
+        loadChangeModelColorsUsage(preserveDraft = false, prefillDestinations = prefillDestinations)
+    }
+
+    fun closeChangeModelColors() {
+        changeColorsQuerySeq.incrementAndGet()
+        changeColorsGuard = null
+        changeColorsVolumeBindings = emptyMap()
+        sceneSync?.clearColorRemapPreview()
+        onColorRemapPreviewCleared?.invoke()
+        if (changeModelColors.isOpen) {
+            changeModelColors = ChangeModelColorsDraftState()
+        }
+    }
+
+    fun selectChangeColorsScope(mode: ChangeModelColorsScopeMode) {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val pinned = if (mode == ChangeModelColorsScopeMode.SELECTED && current.pinnedObjectIds.isEmpty()) {
+            selectedObjectIdsOf(view)
+        } else {
+            current.pinnedObjectIds
+        }
+        if (mode == ChangeModelColorsScopeMode.SELECTED && pinned.isEmpty()) return
+        changeModelColors = current.copy(scopeMode = mode, pinnedObjectIds = pinned, loading = true, errorMessage = null)
+        loadChangeModelColorsUsage(preserveDraft = true, prefillDestinations = null)
+    }
+
+    fun updateChangeColorsSelection() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val selected = selectedObjectIdsOf(view)
+        if (selected.isEmpty()) return
+        changeModelColors = current.copy(
+            scopeMode = ChangeModelColorsScopeMode.SELECTED,
+            pinnedObjectIds = selected,
+            selectionDrifted = false,
+            loading = true,
+            errorMessage = null,
+        )
+        loadChangeModelColorsUsage(preserveDraft = true, prefillDestinations = null)
+    }
+
+    fun reloadChangeColorsAfterStale() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        changeColorsGuard = null
+        changeModelColors = current.copy(stale = false, unknownOutcome = false, loading = true, errorMessage = null)
+        loadChangeModelColorsUsage(preserveDraft = true, prefillDestinations = null)
+    }
+
+    fun setChangeColorsDestination(sourceFilamentId: String?, destinationFilamentId: String) {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val next = ChangeModelColorsDraftLogic.withDestination(current, sourceFilamentId, destinationFilamentId)
+        changeModelColors = next
+        syncChangeColorsLivePreview(next)
+    }
+
+    fun swapChangeColorsFirstTwo() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val next = ChangeModelColorsDraftLogic.swapFirstTwo(current)
+        changeModelColors = next
+        syncChangeColorsLivePreview(next)
+    }
+
+    fun autoMatchChangeColors() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val next = ChangeModelColorsDraftLogic.autoMatchCurrentColors(current)
+        changeModelColors = next
+        syncChangeColorsLivePreview(next)
+    }
+
+    fun resetChangeColorsDraft() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying) return
+        val next = ChangeModelColorsDraftLogic.resetDraft(current)
+        changeModelColors = next
+        sceneSync?.clearColorRemapPreview()
+        onColorRemapPreviewCleared?.invoke()
+    }
+
+    fun applyChangeModelColors() {
+        val current = changeModelColors
+        if (!current.isOpen || current.applying || current.stale) return
+        val scope = ChangeModelColorsDraftLogic.wireScope(current) ?: return
+        val mappings = ChangeModelColorsDraftLogic.buildMappings(current)
+        if (mappings.isEmpty()) return
+        val guard = changeColorsGuard
+        changeModelColors = current.copy(applying = true, errorMessage = null, unknownOutcome = false)
+        sceneSync?.clearColorRemapPreview()
+        onColorRemapPreviewCleared?.invoke()
+        work {
+            val result = runCatching {
+                workspace.remapModelColors(scope = scope, mappings = mappings, guard = guard).get()
+            }
+            main.post {
+                val receipt = result.getOrNull()
+                if (receipt != null) {
+                    if (receipt.receiptUnavailable) {
+                        changeModelColors = changeModelColors.copy(
+                            applying = false,
+                            unknownOutcome = true,
+                            errorMessage = getApplication<Application>().getString(R.string.change_colors_unknown_outcome),
+                        )
+                    } else if (receipt.emptyEffectiveDelta) {
+                        closeChangeModelColors()
+                        message = getApplication<Application>().getString(R.string.change_colors_no_changes_toast)
+                    } else {
+                        closeChangeModelColors()
+                        message = getApplication<Application>().getString(
+                            R.string.change_colors_applied_toast,
+                            mappings.size.toString(),
+                        )
+                        changeModelColorsUndoToken += 1
+                    }
+                } else {
+                    val err = result.exceptionOrNull()?.let(::cause)
+                    val msg = err?.message ?: err?.javaClass?.simpleName ?: "Remap failed"
+                    val isStale = msg.contains("stale", ignoreCase = true) || msg.contains("changed", ignoreCase = true)
+                    changeModelColors = changeModelColors.copy(
+                        applying = false,
+                        stale = isStale,
+                        errorMessage = if (isStale) {
+                            getApplication<Application>().getString(R.string.change_colors_warning_stale)
+                        } else {
+                            msg
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadChangeModelColorsUsage(
+        preserveDraft: Boolean,
+        prefillDestinations: Map<String?, String>?,
+    ) {
+        val snapshotState = changeModelColors
+        val scope = ChangeModelColorsDraftLogic.wireScope(snapshotState)
+        if (scope == null) {
+            changeModelColors = snapshotState.copy(loading = false, rows = emptyList())
+            onColorRemapPreviewCleared?.invoke()
+            return
+        }
+        val token = changeColorsQuerySeq.incrementAndGet()
+        val unassignedLabel = getApplication<Application>().getString(R.string.change_colors_default_unassigned)
+        work {
+            val outcome = runCatching {
+                val guard = changeColorsGuard ?: workspace.captureSessionGuard().get()
+                val usage = workspace.modelColorUsage(scope).get()
+                val bindings = workspace.volumeFilamentBindings(scope).get()
+                Triple(guard, usage, bindings)
+            }
+            main.post {
+                if (changeColorsQuerySeq.get() != token || !changeModelColors.isOpen) return@post
+                val triple = outcome.getOrNull()
+                if (triple == null) {
+                    val err = outcome.exceptionOrNull()?.let(::cause)
+                    if (err is java.util.concurrent.CancellationException) return@post
+                    changeModelColors = changeModelColors.copy(
+                        loading = false,
+                        errorMessage = err?.message ?: "Could not inspect model colors",
+                    )
+                    onColorRemapPreviewCleared?.invoke()
+                    return@post
+                }
+                val (guard, usage, bindings) = triple
+                changeColorsGuard = guard
+                changeColorsVolumeBindings = bindings
+                val next = ChangeModelColorsDraftLogic.applyUsageReply(
+                    current = changeModelColors,
+                    reply = usage,
+                    options = view.filaments.options,
+                    defaultUnassignedLabel = unassignedLabel,
+                    preserveDraft = preserveDraft,
+                    prefillDestinations = prefillDestinations,
+                )
+                changeModelColors = next
+                syncChangeColorsLivePreview(next)
+            }
+        }
+    }
+
+    private fun syncChangeColorsLivePreview(state: ChangeModelColorsDraftState) {
+        val colorMap = ChangeModelColorsDraftLogic.buildPreviewColorMap(state)
+        if (colorMap.isEmpty()) {
+            sceneSync?.clearColorRemapPreview()
+            onColorRemapPreviewCleared?.invoke()
+            return
+        }
+        val scopeObjects: Set<String>? = when (state.scopeMode) {
+            ChangeModelColorsScopeMode.SELECTED -> state.pinnedObjectIds.toSet()
+            ChangeModelColorsScopeMode.ACTIVE_PLATE -> {
+                val activePlate = state.activePlateId
+                if (activePlate == null) null
+                else view.rows.mapNotNull { row ->
+                    (unwrapEntity(row.entity) as? ProjectIntents.ObjectTreeEntity.Object)?.value?.let(::textFromUnits)
+                }.toSet().takeIf { it.isNotEmpty() }
+            }
+            ChangeModelColorsScopeMode.PROJECT -> null
+        }
+        sceneSync?.setColorRemapPreview(state.revision, scopeObjects, changeColorsVolumeBindings, colorMap)
+        onColorRemapPreviewChanged?.invoke(state.revision, scopeObjects, changeColorsVolumeBindings, colorMap)
     }
 
     /** Closes the Recreate Model Colors dialog without applying. */

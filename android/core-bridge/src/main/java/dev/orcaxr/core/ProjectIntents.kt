@@ -6,9 +6,9 @@ object ProjectIntents {
     const val SESSION_VERSION = 1
     const val MAX_BYTES = 1048576
     const val MAX_NODES = 131072
-    const val MAX_DEPTH = 12
+    const val MAX_DEPTH = 16
     /** The bulk tier's bounds, for roots carrying a printer's replies decoded. */
-    internal val BULK = ProjectIntentLimits(16777216, 4194304, 12)
+    internal val BULK = ProjectIntentLimits(16777216, 4194304, 16)
     private fun readUnit(v: Any): Int {
         return ProjectIntentJson.integer(v, 0L, 65535L).toInt()
     }
@@ -1728,6 +1728,71 @@ object ProjectIntents {
             w.field("path") { writeEditText(w, v.path) }
         }
     }
+    private fun readModelColorObjectIds(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 1, 512)
+        return List(array.length()) { readId(array.get(it)) }
+    }
+    private fun writeModelColorObjectIds(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 1, 512) { writeId(w, it) }
+    }
+    sealed interface ModelColorScope {
+        data class Objects(val value: List<List<Int>>) : ModelColorScope
+        data class Plate(val value: ProjectIntents.PlateScope) : ModelColorScope
+        data class Project(val value: ProjectIntents.Empty) : ModelColorScope
+    }
+    private fun readModelColorScope(v: Any): ModelColorScope {
+        val obj = ProjectIntentJson.fields(v, setOf("objects", "plate", "project"), true)
+        return when(val key = obj.keys().next()) {
+            "objects" -> ModelColorScope.Objects(readModelColorObjectIds(obj.get(key)))
+            "plate" -> ModelColorScope.Plate(readPlateScope(obj.get(key)))
+            "project" -> ModelColorScope.Project(readEmpty(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeModelColorScope(w: ProjectIntentWriter, v: ModelColorScope) {
+        w.obj { when(v) {
+            is ModelColorScope.Objects -> w.field("objects") { writeModelColorObjectIds(w, v.value) }
+            is ModelColorScope.Plate -> w.field("plate") { writePlateScope(w, v.value) }
+            is ModelColorScope.Project -> w.field("project") { writeEmpty(w, v.value) }
+        } }
+    }
+    data class ModelColorMapping(val sourceFilamentId: OptionalId, val destinationFilamentId: List<Int>)
+    private fun readModelColorMapping(v: Any): ModelColorMapping {
+        val obj = ProjectIntentJson.fields(v, setOf("sourceFilamentId", "destinationFilamentId"), false)
+        return ModelColorMapping(readOptionalId(obj.get("sourceFilamentId")), readId(obj.get("destinationFilamentId")))
+    }
+    private fun writeModelColorMapping(w: ProjectIntentWriter, v: ModelColorMapping) {
+        w.obj {
+            w.field("sourceFilamentId") { writeOptionalId(w, v.sourceFilamentId) }
+            w.field("destinationFilamentId") { writeId(w, v.destinationFilamentId) }
+        }
+    }
+    private fun readModelColorMappings(v: Any): List<ModelColorMapping> {
+        val array = ProjectIntentJson.list(v, 1, 128)
+        return List(array.length()) { readModelColorMapping(array.get(it)) }
+    }
+    private fun writeModelColorMappings(w: ProjectIntentWriter, v: List<ModelColorMapping>) {
+        w.array(v, 1, 128) { writeModelColorMapping(w, it) }
+    }
+    private fun readModelColorMixedFilamentInputs(v: Any): List<MixedFilamentInput> {
+        val array = ProjectIntentJson.list(v, 0, 16)
+        return List(array.length()) { readMixedFilamentInput(array.get(it)) }
+    }
+    private fun writeModelColorMixedFilamentInputs(w: ProjectIntentWriter, v: List<MixedFilamentInput>) {
+        w.array(v, 0, 16) { writeMixedFilamentInput(w, it) }
+    }
+    data class RemapModelColors(val scope: ModelColorScope, val mappings: List<ModelColorMapping>, val newMixedFilaments: List<MixedFilamentInput>)
+    private fun readRemapModelColors(v: Any): RemapModelColors {
+        val obj = ProjectIntentJson.fields(v, setOf("scope", "mappings", "newMixedFilaments"), false)
+        return RemapModelColors(readModelColorScope(obj.get("scope")), readModelColorMappings(obj.get("mappings")), readModelColorMixedFilamentInputs(obj.get("newMixedFilaments")))
+    }
+    private fun writeRemapModelColors(w: ProjectIntentWriter, v: RemapModelColors) {
+        w.obj {
+            w.field("scope") { writeModelColorScope(w, v.scope) }
+            w.field("mappings") { writeModelColorMappings(w, v.mappings) }
+            w.field("newMixedFilaments") { writeModelColorMixedFilamentInputs(w, v.newMixedFilaments) }
+        }
+    }
     sealed interface Command {
         data class AddPlate(val value: ProjectIntents.AddPlate) : Command
         data class DuplicatePlate(val value: ProjectIntents.DuplicatePlate) : Command
@@ -1789,9 +1854,10 @@ object ProjectIntents {
         data class CreateAuxiliaryFolder(val value: ProjectIntents.CreateAuxiliaryFolder) : Command
         data class RenameAuxiliary(val value: ProjectIntents.RenameAuxiliary) : Command
         data class DeleteAuxiliary(val value: ProjectIntents.DeleteAuxiliary) : Command
+        data class RemapModelColors(val value: ProjectIntents.RemapModelColors) : Command
     }
     private fun readCommand(v: Any): Command {
-        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes", "createAuxiliaryFolder", "renameAuxiliary", "deleteAuxiliary"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes", "createAuxiliaryFolder", "renameAuxiliary", "deleteAuxiliary", "remapModelColors"), true)
         return when(val key = obj.keys().next()) {
             "addPlate" -> Command.AddPlate(readAddPlate(obj.get(key)))
             "duplicatePlate" -> Command.DuplicatePlate(readDuplicatePlate(obj.get(key)))
@@ -1853,6 +1919,7 @@ object ProjectIntents {
             "createAuxiliaryFolder" -> Command.CreateAuxiliaryFolder(readCreateAuxiliaryFolder(obj.get(key)))
             "renameAuxiliary" -> Command.RenameAuxiliary(readRenameAuxiliary(obj.get(key)))
             "deleteAuxiliary" -> Command.DeleteAuxiliary(readDeleteAuxiliary(obj.get(key)))
+            "remapModelColors" -> Command.RemapModelColors(readRemapModelColors(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -1918,6 +1985,7 @@ object ProjectIntents {
             is Command.CreateAuxiliaryFolder -> w.field("createAuxiliaryFolder") { writeCreateAuxiliaryFolder(w, v.value) }
             is Command.RenameAuxiliary -> w.field("renameAuxiliary") { writeRenameAuxiliary(w, v.value) }
             is Command.DeleteAuxiliary -> w.field("deleteAuxiliary") { writeDeleteAuxiliary(w, v.value) }
+            is Command.RemapModelColors -> w.field("remapModelColors") { writeRemapModelColors(w, v.value) }
         } }
     }
     private fun readCommands(v: Any): List<Command> {
@@ -12439,6 +12507,54 @@ object ProjectIntents {
             w.field("requiresConfirmation") { writeFlag(w, v.requiresConfirmation) }
         }
     }
+    data class ModelColorUsageRequest(val scope: ModelColorScope)
+    private fun readModelColorUsageRequest(v: Any): ModelColorUsageRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("scope"), false)
+        return ModelColorUsageRequest(readModelColorScope(obj.get("scope")))
+    }
+    private fun writeModelColorUsageRequest(w: ProjectIntentWriter, v: ModelColorUsageRequest) {
+        w.obj {
+            w.field("scope") { writeModelColorScope(w, v.scope) }
+        }
+    }
+    data class ModelColorUsageEntry(val filamentId: OptionalId, val objectCount: Long, val volumeCount: Long, val layerRangeCount: Long, val paintedFacetCount: Long, val referencedByWipeTower: Boolean, val referencedByLayerEventCount: Long)
+    private fun readModelColorUsageEntry(v: Any): ModelColorUsageEntry {
+        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "objectCount", "volumeCount", "layerRangeCount", "paintedFacetCount", "referencedByWipeTower", "referencedByLayerEventCount"), false)
+        return ModelColorUsageEntry(readOptionalId(obj.get("filamentId")), readCounter(obj.get("objectCount")), readCounter(obj.get("volumeCount")), readCounter(obj.get("layerRangeCount")), readCounter(obj.get("paintedFacetCount")), readFlag(obj.get("referencedByWipeTower")), readCounter(obj.get("referencedByLayerEventCount")))
+    }
+    private fun writeModelColorUsageEntry(w: ProjectIntentWriter, v: ModelColorUsageEntry) {
+        w.obj {
+            w.field("filamentId") { writeOptionalId(w, v.filamentId) }
+            w.field("objectCount") { writeCounter(w, v.objectCount) }
+            w.field("volumeCount") { writeCounter(w, v.volumeCount) }
+            w.field("layerRangeCount") { writeCounter(w, v.layerRangeCount) }
+            w.field("paintedFacetCount") { writeCounter(w, v.paintedFacetCount) }
+            w.field("referencedByWipeTower") { writeFlag(w, v.referencedByWipeTower) }
+            w.field("referencedByLayerEventCount") { writeCounter(w, v.referencedByLayerEventCount) }
+        }
+    }
+    private fun readModelColorUsageEntries(v: Any): List<ModelColorUsageEntry> {
+        val array = ProjectIntentJson.list(v, 0, 128)
+        return List(array.length()) { readModelColorUsageEntry(array.get(it)) }
+    }
+    private fun writeModelColorUsageEntries(w: ProjectIntentWriter, v: List<ModelColorUsageEntry>) {
+        w.array(v, 0, 128) { writeModelColorUsageEntry(w, it) }
+    }
+    data class ModelColorUsageReply(val revision: Long, val hash: List<Int>, val scopeObjectCount: Long, val affectedInstanceCount: Long, val entries: List<ModelColorUsageEntry>, val remainingFilamentBudget: Long)
+    private fun readModelColorUsageReply(v: Any): ModelColorUsageReply {
+        val obj = ProjectIntentJson.fields(v, setOf("revision", "hash", "scopeObjectCount", "affectedInstanceCount", "entries", "remainingFilamentBudget"), false)
+        return ModelColorUsageReply(readSourceRevision(obj.get("revision")), readFingerprint(obj.get("hash")), readCounter(obj.get("scopeObjectCount")), readCounter(obj.get("affectedInstanceCount")), readModelColorUsageEntries(obj.get("entries")), readCounter(obj.get("remainingFilamentBudget")))
+    }
+    private fun writeModelColorUsageReply(w: ProjectIntentWriter, v: ModelColorUsageReply) {
+        w.obj {
+            w.field("revision") { writeSourceRevision(w, v.revision) }
+            w.field("hash") { writeFingerprint(w, v.hash) }
+            w.field("scopeObjectCount") { writeCounter(w, v.scopeObjectCount) }
+            w.field("affectedInstanceCount") { writeCounter(w, v.affectedInstanceCount) }
+            w.field("entries") { writeModelColorUsageEntries(w, v.entries) }
+            w.field("remainingFilamentBudget") { writeCounter(w, v.remainingFilamentBudget) }
+        }
+    }
     fun decodeIntent(text: String): Intent = readIntent(ProjectIntentJson.parse(text))
     fun encodeIntent(value: Intent): String = ProjectIntentWriter().also { writeIntent(it, value) }.finish()
     fun decodeBatch(text: String): Batch = readBatch(ProjectIntentJson.parse(text))
@@ -13023,4 +13139,8 @@ object ProjectIntents {
     fun encodeSpoolmanCheckRequest(value: SpoolmanCheckRequest): String = ProjectIntentWriter(BULK).also { writeSpoolmanCheckRequest(it, value) }.finish()
     fun decodeSpoolmanCheckReply(text: String): SpoolmanCheckReply = readSpoolmanCheckReply(ProjectIntentJson.parse(text))
     fun encodeSpoolmanCheckReply(value: SpoolmanCheckReply): String = ProjectIntentWriter().also { writeSpoolmanCheckReply(it, value) }.finish()
+    fun decodeModelColorUsageRequest(text: String): ModelColorUsageRequest = readModelColorUsageRequest(ProjectIntentJson.parse(text))
+    fun encodeModelColorUsageRequest(value: ModelColorUsageRequest): String = ProjectIntentWriter().also { writeModelColorUsageRequest(it, value) }.finish()
+    fun decodeModelColorUsageReply(text: String): ModelColorUsageReply = readModelColorUsageReply(ProjectIntentJson.parse(text))
+    fun encodeModelColorUsageReply(value: ModelColorUsageReply): String = ProjectIntentWriter().also { writeModelColorUsageReply(it, value) }.finish()
 }

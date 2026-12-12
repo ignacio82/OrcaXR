@@ -3,7 +3,7 @@
   "sources": [
     {
       "path": "tools/cross-platform/project-command-vectors.mjs",
-      "sha256": "b503211d89bb4501f416c88d8fb1d6edd3cffda79731e6587b22c59bc4de7a80"
+      "sha256": "366cd7f2eb2e21438ee4bdf1029573e013d83934a0007ea192b0ccd4e8a88559"
     },
     {
       "path": "web/src/project/commands.ts",
@@ -83,7 +83,11 @@
     },
     {
       "path": "web/src/project/filaments/commands.ts",
-      "sha256": "fc7f3eee441d180034f31a9e02a04e63b6be14395be9156950c5944c7eb758bf"
+      "sha256": "8ea911416a93a98acc729480fbd7932910ebffdf536f8ef356db26cc49b71574"
+    },
+    {
+      "path": "web/src/project/filaments/colorUsage.ts",
+      "sha256": "7b3d0c9550017a5b8a5f15cc462d1eb67793d2a9260012bd1a11ae103efe6581"
     },
     {
       "path": "web/src/project/filaments/mixedCommands.ts",
@@ -103,7 +107,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "b7834292a04dc83814eabb407c23fd89f30054ccf14f5b6ffb429beff8562c75"
+      "sha256": "a43fcae77f09857d7bf61a564f55e1ba0c766123be06b6ac42a1e59af4ae49f0"
     },
     {
       "path": "web/src/project/history/command.ts",
@@ -147,7 +151,7 @@
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "60e907726ee98434b26c62e413a8ce7691d2d7a2bd7c35d69d61b1f1b1584170"
+      "sha256": "b7cd2b73ef21f2f6bd69896e16447468ca53315d38fef8334d85b389702653d7"
     },
     {
       "path": "contracts/runtime/project-intents.ts",
@@ -155,7 +159,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "948622a1c7a36a63c22d5a0ec32c162f86156ffb0dff280575492d9d54c399d5"
+      "sha256": "db58669edc3754438c9083e308d1090306e2861a40baadd39ad07f9dc8f09bcb"
     }
   ],
   "contents": [
@@ -605,7 +609,11 @@
     "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"brimEars\":[{\"headFrontRadiusMm\":1,\"positionMm\":[1,2,0]}],\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"foreign\":{\"dropped\":true},\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}},{\"extensionData\":{\"kept\":1},\"id\":\"import:instance:second\",\"name\":\"Second\",\"printable\":false,\"transform\":{\"rotation\":[1,1,1,1],\"scale\":[1,-1,2],\"translationMm\":[-20,10,1]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:wing\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:cap\",\"name\":\"Cap\\\\\\\"\\u0000\\ud800😀\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,2],\"scale\":[-1,1,1],\"translationMm\":[0,0,12.5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:single\",\"instances\":[{\"id\":\"import:instance:single\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:single0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:modifier\",\"instances\":[{\"id\":\"import:instance:modifier\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:modifier1\",\"name\":\"Wing\",\"role\":\"parameter-modifier\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:ranged\",\"instances\":[{\"id\":\"import:instance:ranged\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[{\"config\":{},\"id\":\"import:range:ranged\",\"maxZMm\":5,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:ranged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:ranged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:extended\",\"instances\":[{\"id\":\"import:instance:extended\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:extended0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:extended1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:far\",\"instances\":[{\"id\":\"import:instance:far\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[10,10,10],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:far0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:far1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[1e+308,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:imported\",\"instances\":[{\"id\":\"import:instance:imported\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:imported0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:imported1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"parts.3mf\",\"format\":\"project-3mf\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"mode\":\"geometry-only\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:merged\",\"instances\":[{\"id\":\"import:instance:merged\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:merged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:merged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"},\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:mixed\",\"instances\":[{\"id\":\"import:instance:mixed\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:mixed0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:mixed1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":2},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":888,\"digest\":\"fnv1a64:6c5f75258a69b604\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"indices\":{\"byteLength\":576,\"byteOffset\":312,\"componentCount\":1,\"componentType\":\"uint32\",\"count\":144},\"positions\":{\"byteLength\":312,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":26},\"triangleCount\":48}}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
     "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"brimEars\":[{\"headFrontRadiusMm\":1,\"positionMm\":[1,2,0]}],\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"foreign\":{\"dropped\":true},\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}},{\"extensionData\":{\"kept\":1},\"id\":\"import:instance:second\",\"name\":\"Second\",\"printable\":false,\"transform\":{\"rotation\":[1,1,1,1],\"scale\":[1,-1,2],\"translationMm\":[-20,10,1]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:wing\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:cap\",\"name\":\"Cap\\\\\\\"\\u0000\\ud800😀\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,2],\"scale\":[-1,1,1],\"translationMm\":[0,0,12.5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:single\",\"instances\":[{\"id\":\"import:instance:single\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:single0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:modifier\",\"instances\":[{\"id\":\"import:instance:modifier\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:modifier1\",\"name\":\"Wing\",\"role\":\"parameter-modifier\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:ranged\",\"instances\":[{\"id\":\"import:instance:ranged\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[{\"config\":{},\"id\":\"import:range:ranged\",\"maxZMm\":5,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:ranged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:ranged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:extended\",\"instances\":[{\"id\":\"import:instance:extended\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:extended0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:extended1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:far\",\"instances\":[{\"id\":\"import:instance:far\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[10,10,10],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:far0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:far1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[1e+308,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":3},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:imported-out0\",\"instances\":[{\"id\":\"import:instance:imported-out0-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[107.42462120245875,48.93933982822018,7.5]}}],\"layerRanges\":[],\"name\":\"Body\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:imported0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"}},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:object:imported-out1\",\"instances\":[{\"id\":\"import:instance:imported-out1-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[92.30915309442452,42.31127441476808,3]}}],\"layerRanges\":[],\"name\":\"Wing\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"id\":\"import:volume:imported1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"parts.3mf\",\"format\":\"project-3mf\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"mode\":\"geometry-only\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:merged\",\"instances\":[{\"id\":\"import:instance:merged\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:merged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:merged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"},\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:mixed\",\"instances\":[{\"id\":\"import:instance:mixed\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:mixed0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:mixed1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":2},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":888,\"digest\":\"fnv1a64:6c5f75258a69b604\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"indices\":{\"byteLength\":576,\"byteOffset\":312,\"componentCount\":1,\"componentType\":\"uint32\",\"count\":144},\"positions\":{\"byteLength\":312,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":26},\"triangleCount\":48}}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
     "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"brimEars\":[{\"headFrontRadiusMm\":1,\"positionMm\":[1,2,0]}],\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"foreign\":{\"dropped\":true},\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}},{\"extensionData\":{\"kept\":1},\"id\":\"import:instance:second\",\"name\":\"Second\",\"printable\":false,\"transform\":{\"rotation\":[1,1,1,1],\"scale\":[1,-1,2],\"translationMm\":[-20,10,1]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:wing\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:cap\",\"name\":\"Cap\\\\\\\"\\u0000\\ud800😀\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,2],\"scale\":[-1,1,1],\"translationMm\":[0,0,12.5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:single\",\"instances\":[{\"id\":\"import:instance:single\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:single0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:modifier\",\"instances\":[{\"id\":\"import:instance:modifier\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:modifier1\",\"name\":\"Wing\",\"role\":\"parameter-modifier\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:ranged\",\"instances\":[{\"id\":\"import:instance:ranged\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[{\"config\":{},\"id\":\"import:range:ranged\",\"maxZMm\":5,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:ranged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:ranged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:extended\",\"instances\":[{\"id\":\"import:instance:extended\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:extended0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:extended1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:far\",\"instances\":[{\"id\":\"import:instance:far\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[10,10,10],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:far0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:far1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[1e+308,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":3},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:imported-out0\",\"instances\":[{\"id\":\"import:instance:imported-out0-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[107.42462120245875,48.93933982822018,7.5]}}],\"layerRanges\":[],\"name\":\"Body\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:imported0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"}},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:object:imported-out1\",\"instances\":[{\"id\":\"import:instance:imported-out1-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[92.30915309442452,42.31127441476808,3]}}],\"layerRanges\":[],\"name\":\"Wing\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"id\":\"import:volume:imported1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":3},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"parts.3mf\",\"format\":\"project-3mf\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"mode\":\"geometry-only\"}},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:merged-out0\",\"instances\":[{\"id\":\"import:instance:merged-out0-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[107.42462120245875,48.93933982822018,7.5]}}],\"layerRanges\":[],\"name\":\"Body\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"id\":\"import:volume:merged0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"parts.3mf\",\"format\":\"project-3mf\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"mode\":\"geometry-only\"}},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:object:merged-out1\",\"instances\":[{\"id\":\"import:instance:merged-out1-0\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[92.30915309442452,42.31127441476808,3]}}],\"layerRanges\":[],\"name\":\"Wing\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"id\":\"import:volume:merged1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"extensionData\":{\"orcaxr:importSource\":{\"filename\":\"pair.stl\",\"format\":\"stl\",\"importedAt\":\"2026-10-10T00:00:00.000Z\",\"unit\":\"mm\"},\"orcaxr:owner\":\"host\"},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:mixed\",\"instances\":[{\"id\":\"import:instance:mixed\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0.3826834323650898,0.9238795325112867],\"scale\":[1.5,1.5,1.5],\"translationMm\":[100,50,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:mixed0\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0.1,0.2,0.3,0.9],\"scale\":[1,2,0.5],\"translationMm\":[3,-4,5]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"sparse_infill_density\":40,\"wall_loops\":5},\"extensionData\":{\"orcaxr:note\":\"kept\"},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"import:volume:mixed1\",\"name\":\"Wing\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":48},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[-7.25,0.001,2]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":2},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":888,\"digest\":\"fnv1a64:6c5f75258a69b604\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"indices\":{\"byteLength\":576,\"byteOffset\":312,\"componentCount\":1,\"componentType\":\"uint32\",\"count\":144},\"positions\":{\"byteLength\":312,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":26},\"triangleCount\":48}}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
-    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{\"layer_height\":0.12},\"id\":\"6d61838f-b269-4f7e-b8a4-e7c2a7acb1d1\",\"maxZMm\":5,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:second\",\"name\":\"Second\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:modifier\",\"instances\":[{\"id\":\"import:instance:modifier\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier0\",\"name\":\"Body\",\"role\":\"negative-volume\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier1\",\"name\":\"Second\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":2},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}"
+    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{\"layer_height\":0.12},\"id\":\"6d61838f-b269-4f7e-b8a4-e7c2a7acb1d1\",\"maxZMm\":5,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:second\",\"name\":\"Second\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:modifier\",\"instances\":[{\"id\":\"import:instance:modifier\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier0\",\"name\":\"Body\",\"role\":\"negative-volume\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}},{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:modifier1\",\"name\":\"Second\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":1},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":2},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":1},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#ffff00\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:third\",\"material\":\"PLA\",\"name\":\"Head 3 PLA\",\"toolId\":2},{\"color\":\"#ffffff\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:fourth\",\"material\":\"PLA\",\"name\":\"Head 4 PLA\",\"toolId\":3},{\"color\":\"#111111\",\"config\":{},\"enabled\":false,\"id\":\"import:filament:off\",\"material\":\"PLA\",\"name\":\"Head 5 Disabled\",\"toolId\":4}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{},\"filamentId\":\"import:filament:fourth\",\"id\":\"import:range:r1\",\"maxZMm\":2,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0,1],\"value\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\"},{\"triangles\":[2],\"value\":\"import:filament:third\"}],\"fuzzySkin\":[],\"refinement\":{\"color\":{\"splits\":[{\"node\":{\"children\":[{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"1089f201-ff94-437e-a01f-1aa18f170be0\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:third\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"unpainted\"}}],\"kind\":\"split\",\"specialSide\":0,\"splitSides\":3},\"triangle\":3}],\"triangleCount\":4,\"version\":2}},\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"id\":\"import:object:unassigned\",\"instances\":[{\"id\":\"import:instance:unassigned\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:unassigned\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true,\"wipeTower\":{\"depthMm\":20,\"enabled\":true,\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"positionMm\":[10,10],\"rotationDeg\":0,\"widthMm\":30}},{\"config\":{\"layer_height\":0.2},\"id\":\"import:plate:second\",\"name\":\"Plate 2\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:plate2\",\"instances\":[{\"id\":\"import:instance:plate2\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:volume:plate2\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":1,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":5},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#ffff00\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:third\",\"material\":\"PLA\",\"name\":\"Head 3 PLA\",\"toolId\":2},{\"color\":\"#ffffff\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:fourth\",\"material\":\"PLA\",\"name\":\"Head 4 PLA\",\"toolId\":3},{\"color\":\"#111111\",\"config\":{},\"enabled\":false,\"id\":\"import:filament:off\",\"material\":\"PLA\",\"name\":\"Head 5 Disabled\",\"toolId\":4}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:range:r1\",\"maxZMm\":2,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0,1],\"value\":\"1089f201-ff94-437e-a01f-1aa18f170be0\"},{\"triangles\":[2],\"value\":\"import:filament:fourth\"}],\"fuzzySkin\":[],\"refinement\":{\"color\":{\"splits\":[{\"node\":{\"children\":[{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"1089f201-ff94-437e-a01f-1aa18f170be0\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:third\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:fourth\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"unpainted\"}}],\"kind\":\"split\",\"specialSide\":0,\"splitSides\":3},\"triangle\":3}],\"triangleCount\":4,\"version\":2}},\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"import:filament:third\",\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"id\":\"import:object:unassigned\",\"instances\":[{\"id\":\"import:instance:unassigned\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:unassigned\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true,\"wipeTower\":{\"depthMm\":20,\"enabled\":true,\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"positionMm\":[10,10],\"rotationDeg\":0,\"widthMm\":30}},{\"config\":{\"layer_height\":0.2},\"id\":\"import:plate:second\",\"name\":\"Plate 2\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:plate2\",\"instances\":[{\"id\":\"import:instance:plate2\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:volume:plate2\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":1,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":5},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#ffff00\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:third\",\"material\":\"PLA\",\"name\":\"Head 3 PLA\",\"toolId\":2},{\"color\":\"#ffffff\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:fourth\",\"material\":\"PLA\",\"name\":\"Head 4 PLA\",\"toolId\":3},{\"color\":\"#111111\",\"config\":{},\"enabled\":false,\"id\":\"import:filament:off\",\"material\":\"PLA\",\"name\":\"Head 5 Disabled\",\"toolId\":4}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:range:r1\",\"maxZMm\":2,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0,1],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"},{\"triangles\":[2],\"value\":\"import:filament:fourth\"}],\"fuzzySkin\":[],\"refinement\":{\"color\":{\"splits\":[{\"node\":{\"children\":[{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:third\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:fourth\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"unpainted\"}}],\"kind\":\"split\",\"specialSide\":0,\"splitSides\":3},\"triangle\":3}],\"triangleCount\":4,\"version\":2}},\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"import:filament:third\",\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"id\":\"import:object:unassigned\",\"instances\":[{\"id\":\"import:instance:unassigned\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:unassigned\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true,\"wipeTower\":{\"depthMm\":20,\"enabled\":true,\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"positionMm\":[10,10],\"rotationDeg\":0,\"widthMm\":30}},{\"config\":{\"layer_height\":0.2},\"id\":\"import:plate:second\",\"name\":\"Plate 2\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:plate2\",\"instances\":[{\"id\":\"import:instance:plate2\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:volume:plate2\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":1,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":5},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+    "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"},{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":60},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":40}],\"config\":{},\"displayColor\":\"#FF8800\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"fullSpectrum\":{\"componentAId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"componentASurfaceOffsetMm\":0,\"componentBId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"componentBSurfaceOffsetMm\":0,\"custom\":true,\"deleted\":false,\"distributionMode\":2,\"gradientComponentIds\":[],\"gradientComponentWeights\":[],\"gradientEnabled\":false,\"gradientEnd\":0.2,\"gradientStart\":0.8,\"localZMaxSublayers\":0,\"manualPatternGroups\":[],\"mixBPercent\":40,\"originAuto\":false,\"pointillismAllFilaments\":false,\"ratioA\":3,\"ratioB\":2,\"schemaVersion\":1,\"uiMode\":0,\"upstreamStableId\":\"13564518229417414028\"},\"id\":\"import:mixed:inline\",\"name\":\"Inline Sunset\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#ffff00\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:third\",\"material\":\"PLA\",\"name\":\"Head 3 PLA\",\"toolId\":2},{\"color\":\"#ffffff\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:fourth\",\"material\":\"PLA\",\"name\":\"Head 4 PLA\",\"toolId\":3},{\"color\":\"#111111\",\"config\":{},\"enabled\":false,\"id\":\"import:filament:off\",\"material\":\"PLA\",\"name\":\"Head 5 Disabled\",\"toolId\":4}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:range:r1\",\"maxZMm\":2,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0,1],\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"},{\"triangles\":[2],\"value\":\"import:filament:fourth\"}],\"fuzzySkin\":[],\"refinement\":{\"color\":{\"splits\":[{\"node\":{\"children\":[{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"de8102d0-aadb-4963-b472-d7613233db91\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:fourth\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"unpainted\"}}],\"kind\":\"split\",\"specialSide\":0,\"splitSides\":3},\"triangle\":3}],\"triangleCount\":4,\"version\":2}},\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"import:mixed:inline\",\"id\":\"import:object:unassigned\",\"instances\":[{\"id\":\"import:instance:unassigned\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:unassigned\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true,\"wipeTower\":{\"depthMm\":20,\"enabled\":true,\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"positionMm\":[10,10],\"rotationDeg\":0,\"widthMm\":30}},{\"config\":{\"layer_height\":0.2},\"id\":\"import:plate:second\",\"name\":\"Plate 2\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:plate2\",\"instances\":[{\"id\":\"import:instance:plate2\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:volume:plate2\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":1,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":5},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}"
   ],
   "traces": [
     {
@@ -354768,6 +354776,1947 @@
           },
           "historyRevision": 0,
           "assets": "fnv1a64:737122e47b045c13"
+        }
+      ]
+    },
+    {
+      "name": "remap-model-colors",
+      "options": {},
+      "stateJson": "{\"activePlateId\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"config\":{\"layer_height\":0.24,\"sparse_infill_density\":15},\"createdAt\":\"2026-07-17T00:00:00.000Z\",\"customGcode\":[],\"extensionBlobs\":[],\"filaments\":{\"mixed\":[{\"components\":[{\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"weight\":1},{\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"weight\":1}],\"config\":{},\"displayColor\":\"#800080\",\"distribution\":{\"mode\":\"ratio\"},\"enabled\":true,\"id\":\"de8102d0-aadb-4963-b472-d7613233db91\",\"name\":\"Purple mix\"}],\"physical\":[{\"color\":\"#ff0000\",\"config\":{\"nozzle_temperature\":220},\"enabled\":true,\"id\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"material\":\"PLA\",\"name\":\"Head 1 PLA\",\"toolId\":0},{\"color\":\"#0000ff\",\"config\":{\"nozzle_temperature\":215},\"enabled\":true,\"id\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"material\":\"PLA\",\"name\":\"Head 2 PLA\",\"toolId\":1},{\"color\":\"#ffff00\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:third\",\"material\":\"PLA\",\"name\":\"Head 3 PLA\",\"toolId\":2},{\"color\":\"#ffffff\",\"config\":{},\"enabled\":true,\"id\":\"import:filament:fourth\",\"material\":\"PLA\",\"name\":\"Head 4 PLA\",\"toolId\":3},{\"color\":\"#111111\",\"config\":{},\"enabled\":false,\"id\":\"import:filament:off\",\"material\":\"PLA\",\"name\":\"Head 5 Disabled\",\"toolId\":4}]},\"id\":\"324e21ba-312f-42c8-a131-6cd33a2da2a3\",\"name\":\"Foundation fixture\",\"plates\":[{\"config\":{\"layer_height\":0.2},\"id\":\"078bfd75-9aa9-410f-816e-690593e4a91f\",\"name\":\"Plate 1\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"60c4270b-c049-442a-8313-7564f4cad7ce\",\"instances\":[{\"id\":\"2af2e6b5-613d-43e1-be22-284c5eef4901\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[{\"config\":{},\"filamentId\":\"import:filament:fourth\",\"id\":\"import:range:r1\",\"maxZMm\":2,\"minZMm\":0}],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[{\"triangles\":[0,1],\"value\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\"},{\"triangles\":[2],\"value\":\"import:filament:third\"}],\"fuzzySkin\":[],\"refinement\":{\"color\":{\"splits\":[{\"node\":{\"children\":[{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"1089f201-ff94-437e-a01f-1aa18f170be0\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"assigned\",\"value\":\"import:filament:third\"}},{\"kind\":\"leaf\",\"state\":{\"kind\":\"unpainted\"}}],\"kind\":\"split\",\"specialSide\":0,\"splitSides\":3},\"triangle\":3}],\"triangleCount\":4,\"version\":2}},\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"1089f201-ff94-437e-a01f-1aa18f170be0\",\"id\":\"8f0301bf-3cf5-4f43-8ec7-11cfb3df8106\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]},{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"id\":\"import:object:unassigned\",\"instances\":[{\"id\":\"import:instance:unassigned\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"id\":\"import:volume:unassigned\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":0,\"printable\":true,\"wipeTower\":{\"depthMm\":20,\"enabled\":true,\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"positionMm\":[10,10],\"rotationDeg\":0,\"widthMm\":30}},{\"config\":{\"layer_height\":0.2},\"id\":\"import:plate:second\",\"name\":\"Plate 2\",\"objects\":[{\"config\":{\"layer_height\":0.2,\"wall_loops\":2},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:object:plate2\",\"instances\":[{\"id\":\"import:instance:plate2\",\"printable\":true,\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}],\"layerRanges\":[],\"name\":\"Tiny triangle\",\"volumes\":[{\"annotations\":{\"brim\":[],\"color\":[],\"fuzzySkin\":[],\"seam\":[],\"support\":[],\"topologyRevision\":0},\"config\":{\"wall_loops\":3},\"filamentId\":\"0c792039-0d6d-4a46-93e8-2bbf4ca9af1e\",\"id\":\"import:volume:plate2\",\"name\":\"Body\",\"role\":\"model\",\"source\":{\"assetId\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"topologyRevision\":0,\"triangleCount\":4},\"transform\":{\"rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translationMm\":[0,0,0]}}]}],\"order\":1,\"printable\":true}],\"printer\":{\"profileId\":\"snapmaker-u1\",\"toolCount\":5},\"schemaVersion\":1,\"sourceAssets\":[{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}],\"thumbnails\":[],\"updatedAt\":\"2026-07-17T00:00:00.000Z\"}",
+      "asset": {
+        "descriptorJson": "{\"byteLength\":36,\"digest\":\"fnv1a64:7ab76be23e8693f5\",\"id\":\"e56f9d99-0e2f-403b-8db9-3f52d79dd10d\",\"kind\":\"mesh\",\"mediaType\":\"application/vnd.orcaxr.indexed-mesh\",\"mesh\":{\"positions\":{\"byteLength\":36,\"byteOffset\":0,\"componentCount\":3,\"componentType\":\"float32\",\"count\":3},\"triangleCount\":4},\"provenance\":{\"source\":\"import\",\"uri\":\"fixture:tiny\"},\"sourceFilename\":\"tiny.stl\"}",
+        "bytes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          65,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          32,
+          65,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "initial": {
+        "snapshot": {
+          "revision": 0,
+          "hash": "fnv1a64:b3ca74879bdfefe6",
+          "content": 447
+        },
+        "selection": {
+          "refs": [],
+          "primary": null
+        },
+        "history": {
+          "undoCount": 0,
+          "redoCount": 0,
+          "undoLabel": null,
+          "redoLabel": null,
+          "dirtyCategories": []
+        },
+        "historyRevision": 0,
+        "assets": "fnv1a64:a1471cdc29b440b8"
+      },
+      "steps": [
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[54,48,99,52,50,55,48,98,45,99,48,52,57,45,52,52,50,97,45,56,51,49,51,45,55,53,54,52,102,52,99,97,100,55,99,101]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48]},{\"sourceFilamentId\":{\"value\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48]},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,116,104,105,114,100]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,116,104,105,114,100]},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,102,111,117,114,116,104]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,102,111,117,114,116,104]},\"destinationFilamentId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 0,
+                "hash": "fnv1a64:b3ca74879bdfefe6",
+                "content": 447
+              },
+              "current": {
+                "revision": 1,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "reason": [
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 0,
+                "redoCount": 0,
+                "undoLabel": null,
+                "redoLabel": null,
+                "dirtyCategories": []
+              },
+              "current": {
+                "undoCount": 1,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 1,
+            "hash": "fnv1a64:9f5300298c8ca0ef",
+            "content": 448
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 1,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              52,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 1,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "undo"
+          },
+          "result": true,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 1,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "current": {
+                "revision": 2,
+                "hash": "fnv1a64:b3ca74879bdfefe6",
+                "content": 447
+              },
+              "reason": [
+                114,
+                101,
+                118,
+                101,
+                114,
+                116,
+                58,
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 1,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 0,
+                "redoCount": 1,
+                "undoLabel": null,
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "dirtyCategories": []
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 2,
+            "hash": "fnv1a64:b3ca74879bdfefe6",
+            "content": 447
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 0,
+            "redoCount": 1,
+            "undoLabel": null,
+            "redoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              52,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "dirtyCategories": []
+          },
+          "historyRevision": 2,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "redo"
+          },
+          "result": true,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 2,
+                "hash": "fnv1a64:b3ca74879bdfefe6",
+                "content": 447
+              },
+              "current": {
+                "revision": 3,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "reason": [
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 0,
+                "redoCount": 1,
+                "undoLabel": null,
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "dirtyCategories": []
+              },
+              "current": {
+                "undoCount": 1,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 3,
+            "hash": "fnv1a64:9f5300298c8ca0ef",
+            "content": 448
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 1,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              52,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 3,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[54,48,99,52,50,55,48,98,45,99,48,52,57,45,52,52,50,97,45,56,51,49,51,45,55,53,54,52,102,52,99,97,100,55,99,101]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48]},\"destinationFilamentId\":[100,101,56,49,48,50,100,48,45,97,97,100,98,45,52,57,54,51,45,98,52,55,50,45,100,55,54,49,51,50,51,51,100,98,57,49]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 3,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "current": {
+                "revision": 4,
+                "hash": "fnv1a64:5c21d9af616e4def",
+                "content": 449
+              },
+              "reason": [
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 1,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 2,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 4,
+            "hash": "fnv1a64:5c21d9af616e4def",
+            "content": 449
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 2,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 4,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"plate\":{\"plateId\":[48,55,56,98,102,100,55,53,45,57,97,97,57,45,52,49,48,102,45,56,49,54,101,45,54,57,48,53,57,51,101,52,97,57,49,102]}},\"mappings\":[{\"sourceFilamentId\":{\"absent\":{}},\"destinationFilamentId\":[105,109,112,111,114,116,58,109,105,120,101,100,58,105,110,108,105,110,101]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,116,104,105,114,100]},\"destinationFilamentId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[105,109,112,111,114,116,58,109,105,120,101,100,58,105,110,108,105,110,101],\"name\":[73,110,108,105,110,101,32,83,117,110,115,101,116],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101],\"weight\":60},{\"filamentId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48],\"weight\":40}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[49,51,53,54,52,53,49,56,50,50,57,52,49,55,52,49,52,48,50,56],\"uiMode\":\"ui0\",\"componentAId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101],\"componentBId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48],\"ratioA\":3,\"ratioB\":2,\"mixBPercent\":40,\"manualPatternGroups\":[],\"gradientComponentIds\":[],\"gradientComponentWeights\":[],\"distributionMode\":\"m2\",\"localZMaxSublayers\":0,\"gradientEnabled\":false,\"gradientStart\":0.8,\"gradientEnd\":0.2,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 4,
+                "hash": "fnv1a64:5c21d9af616e4def",
+                "content": 449
+              },
+              "current": {
+                "revision": 5,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "reason": [
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 2,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 3,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  50,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 5,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[105,109,112,111,114,116,58,111,98,106,101,99,116,58,117,110,97,115,115,105,103,110,101,100]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,111,102,102]},\"destinationFilamentId\":[105,109,112,111,114,116,58,109,105,120,101,100,58,111,114,112,104,97,110]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[105,109,112,111,114,116,58,109,105,120,101,100,58,111,114,112,104,97,110],\"name\":[79,114,112,104,97,110],\"displayColor\":[35,48,48,70,70,56,56],\"components\":[{\"filamentId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101],\"weight\":50},{\"filamentId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48],\"weight\":50}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[49,54,50,49,49,57,55,57,55,52,55,54,51,48,53,49,49,55,55,57],\"uiMode\":\"ui0\",\"componentAId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101],\"componentBId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48],\"ratioA\":1,\"ratioB\":1,\"mixBPercent\":50,\"manualPatternGroups\":[],\"gradientComponentIds\":[],\"gradientComponentWeights\":[],\"distributionMode\":\"m2\",\"localZMaxSublayers\":0,\"gradientEnabled\":false,\"gradientStart\":0.8,\"gradientEnd\":0.2,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": null,
+          "effects": [],
+          "snapshot": {
+            "revision": 5,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[54,48,99,52,50,55,48,98,45,99,48,52,57,45,52,52,50,97,45,56,51,49,51,45,55,53,54,52,102,52,99,97,100,55,99,101]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,111,102,102]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": [
+            68,
+            101,
+            115,
+            116,
+            105,
+            110,
+            97,
+            116,
+            105,
+            111,
+            110,
+            32,
+            102,
+            105,
+            108,
+            97,
+            109,
+            101,
+            110,
+            116,
+            32,
+            105,
+            109,
+            112,
+            111,
+            114,
+            116,
+            58,
+            102,
+            105,
+            108,
+            97,
+            109,
+            101,
+            110,
+            116,
+            58,
+            111,
+            102,
+            102,
+            32,
+            105,
+            115,
+            32,
+            100,
+            105,
+            115,
+            97,
+            98,
+            108,
+            101,
+            100
+          ],
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 5,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "current": {
+                "revision": 6,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "reason": [
+                99,
+                111,
+                109,
+                109,
+                97,
+                110,
+                100,
+                45,
+                97,
+                112,
+                112,
+                108,
+                121,
+                45,
+                114,
+                111,
+                108,
+                108,
+                98,
+                97,
+                99,
+                107
+              ],
+              "dirtyCategories": []
+            }
+          ],
+          "snapshot": {
+            "revision": 6,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[105,109,112,111,114,116,58,111,98,106,101,99,116,58,109,105,115,115,105,110,103]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": [
+            85,
+            110,
+            107,
+            110,
+            111,
+            119,
+            110,
+            32,
+            111,
+            98,
+            106,
+            101,
+            99,
+            116,
+            32,
+            105,
+            109,
+            112,
+            111,
+            114,
+            116,
+            58,
+            111,
+            98,
+            106,
+            101,
+            99,
+            116,
+            58,
+            109,
+            105,
+            115,
+            115,
+            105,
+            110,
+            103
+          ],
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 6,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "current": {
+                "revision": 7,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "reason": [
+                99,
+                111,
+                109,
+                109,
+                97,
+                110,
+                100,
+                45,
+                97,
+                112,
+                112,
+                108,
+                121,
+                45,
+                114,
+                111,
+                108,
+                108,
+                98,
+                97,
+                99,
+                107
+              ],
+              "dirtyCategories": []
+            }
+          ],
+          "snapshot": {
+            "revision": 7,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[49,48,56,57,102,50,48,49,45,102,102,57,52,45,52,51,55,101,45,97,48,49,102,45,49,97,97,49,56,102,49,55,48,98,101,48]},{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,108,97,109,101,110,116,58,116,104,105,114,100]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": [
+            77,
+            111,
+            100,
+            101,
+            108,
+            32,
+            99,
+            111,
+            108,
+            111,
+            114,
+            32,
+            114,
+            101,
+            109,
+            97,
+            112,
+            32,
+            115,
+            111,
+            117,
+            114,
+            99,
+            101,
+            115,
+            32,
+            109,
+            117,
+            115,
+            116,
+            32,
+            98,
+            101,
+            32,
+            117,
+            110,
+            105,
+            113,
+            117,
+            101
+          ],
+          "effects": [],
+          "snapshot": {
+            "revision": 7,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "intent",
+            "json": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]},\"destinationFilamentId\":[48,99,55,57,50,48,51,57,45,48,100,54,100,45,52,97,52,54,45,57,51,101,56,45,50,98,98,102,52,99,97,57,97,102,49,101]}],\"newMixedFilaments\":[]}}}",
+            "coalesce": true
+          },
+          "result": null,
+          "error": [
+            77,
+            111,
+            100,
+            101,
+            108,
+            32,
+            99,
+            111,
+            108,
+            111,
+            114,
+            32,
+            114,
+            101,
+            109,
+            97,
+            112,
+            32,
+            99,
+            97,
+            110,
+            110,
+            111,
+            116,
+            32,
+            109,
+            97,
+            112,
+            32,
+            97,
+            32,
+            115,
+            111,
+            117,
+            114,
+            99,
+            101,
+            32,
+            116,
+            111,
+            32,
+            105,
+            116,
+            115,
+            101,
+            108,
+            102
+          ],
+          "effects": [],
+          "snapshot": {
+            "revision": 7,
+            "hash": "fnv1a64:7cb7838a4e38ea4c",
+            "content": 450
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 3,
+            "redoCount": 0,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": null,
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 5,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "undo"
+          },
+          "result": true,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 7,
+                "hash": "fnv1a64:7cb7838a4e38ea4c",
+                "content": 450
+              },
+              "current": {
+                "revision": 8,
+                "hash": "fnv1a64:5c21d9af616e4def",
+                "content": 449
+              },
+              "reason": [
+                114,
+                101,
+                118,
+                101,
+                114,
+                116,
+                58,
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 3,
+                "redoCount": 0,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  50,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": null,
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 2,
+                "redoCount": 1,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  50,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 8,
+            "hash": "fnv1a64:5c21d9af616e4def",
+            "content": 449
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 2,
+            "redoCount": 1,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114
+            ],
+            "redoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 6,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "undo"
+          },
+          "result": true,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 8,
+                "hash": "fnv1a64:5c21d9af616e4def",
+                "content": 449
+              },
+              "current": {
+                "revision": 9,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "reason": [
+                114,
+                101,
+                118,
+                101,
+                114,
+                116,
+                58,
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 2,
+                "redoCount": 1,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  50,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 1,
+                "redoCount": 2,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 9,
+            "hash": "fnv1a64:9f5300298c8ca0ef",
+            "content": 448
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 1,
+            "redoCount": 2,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              52,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "redoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114
+            ],
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 7,
+          "assets": "fnv1a64:a1471cdc29b440b8"
+        },
+        {
+          "operation": {
+            "kind": "redo"
+          },
+          "result": true,
+          "error": null,
+          "effects": [
+            {
+              "kind": "project",
+              "previous": {
+                "revision": 9,
+                "hash": "fnv1a64:9f5300298c8ca0ef",
+                "content": 448
+              },
+              "current": {
+                "revision": 10,
+                "hash": "fnv1a64:5c21d9af616e4def",
+                "content": 449
+              },
+              "reason": [
+                114,
+                101,
+                109,
+                97,
+                112,
+                45,
+                109,
+                111,
+                100,
+                101,
+                108,
+                45,
+                99,
+                111,
+                108,
+                111,
+                114,
+                115
+              ],
+              "dirtyCategories": [
+                "projectData"
+              ]
+            },
+            {
+              "kind": "history",
+              "previous": {
+                "undoCount": 1,
+                "redoCount": 2,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  52,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              },
+              "current": {
+                "undoCount": 2,
+                "redoCount": 1,
+                "undoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114
+                ],
+                "redoLabel": [
+                  67,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101,
+                  32,
+                  50,
+                  32,
+                  109,
+                  111,
+                  100,
+                  101,
+                  108,
+                  32,
+                  99,
+                  111,
+                  108,
+                  111,
+                  114,
+                  115
+                ],
+                "dirtyCategories": [
+                  "projectData"
+                ]
+              }
+            }
+          ],
+          "snapshot": {
+            "revision": 10,
+            "hash": "fnv1a64:5c21d9af616e4def",
+            "content": 449
+          },
+          "selection": {
+            "refs": [],
+            "primary": null
+          },
+          "history": {
+            "undoCount": 2,
+            "redoCount": 1,
+            "undoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114
+            ],
+            "redoLabel": [
+              67,
+              104,
+              97,
+              110,
+              103,
+              101,
+              32,
+              50,
+              32,
+              109,
+              111,
+              100,
+              101,
+              108,
+              32,
+              99,
+              111,
+              108,
+              111,
+              114,
+              115
+            ],
+            "dirtyCategories": [
+              "projectData"
+            ]
+          },
+          "historyRevision": 8,
+          "assets": "fnv1a64:a1471cdc29b440b8"
         }
       ]
     }

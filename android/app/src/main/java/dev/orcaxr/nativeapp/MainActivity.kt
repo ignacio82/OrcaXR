@@ -250,6 +250,10 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (id == "model_remap_colors") {
+            project.openChangeModelColors()
+            return
+        }
         if (AppActions.needsExport(id)) {
             // Clear focus so any active numeric field commits before export runs.
             focusManager?.clearFocus(force = true)
@@ -424,6 +428,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun initMcp() {
+        voiceModel.captureUtteranceContext = {
+            dev.orcaxr.nativeapp.ai.VoiceUtteranceContext(
+                guard = runCatching { project.workspace.captureSessionGuard().getNow(null) }.getOrNull(),
+                selectedObjectIds = project.selectedObjectIds(),
+            )
+        }
+        voiceModel.onColorRemapHandoff = { handoff ->
+            runOnUiThread {
+                project.openChangeModelColors(
+                    initialScope = handoff.scopeMode,
+                    explicitObjectIds = handoff.explicitObjectIds,
+                    prefillDestinations = handoff.prefillDestinations.takeIf { it.isNotEmpty() },
+                    handoffNote = handoff.handoffNote,
+                    capturedGuard = handoff.capturedGuard,
+                )
+            }
+        }
         McpManager.initialize(
             appContext = applicationContext,
             mcpContext = object : McpContext {

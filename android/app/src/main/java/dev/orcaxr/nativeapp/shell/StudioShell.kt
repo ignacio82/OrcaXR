@@ -17,18 +17,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ import dev.orcaxr.nativeapp.preview.PreviewDisplayMode
 import dev.orcaxr.nativeapp.preview.PreviewModel
 import dev.orcaxr.nativeapp.preview.PreviewScreen
 import dev.orcaxr.nativeapp.preview.PreviewViewport
+import dev.orcaxr.nativeapp.project.ChangeModelColorsSheet
 import dev.orcaxr.nativeapp.project.ProjectModel
 import dev.orcaxr.nativeapp.project.ProjectScreen
 import dev.orcaxr.nativeapp.workspace.WorkspaceChromeMode
@@ -113,6 +115,16 @@ fun StudioShell(
     modifier: Modifier = Modifier,
 ) {
     val debugOverride by FoldPostureSource.override.collectAsState()
+    val undoLabel = stringResource(R.string.project_undo)
+    LaunchedEffect(project.changeModelColorsUndoToken) {
+        if (project.changeModelColorsUndoToken > 0) {
+            val text = project.message ?: return@LaunchedEffect
+            val result = snackbar.showSnackbar(message = text, actionLabel = undoLabel)
+            if (result == SnackbarResult.ActionPerformed) {
+                project.undo()
+            }
+        }
+    }
     val baseDensity = LocalDensity.current
     val baseConfig = LocalConfiguration.current
     val baseDirection = LocalLayoutDirection.current
@@ -158,14 +170,14 @@ fun StudioShell(
             val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             val imeVisible = debugOverride?.imeVisible ?: WindowInsets.isImeVisible
 
+            val systemAndCutout = WindowInsets.systemBars.union(WindowInsets.displayCutout)
             val statusCutoutTopDp = with(density) {
-                WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(this).toDp().value.toInt()
+                systemAndCutout.getTop(this).toDp().value.toInt()
             }
-            val sideInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars)
-            val leftInsetDp = debugOverride?.leftInsetDp ?: with(density) { sideInsets.getLeft(this, LayoutDirection.Ltr).toDp().value.toInt() }
-            val rightInsetDp = debugOverride?.rightInsetDp ?: with(density) { sideInsets.getRight(this, LayoutDirection.Ltr).toDp().value.toInt() }
+            val leftInsetDp = debugOverride?.leftInsetDp ?: with(density) { systemAndCutout.getLeft(this, LayoutDirection.Ltr).toDp().value.toInt() }
+            val rightInsetDp = debugOverride?.rightInsetDp ?: with(density) { systemAndCutout.getRight(this, LayoutDirection.Ltr).toDp().value.toInt() }
             val topInsetDp = debugOverride?.topInsetDp ?: (statusCutoutTopDp + 48)
-            val bottomNavInsetDp = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value.toInt() }
+            val bottomNavInsetDp = with(density) { systemAndCutout.getBottom(this).toDp().value.toInt() }
             val bottomInsetDp = debugOverride?.bottomInsetDp ?: (bottomNavInsetDp + 64)
 
             var panelCollapsed by rememberSaveable { mutableStateOf(false) }
@@ -269,6 +281,21 @@ fun StudioShell(
                 movableContentOf<Modifier, Int, ShellLayout> { mod, activeArea, currentLayout ->
                     saveableHolder.SaveableStateProvider(key = activeArea) {
                         Box(mod) {
+                            if (project.changeModelColors.isOpen && currentLayout.panelWidthDp > 0) {
+                                ChangeModelColorsSheet(
+                                    state = project.changeModelColors,
+                                    onSelectScope = project::selectChangeColorsScope,
+                                    onUpdateSelection = project::updateChangeColorsSelection,
+                                    onReload = project::reloadChangeColorsAfterStale,
+                                    onSelectDestination = project::setChangeColorsDestination,
+                                    onSwapFirstTwo = project::swapChangeColorsFirstTwo,
+                                    onAutoMatch = project::autoMatchChangeColors,
+                                    onReset = project::resetChangeColorsDraft,
+                                    onApply = project::applyChangeModelColors,
+                                    onCancel = project::closeChangeModelColors,
+                                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                                )
+                            } else {
                             when (activeArea) {
                                 R.string.nav_prepare -> PrepareScreen(
                                     model = prepare,
@@ -299,6 +326,7 @@ fun StudioShell(
                                     prepare = prepare,
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                            }
                             }
                         }
                     }
@@ -473,7 +501,7 @@ fun StudioShell(
                                 }
                             }
 
-                            // In-window OverlaySlot: non-overlapping TopCenter VoiceActivePill and Printer Monitor overlay.
+                            // In-window OverlaySlot: non-overlapping TopCenter VoiceActivePill, non-modal ChangeModelColorsSheet, and Printer Monitor overlay.
                             VoiceActivePill(
                                 model = voiceModel,
                                 onOpenFullAssistant = { onRunAction("help_ai_assistant") },
@@ -482,6 +510,30 @@ fun StudioShell(
                                     .padding(top = 8.dp, start = 12.dp, end = 12.dp)
                                     .zIndex(2f),
                             )
+
+                            // Phone / compact posture (< 600 dp or collapsed side panel): non-modal bottom-anchored sheet
+                            // WITHOUT a full-screen scrim so 3D viewport orbiting stays live during preview.
+                            if (project.changeModelColors.isOpen && layout.panelWidthDp == 0) {
+                                ChangeModelColorsSheet(
+                                    state = project.changeModelColors,
+                                    onSelectScope = project::selectChangeColorsScope,
+                                    onUpdateSelection = project::updateChangeColorsSelection,
+                                    onReload = project::reloadChangeColorsAfterStale,
+                                    onSelectDestination = project::setChangeColorsDestination,
+                                    onSwapFirstTwo = project::swapChangeColorsFirstTwo,
+                                    onAutoMatch = project::autoMatchChangeColors,
+                                    onReset = project::resetChangeColorsDraft,
+                                    onApply = project::applyChangeModelColors,
+                                    onCancel = project::closeChangeModelColors,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .heightIn(max = 380.dp)
+                                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                                        .zIndex(2.5f)
+                                        .pointerInput(Unit) {},
+                                )
+                            }
 
                             val printerPermitted = area != R.string.nav_device && area != R.string.nav_project
                             if (printerPermitted && printerDrawerOpen) {

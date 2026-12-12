@@ -173,9 +173,9 @@ class ProjectWorkspace(
         /** The catalogue actions the Project area offers from its menu (`dom-menu`) and its plate bar (`dom-inspector`). */
         val MENU_ACTIONS = listOf(
             "edit_select_all", "edit_deselect_all", "edit_duplicate", "add_instance", "edit_delete_selected", "edit_delete_all",
-            "toggle_printable", "instance_to_object", "add_plate", "duplicate_plate", "delete_plate",
+            "toggle_printable", "instance_to_object", "add_plate", "duplicate_plate", "delete_plate", "model_remap_colors",
         )
-        val INSPECTOR_ACTIONS = listOf("activate_plate", "rename_plate", "reorder_plates", "set_plate_printable", "objects_rename")
+        val INSPECTOR_ACTIONS = listOf("activate_plate", "rename_plate", "reorder_plates", "set_plate_printable", "objects_rename", "model_remap_colors")
         /**
          * The placement actions, read where the browser offers each: its menu
          * (mirror, the resets, centre, scale to fit, arrange), its toolbar
@@ -225,7 +225,7 @@ class ProjectWorkspace(
             "split_to_objects", "split_to_parts", "simplify_model", "variable_layer_height", "auto_place_wipe",
             "repair_model", "mesh_boolean_union", "mesh_boolean_subtract", "mesh_boolean_intersection",
         )
-        val MODEL_TOOL_TOOLBAR_ACTIONS = listOf("tool_measure", "tool_assembly", "tool_brim_ears", "add_emboss", "tool_svg", "variable_layer_height")
+        val MODEL_TOOL_TOOLBAR_ACTIONS = listOf("tool_measure", "tool_assembly", "tool_brim_ears", "add_emboss", "tool_svg", "variable_layer_height", "model_remap_colors")
         val MODEL_TOOL_INSPECTOR_ACTIONS = listOf(
             "simplify_preview", "simplify_apply", "simplify_cancel", "measure_clear", "assembly_align", "assembly_explode",
             "brim_ears_configure", "brim_ears_remove", "brim_ears_auto", "brim_ears_clear",
@@ -263,6 +263,10 @@ class ProjectWorkspace(
     private var timer: AutoCloseable? = null
 
     private val lock = Any()
+    private val colorUsageExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "project-color-usage").also { it.isDaemon = true }
+    }
+    private val colorUsageGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     private val listeners = LinkedHashSet<() -> Unit>()
     @Volatile var view = ProjectView()
         private set
@@ -1195,67 +1199,102 @@ class ProjectWorkspace(
     }
 
     /**
-     * Remaps filament assignments according to [mapping] (source filamentId to target filamentId)
-     * across the project, including objects, volumes, layer ranges, wipe towers, and facet paint annotations.
-     * Evaluated against a single snapshot and executed as one atomic undoable step.
-     * Answers how many assignment changes were committed.
+     * Queries distinct filament color usage over [scope] off the authority thread using an
+     * immutable [ProjectSnapshot] with explicit `use {}` cleanup and latest-wins cancellation.
      */
-    fun remapFilaments(mapping: Map<String, String>): CompletableFuture<Int?> = edit { session, snapshot ->
-        val activeMappings = mapping.filter { (src, dst) -> src != dst && src.isNotBlank() && dst.isNotBlank() }
-        if (activeMappings.isEmpty()) return@edit null
-
-        val assignment = when (val resolved = snapshot.filamentAssignment(emptyList())) {
-            is FilamentAssignmentResult.Refused -> throw ProjectFailure(resolved.message)
-            is FilamentAssignmentResult.Resolved -> resolved.assignment
-        }
-        val allOptionIds = assignment.options.map { it.id }.toSet()
-
-        // Order mappings so that destinations that are also sources are executed first (post-order).
-        // If a cycle is detected, use an unused filament as a bridge to break the cycle.
-        val remaining = activeMappings.toMutableMap()
-        val ordered = mutableListOf<Pair<String, String>>()
-        while (remaining.isNotEmpty()) {
-            val safeEntry = remaining.entries.firstOrNull { (_, dst) -> dst !in remaining.keys }
-            if (safeEntry != null) {
-                ordered.add(safeEntry.key to safeEntry.value)
-                remaining.remove(safeEntry.key)
-            } else {
-                val cycleEntry = remaining.entries.first()
-                val tempBridgeId = allOptionIds.firstOrNull { it !in remaining.keys && it !in remaining.values }
-                if (tempBridgeId != null) {
-                    val (cycleSrc, cycleDst) = cycleEntry
-                    ordered.add(cycleSrc to tempBridgeId)
-                    remaining.remove(cycleSrc)
-                    remaining[tempBridgeId] = cycleDst
-                } else {
-                    ordered.add(cycleEntry.key to cycleEntry.value)
-                    remaining.remove(cycleEntry.key)
+    fun modelColorUsage(scope: ProjectIntents.ModelColorScope): CompletableFuture<ProjectIntents.ModelColorUsageReply> {
+        val token = colorUsageGeneration.incrementAndGet()
+        return outcome(actor.inspect { session -> session.snapshot() }).thenCompose { result ->
+            val snapshot = ((result as? ProjectOutcome.Inspected) ?: throw failure(result, null)).result.getOrThrow() as ProjectSnapshot
+            if (colorUsageGeneration.get() != token) {
+                snapshot.close()
+                return@thenCompose CompletableFuture.failedFuture(java.util.concurrent.CancellationException("Superseded by newer color usage query"))
+            }
+            CompletableFuture.supplyAsync({
+                snapshot.use { snap ->
+                    if (colorUsageGeneration.get() != token) {
+                        throw java.util.concurrent.CancellationException("Superseded by newer color usage query")
+                    }
+                    snap.modelColorUsage(scope)
                 }
-            }
+            }, colorUsageExecutor)
+        }
+    }
+
+    /**
+     * Queries lightweight per-volume effective filament bindings (`volumeId -> filamentId?`)
+     * off the authority thread for live 3D color-remap preview.
+     */
+    fun volumeFilamentBindings(scope: ProjectIntents.ModelColorScope): CompletableFuture<Map<String, String?>> =
+        outcome(actor.inspect { session -> session.snapshot() }).thenCompose { result ->
+            val snapshot = ((result as? ProjectOutcome.Inspected) ?: throw failure(result, null)).result.getOrThrow() as ProjectSnapshot
+            CompletableFuture.supplyAsync({
+                snapshot.use { snap -> snap.volumeFilamentBindings(scope) }
+            }, colorUsageExecutor)
         }
 
-        // Group adjacent ordered steps sharing the same destination into a single multi-source
-        // RemapFilaments intent so multi-slot color replacement runs in one paint pass.
-        val grouped = mutableListOf<Pair<MutableList<String>, String>>()
-        for ((src, dst) in ordered) {
-            val last = grouped.lastOrNull()
-            if (last != null && last.second == dst && src !in last.first) {
-                last.first.add(src)
-            } else {
-                grouped.add(mutableListOf(src) to dst)
-            }
-        }
+    /** Captures the session's current optimistic concurrency guard for guarded edits. */
+    fun captureSessionGuard(): CompletableFuture<ProjectIntents.SessionGuard> =
+        query().thenApply { (state, _) -> state.guard }
 
-        val commands = grouped.map { (srcs, dst) ->
-            ProjectIntents.Command.RemapFilaments(
-                ProjectIntents.RemapFilaments(
-                    sourceIds = srcs.map(::units),
-                    destinationId = units(dst),
+    /**
+     * Atomically executes simultaneous model color mappings (arbitrary swaps, cycles, chains,
+     * unassigned assignment, physical/virtual targets, and optional inline virtual mixes)
+     * over an explicit [scope], leaving mixed recipe ingredients, wipe towers, layer events,
+     * and forbidden volume roles intact.
+     */
+    fun remapModelColors(
+        scope: ProjectIntents.ModelColorScope,
+        mappings: List<ProjectIntents.ModelColorMapping>,
+        newMixedFilaments: List<ProjectIntents.MixedFilamentInput> = emptyList(),
+        guard: ProjectIntents.SessionGuard? = null,
+    ): CompletableFuture<RemapModelColorsReceipt> {
+        val command = ProjectIntents.Command.RemapModelColors(
+            ProjectIntents.RemapModelColors(scope, mappings, newMixedFilaments),
+        )
+        val guardFuture = if (guard != null) CompletableFuture.completedFuture(guard) else captureSessionGuard()
+        return refreshed(
+            guardFuture.thenCompose { activeGuard ->
+                submitted(
+                    ProjectIntents.SessionOperation.Execute(
+                        ProjectIntents.GuardedIntent(activeGuard, ProjectIntents.Intent(ProjectIntents.VERSION, command)),
+                    ),
                 )
+            }.thenApply { ack ->
+                if (ack == null) {
+                    RemapModelColorsReceipt(changed = true, emptyEffectiveDelta = false, revision = 0L, receiptUnavailable = true)
+                } else {
+                    RemapModelColorsReceipt(
+                        changed = ack.changed,
+                        emptyEffectiveDelta = !ack.changed,
+                        revision = ack.guard.revision,
+                        receiptUnavailable = false,
+                    )
+                }
+            },
+        )
+    }
+
+    /**
+     * Remaps filament assignments according to [mapping] (source filamentId to target filamentId)
+     * across the project atomically via [remapModelColors], eliminating sequential cycle workarounds.
+     * Answers how many active mapping pairs were submitted (or 0 when effective delta is empty, null when input is empty).
+     */
+    fun remapFilaments(mapping: Map<String, String>): CompletableFuture<Int?> {
+        val activeMappings = mapping.filter { (src, dst) -> src != dst && src.isNotBlank() && dst.isNotBlank() }
+        if (activeMappings.isEmpty()) return CompletableFuture.completedFuture(null)
+        val wireMappings = activeMappings.entries.map { (src, dst) ->
+            ProjectIntents.ModelColorMapping(
+                sourceFilamentId = ProjectIntents.OptionalId.Value(units(src)),
+                destinationFilamentId = units(dst),
             )
         }
-
-        Edit(commands, ordered.size, label = "Remap filaments")
+        return remapModelColors(
+            scope = ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty),
+            mappings = wireMappings,
+        ).thenApply { receipt ->
+            if (receipt.emptyEffectiveDelta) 0 else activeMappings.size
+        }
     }
 
     /**
@@ -3841,6 +3880,7 @@ class ProjectWorkspace(
             measured.clear()
         }
         actor.close()
+        colorUsageExecutor.shutdownNow()
         synchronized(lock) { listeners.clear() }
         synchronized(showing) {
             disposed = true
@@ -3852,6 +3892,14 @@ class ProjectWorkspace(
 
 /** What Delete Selected removed: one instance, or its object with its last instance. */
 enum class ProjectDeletion { INSTANCE, OBJECT }
+
+/** Outcome of an atomic [ProjectWorkspace.remapModelColors] submission. */
+data class RemapModelColorsReceipt(
+    val changed: Boolean,
+    val emptyEffectiveDelta: Boolean,
+    val revision: Long,
+    val receiptUnavailable: Boolean = false,
+)
 
 /** What Printable did: the state the selected instances took, and how many changed to it. */
 data class ProjectPrintableChange(val printable: Boolean, val changed: Int)

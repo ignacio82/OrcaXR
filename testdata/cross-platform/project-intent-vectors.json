@@ -12780,6 +12780,1302 @@
       "kind": "SessionReply",
       "input": "{\"protocolVersion\":1,\"generation\":[0,1,2147483648,4294967295],\"requestId\":1,\"result\":{\"acknowledged\":{\"guard\":{\"projectId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"revision\":9007199254740991,\"semanticHash\":[102,110,118,49,97,54,52,58,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102],\"assetFingerprint\":[102,110,118,49,97,54,52,58,102,101,100,99,98,97,57,56,55,54,53,52,51,50,49,48],\"historyRevision\":4},\"history\":{\"undoCount\":1,\"redoCount\":0,\"undoLabel\":{\"text\":[72,105,115,116,111,114,121,32,92,117,100,56,48,48],\"present\":true,\"truncated\":false},\"redoLabel\":{\"text\":[],\"present\":false,\"truncated\":false},\"dirtyCategories\":[\"unknown\"]},\"changed\":false}}}",
       "expected": null
+    },
+    {
+      "label": "remapModelColors:objects+inlineMix",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]]},\"mappings\":[{\"sourceFilamentId\":{\"absent\":{}},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}}",
+      "expected": {
+        "version": 1,
+        "command": {
+          "remapModelColors": {
+            "scope": {
+              "objects": [
+                [
+                  105,
+                  109,
+                  112,
+                  111,
+                  114,
+                  116,
+                  58,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101,
+                  58,
+                  0,
+                  55296,
+                  57343
+                ]
+              ]
+            },
+            "mappings": [
+              {
+                "sourceFilamentId": {
+                  "absent": {}
+                },
+                "destinationFilamentId": [
+                  105,
+                  109,
+                  112,
+                  111,
+                  114,
+                  116,
+                  58,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101,
+                  58,
+                  0,
+                  55296,
+                  57343
+                ]
+              },
+              {
+                "sourceFilamentId": {
+                  "value": [
+                    105,
+                    109,
+                    112,
+                    111,
+                    114,
+                    116,
+                    58,
+                    102,
+                    105,
+                    120,
+                    116,
+                    117,
+                    114,
+                    101,
+                    58,
+                    0,
+                    55296,
+                    57343
+                  ]
+                },
+                "destinationFilamentId": [
+                  109,
+                  105,
+                  120,
+                  101,
+                  100,
+                  58,
+                  114,
+                  101,
+                  109,
+                  97,
+                  112,
+                  58,
+                  0,
+                  55296,
+                  57343
+                ]
+              }
+            ],
+            "newMixedFilaments": [
+              {
+                "mixedFilamentId": [
+                  109,
+                  105,
+                  120,
+                  101,
+                  100,
+                  58,
+                  114,
+                  101,
+                  109,
+                  97,
+                  112,
+                  58,
+                  0,
+                  55296,
+                  57343
+                ],
+                "name": [
+                  77,
+                  105,
+                  120,
+                  32,
+                  0,
+                  55296
+                ],
+                "displayColor": [
+                  35,
+                  70,
+                  70,
+                  56,
+                  56,
+                  48,
+                  48
+                ],
+                "components": [
+                  {
+                    "filamentId": [
+                      105,
+                      109,
+                      112,
+                      111,
+                      114,
+                      116,
+                      58,
+                      102,
+                      105,
+                      120,
+                      116,
+                      117,
+                      114,
+                      101,
+                      58,
+                      0,
+                      55296,
+                      57343
+                    ],
+                    "weight": 0.6
+                  },
+                  {
+                    "filamentId": [
+                      102,
+                      105,
+                      108,
+                      97,
+                      109,
+                      101,
+                      110,
+                      116,
+                      58,
+                      50
+                    ],
+                    "weight": 0.4
+                  }
+                ],
+                "distribution": {
+                  "ratio": {}
+                },
+                "fullSpectrum": {
+                  "value": {
+                    "upstreamStableId": [
+                      102,
+                      115,
+                      58,
+                      114,
+                      101,
+                      109,
+                      97,
+                      112,
+                      58,
+                      49
+                    ],
+                    "uiMode": "ui1",
+                    "componentAId": [
+                      105,
+                      109,
+                      112,
+                      111,
+                      114,
+                      116,
+                      58,
+                      102,
+                      105,
+                      120,
+                      116,
+                      117,
+                      114,
+                      101,
+                      58,
+                      0,
+                      55296,
+                      57343
+                    ],
+                    "componentBId": [
+                      102,
+                      105,
+                      108,
+                      97,
+                      109,
+                      101,
+                      110,
+                      116,
+                      58,
+                      50
+                    ],
+                    "ratioA": 0.6,
+                    "ratioB": 0.4,
+                    "mixBPercent": 40,
+                    "manualPatternGroups": [
+                      [
+                        [
+                          105,
+                          109,
+                          112,
+                          111,
+                          114,
+                          116,
+                          58,
+                          102,
+                          105,
+                          120,
+                          116,
+                          117,
+                          114,
+                          101,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ],
+                        [
+                          102,
+                          105,
+                          108,
+                          97,
+                          109,
+                          101,
+                          110,
+                          116,
+                          58,
+                          50
+                        ]
+                      ]
+                    ],
+                    "gradientComponentIds": [
+                      [
+                        105,
+                        109,
+                        112,
+                        111,
+                        114,
+                        116,
+                        58,
+                        102,
+                        105,
+                        120,
+                        116,
+                        117,
+                        114,
+                        101,
+                        58,
+                        0,
+                        55296,
+                        57343
+                      ]
+                    ],
+                    "gradientComponentWeights": [
+                      1
+                    ],
+                    "distributionMode": "m0",
+                    "localZMaxSublayers": 2,
+                    "gradientEnabled": false,
+                    "gradientStart": 0,
+                    "gradientEnd": 10,
+                    "componentASurfaceOffsetMm": 0,
+                    "componentBSurfaceOffsetMm": 0,
+                    "deleted": false,
+                    "custom": true,
+                    "originAuto": false
+                  }
+                },
+                "configJson": [
+                  123,
+                  125
+                ],
+                "enabled": true,
+                "extensionDataJson": {
+                  "absent": {}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "remapModelColors:plate",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"plate\":{\"plateId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]}],\"newMixedFilaments\":[]}}}",
+      "expected": {
+        "version": 1,
+        "command": {
+          "remapModelColors": {
+            "scope": {
+              "plate": {
+                "plateId": [
+                  105,
+                  109,
+                  112,
+                  111,
+                  114,
+                  116,
+                  58,
+                  102,
+                  105,
+                  120,
+                  116,
+                  117,
+                  114,
+                  101,
+                  58,
+                  0,
+                  55296,
+                  57343
+                ]
+              }
+            },
+            "mappings": [
+              {
+                "sourceFilamentId": {
+                  "value": [
+                    105,
+                    109,
+                    112,
+                    111,
+                    114,
+                    116,
+                    58,
+                    102,
+                    105,
+                    120,
+                    116,
+                    117,
+                    114,
+                    101,
+                    58,
+                    0,
+                    55296,
+                    57343
+                  ]
+                },
+                "destinationFilamentId": [
+                  102,
+                  105,
+                  108,
+                  97,
+                  109,
+                  101,
+                  110,
+                  116,
+                  58,
+                  50
+                ]
+              }
+            ],
+            "newMixedFilaments": []
+          }
+        }
+      }
+    },
+    {
+      "label": "remapModelColors:project",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]}],\"newMixedFilaments\":[]}}}",
+      "expected": {
+        "version": 1,
+        "command": {
+          "remapModelColors": {
+            "scope": {
+              "project": {}
+            },
+            "mappings": [
+              {
+                "sourceFilamentId": {
+                  "value": [
+                    105,
+                    109,
+                    112,
+                    111,
+                    114,
+                    116,
+                    58,
+                    102,
+                    105,
+                    120,
+                    116,
+                    117,
+                    114,
+                    101,
+                    58,
+                    0,
+                    55296,
+                    57343
+                  ]
+                },
+                "destinationFilamentId": [
+                  102,
+                  105,
+                  108,
+                  97,
+                  109,
+                  101,
+                  110,
+                  116,
+                  58,
+                  50
+                ]
+              }
+            ],
+            "newMixedFilaments": []
+          }
+        }
+      }
+    },
+    {
+      "label": "remapModelColors:sessionRequest:depth13",
+      "kind": "SessionRequest",
+      "input": "{\"protocolVersion\":1,\"generation\":[0,1,2147483648,4294967295],\"requestId\":9,\"operation\":{\"execute\":{\"guard\":{\"projectId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"revision\":9007199254740991,\"semanticHash\":[102,110,118,49,97,54,52,58,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102],\"assetFingerprint\":[102,110,118,49,97,54,52,58,102,101,100,99,98,97,57,56,55,54,53,52,51,50,49,48],\"historyRevision\":4},\"intent\":{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]]},\"mappings\":[{\"sourceFilamentId\":{\"absent\":{}},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}}}}}",
+      "expected": {
+        "protocolVersion": 1,
+        "generation": [
+          0,
+          1,
+          2147483648,
+          4294967295
+        ],
+        "requestId": 9,
+        "operation": {
+          "execute": {
+            "guard": {
+              "projectId": [
+                105,
+                109,
+                112,
+                111,
+                114,
+                116,
+                58,
+                102,
+                105,
+                120,
+                116,
+                117,
+                114,
+                101,
+                58,
+                0,
+                55296,
+                57343
+              ],
+              "revision": 9007199254740991,
+              "semanticHash": [
+                102,
+                110,
+                118,
+                49,
+                97,
+                54,
+                52,
+                58,
+                48,
+                49,
+                50,
+                51,
+                52,
+                53,
+                54,
+                55,
+                56,
+                57,
+                97,
+                98,
+                99,
+                100,
+                101,
+                102
+              ],
+              "assetFingerprint": [
+                102,
+                110,
+                118,
+                49,
+                97,
+                54,
+                52,
+                58,
+                102,
+                101,
+                100,
+                99,
+                98,
+                97,
+                57,
+                56,
+                55,
+                54,
+                53,
+                52,
+                51,
+                50,
+                49,
+                48
+              ],
+              "historyRevision": 4
+            },
+            "intent": {
+              "version": 1,
+              "command": {
+                "remapModelColors": {
+                  "scope": {
+                    "objects": [
+                      [
+                        105,
+                        109,
+                        112,
+                        111,
+                        114,
+                        116,
+                        58,
+                        102,
+                        105,
+                        120,
+                        116,
+                        117,
+                        114,
+                        101,
+                        58,
+                        0,
+                        55296,
+                        57343
+                      ]
+                    ]
+                  },
+                  "mappings": [
+                    {
+                      "sourceFilamentId": {
+                        "absent": {}
+                      },
+                      "destinationFilamentId": [
+                        105,
+                        109,
+                        112,
+                        111,
+                        114,
+                        116,
+                        58,
+                        102,
+                        105,
+                        120,
+                        116,
+                        117,
+                        114,
+                        101,
+                        58,
+                        0,
+                        55296,
+                        57343
+                      ]
+                    },
+                    {
+                      "sourceFilamentId": {
+                        "value": [
+                          105,
+                          109,
+                          112,
+                          111,
+                          114,
+                          116,
+                          58,
+                          102,
+                          105,
+                          120,
+                          116,
+                          117,
+                          114,
+                          101,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ]
+                      },
+                      "destinationFilamentId": [
+                        109,
+                        105,
+                        120,
+                        101,
+                        100,
+                        58,
+                        114,
+                        101,
+                        109,
+                        97,
+                        112,
+                        58,
+                        0,
+                        55296,
+                        57343
+                      ]
+                    }
+                  ],
+                  "newMixedFilaments": [
+                    {
+                      "mixedFilamentId": [
+                        109,
+                        105,
+                        120,
+                        101,
+                        100,
+                        58,
+                        114,
+                        101,
+                        109,
+                        97,
+                        112,
+                        58,
+                        0,
+                        55296,
+                        57343
+                      ],
+                      "name": [
+                        77,
+                        105,
+                        120,
+                        32,
+                        0,
+                        55296
+                      ],
+                      "displayColor": [
+                        35,
+                        70,
+                        70,
+                        56,
+                        56,
+                        48,
+                        48
+                      ],
+                      "components": [
+                        {
+                          "filamentId": [
+                            105,
+                            109,
+                            112,
+                            111,
+                            114,
+                            116,
+                            58,
+                            102,
+                            105,
+                            120,
+                            116,
+                            117,
+                            114,
+                            101,
+                            58,
+                            0,
+                            55296,
+                            57343
+                          ],
+                          "weight": 0.6
+                        },
+                        {
+                          "filamentId": [
+                            102,
+                            105,
+                            108,
+                            97,
+                            109,
+                            101,
+                            110,
+                            116,
+                            58,
+                            50
+                          ],
+                          "weight": 0.4
+                        }
+                      ],
+                      "distribution": {
+                        "ratio": {}
+                      },
+                      "fullSpectrum": {
+                        "value": {
+                          "upstreamStableId": [
+                            102,
+                            115,
+                            58,
+                            114,
+                            101,
+                            109,
+                            97,
+                            112,
+                            58,
+                            49
+                          ],
+                          "uiMode": "ui1",
+                          "componentAId": [
+                            105,
+                            109,
+                            112,
+                            111,
+                            114,
+                            116,
+                            58,
+                            102,
+                            105,
+                            120,
+                            116,
+                            117,
+                            114,
+                            101,
+                            58,
+                            0,
+                            55296,
+                            57343
+                          ],
+                          "componentBId": [
+                            102,
+                            105,
+                            108,
+                            97,
+                            109,
+                            101,
+                            110,
+                            116,
+                            58,
+                            50
+                          ],
+                          "ratioA": 0.6,
+                          "ratioB": 0.4,
+                          "mixBPercent": 40,
+                          "manualPatternGroups": [
+                            [
+                              [
+                                105,
+                                109,
+                                112,
+                                111,
+                                114,
+                                116,
+                                58,
+                                102,
+                                105,
+                                120,
+                                116,
+                                117,
+                                114,
+                                101,
+                                58,
+                                0,
+                                55296,
+                                57343
+                              ],
+                              [
+                                102,
+                                105,
+                                108,
+                                97,
+                                109,
+                                101,
+                                110,
+                                116,
+                                58,
+                                50
+                              ]
+                            ]
+                          ],
+                          "gradientComponentIds": [
+                            [
+                              105,
+                              109,
+                              112,
+                              111,
+                              114,
+                              116,
+                              58,
+                              102,
+                              105,
+                              120,
+                              116,
+                              117,
+                              114,
+                              101,
+                              58,
+                              0,
+                              55296,
+                              57343
+                            ]
+                          ],
+                          "gradientComponentWeights": [
+                            1
+                          ],
+                          "distributionMode": "m0",
+                          "localZMaxSublayers": 2,
+                          "gradientEnabled": false,
+                          "gradientStart": 0,
+                          "gradientEnd": 10,
+                          "componentASurfaceOffsetMm": 0,
+                          "componentBSurfaceOffsetMm": 0,
+                          "deleted": false,
+                          "custom": true,
+                          "originAuto": false
+                        }
+                      },
+                      "configJson": [
+                        123,
+                        125
+                      ],
+                      "enabled": true,
+                      "extensionDataJson": {
+                        "absent": {}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "remapModelColors:batch:depth14",
+      "kind": "SessionRequest",
+      "input": "{\"protocolVersion\":1,\"generation\":[0,1,2147483648,4294967295],\"requestId\":10,\"operation\":{\"transaction\":{\"guard\":{\"projectId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"revision\":9007199254740991,\"semanticHash\":[102,110,118,49,97,54,52,58,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102],\"assetFingerprint\":[102,110,118,49,97,54,52,58,102,101,100,99,98,97,57,56,55,54,53,52,51,50,49,48],\"historyRevision\":4},\"batch\":{\"version\":1,\"label\":[82,101,109,97,112],\"commands\":[{\"remapModelColors\":{\"scope\":{\"objects\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]]},\"mappings\":[{\"sourceFilamentId\":{\"absent\":{}},\"destinationFilamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}]}}}}",
+      "expected": {
+        "protocolVersion": 1,
+        "generation": [
+          0,
+          1,
+          2147483648,
+          4294967295
+        ],
+        "requestId": 10,
+        "operation": {
+          "transaction": {
+            "guard": {
+              "projectId": [
+                105,
+                109,
+                112,
+                111,
+                114,
+                116,
+                58,
+                102,
+                105,
+                120,
+                116,
+                117,
+                114,
+                101,
+                58,
+                0,
+                55296,
+                57343
+              ],
+              "revision": 9007199254740991,
+              "semanticHash": [
+                102,
+                110,
+                118,
+                49,
+                97,
+                54,
+                52,
+                58,
+                48,
+                49,
+                50,
+                51,
+                52,
+                53,
+                54,
+                55,
+                56,
+                57,
+                97,
+                98,
+                99,
+                100,
+                101,
+                102
+              ],
+              "assetFingerprint": [
+                102,
+                110,
+                118,
+                49,
+                97,
+                54,
+                52,
+                58,
+                102,
+                101,
+                100,
+                99,
+                98,
+                97,
+                57,
+                56,
+                55,
+                54,
+                53,
+                52,
+                51,
+                50,
+                49,
+                48
+              ],
+              "historyRevision": 4
+            },
+            "batch": {
+              "version": 1,
+              "label": [
+                82,
+                101,
+                109,
+                97,
+                112
+              ],
+              "commands": [
+                {
+                  "remapModelColors": {
+                    "scope": {
+                      "objects": [
+                        [
+                          105,
+                          109,
+                          112,
+                          111,
+                          114,
+                          116,
+                          58,
+                          102,
+                          105,
+                          120,
+                          116,
+                          117,
+                          114,
+                          101,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ]
+                      ]
+                    },
+                    "mappings": [
+                      {
+                        "sourceFilamentId": {
+                          "absent": {}
+                        },
+                        "destinationFilamentId": [
+                          105,
+                          109,
+                          112,
+                          111,
+                          114,
+                          116,
+                          58,
+                          102,
+                          105,
+                          120,
+                          116,
+                          117,
+                          114,
+                          101,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ]
+                      },
+                      {
+                        "sourceFilamentId": {
+                          "value": [
+                            105,
+                            109,
+                            112,
+                            111,
+                            114,
+                            116,
+                            58,
+                            102,
+                            105,
+                            120,
+                            116,
+                            117,
+                            114,
+                            101,
+                            58,
+                            0,
+                            55296,
+                            57343
+                          ]
+                        },
+                        "destinationFilamentId": [
+                          109,
+                          105,
+                          120,
+                          101,
+                          100,
+                          58,
+                          114,
+                          101,
+                          109,
+                          97,
+                          112,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ]
+                      }
+                    ],
+                    "newMixedFilaments": [
+                      {
+                        "mixedFilamentId": [
+                          109,
+                          105,
+                          120,
+                          101,
+                          100,
+                          58,
+                          114,
+                          101,
+                          109,
+                          97,
+                          112,
+                          58,
+                          0,
+                          55296,
+                          57343
+                        ],
+                        "name": [
+                          77,
+                          105,
+                          120,
+                          32,
+                          0,
+                          55296
+                        ],
+                        "displayColor": [
+                          35,
+                          70,
+                          70,
+                          56,
+                          56,
+                          48,
+                          48
+                        ],
+                        "components": [
+                          {
+                            "filamentId": [
+                              105,
+                              109,
+                              112,
+                              111,
+                              114,
+                              116,
+                              58,
+                              102,
+                              105,
+                              120,
+                              116,
+                              117,
+                              114,
+                              101,
+                              58,
+                              0,
+                              55296,
+                              57343
+                            ],
+                            "weight": 0.6
+                          },
+                          {
+                            "filamentId": [
+                              102,
+                              105,
+                              108,
+                              97,
+                              109,
+                              101,
+                              110,
+                              116,
+                              58,
+                              50
+                            ],
+                            "weight": 0.4
+                          }
+                        ],
+                        "distribution": {
+                          "ratio": {}
+                        },
+                        "fullSpectrum": {
+                          "value": {
+                            "upstreamStableId": [
+                              102,
+                              115,
+                              58,
+                              114,
+                              101,
+                              109,
+                              97,
+                              112,
+                              58,
+                              49
+                            ],
+                            "uiMode": "ui1",
+                            "componentAId": [
+                              105,
+                              109,
+                              112,
+                              111,
+                              114,
+                              116,
+                              58,
+                              102,
+                              105,
+                              120,
+                              116,
+                              117,
+                              114,
+                              101,
+                              58,
+                              0,
+                              55296,
+                              57343
+                            ],
+                            "componentBId": [
+                              102,
+                              105,
+                              108,
+                              97,
+                              109,
+                              101,
+                              110,
+                              116,
+                              58,
+                              50
+                            ],
+                            "ratioA": 0.6,
+                            "ratioB": 0.4,
+                            "mixBPercent": 40,
+                            "manualPatternGroups": [
+                              [
+                                [
+                                  105,
+                                  109,
+                                  112,
+                                  111,
+                                  114,
+                                  116,
+                                  58,
+                                  102,
+                                  105,
+                                  120,
+                                  116,
+                                  117,
+                                  114,
+                                  101,
+                                  58,
+                                  0,
+                                  55296,
+                                  57343
+                                ],
+                                [
+                                  102,
+                                  105,
+                                  108,
+                                  97,
+                                  109,
+                                  101,
+                                  110,
+                                  116,
+                                  58,
+                                  50
+                                ]
+                              ]
+                            ],
+                            "gradientComponentIds": [
+                              [
+                                105,
+                                109,
+                                112,
+                                111,
+                                114,
+                                116,
+                                58,
+                                102,
+                                105,
+                                120,
+                                116,
+                                117,
+                                114,
+                                101,
+                                58,
+                                0,
+                                55296,
+                                57343
+                              ]
+                            ],
+                            "gradientComponentWeights": [
+                              1
+                            ],
+                            "distributionMode": "m0",
+                            "localZMaxSublayers": 2,
+                            "gradientEnabled": false,
+                            "gradientStart": 0,
+                            "gradientEnd": 10,
+                            "componentASurfaceOffsetMm": 0,
+                            "componentBSurfaceOffsetMm": 0,
+                            "deleted": false,
+                            "custom": true,
+                            "originAuto": false
+                          }
+                        },
+                        "configJson": [
+                          123,
+                          125
+                        ],
+                        "enabled": true,
+                        "extensionDataJson": {
+                          "absent": {}
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "remapModelColors:empty-objects",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]}],\"newMixedFilaments\":[]}}}",
+      "expected": null
+    },
+    {
+      "label": "remapModelColors:empty-mappings",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[],\"newMixedFilaments\":[]}}}",
+      "expected": null
+    },
+    {
+      "label": "remapModelColors:too-many-objects",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"objects\":[[111,48],[111,49],[111,50],[111,51],[111,52],[111,53],[111,54],[111,55],[111,56],[111,57],[111,49,48],[111,49,49],[111,49,50],[111,49,51],[111,49,52],[111,49,53],[111,49,54],[111,49,55],[111,49,56],[111,49,57],[111,50,48],[111,50,49],[111,50,50],[111,50,51],[111,50,52],[111,50,53],[111,50,54],[111,50,55],[111,50,56],[111,50,57],[111,51,48],[111,51,49],[111,51,50],[111,51,51],[111,51,52],[111,51,53],[111,51,54],[111,51,55],[111,51,56],[111,51,57],[111,52,48],[111,52,49],[111,52,50],[111,52,51],[111,52,52],[111,52,53],[111,52,54],[111,52,55],[111,52,56],[111,52,57],[111,53,48],[111,53,49],[111,53,50],[111,53,51],[111,53,52],[111,53,53],[111,53,54],[111,53,55],[111,53,56],[111,53,57],[111,54,48],[111,54,49],[111,54,50],[111,54,51],[111,54,52],[111,54,53],[111,54,54],[111,54,55],[111,54,56],[111,54,57],[111,55,48],[111,55,49],[111,55,50],[111,55,51],[111,55,52],[111,55,53],[111,55,54],[111,55,55],[111,55,56],[111,55,57],[111,56,48],[111,56,49],[111,56,50],[111,56,51],[111,56,52],[111,56,53],[111,56,54],[111,56,55],[111,56,56],[111,56,57],[111,57,48],[111,57,49],[111,57,50],[111,57,51],[111,57,52],[111,57,53],[111,57,54],[111,57,55],[111,57,56],[111,57,57],[111,49,48,48],[111,49,48,49],[111,49,48,50],[111,49,48,51],[111,49,48,52],[111,49,48,53],[111,49,48,54],[111,49,48,55],[111,49,48,56],[111,49,48,57],[111,49,49,48],[111,49,49,49],[111,49,49,50],[111,49,49,51],[111,49,49,52],[111,49,49,53],[111,49,49,54],[111,49,49,55],[111,49,49,56],[111,49,49,57],[111,49,50,48],[111,49,50,49],[111,49,50,50],[111,49,50,51],[111,49,50,52],[111,49,50,53],[111,49,50,54],[111,49,50,55],[111,49,50,56],[111,49,50,57],[111,49,51,48],[111,49,51,49],[111,49,51,50],[111,49,51,51],[111,49,51,52],[111,49,51,53],[111,49,51,54],[111,49,51,55],[111,49,51,56],[111,49,51,57],[111,49,52,48],[111,49,52,49],[111,49,52,50],[111,49,52,51],[111,49,52,52],[111,49,52,53],[111,49,52,54],[111,49,52,55],[111,49,52,56],[111,49,52,57],[111,49,53,48],[111,49,53,49],[111,49,53,50],[111,49,53,51],[111,49,53,52],[111,49,53,53],[111,49,53,54],[111,49,53,55],[111,49,53,56],[111,49,53,57],[111,49,54,48],[111,49,54,49],[111,49,54,50],[111,49,54,51],[111,49,54,52],[111,49,54,53],[111,49,54,54],[111,49,54,55],[111,49,54,56],[111,49,54,57],[111,49,55,48],[111,49,55,49],[111,49,55,50],[111,49,55,51],[111,49,55,52],[111,49,55,53],[111,49,55,54],[111,49,55,55],[111,49,55,56],[111,49,55,57],[111,49,56,48],[111,49,56,49],[111,49,56,50],[111,49,56,51],[111,49,56,52],[111,49,56,53],[111,49,56,54],[111,49,56,55],[111,49,56,56],[111,49,56,57],[111,49,57,48],[111,49,57,49],[111,49,57,50],[111,49,57,51],[111,49,57,52],[111,49,57,53],[111,49,57,54],[111,49,57,55],[111,49,57,56],[111,49,57,57],[111,50,48,48],[111,50,48,49],[111,50,48,50],[111,50,48,51],[111,50,48,52],[111,50,48,53],[111,50,48,54],[111,50,48,55],[111,50,48,56],[111,50,48,57],[111,50,49,48],[111,50,49,49],[111,50,49,50],[111,50,49,51],[111,50,49,52],[111,50,49,53],[111,50,49,54],[111,50,49,55],[111,50,49,56],[111,50,49,57],[111,50,50,48],[111,50,50,49],[111,50,50,50],[111,50,50,51],[111,50,50,52],[111,50,50,53],[111,50,50,54],[111,50,50,55],[111,50,50,56],[111,50,50,57],[111,50,51,48],[111,50,51,49],[111,50,51,50],[111,50,51,51],[111,50,51,52],[111,50,51,53],[111,50,51,54],[111,50,51,55],[111,50,51,56],[111,50,51,57],[111,50,52,48],[111,50,52,49],[111,50,52,50],[111,50,52,51],[111,50,52,52],[111,50,52,53],[111,50,52,54],[111,50,52,55],[111,50,52,56],[111,50,52,57],[111,50,53,48],[111,50,53,49],[111,50,53,50],[111,50,53,51],[111,50,53,52],[111,50,53,53],[111,50,53,54],[111,50,53,55],[111,50,53,56],[111,50,53,57],[111,50,54,48],[111,50,54,49],[111,50,54,50],[111,50,54,51],[111,50,54,52],[111,50,54,53],[111,50,54,54],[111,50,54,55],[111,50,54,56],[111,50,54,57],[111,50,55,48],[111,50,55,49],[111,50,55,50],[111,50,55,51],[111,50,55,52],[111,50,55,53],[111,50,55,54],[111,50,55,55],[111,50,55,56],[111,50,55,57],[111,50,56,48],[111,50,56,49],[111,50,56,50],[111,50,56,51],[111,50,56,52],[111,50,56,53],[111,50,56,54],[111,50,56,55],[111,50,56,56],[111,50,56,57],[111,50,57,48],[111,50,57,49],[111,50,57,50],[111,50,57,51],[111,50,57,52],[111,50,57,53],[111,50,57,54],[111,50,57,55],[111,50,57,56],[111,50,57,57],[111,51,48,48],[111,51,48,49],[111,51,48,50],[111,51,48,51],[111,51,48,52],[111,51,48,53],[111,51,48,54],[111,51,48,55],[111,51,48,56],[111,51,48,57],[111,51,49,48],[111,51,49,49],[111,51,49,50],[111,51,49,51],[111,51,49,52],[111,51,49,53],[111,51,49,54],[111,51,49,55],[111,51,49,56],[111,51,49,57],[111,51,50,48],[111,51,50,49],[111,51,50,50],[111,51,50,51],[111,51,50,52],[111,51,50,53],[111,51,50,54],[111,51,50,55],[111,51,50,56],[111,51,50,57],[111,51,51,48],[111,51,51,49],[111,51,51,50],[111,51,51,51],[111,51,51,52],[111,51,51,53],[111,51,51,54],[111,51,51,55],[111,51,51,56],[111,51,51,57],[111,51,52,48],[111,51,52,49],[111,51,52,50],[111,51,52,51],[111,51,52,52],[111,51,52,53],[111,51,52,54],[111,51,52,55],[111,51,52,56],[111,51,52,57],[111,51,53,48],[111,51,53,49],[111,51,53,50],[111,51,53,51],[111,51,53,52],[111,51,53,53],[111,51,53,54],[111,51,53,55],[111,51,53,56],[111,51,53,57],[111,51,54,48],[111,51,54,49],[111,51,54,50],[111,51,54,51],[111,51,54,52],[111,51,54,53],[111,51,54,54],[111,51,54,55],[111,51,54,56],[111,51,54,57],[111,51,55,48],[111,51,55,49],[111,51,55,50],[111,51,55,51],[111,51,55,52],[111,51,55,53],[111,51,55,54],[111,51,55,55],[111,51,55,56],[111,51,55,57],[111,51,56,48],[111,51,56,49],[111,51,56,50],[111,51,56,51],[111,51,56,52],[111,51,56,53],[111,51,56,54],[111,51,56,55],[111,51,56,56],[111,51,56,57],[111,51,57,48],[111,51,57,49],[111,51,57,50],[111,51,57,51],[111,51,57,52],[111,51,57,53],[111,51,57,54],[111,51,57,55],[111,51,57,56],[111,51,57,57],[111,52,48,48],[111,52,48,49],[111,52,48,50],[111,52,48,51],[111,52,48,52],[111,52,48,53],[111,52,48,54],[111,52,48,55],[111,52,48,56],[111,52,48,57],[111,52,49,48],[111,52,49,49],[111,52,49,50],[111,52,49,51],[111,52,49,52],[111,52,49,53],[111,52,49,54],[111,52,49,55],[111,52,49,56],[111,52,49,57],[111,52,50,48],[111,52,50,49],[111,52,50,50],[111,52,50,51],[111,52,50,52],[111,52,50,53],[111,52,50,54],[111,52,50,55],[111,52,50,56],[111,52,50,57],[111,52,51,48],[111,52,51,49],[111,52,51,50],[111,52,51,51],[111,52,51,52],[111,52,51,53],[111,52,51,54],[111,52,51,55],[111,52,51,56],[111,52,51,57],[111,52,52,48],[111,52,52,49],[111,52,52,50],[111,52,52,51],[111,52,52,52],[111,52,52,53],[111,52,52,54],[111,52,52,55],[111,52,52,56],[111,52,52,57],[111,52,53,48],[111,52,53,49],[111,52,53,50],[111,52,53,51],[111,52,53,52],[111,52,53,53],[111,52,53,54],[111,52,53,55],[111,52,53,56],[111,52,53,57],[111,52,54,48],[111,52,54,49],[111,52,54,50],[111,52,54,51],[111,52,54,52],[111,52,54,53],[111,52,54,54],[111,52,54,55],[111,52,54,56],[111,52,54,57],[111,52,55,48],[111,52,55,49],[111,52,55,50],[111,52,55,51],[111,52,55,52],[111,52,55,53],[111,52,55,54],[111,52,55,55],[111,52,55,56],[111,52,55,57],[111,52,56,48],[111,52,56,49],[111,52,56,50],[111,52,56,51],[111,52,56,52],[111,52,56,53],[111,52,56,54],[111,52,56,55],[111,52,56,56],[111,52,56,57],[111,52,57,48],[111,52,57,49],[111,52,57,50],[111,52,57,51],[111,52,57,52],[111,52,57,53],[111,52,57,54],[111,52,57,55],[111,52,57,56],[111,52,57,57],[111,53,48,48],[111,53,48,49],[111,53,48,50],[111,53,48,51],[111,53,48,52],[111,53,48,53],[111,53,48,54],[111,53,48,55],[111,53,48,56],[111,53,48,57],[111,53,49,48],[111,53,49,49],[111,53,49,50]]},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]}],\"newMixedFilaments\":[]}}}",
+      "expected": null
+    },
+    {
+      "label": "remapModelColors:too-many-mappings",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[115,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,50,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,51,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,52,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,53,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,54,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,55,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,56,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,57,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,48,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,49,57]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,48]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,49]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,50]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,51]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,52]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,53]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,54]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,55]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]},{\"sourceFilamentId\":{\"value\":[115,49,50,56]},\"destinationFilamentId\":[102,105,108,97,109,101,110,116,58,50]}],\"newMixedFilaments\":[]}}}",
+      "expected": null
+    },
+    {
+      "label": "remapModelColors:too-many-new-mixed",
+      "kind": "Intent",
+      "input": "{\"version\":1,\"command\":{\"remapModelColors\":{\"scope\":{\"project\":{}},\"mappings\":[{\"sourceFilamentId\":{\"value\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]},\"destinationFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343]}],\"newMixedFilaments\":[{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}},{\"mixedFilamentId\":[109,105,120,101,100,58,114,101,109,97,112,58,0,55296,57343],\"name\":[77,105,120,32,0,55296],\"displayColor\":[35,70,70,56,56,48,48],\"components\":[{\"filamentId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"weight\":0.6},{\"filamentId\":[102,105,108,97,109,101,110,116,58,50],\"weight\":0.4}],\"distribution\":{\"ratio\":{}},\"fullSpectrum\":{\"value\":{\"upstreamStableId\":[102,115,58,114,101,109,97,112,58,49],\"uiMode\":\"ui1\",\"componentAId\":[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],\"componentBId\":[102,105,108,97,109,101,110,116,58,50],\"ratioA\":0.6,\"ratioB\":0.4,\"mixBPercent\":40,\"manualPatternGroups\":[[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343],[102,105,108,97,109,101,110,116,58,50]]],\"gradientComponentIds\":[[105,109,112,111,114,116,58,102,105,120,116,117,114,101,58,0,55296,57343]],\"gradientComponentWeights\":[1],\"distributionMode\":\"m0\",\"localZMaxSublayers\":2,\"gradientEnabled\":false,\"gradientStart\":0,\"gradientEnd\":10,\"componentASurfaceOffsetMm\":0,\"componentBSurfaceOffsetMm\":0,\"deleted\":false,\"custom\":true,\"originAuto\":false}},\"configJson\":[123,125],\"enabled\":true,\"extensionDataJson\":{\"absent\":{}}}]}}}",
+      "expected": null
     }
   ]
 }

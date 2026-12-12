@@ -374,7 +374,13 @@ fun ProjectScreen(model: ProjectModel, prepare: PrepareModel, modifier: Modifier
         }
         // The selection's filament, one press away (the browser's selection filament bar).
         item(key = "filament-bar") {
-            SelectionFilamentBar(view.filaments, model.filamentStatus, model.busy) { id, name -> model.assignFilament(id, name) }
+            SelectionFilamentBar(
+                view.filaments,
+                model.filamentStatus,
+                model.busy,
+                onAssign = { id, name -> model.assignFilament(id, name) },
+                onChangeModelColors = { model.openChangeModelColors() },
+            )
         }
         // The transform inspector of the selected instance, under the tree.
         view.inspector?.let { inspector ->

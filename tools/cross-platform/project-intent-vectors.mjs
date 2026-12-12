@@ -593,6 +593,170 @@ for (const result of [
     "SessionReply",
   );
 
+// RemapModelColors command vectors: concrete scopes, unassigned sources,
+// nested Full-Spectrum manualPatternGroups at depth 13 (SessionRequest) / 14 (Batch),
+// UTF-16 surrogates/NULs, and array bound refusals.
+const remapMixedId = units("mixed:remap:\u0000\ud800\udfff");
+const remapMixedInput = {
+  mixedFilamentId: remapMixedId,
+  name: units("Mix \u0000\ud800"),
+  displayColor: units("#FF8800"),
+  components: [
+    { filamentId: id, weight: 0.6 },
+    { filamentId: units("filament:2"), weight: 0.4 },
+  ],
+  distribution: { ratio: {} },
+  fullSpectrum: {
+    value: {
+      upstreamStableId: units("fs:remap:1"),
+      uiMode: "ui1",
+      componentAId: id,
+      componentBId: units("filament:2"),
+      ratioA: 0.6,
+      ratioB: 0.4,
+      mixBPercent: 40,
+      manualPatternGroups: [[id, units("filament:2")]],
+      gradientComponentIds: [id],
+      gradientComponentWeights: [1],
+      distributionMode: "m0",
+      localZMaxSublayers: 2,
+      gradientEnabled: false,
+      gradientStart: 0,
+      gradientEnd: 10,
+      componentASurfaceOffsetMm: 0,
+      componentBSurfaceOffsetMm: 0,
+      deleted: false,
+      custom: true,
+      originAuto: false,
+    },
+  },
+  configJson: units("{}"),
+  enabled: true,
+  extensionDataJson: { absent: {} },
+};
+const remapObjectsCommand = {
+  remapModelColors: {
+    scope: { objects: [id] },
+    mappings: [
+      { sourceFilamentId: { absent: {} }, destinationFilamentId: id },
+      { sourceFilamentId: { value: id }, destinationFilamentId: remapMixedId },
+    ],
+    newMixedFilaments: [remapMixedInput],
+  },
+};
+const remapPlateCommand = {
+  remapModelColors: {
+    scope: { plate: { plateId: id } },
+    mappings: [{ sourceFilamentId: { value: id }, destinationFilamentId: units("filament:2") }],
+    newMixedFilaments: [],
+  },
+};
+const remapProjectCommand = {
+  remapModelColors: {
+    scope: { project: {} },
+    mappings: [{ sourceFilamentId: { value: id }, destinationFilamentId: units("filament:2") }],
+    newMixedFilaments: [],
+  },
+};
+valid("remapModelColors:objects+inlineMix", { version: 1, command: remapObjectsCommand });
+valid("remapModelColors:plate", { version: 1, command: remapPlateCommand });
+valid("remapModelColors:project", { version: 1, command: remapProjectCommand });
+valid(
+  "remapModelColors:sessionRequest:depth13",
+  {
+    protocolVersion: 1,
+    generation,
+    requestId: 9,
+    operation: { execute: { guard, intent: { version: 1, command: remapObjectsCommand } } },
+  },
+  undefined,
+  "SessionRequest",
+);
+valid(
+  "remapModelColors:batch:depth14",
+  {
+    protocolVersion: 1,
+    generation,
+    requestId: 10,
+    operation: {
+      transaction: {
+        guard,
+        batch: { version: 1, label: units("Remap"), commands: [remapObjectsCommand] },
+      },
+    },
+  },
+  undefined,
+  "SessionRequest",
+);
+invalid(
+  "remapModelColors:empty-objects",
+  JSON.stringify({
+    version: 1,
+    command: {
+      remapModelColors: {
+        scope: { objects: [] },
+        mappings: [{ sourceFilamentId: { value: id }, destinationFilamentId: units("filament:2") }],
+        newMixedFilaments: [],
+      },
+    },
+  }),
+);
+invalid(
+  "remapModelColors:empty-mappings",
+  JSON.stringify({
+    version: 1,
+    command: {
+      remapModelColors: {
+        scope: { project: {} },
+        mappings: [],
+        newMixedFilaments: [],
+      },
+    },
+  }),
+);
+invalid(
+  "remapModelColors:too-many-objects",
+  JSON.stringify({
+    version: 1,
+    command: {
+      remapModelColors: {
+        scope: { objects: Array.from({ length: 513 }, (_, i) => units(`o${i}`)) },
+        mappings: [{ sourceFilamentId: { value: id }, destinationFilamentId: units("filament:2") }],
+        newMixedFilaments: [],
+      },
+    },
+  }),
+);
+invalid(
+  "remapModelColors:too-many-mappings",
+  JSON.stringify({
+    version: 1,
+    command: {
+      remapModelColors: {
+        scope: { project: {} },
+        mappings: Array.from({ length: 129 }, (_, i) => ({
+          sourceFilamentId: { value: units(`s${i}`) },
+          destinationFilamentId: units("filament:2"),
+        })),
+        newMixedFilaments: [],
+      },
+    },
+  }),
+);
+invalid(
+  "remapModelColors:too-many-new-mixed",
+  JSON.stringify({
+    version: 1,
+    command: {
+      remapModelColors: {
+        scope: { project: {} },
+        mappings: [{ sourceFilamentId: { value: id }, destinationFilamentId: remapMixedId }],
+        newMixedFilaments: Array.from({ length: 17 }, () => remapMixedInput),
+      },
+    },
+  }),
+);
+
 const payload = JSON.stringify({ schemaVersion: 1, cases }, null, 2) + "\n";
 const path = new URL(
   "testdata/cross-platform/project-intent-vectors.json",

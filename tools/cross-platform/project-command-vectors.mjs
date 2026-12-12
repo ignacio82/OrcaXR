@@ -1157,7 +1157,145 @@ scenario("split-to-objects-small-facets", {}, s => {
   assert.equal(state().plates[0].objects.length, 2);
   void ids;
 });
-const sources = ["tools/cross-platform/project-command-vectors.mjs", "web/src/project/commands.ts", "web/src/project/objects/commands.ts", "web/src/project/objects/transformCommands.ts", "web/src/project/objects/layerRangeCommands.ts", "web/src/project/layerEventCommands.ts", "web/src/project/objects/brimEarCommands.ts", "web/src/project/objects/layerHeightCommands.ts", "web/src/project/objects/layerHeightProfile.ts", "web/src/project/meshCodec.ts", "web/src/project/filaments/recreateModelColors.ts", "web/src/project/objects/splitToObjectsCommands.ts", "web/src/project/filaments/autoPairReconciliation.ts", "web/src/project/annotations/FacetAnnotationStrokeCommand.ts", "web/src/project/annotations/sparse.ts", "web/src/project/annotations/types.ts", "web/src/project/objects/semanticVolumeCommands.ts", "web/src/project/settingsOverrides.ts", "web/src/project/scopedOverrides.ts", "web/src/project/domain/settingScopes.ts", "web/src/project/filaments/commands.ts", "web/src/project/filaments/mixedCommands.ts", "web/src/project/filaments/fullSpectrumRecipe.ts", "web/src/project/domain/facetRefinement.ts", "web/src/project/domain/selectors.ts", "web/src/project/PreparedProjectCommands.ts", "web/src/project/history/command.ts", "web/src/project/history/commandBus.ts", "web/src/project/store.ts", "web/src/project/selection.ts", "web/src/project/assets.ts", "web/src/project/domain/canonical.ts", "web/src/project/domain/model.ts", "web/src/project/domain/ids.ts", "web/src/project/domain/validation.ts", "web/src/project/__tests__/fixtures.ts", "contracts/generated/project-intents.ts", "contracts/runtime/project-intents.ts", "contracts/project-intents.json"];
+
+const remapModelColors = (scope, mappings, newMixed = []) => ({
+  remapModelColors: {
+    scope:
+      scope.kind === "objects"
+        ? { objects: scope.objectIds.map(units) }
+        : scope.kind === "plate"
+          ? { plate: { plateId: units(scope.plateId) } }
+          : { project: {} },
+    mappings: mappings.map(([src, dst]) => ({
+      sourceFilamentId: src === null ? { absent: {} } : { value: units(src) },
+      destinationFilamentId: units(dst),
+    })),
+    newMixedFilaments: newMixed.map(m => mixedInput(m)),
+  },
+});
+
+scenario("remap-model-colors", {}, (s, f) => {
+  const [p0, p1] = s.filaments.physical.map(p => p.id);
+  const purple = s.filaments.mixed[0].id;
+  s.printer.toolCount = 5;
+  s.filaments.physical.push(
+    { id: "import:filament:third", name: "Head 3 PLA", toolId: 2, material: "PLA", color: "#ffff00", config: {}, enabled: true },
+    { id: "import:filament:fourth", name: "Head 4 PLA", toolId: 3, material: "PLA", color: "#ffffff", config: {}, enabled: true },
+    { id: "import:filament:off", name: "Head 5 Disabled", toolId: 4, material: "PLA", color: "#111111", config: {}, enabled: false },
+  );
+  s.sourceAssets[0].mesh.triangleCount = 4;
+  const obj0 = s.plates[0].objects[0];
+  const topo = obj0.volumes[0].annotations.topologyRevision;
+  obj0.filamentId = p0;
+  obj0.volumes[0].source.triangleCount = 4;
+  obj0.volumes[0].filamentId = p1;
+  obj0.volumes[0].annotations.color = [
+    { value: p0, triangles: [0, 1] },
+    { value: "import:filament:third", triangles: [2] },
+  ];
+  obj0.volumes[0].annotations.refinement = {
+    color: {
+      version: 2,
+      triangleCount: 4,
+      splits: [
+        {
+          triangle: 3,
+          node: {
+            kind: "split",
+            splitSides: 3,
+            specialSide: 0,
+            children: [
+              { kind: "leaf", state: { kind: "assigned", value: p0 } },
+              { kind: "leaf", state: { kind: "assigned", value: p1 } },
+              { kind: "leaf", state: { kind: "assigned", value: "import:filament:third" } },
+              { kind: "leaf", state: { kind: "unpainted" } },
+            ],
+          },
+        },
+      ],
+    },
+  };
+  obj0.layerRanges = [{ id: "import:range:r1", minZMm: 0, maxZMm: 2, filamentId: "import:filament:fourth", config: {} }];
+  // Second object on plate 0: unassigned (None) inheriting default
+  const unassignedObj = cloneJson(obj0);
+  unassignedObj.id = "import:object:unassigned";
+  delete unassignedObj.filamentId;
+  unassignedObj.volumes = [cloneJson(obj0.volumes[0])];
+  unassignedObj.volumes[0].id = "import:volume:unassigned";
+  delete unassignedObj.volumes[0].filamentId;
+  unassignedObj.volumes[0].annotations = { topologyRevision: topo, color: [], support: [], seam: [], fuzzySkin: [], brim: [] };
+  unassignedObj.instances = [{ ...cloneJson(obj0.instances[0]), id: "import:instance:unassigned" }];
+  unassignedObj.layerRanges = [];
+  s.plates[0].objects.push(unassignedObj);
+  // Second plate with object using p0 to verify scope isolation
+  const plate1 = cloneJson(s.plates[0]);
+  plate1.id = "import:plate:second";
+  plate1.name = "Plate 2";
+  plate1.order = 1;
+  const objP2 = cloneJson(obj0);
+  objP2.id = "import:object:plate2";
+  objP2.filamentId = p0;
+  objP2.volumes = [cloneJson(obj0.volumes[0])];
+  objP2.volumes[0].id = "import:volume:plate2";
+  objP2.volumes[0].filamentId = p0;
+  objP2.volumes[0].annotations = { topologyRevision: topo, color: [], support: [], seam: [], fuzzySkin: [], brim: [] };
+  objP2.instances = [{ ...cloneJson(obj0.instances[0]), id: "import:instance:plate2" }];
+  objP2.layerRanges = [];
+  plate1.objects = [objP2];
+  s.plates.push(plate1);
+  // Wipe tower on plate 0 referencing p0 must stay untouched
+  s.plates[0].wipeTower = { enabled: true, positionMm: [10, 10], widthMm: 30, depthMm: 20, rotationDeg: 0, filamentId: p0 };
+  void f;
+  void purple;
+}, ({ execute, run, state, ids }) => {
+  const [p0, p1] = state().filaments.physical.map(p => p.id);
+  const p2 = "import:filament:third", p3 = "import:filament:fourth", off = "import:filament:off";
+  const purple = state().filaments.mixed[0].id;
+  // 1. Full 4-way simultaneous rotation on obj0 only (plate 2 & wipe tower untouched)
+  execute(remapModelColors({ kind: "objects", objectIds: [ids.object] }, [[p0, p1], [p1, p2], [p2, p3], [p3, p0]]));
+  assert.equal(state().plates[0].objects[0].filamentId, p1);
+  assert.equal(state().plates[0].objects[0].volumes[0].filamentId, p2);
+  assert.equal(state().plates[1].objects[0].filamentId, p0);
+  assert.equal(state().plates[0].wipeTower.filamentId, p0);
+  run({ kind: "undo" });
+  run({ kind: "redo" });
+  // 2. Remap physical p1 -> existing virtual purple (recipe components untouched!)
+  execute(remapModelColors({ kind: "objects", objectIds: [ids.object] }, [[p1, purple]]));
+  assert.equal(state().plates[0].objects[0].filamentId, purple);
+  // 3. Simultaneous { None -> p0, p0 -> p3 } on plate 0 + inline virtual mix creation
+  const inlineMix = createFullSpectrumMixedFilament("import:mixed:inline", state().filaments.physical, {
+    mode: "ratio",
+    name: "Inline Sunset",
+    displayColor: "#ff8800",
+    componentFilamentIds: [p0, p1],
+    mixBPercent: 40,
+  });
+  execute(remapModelColors({ kind: "plate", plateId: ids.plate }, [[null, inlineMix.id], [p2, p0]], [inlineMix]));
+  assert.equal(state().plates[0].objects[1].filamentId, inlineMix.id);
+  assert.equal(state().filaments.mixed.some(m => m.id === inlineMix.id), true);
+  // 4. Zero-orphan no-op: mapping an unused disabled source with a new inline mix must NOT add orphan mix
+  const orphanMix = createFullSpectrumMixedFilament("import:mixed:orphan", state().filaments.physical, {
+    mode: "ratio",
+    name: "Orphan",
+    displayColor: "#00ff88",
+    componentFilamentIds: [p0, p1],
+    mixBPercent: 50,
+  });
+  execute(remapModelColors({ kind: "objects", objectIds: ["import:object:unassigned"] }, [[off, orphanMix.id]], [orphanMix]));
+  assert.equal(state().filaments.mixed.some(m => m.id === orphanMix.id), false);
+  // 5. Validation refusals (disabled destination, unknown object, duplicate sources, self-map)
+  for (const bad of [
+    remapModelColors({ kind: "objects", objectIds: [ids.object] }, [[p0, off]]),
+    remapModelColors({ kind: "objects", objectIds: ["import:object:missing"] }, [[p0, p1]]),
+    remapModelColors({ kind: "project" }, [[p0, p1], [p0, p2]]),
+    remapModelColors({ kind: "project" }, [[p0, p0]]),
+  ]) execute(bad);
+  run({ kind: "undo" });
+  run({ kind: "undo" });
+  run({ kind: "redo" });
+});
+
+const sources = ["tools/cross-platform/project-command-vectors.mjs", "web/src/project/commands.ts", "web/src/project/objects/commands.ts", "web/src/project/objects/transformCommands.ts", "web/src/project/objects/layerRangeCommands.ts", "web/src/project/layerEventCommands.ts", "web/src/project/objects/brimEarCommands.ts", "web/src/project/objects/layerHeightCommands.ts", "web/src/project/objects/layerHeightProfile.ts", "web/src/project/meshCodec.ts", "web/src/project/filaments/recreateModelColors.ts", "web/src/project/objects/splitToObjectsCommands.ts", "web/src/project/filaments/autoPairReconciliation.ts", "web/src/project/annotations/FacetAnnotationStrokeCommand.ts", "web/src/project/annotations/sparse.ts", "web/src/project/annotations/types.ts", "web/src/project/objects/semanticVolumeCommands.ts", "web/src/project/settingsOverrides.ts", "web/src/project/scopedOverrides.ts", "web/src/project/domain/settingScopes.ts", "web/src/project/filaments/commands.ts", "web/src/project/filaments/colorUsage.ts", "web/src/project/filaments/mixedCommands.ts", "web/src/project/filaments/fullSpectrumRecipe.ts", "web/src/project/domain/facetRefinement.ts", "web/src/project/domain/selectors.ts", "web/src/project/PreparedProjectCommands.ts", "web/src/project/history/command.ts", "web/src/project/history/commandBus.ts", "web/src/project/store.ts", "web/src/project/selection.ts", "web/src/project/assets.ts", "web/src/project/domain/canonical.ts", "web/src/project/domain/model.ts", "web/src/project/domain/ids.ts", "web/src/project/domain/validation.ts", "web/src/project/__tests__/fixtures.ts", "contracts/generated/project-intents.ts", "contracts/runtime/project-intents.ts", "contracts/project-intents.json"];
 const output = JSON.stringify({ schemaVersion: 1, sources: sources.map(path => ({ path, sha256: createHash("sha256").update(read(path)).digest("hex") })), contents, traces }, null, 2) + "\n";
 const path = new URL("testdata/cross-platform/project-command-vectors.json", root);
 if (process.argv.includes("--write")) writeFileSync(path, output);

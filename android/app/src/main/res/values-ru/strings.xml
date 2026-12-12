@@ -116,4 +116,7 @@
     <string name="action_view_open_gcode">Открыть файл G-кода…</string>
     <string name="action_help_config_folder">Показать конфигурационную папку</string>
     <string name="project_aux_open">Открыть</string>
+    <string name="change_colors_reset">Сброс</string>
+    <string name="change_colors_cancel">Отмена</string>
+    <string name="change_colors_apply">Применить</string>
 </resources>

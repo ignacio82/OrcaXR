@@ -5,6 +5,9 @@ import type { MixedFilament, ProjectState } from '../domain/model';
 import { findLayerRange, findObject, findVolume } from '../domain/selectors';
 import { assertValidProjectState } from '../domain/validation';
 import type { CommandContext, ProjectCommand } from '../history/command';
+import { PINNED_MAXIMUM_FILAMENT_NUMBER } from '../slicing';
+import { objectInheritsUnassigned, paintColorHasMatch, resolveScopeTargets, type ModelColorScope } from './colorUsage';
+import { requireFullSpectrumCompatibility } from './fullSpectrumCompatibility';
 
 export type FilamentAssignmentTarget =
   | { kind: 'object'; objectId: ObjectId }
@@ -472,6 +475,200 @@ export class SetFilamentEnabledCommand extends SnapshotFilamentCommand {
 export class DisableFilamentCommand extends SetFilamentEnabledCommand {
   constructor(filamentId: FilamentId, reason = 'user') {
     super(filamentId, false, reason);
+  }
+}
+
+export interface ModelColorMappingEntry {
+  readonly sourceFilamentId: FilamentId | null;
+  readonly destinationFilamentId: FilamentId;
+}
+
+/**
+ * Simultaneous, concrete-scoped model color remap with optional inline virtual
+ * filaments (`newMixedFilaments`), leaving `state.filaments.mixed` ingredients,
+ * `plate.wipeTower`, `customGcode`, and `extensionData` untouched.
+ */
+export class RemapModelColorsCommand extends SnapshotFilamentCommand {
+  readonly type = 'remap-model-colors';
+  readonly label: string;
+  private readonly scope: ModelColorScope;
+  private readonly mappings: readonly ModelColorMappingEntry[];
+  private readonly newMixedFilaments: readonly MixedFilament[];
+
+  constructor(
+    scope: ModelColorScope,
+    mappings: readonly ModelColorMappingEntry[],
+    newMixedFilaments: readonly MixedFilament[] = [],
+  ) {
+    super();
+    if (scope.kind === 'objects') {
+      if (scope.objectIds.length === 0) {
+        throw new Error('Model color scope requires at least one object');
+      }
+      if (new Set(scope.objectIds).size !== scope.objectIds.length) {
+        throw new Error('Model color scope objects must be unique');
+      }
+      this.scope = { kind: 'objects', objectIds: [...scope.objectIds] };
+    } else if (scope.kind === 'plate') {
+      this.scope = { kind: 'plate', plateId: scope.plateId };
+    } else {
+      this.scope = { kind: 'project' };
+    }
+
+    if (mappings.length === 0) {
+      throw new Error('Model color remap requires at least one mapping');
+    }
+    const seenSources = new Set<FilamentId | null>();
+    const destinationIds = new Set<FilamentId>();
+    const copiedMappings: ModelColorMappingEntry[] = [];
+    for (const entry of mappings) {
+      if (entry.sourceFilamentId === entry.destinationFilamentId) {
+        throw new Error('Model color remap cannot map a source to itself');
+      }
+      if (seenSources.has(entry.sourceFilamentId)) {
+        throw new Error('Model color remap sources must be unique');
+      }
+      seenSources.add(entry.sourceFilamentId);
+      destinationIds.add(entry.destinationFilamentId);
+      copiedMappings.push({
+        sourceFilamentId: entry.sourceFilamentId,
+        destinationFilamentId: entry.destinationFilamentId,
+      });
+    }
+
+    const seenMixed = new Set<string>();
+    const copiedMixed: MixedFilament[] = [];
+    for (const mixed of newMixedFilaments) {
+      if (!mixed.enabled) {
+        throw new Error('Inline virtual filaments must be enabled');
+      }
+      if (seenMixed.has(mixed.id)) {
+        throw new Error('Inline virtual filament IDs must be unique');
+      }
+      if (!destinationIds.has(mixed.id)) {
+        throw new Error('Every inline virtual filament must be referenced by a mapping');
+      }
+      seenMixed.add(mixed.id);
+      copiedMixed.push(cloneJson(mixed));
+    }
+
+    this.mappings = copiedMappings;
+    this.newMixedFilaments = copiedMixed;
+    this.label = copiedMappings.length === 1 ? 'Change model color' : `Change ${copiedMappings.length} model colors`;
+  }
+
+  protected mutate(state: ProjectState): void {
+    const { targets } = resolveScopeTargets(state, this.scope);
+
+    // Explicit sources must exist in state.filaments (disabled/tombstoned allowed).
+    for (const entry of this.mappings) {
+      if (entry.sourceFilamentId !== null) {
+        requireFilament(state, entry.sourceFilamentId);
+      }
+    }
+
+    // Validate inline virtual filaments before checking no-op.
+    if (this.newMixedFilaments.length > 0) {
+      if (state.printer.toolCount < 2) {
+        throw new Error('Virtual mixed filaments require a multi-head printer');
+      }
+      const activeCount =
+        state.filaments.physical.length + state.filaments.mixed.filter((filament) => filament.enabled).length;
+      if (activeCount + this.newMixedFilaments.length > PINNED_MAXIMUM_FILAMENT_NUMBER) {
+        throw new Error('Adding inline virtual filaments would exceed the 64-filament engine limit');
+      }
+      for (const mixed of this.newMixedFilaments) {
+        const exists =
+          state.filaments.physical.some((f) => (f.id as string) === (mixed.id as string)) ||
+          state.filaments.mixed.some((f) => f.id === mixed.id);
+        if (exists) {
+          throw new Error(`Filament ${mixed.id} already exists`);
+        }
+        requireFullSpectrumCompatibility(
+          state.filaments.physical,
+          mixed.components.map((component) => component.filamentId),
+        );
+      }
+    }
+
+    const newMixedIds = new Set<FilamentId>(this.newMixedFilaments.map((m) => m.id));
+    for (const entry of this.mappings) {
+      if (!newMixedIds.has(entry.destinationFilamentId)) {
+        requireEnabledFilament(state, entry.destinationFilamentId);
+      }
+    }
+
+    const byId = new Map<FilamentId, FilamentId>();
+    let unassignedTarget: FilamentId | undefined;
+    for (const entry of this.mappings) {
+      if (entry.sourceFilamentId === null) {
+        unassignedTarget = entry.destinationFilamentId;
+      } else {
+        byId.set(entry.sourceFilamentId, entry.destinationFilamentId);
+      }
+    }
+
+    let changed = false;
+    for (const { plateIndex, objectIndex } of targets) {
+      const object = state.plates[plateIndex].objects[objectIndex];
+
+      if (object.filamentId !== undefined) {
+        const mapped = byId.get(object.filamentId);
+        if (mapped !== undefined) {
+          object.filamentId = mapped;
+          changed = true;
+        }
+      } else if (unassignedTarget !== undefined && objectInheritsUnassigned(object)) {
+        object.filamentId = unassignedTarget;
+        changed = true;
+      }
+
+      for (const range of object.layerRanges) {
+        if (range.filamentId !== undefined) {
+          const mapped = byId.get(range.filamentId);
+          if (mapped !== undefined) {
+            range.filamentId = mapped;
+            changed = true;
+          }
+        }
+      }
+
+      for (const volume of object.volumes) {
+        if (volume.role === 'model' || volume.role === 'parameter-modifier') {
+          if (volume.filamentId !== undefined) {
+            const mapped = byId.get(volume.filamentId);
+            if (mapped !== undefined) {
+              volume.filamentId = mapped;
+              changed = true;
+            }
+          }
+        }
+        if (volume.role === 'model' && paintColorHasMatch(volume, (id) => byId.has(id))) {
+          changed = true;
+          const remapped = remapFacetChannelValues(
+            volume.annotations.color,
+            volume.annotations.refinement?.color,
+            (value) => byId.get(value) ?? value,
+          );
+          volume.annotations.color = remapped.assignments;
+          if (volume.annotations.refinement) {
+            if (remapped.encoding) volume.annotations.refinement.color = remapped.encoding;
+            else {
+              delete volume.annotations.refinement.color;
+              if (Object.keys(volume.annotations.refinement).length === 0) {
+                delete volume.annotations.refinement;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Zero-orphan no-op rule: only insert newMixedFilaments when at least one
+    // in-scope assignment changed.
+    if (changed && this.newMixedFilaments.length > 0) {
+      state.filaments.mixed.push(...this.newMixedFilaments.map((m) => cloneJson(m)));
+    }
   }
 }
 

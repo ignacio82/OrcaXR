@@ -117,4 +117,7 @@
     <string name="action_view_open_gcode">Öffne G-Code…</string>
     <string name="action_help_config_folder">Konfigurationsordner anzeigen</string>
     <string name="project_aux_open">Öffnen</string>
+    <string name="change_colors_reset">Zurücksetzen</string>
+    <string name="change_colors_cancel">Abbrechen</string>
+    <string name="change_colors_apply">Anwenden</string>
 </resources>

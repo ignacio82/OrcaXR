@@ -59,7 +59,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'paint_select_filament_8',
     'paint_select_filament_9',
   ],
-  'P4.5': ['filament_remap'],
+  'P4.5': ['filament_remap', 'model_remap_colors'],
   'P4.6': ['tool_support_paint'],
   'P4.7': ['tool_seam_paint'],
   'P4.8': ['tool_fuzzy_skin'],

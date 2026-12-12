@@ -405,6 +405,18 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_projectModelColorUsage, project_model_color_usage, jstring,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_projectVolumeFilamentBindings, project_volume_filament_bindings, jstring,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_projectVirtualFilamentLibrary, project_virtual_filament_library, jstring,
     handle: jlong,
     request: JString<'local>,

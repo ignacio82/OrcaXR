@@ -11,3 +11,4 @@ mod mixer_model;
 pub mod pigment;
 pub mod recipe;
 mod text;
+pub mod usage;

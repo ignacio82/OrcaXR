@@ -117,4 +117,7 @@
     <string name="action_view_open_gcode">打開 G-code…</string>
     <string name="action_help_config_folder">打開設定檔的資料夾</string>
     <string name="project_aux_open">打開</string>
+    <string name="change_colors_reset">重設</string>
+    <string name="change_colors_cancel">取消</string>
+    <string name="change_colors_apply">套用</string>
 </resources>

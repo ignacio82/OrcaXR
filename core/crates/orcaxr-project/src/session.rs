@@ -512,6 +512,37 @@ impl<P: TimestampPolicy> ProjectSession<P> {
             request,
         ))
     }
+    /// Locale-free model color usage snapshot for `scope`
+    /// (`ModelColorUsageRequest` → `ModelColorUsageReply`).
+    pub fn model_color_usage(
+        &self,
+        request: &wire::ModelColorUsageRequest,
+    ) -> Result<wire::ModelColorUsageReply, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let snapshot = self.bus.snapshot();
+        let hash: Vec<u16> = snapshot.hash().encode_utf16().collect();
+        crate::filaments::usage::model_color_usage(
+            snapshot.state(),
+            snapshot.revision(),
+            &hash,
+            &request.scope,
+        )
+        .map_err(|_| wire::SessionError::InvalidRequest)
+    }
+    /// On-demand `(volumeId, effectiveFilamentId)` bindings for live 3D color-remap
+    /// preview without modifying canonical `RenderVolume`.
+    pub fn volume_filament_bindings(
+        &self,
+        scope: &wire::ModelColorScope,
+    ) -> Result<Vec<(Vec<u16>, Option<Vec<u16>>)>, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        crate::filaments::usage::volume_filament_bindings(self.bus.snapshot().state(), scope)
+            .map_err(|_| wire::SessionError::InvalidRequest)
+    }
     /// Deterministic geometry printability audit for the requested or active
     /// plate (`PrintabilityAuditRequest` → `PrintabilityReport`).
     pub fn audit_printability(

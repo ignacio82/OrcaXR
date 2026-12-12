@@ -114,4 +114,7 @@
     <string name="action_view_open_gcode">Відкрити G-код…</string>
     <string name="action_help_config_folder">Показати папку конфігурації</string>
     <string name="project_aux_open">Відкрити</string>
+    <string name="change_colors_reset">Скинути</string>
+    <string name="change_colors_cancel">Скасувати</string>
+    <string name="change_colors_apply">Застосувати</string>
 </resources>

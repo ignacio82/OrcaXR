@@ -177,7 +177,11 @@ test('a context menu, the XR panels and the menu bar are headed in the operatorâ
   installLocalizer(l10n);
   try {
     const headings = contextMenuGroups(localized, 'object', INITIAL_UI_STATE, () => {}).map((group) => group.label);
-    assert.deepEqual(headings, [german['actionGroup.edit.label'], german['actionGroup.scene.label'] ?? 'Scene']);
+    assert.deepEqual(headings, [
+      german['actionGroup.edit.label'],
+      german['actionGroup.scene.label'] ?? 'Scene',
+      german['actionGroup.filament.label'] ?? 'Filament',
+    ]);
     assert.equal(german['actionGroup.edit.label'], 'Bearbeiten', 'the edit group is translated from upstream');
     assert.notEqual(headings[0], 'Edit');
     const plate = contextMenuGroups(localized, 'plate', INITIAL_UI_STATE, () => {}).map((group) => group.label);

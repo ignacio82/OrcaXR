@@ -745,4 +745,30 @@ test('context menus are a placement of the catalog, not a second catalog (P11.2)
   for (const action of plate) assert.equal(objectIds.has(action.id), false, `${action.id} claims both targets`);
 });
 
+test('model_remap_colors is registered for both DOM and XR in prepare mode when models exist', () => {
+  const reg = buildRegistry();
+  const action = reg.get('model_remap_colors');
+  assert.ok(action, 'model_remap_colors must exist in registry');
+  assert.equal(action.group, 'filament');
+  assert.equal(action.icon, 'palette');
+  assert.equal(action.xrUnsupportedReason, undefined);
+  assert.equal(ActionRegistry.enabled(action, { ...baseState, modelCount: 0, mode: 'prepare' }), false);
+  assert.equal(ActionRegistry.enabled(action, { ...baseState, modelCount: 1, mode: 'preview' }), false);
+  assert.equal(ActionRegistry.enabled(action, { ...baseState, modelCount: 1, mode: 'prepare' }), true);
+  let opened = 0;
+  let openedSurface: string | undefined;
+  void action.run!(
+    {
+      openChangeModelColors(opts?: { surface?: string }) {
+        opened += 1;
+        openedSurface = opts?.surface;
+      },
+    } as unknown as ActionContext,
+    {},
+    'xr-toolbar',
+  );
+  assert.equal(opened, 1);
+  assert.equal(openedSurface, 'xr-toolbar');
+});
+
 console.log(`\nRegistry: ${passed} tests passed.`);

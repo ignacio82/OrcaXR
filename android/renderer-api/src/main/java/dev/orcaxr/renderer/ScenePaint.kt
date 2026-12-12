@@ -15,9 +15,11 @@ class PaintFacetData(
     val runs: IntArray,
     val leafCorners: FloatArray,
     val leafStates: IntArray,
+    val stateIds: List<String?> = List(colors.size) { null },
 ) {
     init {
         require(runs.size % 3 == 0 && leafCorners.size == leafStates.size * 9) { "Malformed paint facets" }
+        require(stateIds.size == colors.size) { "Paint facet state IDs do not match state colours" }
         require((runs.indices step 3).all { runs[it] >= 0 && runs[it + 1] > 0 && runs[it + 2] in colors.indices }) { "Paint facet run outside its states" }
         require(leafStates.all { it in colors.indices }) { "Paint leaf outside its states" }
     }
@@ -62,6 +64,7 @@ class PaintFacetData(
                 runs,
                 leafCorners,
                 leafStates,
+                summary.states.map { it as? String },
             )
         }
     }
@@ -143,6 +146,10 @@ class ScenePaint {
     }
 
     private class Volume(val assetId: String, val mesh: TriangleMesh, var tint: Int) {
+        /** Original canonical facet data kept for O(painted facets) non-destructive color-remap preview. */
+        var canonicalData: PaintFacetData? = null
+        /** Transient color-remap preview overrides keyed by source filament ID (`0xRRGGBB`). */
+        var colorRemapOverrides: Map<String, Int>? = null
         /** Per facet, the canonical paint colour (`0xRRGGBB`) or -1. */
         var canonical: IntArray? = null
         var canonicalLeaves: PaintFacetData? = null
@@ -158,14 +165,24 @@ class ScenePaint {
     /** Paint is shown on these volumes. */
     val volumeIds: Set<String> get() = volumes.keys
 
-    private fun facetColors(data: PaintFacetData, count: Int): IntArray? {
+    private fun effectiveColor(data: PaintFacetData, stateIndex: Int, overrides: Map<String, Int>?): Int {
+        if (overrides != null && stateIndex in data.stateIds.indices) {
+            val filamentId = data.stateIds[stateIndex]
+            if (filamentId != null) {
+                overrides[filamentId]?.let { return it }
+            }
+        }
+        return data.colors[stateIndex]
+    }
+
+    private fun facetColors(data: PaintFacetData, count: Int, overrides: Map<String, Int>? = null): IntArray? {
         if (data.runs.isEmpty()) return null
         val colors = IntArray(count) { -1 }
         for (at in data.runs.indices step 3) {
             val first = data.runs[at]
             val end = first + data.runs[at + 1]
             require(end <= count) { "Paint facet run outside the mesh" }
-            colors.fill(data.colors[data.runs[at + 2]], first, end)
+            colors.fill(effectiveColor(data, data.runs[at + 2], overrides), first, end)
         }
         return colors
     }
@@ -181,9 +198,37 @@ class ScenePaint {
         else Volume(assetId, mesh, tint).also { volumes[volumeId] = it }
         val fresh = volume !== existing
         val painted = data?.takeUnless { it.empty }
-        volume.canonical = painted?.let { facetColors(it, mesh.facetCount) }
+        volume.canonicalData = painted
+        volume.canonical = painted?.let { facetColors(it, mesh.facetCount, volume.colorRemapOverrides) }
         volume.canonicalLeaves = painted?.takeIf { it.leafStates.isNotEmpty() }
         return show(volumeId, volume, fresh)
+    }
+
+    /**
+     * Applies or clears a non-destructive color-remap preview (`sourceFilamentId -> 0xRRGGBB`)
+     * on [volumeId] without mutating canonical paint data or re-uploading geometry.
+     */
+    fun setColorRemapPreview(volumeId: String, colorBySource: Map<String, Int>?): PaintUpdate? {
+        val volume = volumes[volumeId] ?: return null
+        val normalized = colorBySource?.takeIf { it.isNotEmpty() }
+        if (volume.colorRemapOverrides == normalized) return null
+        volume.colorRemapOverrides = normalized
+        val painted = volume.canonicalData
+        volume.canonical = painted?.let { facetColors(it, volume.mesh.facetCount, normalized) }
+        return show(volumeId, volume, false)
+    }
+
+    /** Clears all transient color-remap preview overrides across all tracked volumes. */
+    fun clearColorRemapPreview(): List<PaintUpdate> {
+        val updates = ArrayList<PaintUpdate>()
+        for ((volumeId, volume) in volumes) {
+            if (volume.colorRemapOverrides == null) continue
+            volume.colorRemapOverrides = null
+            val painted = volume.canonicalData
+            volume.canonical = painted?.let { facetColors(it, volume.mesh.facetCount, null) }
+            show(volumeId, volume, false)?.let(updates::add)
+        }
+        return updates
     }
 
     /**
@@ -243,17 +288,17 @@ class ScenePaint {
         val corners = FloatArray(total * 9)
         val colors = IntArray(total)
         var offset = 0
-        fun add(data: PaintFacetData, color: (Int, Int) -> Int) {
+        fun add(data: PaintFacetData, overrides: Map<String, Int>?, color: (Int, Int) -> Int) {
             val count = data.leafStates.size
             data.leafCorners.copyInto(corners, offset * 9)
             for (leaf in 0 until count) {
                 val shade = leafShade(data.leafCorners, leaf * 9)
-                colors[offset + leaf] = color(shade, data.colors[data.leafStates[leaf]])
+                colors[offset + leaf] = color(shade, effectiveColor(data, data.leafStates[leaf], overrides))
             }
             offset += count
         }
-        canonical?.let { add(it) { shade, rgb -> own(shade, rgb) } }
-        preview?.let { add(it) { shade, rgb -> preview(rgb, lit(shade, volume.tint)) } }
+        canonical?.let { add(it, volume.colorRemapOverrides) { shade, rgb -> own(shade, rgb) } }
+        preview?.let { add(it, null) { shade, rgb -> preview(rgb, lit(shade, volume.tint)) } }
         return PaintLeaves(corners, colors)
     }
 

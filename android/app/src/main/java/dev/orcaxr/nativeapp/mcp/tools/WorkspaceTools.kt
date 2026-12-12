@@ -9,6 +9,43 @@ import dev.orcaxr.nativeapp.mcp.McpToolRegistry
 import dev.orcaxr.nativeapp.mcp.McpToolResult
 
 object WorkspaceTools {
+    internal fun sanitizeAliasName(raw: String, maxLen: Int = 24): String {
+        val sb = StringBuilder(minOf(raw.length, maxLen))
+        var lastSpace = false
+        for (ch in raw) {
+            if (ch == '"' || ch == '\'' || ch == '\\' || ch == '\n' || ch == '\r' || ch == '\t') {
+                if (!lastSpace && sb.isNotEmpty()) {
+                    sb.append(' ')
+                    lastSpace = true
+                }
+                continue
+            }
+            if (ch.code in 0x20..0x7E) {
+                if (ch == ' ') {
+                    if (!lastSpace && sb.isNotEmpty()) {
+                        sb.append(' ')
+                        lastSpace = true
+                    }
+                } else {
+                    sb.append(ch)
+                    lastSpace = false
+                }
+            }
+            if (sb.length >= maxLen) break
+        }
+        return sb.toString().trim()
+    }
+
+    internal fun units(text: String): List<Int> = List(text.length) { text[it].code }
+    internal fun text(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+
+    private sealed interface ResolvedRef {
+        data object Unassigned : ResolvedRef
+        data class Matched(val option: dev.orcaxr.core.FilamentOption, val alias: String) : ResolvedRef
+        data class Ambiguous(val raw: String, val candidates: List<String>) : ResolvedRef
+        data class Unknown(val raw: String) : ResolvedRef
+    }
+
     fun register(registry: McpToolRegistry, context: McpContext) {
         registry.registerTool(
             name = "get_workspace_state",
@@ -49,13 +86,25 @@ object WorkspaceTools {
             val physicalFilaments = view.filaments.options.filter { !it.mixed }
             val filamentsList = physicalFilaments.mapIndexed { index, opt ->
                 mapOf(
+                    "alias" to "T${index + 1}",
                     "slot" to index + 1,
                     "id" to opt.id,
-                    "name" to opt.name,
+                    "name" to sanitizeAliasName(opt.name),
                     "color" to opt.color,
                     "color_name" to ColorNames.nameOf(opt.color),
                     "material" to (opt.material ?: ""),
                     "tool_id" to (opt.toolId ?: index),
+                    "enabled" to opt.enabled,
+                )
+            }
+            val virtualFilaments = view.filaments.options.filter { it.mixed }
+            val virtualFilamentsList = virtualFilaments.take(16).mapIndexed { index, opt ->
+                mapOf(
+                    "alias" to "M${index + 1}",
+                    "id" to opt.id,
+                    "name" to sanitizeAliasName(opt.name),
+                    "color" to opt.color,
+                    "color_name" to ColorNames.nameOf(opt.color),
                     "enabled" to opt.enabled,
                 )
             }
@@ -73,6 +122,7 @@ object WorkspaceTools {
                     "has_instance" to selection.hasInstance,
                 ),
                 "filaments" to filamentsList,
+                "virtual_filaments" to virtualFilamentsList,
                 "bed" to mapOf(
                     "width_mm" to view.bed.widthMm,
                     "depth_mm" to view.bed.depthMm,
@@ -246,22 +296,28 @@ object WorkspaceTools {
 
         registry.registerTool(
             name = "remap_filaments",
-            description = "Remap or swap filament slots on the model(s) / build plate. 'mapping' maps source slot numbers (1-indexed) to target slot numbers.\n" +
+            description = "Atomically remap or swap model colors to physical (T1..Tn or 1..N) or virtual/mixed (M1..Mm, name, ID) filaments.\n" +
+                "Supports arbitrary simultaneous swaps/cycles (e.g. 2-way, 3-way, 4-way) and 'unassigned'/'none' sources.\n" +
                 "Examples:\n" +
-                "- Replace one color: {\"3\": 1} remaps all model parts and painted facets using Slot 3 to Slot 1.\n" +
-                "- Swap two colors: {\"3\": 1, \"1\": 3} swaps Slot 3 and Slot 1 assignments on the model.\n" +
-                "IMPORTANT: ONLY include the slots being changed in 'mapping'. Do NOT include unchanged slots.",
+                "- Replace one color: {\"3\": 1} or {\"blue\": \"M1\"}\n" +
+                "- Swap two colors: {\"3\": 1, \"1\": 3}\n" +
+                "- Assign unassigned mesh: {\"unassigned\": \"T1\"}\n" +
+                "IMPORTANT: ONLY include the colors being changed in 'mapping'. Pass allowMerge=true to confirm lossy merges.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "mapping" to mapOf(
                         "type" to "object",
-                        "description" to "Map of source slot number (1-indexed) to target slot number, e.g. {\"3\": 1} to replace slot 3 with slot 1, or {\"3\": 1, \"1\": 3} to swap slot 3 and 1. Do NOT include unchanged slots.",
+                        "description" to "Map of source filament (slot number, T1..Tn, M1..Mm, ID, name, color, or 'unassigned') to target filament (slot, T1..Tn, M1..Mm, ID, name, or color).",
                     ),
                     "scope" to mapOf(
                         "type" to "string",
-                        "enum" to listOf("model"),
-                        "description" to "Target of remapping. Default is 'model' (for model bodies, parts, and painted facets).",
+                        "enum" to listOf("model", "selected", "active_plate", "project", "palette"),
+                        "description" to "Target scope: 'model' (default: selected objects else active plate else project), 'selected', 'active_plate', 'project', or 'palette'.",
+                    ),
+                    "allowMerge" to mapOf(
+                        "type" to "boolean",
+                        "description" to "Set true to explicitly confirm merging two or more active colors into the same destination filament.",
                     ),
                 ),
                 "required" to listOf("mapping"),
@@ -272,16 +328,22 @@ object WorkspaceTools {
                 ?: return@registerTool McpToolResult.error("Project workspace is not available.")
 
             val mappingArg = args["mapping"] as? Map<*, *>
-                ?: return@registerTool McpToolResult.error("Parameter 'mapping' must be an object of slot mappings, e.g. {\"3\": 1}")
+                ?: return@registerTool McpToolResult.error("Parameter 'mapping' must be an object of filament mappings, e.g. {\"3\": 1}")
 
             val scope = (args["scope"] as? String) ?: "model"
-            val physical = project.view.filaments.options.filter { !it.mixed }
+            val allowMerge = (args["allowMerge"] as? Boolean) == true
+            val allOptions = project.view.filaments.options
+            val physical = allOptions.filter { !it.mixed }
+            val virtual = allOptions.filter { it.mixed }
 
             fun resolveSlot(raw: Any?): Int? {
                 val asNumber = (raw as? Number)?.toInt()
                 if (asNumber != null) return asNumber
                 val rawStr = raw?.toString()?.trim().orEmpty()
                 rawStr.toIntOrNull()?.let { return it }
+                if (rawStr.length >= 2 && (rawStr[0] == 'T' || rawStr[0] == 't')) {
+                    rawStr.substring(1).toIntOrNull()?.let { return it }
+                }
                 return ColorNames.findSlotByColorOrNumber(rawStr, physical)?.toIntOrNull()
             }
 
@@ -304,39 +366,217 @@ object WorkspaceTools {
                 return@registerTool McpToolResult.text("Palette colors updated:\n" + edits.joinToString("\n"))
             }
 
-            val filamentIdMapping = mutableMapOf<String, String>()
-            val humanLog = mutableListOf<String>()
+            fun resolveFilament(raw: Any?, allowUnassigned: Boolean): ResolvedRef {
+                val asNum = (raw as? Number)?.toInt()
+                if (asNum != null) {
+                    val opt = physical.getOrNull(asNum - 1) ?: return ResolvedRef.Unknown(asNum.toString())
+                    return ResolvedRef.Matched(opt, "T$asNum")
+                }
+                val token = raw?.toString()?.trim().orEmpty()
+                if (token.isEmpty()) return ResolvedRef.Unknown(token)
+                val lower = token.lowercase()
+                if (allowUnassigned && (lower == "unassigned" || lower == "none" || lower == "default")) {
+                    return ResolvedRef.Unassigned
+                }
+                token.toIntOrNull()?.let { idx ->
+                    val opt = physical.getOrNull(idx - 1) ?: return ResolvedRef.Unknown(token)
+                    return ResolvedRef.Matched(opt, "T$idx")
+                }
+                if (lower.startsWith("t") && lower.length > 1) {
+                    lower.substring(1).toIntOrNull()?.let { idx ->
+                        val opt = physical.getOrNull(idx - 1) ?: return ResolvedRef.Unknown(token)
+                        return ResolvedRef.Matched(opt, "T$idx")
+                    }
+                }
+                if (lower.startsWith("m") && lower.length > 1) {
+                    lower.substring(1).toIntOrNull()?.let { idx ->
+                        val opt = virtual.getOrNull(idx - 1) ?: return ResolvedRef.Unknown(token)
+                        return ResolvedRef.Matched(opt, "M$idx")
+                    }
+                }
+                // Exact ID match
+                allOptions.firstOrNull { it.id == token }?.let { opt ->
+                    val alias = if (!opt.mixed) "T${physical.indexOf(opt) + 1}" else "M${virtual.indexOf(opt) + 1}"
+                    return ResolvedRef.Matched(opt, alias)
+                }
+                // Exact name match (case-insensitive)
+                val exactNames = allOptions.filter { it.name.equals(token, ignoreCase = true) }
+                if (exactNames.size == 1) {
+                    val opt = exactNames.single()
+                    val alias = if (!opt.mixed) "T${physical.indexOf(opt) + 1}" else "M${virtual.indexOf(opt) + 1}"
+                    return ResolvedRef.Matched(opt, alias)
+                } else if (exactNames.size > 1) {
+                    return ResolvedRef.Ambiguous(token, exactNames.map { "${it.name} (${it.id})" })
+                }
+                // Color name match across physical + virtual
+                val colorMatches = allOptions.filter { ColorNames.nameOf(it.color).equals(token, ignoreCase = true) }
+                if (colorMatches.size == 1) {
+                    val opt = colorMatches.single()
+                    val alias = if (!opt.mixed) "T${physical.indexOf(opt) + 1}" else "M${virtual.indexOf(opt) + 1}"
+                    return ResolvedRef.Matched(opt, alias)
+                } else if (colorMatches.size > 1) {
+                    return ResolvedRef.Ambiguous(
+                        token,
+                        colorMatches.map { opt ->
+                            val alias = if (!opt.mixed) "T${physical.indexOf(opt) + 1}" else "M${virtual.indexOf(opt) + 1}"
+                            "$alias ${sanitizeAliasName(opt.name)} (${opt.color})"
+                        },
+                    )
+                }
+                // Fallback fuzzy slot lookup on physical
+                ColorNames.findSlotByColorOrNumber(token, physical)?.toIntOrNull()?.let { idx ->
+                    physical.getOrNull(idx - 1)?.let { opt -> return ResolvedRef.Matched(opt, "T$idx") }
+                }
+                // Partial substring name match for virtual filaments
+                val partialVirtual = virtual.filter { it.name.contains(token, ignoreCase = true) }
+                if (partialVirtual.size == 1) {
+                    val opt = partialVirtual.single()
+                    return ResolvedRef.Matched(opt, "M${virtual.indexOf(opt) + 1}")
+                } else if (partialVirtual.size > 1) {
+                    return ResolvedRef.Ambiguous(token, partialVirtual.map { "M${virtual.indexOf(it) + 1} ${sanitizeAliasName(it.name)}" })
+                }
+                return ResolvedRef.Unknown(token)
+            }
+
+            val wireMappings = ArrayList<ProjectIntents.ModelColorMapping>()
+            val draftMap = LinkedHashMap<String?, String>()
+            val humanLog = ArrayList<String>()
 
             for ((src, dst) in mappingArg) {
-                val srcSlot = resolveSlot(src)
-                val dstSlot = resolveSlot(dst)
-                if (srcSlot == null || dstSlot == null) {
-                    return@registerTool McpToolResult.error("Could not resolve filament slot in mapping (got '$src' -> '$dst')")
+                val resolvedSrc = resolveFilament(src, allowUnassigned = true)
+                val resolvedDst = resolveFilament(dst, allowUnassigned = false)
+                if (resolvedSrc is ResolvedRef.Ambiguous) {
+                    return@registerTool McpToolResult.error(
+                        "AMBIGUOUS_FILAMENT: Source '${resolvedSrc.raw}' matches multiple filaments: ${resolvedSrc.candidates.joinToString(", ")}.",
+                    )
                 }
-                if (srcSlot == dstSlot) continue
-                if (srcSlot !in 1..physical.size || dstSlot !in 1..physical.size) {
-                    return@registerTool McpToolResult.error("Slot out of range: $srcSlot -> $dstSlot. Available slots: 1..${physical.size}")
+                if (resolvedDst is ResolvedRef.Ambiguous) {
+                    return@registerTool McpToolResult.error(
+                        "AMBIGUOUS_FILAMENT: Destination '${resolvedDst.raw}' matches multiple filaments: ${resolvedDst.candidates.joinToString(", ")}.",
+                    )
                 }
-                val srcOpt = physical[srcSlot - 1]
-                val dstOpt = physical[dstSlot - 1]
-                filamentIdMapping[srcOpt.id] = dstOpt.id
-                humanLog.add("Slot $srcSlot (${ColorNames.nameOf(srcOpt.color)}, '${srcOpt.name}') -> Slot $dstSlot (${ColorNames.nameOf(dstOpt.color)}, '${dstOpt.name}')")
+                if (resolvedSrc is ResolvedRef.Unknown || resolvedDst !is ResolvedRef.Matched) {
+                    return@registerTool McpToolResult.error("Could not resolve filament in mapping (got '$src' -> '$dst').")
+                }
+                if (!resolvedDst.option.enabled) {
+                    return@registerTool McpToolResult.error("Destination filament '${resolvedDst.alias}' (${resolvedDst.option.name}) is disabled.")
+                }
+                val srcId = when (resolvedSrc) {
+                    ResolvedRef.Unassigned -> null
+                    is ResolvedRef.Matched -> resolvedSrc.option.id
+                    else -> null
+                }
+                if (srcId != null && srcId == resolvedDst.option.id) continue
+                if (draftMap.containsKey(srcId)) {
+                    return@registerTool McpToolResult.error("Duplicate source filament in mapping: '$src'.")
+                }
+                draftMap[srcId] = resolvedDst.option.id
+                wireMappings.add(
+                    ProjectIntents.ModelColorMapping(
+                        sourceFilamentId = if (srcId == null) ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+                        else ProjectIntents.OptionalId.Value(units(srcId)),
+                        destinationFilamentId = units(resolvedDst.option.id),
+                    ),
+                )
+                val srcDesc = when (resolvedSrc) {
+                    ResolvedRef.Unassigned -> "Unassigned"
+                    is ResolvedRef.Matched -> "${resolvedSrc.alias} (${ColorNames.nameOf(resolvedSrc.option.color)}, '${sanitizeAliasName(resolvedSrc.option.name)}')"
+                    else -> src.toString()
+                }
+                val dstDesc = "${resolvedDst.alias} (${ColorNames.nameOf(resolvedDst.option.color)}, '${sanitizeAliasName(resolvedDst.option.name)}')"
+                humanLog.add("$srcDesc -> $dstDesc")
             }
 
-            if (filamentIdMapping.isEmpty()) {
-                return@registerTool McpToolResult.text("No filament changes specified (source and target slots are identical).")
+            if (wireMappings.isEmpty()) {
+                return@registerTool McpToolResult.text("No filament changes specified (source and target filaments are identical).")
             }
 
-            val count = try {
-                project.workspace.remapFilaments(filamentIdMapping).get()
+            val selectedObjects = project.selectedObjectIds()
+            val activePlateId = project.view.activePlate?.id ?: project.view.plateList.firstOrNull()?.id
+            val wireScope: ProjectIntents.ModelColorScope = when (scope) {
+                "selected" -> {
+                    if (selectedObjects.isEmpty()) {
+                        return@registerTool McpToolResult.error("No objects are selected for scope 'selected'.")
+                    }
+                    ProjectIntents.ModelColorScope.Objects(selectedObjects.map(::units))
+                }
+                "active_plate" -> {
+                    val plate = activePlateId
+                        ?: return@registerTool McpToolResult.error("No active plate available for scope 'active_plate'.")
+                    ProjectIntents.ModelColorScope.Plate(ProjectIntents.PlateScope(units(plate)))
+                }
+                "project" -> ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty)
+                else -> when {
+                    selectedObjects.isNotEmpty() -> ProjectIntents.ModelColorScope.Objects(selectedObjects.map(::units))
+                    activePlateId != null -> ProjectIntents.ModelColorScope.Plate(ProjectIntents.PlateScope(units(activePlateId)))
+                    else -> ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty)
+                }
+            }
+
+            val guard = try {
+                project.workspace.captureSessionGuard().get()
             } catch (t: Throwable) {
-                return@registerTool McpToolResult.error("Failed to remap filaments: ${t.message}")
+                return@registerTool McpToolResult.error("Failed to capture session guard: ${t.message}")
+            }
+            val usage = try {
+                project.workspace.modelColorUsage(wireScope).get()
+            } catch (t: Throwable) {
+                return@registerTool McpToolResult.error("Failed to inspect model color usage: ${t.message}")
+            }
+            if (usage.revision != guard.revision || usage.hash != guard.semanticHash) {
+                return@registerTool McpToolResult.error("STALE_STATE: Project changed while planning filament remap. Retry to inspect the latest state.")
             }
 
-            if (count == null || count == 0) {
+            // Detect lossy merges unless explicitly confirmed via allowMerge=true
+            if (!allowMerge) {
+                val targetCounts = LinkedHashMap<String, Int>()
+                for (entry in usage.entries) {
+                    val fid = when (val opt = entry.filamentId) {
+                        is ProjectIntents.OptionalId.Value -> text(opt.value)
+                        is ProjectIntents.OptionalId.Absent -> null
+                    }
+                    val effective = draftMap[fid] ?: fid
+                    if (effective != null) {
+                        targetCounts[effective] = (targetCounts[effective] ?: 0) + 1
+                    }
+                }
+                val mergedTargets = targetCounts.filterValues { it > 1 }.keys
+                if (mergedTargets.isNotEmpty()) {
+                    return@registerTool McpToolResult.error(
+                        "LOSSY_MERGE_REQUIRES_CONFIRMATION: Remap would merge multiple active colors into ${mergedTargets.joinToString(", ")}. Pass allowMerge=true to confirm.",
+                    )
+                }
+            }
+
+            // Exact disjoint painted facet sum across remapped source entries
+            var paintedFacetSum = 0L
+            for (entry in usage.entries) {
+                val fid = when (val opt = entry.filamentId) {
+                    is ProjectIntents.OptionalId.Value -> text(opt.value)
+                    is ProjectIntents.OptionalId.Absent -> null
+                }
+                if (draftMap.containsKey(fid)) {
+                    paintedFacetSum += entry.paintedFacetCount
+                }
+            }
+
+            val receipt = try {
+                project.workspace.remapModelColors(wireScope, wireMappings, guard = guard).get()
+            } catch (t: Throwable) {
+                val msg = t.cause?.message ?: t.message ?: "Remap failed"
+                return@registerTool McpToolResult.error(
+                    if (msg.contains("stale", ignoreCase = true)) "STALE_STATE: $msg" else "Failed to remap filaments: $msg",
+                )
+            }
+
+            if (receipt.emptyEffectiveDelta) {
                 McpToolResult.text("Remap completed: 0 scopes on the active plate/selection were using the specified source filaments.")
             } else {
-                McpToolResult.text("Successfully remapped filaments across $count scope(s) in a single atomic step:\n" + humanLog.joinToString("\n"))
+                McpToolResult.text(
+                    "Successfully remapped ${wireMappings.size} color(s) across ${usage.scopeObjectCount} object(s), " +
+                        "${usage.affectedInstanceCount} instance(s), and $paintedFacetSum painted facet(s) in a single atomic step:\n" +
+                        humanLog.joinToString("\n"),
+                )
             }
         }
 

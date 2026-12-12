@@ -223,6 +223,27 @@ export class ProjectSessionBridge {
     });
   }
 
+  /**
+   * Queries distinct model color usage on the off-thread Rust WASM authority when active.
+   * Returns `undefined` when running on TypeScript (`?project-core=typescript` or degraded),
+   * signaling the caller to use `computeModelColorUsage`.
+   */
+  modelColorUsage(requestJson: string): Promise<string | undefined> {
+    if (!this.isRustActive()) return Promise.resolve(undefined);
+    return this.enqueue(async () => {
+      if (!(await this.readyForRust())) return undefined;
+      try {
+        return await this.supervisor!.modelColorUsage(requestJson);
+      } catch (error) {
+        if (error instanceof SessionWorkerFailure) {
+          this.triggerFallback(error.message);
+          return undefined;
+        }
+        throw error;
+      }
+    });
+  }
+
   configureStaging(limits: ProjectStagingLimits): void {
     this.local.configureStaging(limits);
   }

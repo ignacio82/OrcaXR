@@ -39,6 +39,13 @@ class SceneSync(
         private const val WAIT_S = 60L
     }
 
+    private data class ColorRemapPreview(
+        val revision: Long,
+        val scopeObjectIds: Set<String>?,
+        val volumeFilamentIds: Map<String, String?>,
+        val colorBySource: Map<String?, Int>,
+    )
+
     private val thread = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "project-scene").also { it.isDaemon = true }
     }
@@ -47,6 +54,7 @@ class SceneSync(
     private val paint = ScenePaint()
     private val meshes = LinkedHashMap<String, TriangleMesh>()
     private val queued = AtomicBoolean(false)
+    private var colorRemapPreview: ColorRemapPreview? = null
     @Volatile private var closed = false
     @Volatile private var shown = PaintChannel.COLOR
 
@@ -80,14 +88,104 @@ class SceneSync(
             thread.execute {
                 if (closed) return@execute
                 val update = paint.preview(volumeId, data, hideCanonical) ?: return@execute
-                deliver(Update(emptyMap(), emptySet(), scene.draws(), listOf(update)))
+                deliver(Update(emptyMap(), emptySet(), effectiveDraws(scene.draws()), listOf(update)))
             }
         }
     }
 
+    /**
+     * Applies a non-destructive color-remap preview on the `"project-scene"` worker thread,
+     * updating volume tints and recomputing painted facet / leaf colors without geometry re-uploads.
+     * Automatically ignored if [revision] does not match the current rendered snapshot cursor.
+     */
+    fun setColorRemapPreview(
+        revision: Long,
+        scopeObjectIds: Set<String>?,
+        volumeFilamentIds: Map<String, String?>,
+        colorBySource: Map<String?, Int>,
+    ) {
+        val copiedScope = scopeObjectIds?.toSet()
+        val copiedBindings = LinkedHashMap(volumeFilamentIds)
+        val copiedColors = LinkedHashMap(colorBySource)
+        runCatching {
+            thread.execute {
+                if (closed) return@execute
+                val currentRevision = scene.cursor?.revision
+                if (currentRevision != null && currentRevision != revision) {
+                    if (colorRemapPreview != null) clearColorRemapPreviewLocked()
+                    return@execute
+                }
+                if (copiedColors.isEmpty()) {
+                    if (colorRemapPreview != null) clearColorRemapPreviewLocked()
+                    return@execute
+                }
+                val next = ColorRemapPreview(revision, copiedScope, copiedBindings, copiedColors)
+                colorRemapPreview = next
+                val rawDraws = scene.draws()
+                val draws = effectiveDraws(rawDraws)
+                val paintUpdates = applyColorRemapPaintLocked(rawDraws, next)
+                deliver(Update(emptyMap(), emptySet(), draws, paintUpdates))
+            }
+        }
+    }
+
+    /** Clears any active non-destructive color-remap preview and restores canonical tints/paint. */
+    fun clearColorRemapPreview() {
+        runCatching {
+            thread.execute {
+                if (closed) return@execute
+                clearColorRemapPreviewLocked()
+            }
+        }
+    }
+
+    private fun clearColorRemapPreviewLocked() {
+        if (colorRemapPreview == null) return
+        colorRemapPreview = null
+        val paintUpdates = paint.clearColorRemapPreview()
+        deliver(Update(emptyMap(), emptySet(), scene.draws(), paintUpdates))
+    }
+
+    private fun effectiveDraws(rawDraws: List<ProjectScene.Draw>): List<ProjectScene.Draw> {
+        val active = colorRemapPreview ?: return rawDraws
+        if (scene.cursor?.revision != null && scene.cursor?.revision != active.revision) return rawDraws
+        return rawDraws.map { draw ->
+            val inScope = active.scopeObjectIds == null || draw.objectId in active.scopeObjectIds
+            if (!inScope || !active.volumeFilamentIds.containsKey(draw.volumeId)) {
+                draw
+            } else {
+                val sourceId = active.volumeFilamentIds[draw.volumeId]
+                val previewRgb = active.colorBySource[sourceId]
+                if (previewRgb != null) draw.copy(argb = (0xff000000.toInt()) or (previewRgb and 0xffffff)) else draw
+            }
+        }
+    }
+
+    private fun applyColorRemapPaintLocked(
+        rawDraws: List<ProjectScene.Draw>,
+        active: ColorRemapPreview,
+    ): List<PaintUpdate> {
+        val nonNullOverrides = LinkedHashMap<String, Int>()
+        for ((src, rgb) in active.colorBySource) {
+            if (src != null) nonNullOverrides[src] = rgb and 0xffffff
+        }
+        val scopedVolumes = HashSet<String>()
+        for (draw in rawDraws) {
+            if (active.scopeObjectIds == null || draw.objectId in active.scopeObjectIds) {
+                scopedVolumes += draw.volumeId
+            }
+        }
+        val updates = ArrayList<PaintUpdate>()
+        for (volumeId in paint.volumeIds) {
+            val overrides = if (volumeId in scopedVolumes && nonNullOverrides.isNotEmpty()) nonNullOverrides else null
+            paint.setColorRemapPreview(volumeId, overrides)?.let(updates::add)
+        }
+        return updates
+    }
+
     /** Hands [to] everything known now — every mesh, draw and painted volume — on the sync thread, for a renderer made afresh. */
     fun snapshot(to: (Update) -> Unit) {
-        runCatching { thread.execute { if (!closed) to(Update(LinkedHashMap(meshes), emptySet(), scene.draws(), paint.everything())) } }
+        runCatching { thread.execute { if (!closed) to(Update(LinkedHashMap(meshes), emptySet(), effectiveDraws(scene.draws()), paint.everything())) } }
     }
 
     private fun sync() {
@@ -107,7 +205,12 @@ class SceneSync(
             start = scene.apply(page, start) ?: break
         }
         if (closed) return
-        val draws = scene.draws()
+        val activePreview = colorRemapPreview
+        if (activePreview != null && scene.cursor?.revision != activePreview.revision) {
+            colorRemapPreview = null
+            paint.clearColorRemapPreview()
+        }
+        val rawDraws = scene.draws()
         val wanted = scene.assets()
         val added = LinkedHashMap<String, TriangleMesh>()
         for (asset in wanted) {
@@ -119,7 +222,9 @@ class SceneSync(
         meshes.putAll(added)
         val removed = meshes.keys.filter { it !in wanted }.toSet()
         removed.forEach(meshes::remove)
-        deliver(Update(added, removed, draws, paintOf(draws)))
+        val draws = effectiveDraws(rawDraws)
+        val paintUpdates = paintOf(draws)
+        deliver(Update(added, removed, draws, paintUpdates))
     }
 
     /** Every drawn volume's paint of the channel shown, as the changes it makes. */

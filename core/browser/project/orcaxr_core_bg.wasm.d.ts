@@ -415,6 +415,7 @@ export const projectsession_is_open_current: (a: number, b: number) => number;
 export const projectsession_list_auxiliaries: (a: number) => [number, number, number, number];
 export const projectsession_measure_volume: (a: number, b: number, c: number) => [number, number, number];
 export const projectsession_mesh_packet: (a: number, b: number, c: number) => [number, number, number];
+export const projectsession_model_color_usage: (a: number, b: number, c: number) => [number, number, number, number];
 export const projectsession_paint_facets: (a: number, b: number, c: number) => [number, number, number];
 export const projectsession_paint_overlay: (a: number, b: number, c: number) => [number, number, number];
 export const projectsession_paint_stroke: (a: number, b: number, c: number, d: number) => [number, number, number];

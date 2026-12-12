@@ -46,6 +46,8 @@ import { renderXrPanelHost } from './XrPanelHost';
 import { xrGroupPanelId, xrInspectorPanels, xrPanelGroup, type XrPanelDescriptor, type XrPanelId } from './XrPanels';
 import { renderXrSettingsPanel } from './XrSettingsPanel';
 import { renderXrWaveOverhangsPanel } from './XrWaveOverhangsPanel';
+import { renderXrChangeModelColorsPanel } from './XrChangeModelColorsPanel';
+import type { ChangeModelColorsController } from '../../workspace/ChangeModelColorsController';
 import { XrShellState, type XrEntrySession, type XrShellChange } from './XrShellState';
 import {
   renderXrToolRail,
@@ -118,6 +120,8 @@ export interface XrShellHost {
   waveOverhangs(): WaveOverhangsProjectSnapshot | null;
   /** Commit one complete next override map, computed from `basis`. */
   applyWaveOverhangs(next: Record<string, unknown>, basis: WaveOverhangsProjectSnapshot): void;
+  /** Headless controller for the Change Model Colors (`model_remap_colors`) paged inspector panel. */
+  changeModelColors?(): ChangeModelColorsController | null;
 
   contextTarget(): ContextTarget;
   contextLabel(): string;
@@ -318,10 +322,23 @@ export class XrImmersiveShell<PanelNode, ImageNode, TextNode> {
     });
   }
 
+  private changeColorsPage = 0;
+  private changeColorsExpanded: string | null = null;
+  private changeColorsOptionPage = 0;
+
+  /** Open the Change Model Colors paged inspector panel and reset paging. */
+  openChangeModelColors(): void {
+    this.changeColorsPage = 0;
+    this.changeColorsExpanded = null;
+    this.changeColorsOptionPage = 0;
+    this.state.openPanel('change-colors');
+  }
+
   private drawPanelBody(body: PanelNode, id: XrPanelId | null): void {
     if (id === 'objects') return this.drawObjects(body);
     if (id === 'settings') return this.drawSettings(body);
     if (id === 'wave-overhangs') return this.drawWaveOverhangs(body);
+    if (id === 'change-colors') return this.drawChangeModelColors(body);
     const group = id === null ? undefined : xrPanelGroup(id);
     if (group === undefined) return;
     const state = this.uiState();
@@ -355,6 +372,85 @@ export class XrImmersiveShell<PanelNode, ImageNode, TextNode> {
       });
       this.ui.appendChild(body, row.root);
     }
+  }
+
+  private drawChangeModelColors(body: PanelNode): void {
+    const controller = this.host.changeModelColors?.() ?? null;
+    if (!controller) {
+      this.ui.appendChild(
+        body,
+        this.ui.createText(t('ui.xrImmersiveShell.noProject', 'No project open.'), {
+          fontSize: XR_TYPE.dense,
+          color: C.textMuted,
+        }),
+      );
+      return;
+    }
+    const state = controller.getState();
+    if (!state.isOpen) {
+      void controller.open().then(() => this.drawInspector());
+      return;
+    }
+    renderXrChangeModelColorsPanel(this.ui, body, {
+      state,
+      page: this.changeColorsPage,
+      expandedSourceKey: this.changeColorsExpanded,
+      optionPage: this.changeColorsOptionPage,
+      onSetPage: (page) => {
+        this.changeColorsPage = page;
+        this.changeColorsExpanded = null;
+        this.drawInspector();
+      },
+      onExpandRow: (sourceKey) => {
+        this.changeColorsExpanded = sourceKey;
+        this.changeColorsOptionPage = 0;
+        this.drawInspector();
+      },
+      onSetOptionPage: (page) => {
+        this.changeColorsOptionPage = page;
+        this.drawInspector();
+      },
+      onSetScope: (mode) => {
+        this.changeColorsPage = 0;
+        this.changeColorsExpanded = null;
+        void controller.setScopeMode(mode).then(() => this.drawInspector());
+      },
+      onUpdateSelection: () => {
+        this.changeColorsPage = 0;
+        this.changeColorsExpanded = null;
+        void controller.updateToCurrentSelection().then(() => this.drawInspector());
+      },
+      onReload: () => {
+        void controller.reloadAfterStale().then(() => this.drawInspector());
+      },
+      onSelectDestination: (source, destination) => {
+        controller.setDestination(source, destination);
+        this.drawInspector();
+      },
+      onSwap: () => {
+        controller.swapFirstTwo();
+        this.drawInspector();
+      },
+      onAutoMatch: () => {
+        controller.autoMatchCurrentColors();
+        this.drawInspector();
+      },
+      onReset: () => {
+        controller.resetDraft();
+        this.drawInspector();
+      },
+      onApply: () => {
+        void controller.apply().then((applied) => {
+          if (applied) this.state.closePanel('change-colors');
+          this.drawInspector();
+        });
+      },
+      onCancel: () => {
+        controller.close();
+        this.state.closePanel('change-colors');
+        this.drawInspector();
+      },
+    });
   }
 
   private drawObjects(body: PanelNode): void {

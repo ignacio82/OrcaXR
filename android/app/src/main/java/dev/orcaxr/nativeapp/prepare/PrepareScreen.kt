@@ -449,6 +449,7 @@ fun PrepareScreen(
                             project.openRecreateColors(slots ?: emptyList())
                         }
                     },
+                    onChangeModelColors = { project.openChangeModelColors() },
                 )
             }
             item(key = "virtual-filaments") {

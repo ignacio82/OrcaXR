@@ -115,4 +115,7 @@
     <string name="action_view_open_gcode">Obrir Codi-G…</string>
     <string name="action_help_config_folder">Mostra la Carpeta Configuració</string>
     <string name="project_aux_open">Obrir</string>
+    <string name="change_colors_reset">Restablir</string>
+    <string name="change_colors_cancel">Cancel·lar</string>
+    <string name="change_colors_apply">Aplicar</string>
 </resources>

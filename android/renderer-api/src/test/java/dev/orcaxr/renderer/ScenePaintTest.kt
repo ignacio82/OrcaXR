@@ -135,4 +135,49 @@ class ScenePaintTest {
         assertThrows(IllegalArgumentException::class.java) { PaintFacetData.rgb("red") }
         assertThrows(IllegalArgumentException::class.java) { ScenePaint().canonical("v", "a", strip(3), -1, data(listOf("#ff0000"), 2, 5, 0)) }
     }
+
+    @Test fun colorRemapPreviewRetintsFacetsAndLeavesWithoutMutatingCanonical() {
+        val mesh = strip(10)
+        val paint = ScenePaint()
+        val corners = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f)
+        // Includes nullable stateId (unpainted or non-color channel) alongside two color filament IDs.
+        val canonicalData = PaintFacetData(
+            colors = intArrayOf(0x0000ff, 0xff00ff, 0x00ff00),
+            runs = intArrayOf(2, 2, 0, 5, 1, 1),
+            leafCorners = corners,
+            leafStates = intArrayOf(0),
+            stateIds = listOf("fil:blue", "fil:pink", null),
+        )
+        val initial = paint.canonical("v", "a", mesh, -1, canonicalData)!!
+        val upShade = PacketMeshes.shade(Point3(0.0, 0.0, 1.0))
+        assertEquals(ScenePaint.own(upShade, 0x0000ff), initial.leaves!!.colors.single())
+
+        // Swap blue -> yellow and pink -> cyan in preview (gap facet 4 rides along unchanged).
+        val previewed = paint.setColorRemapPreview("v", mapOf("fil:blue" to 0xffff00, "fil:pink" to 0x00ffff))!!
+        assertEquals(
+            mapOf(
+                2 to ScenePaint.own(mesh.facetColor(2), 0xffff00),
+                3 to ScenePaint.own(mesh.facetColor(3), 0xffff00),
+                4 to mesh.facetColor(4),
+                5 to ScenePaint.own(mesh.facetColor(5), 0x00ffff),
+            ),
+            shown(previewed),
+        )
+        assertTrue(previewed.leavesChanged)
+        assertEquals(ScenePaint.own(upShade, 0xffff00), previewed.leaves!!.colors.single())
+
+        // Clearing preview restores exact canonical colors and leaves.
+        val cleared = paint.clearColorRemapPreview()
+        assertEquals(1, cleared.size)
+        assertEquals(
+            mapOf(
+                2 to ScenePaint.own(mesh.facetColor(2), 0x0000ff),
+                3 to ScenePaint.own(mesh.facetColor(3), 0x0000ff),
+                4 to mesh.facetColor(4),
+                5 to ScenePaint.own(mesh.facetColor(5), 0xff00ff),
+            ),
+            shown(cleared.single()),
+        )
+        assertEquals(ScenePaint.own(upShade, 0x0000ff), cleared.single().leaves!!.colors.single())
+    }
 }

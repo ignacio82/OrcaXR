@@ -115,4 +115,7 @@
     <string name="action_view_open_gcode">Atidaryti G-kodą…</string>
     <string name="action_help_config_folder">Rodyti konfigūravimo katalogą</string>
     <string name="project_aux_open">Atverti</string>
+    <string name="change_colors_reset">Nustatyti iš naujo</string>
+    <string name="change_colors_cancel">Atšaukti</string>
+    <string name="change_colors_apply">Taikyti</string>
 </resources>

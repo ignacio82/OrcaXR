@@ -62,7 +62,7 @@ const APP_ACTIONS = [
   "file_export_3mf", "file_export_config", "file_export_obj", "file_open_gcode", "file_export_logs",
   "edit_undo", "edit_redo", "edit_cut", "edit_copy", "edit_paste",
   "edit_duplicate", "edit_delete_selected", "edit_delete_all", "edit_select_all", "edit_deselect_all",
-  "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament", "filament_remap",
+  "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament", "filament_remap", "model_remap_colors",
   "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range", "view_camera_default", "view_camera_top",
   "view_camera_front", "view_camera_left", "view_camera_right", "view_camera_rear", "view_camera_bottom",
   "view_perspective_toggle", "view_auto_perspective", "view_show_labels", "view_show_overhang", "view_show_wireframe", "view_show_navigator",

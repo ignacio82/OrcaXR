@@ -173,6 +173,8 @@ def close(colour, expected, tolerance=TOLERANCE):
 
 def no_chrome_collisions(where):
     """Pairwise check that top-chrome actionable controls never overlap."""
+    status_bottom = max((b for kind, _, _, _, b in bars() if kind == "statusBars"), default=0)
+    header_limit = max(260, status_bottom + 200)
     chrome = []
     for node in nodes():
         if node.get("package") != PACKAGE or node.get("clickable") != "true":
@@ -180,7 +182,7 @@ def no_chrome_collisions(where):
         left, top, right, bottom = bounds(node)
         if right <= left or bottom <= top:
             continue
-        if bottom <= 260:
+        if bottom <= header_limit:
             chrome.append(((node.get("content-desc") or node.get("text") or node.get("class")), (left, top, right, bottom)))
     for i, (na, a) in enumerate(chrome):
         for nb, b in chrome[i + 1:]:

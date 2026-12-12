@@ -58,6 +58,7 @@ import {
 import type { LayerHeightLimits, LayerHeightSlicingParameters } from './objects/layerHeightProfile';
 import {
   RemapFilamentsCommand,
+  RemapModelColorsCommand,
   SetFilamentAssignmentsCommand,
   SetFilamentEnabledCommand,
   SetLayerRangeFilamentCommand,
@@ -438,6 +439,23 @@ function command(value: ProjectCommandWire): ProjectCommand {
       value.remapFilaments.sourceIds.map(filament),
       filament(value.remapFilaments.destinationId),
     );
+  if ('remapModelColors' in value) {
+    const input = value.remapModelColors;
+    const scope =
+      'objects' in input.scope
+        ? { kind: 'objects' as const, objectIds: input.scope.objects.map(id<'object'>) }
+        : 'plate' in input.scope
+          ? { kind: 'plate' as const, plateId: id<'plate'>(input.scope.plate.plateId) }
+          : { kind: 'project' as const };
+    return new RemapModelColorsCommand(
+      scope,
+      input.mappings.map((mapping) => ({
+        sourceFilamentId: optionalFilament(mapping.sourceFilamentId),
+        destinationFilamentId: filament(mapping.destinationFilamentId),
+      })),
+      input.newMixedFilaments.map(mixedFilament),
+    );
+  }
   if ('setFilamentEnabled' in value) {
     const input = value.setFilamentEnabled;
     return new SetFilamentEnabledCommand(

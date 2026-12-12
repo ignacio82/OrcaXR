@@ -49,6 +49,7 @@ object OrcaActionGlyphs {
         "objects_reveal" to OrcaActionGlyph(R.drawable.ic_symbol_visibility),
         "objects_assign_filament" to OrcaActionGlyph(R.drawable.ic_symbol_water_drop),
         "filament_remap" to OrcaActionGlyph(R.drawable.ic_symbol_water_drop),
+        "model_remap_colors" to OrcaActionGlyph(R.drawable.ic_symbol_palette),
         "objects_convert_volume_role" to OrcaActionGlyph(R.drawable.ic_symbol_tune),
         "layer_event_mutate" to OrcaActionGlyph(R.drawable.ic_symbol_layers),
         "objects_edit_layer_range" to OrcaActionGlyph(R.drawable.ic_symbol_height),

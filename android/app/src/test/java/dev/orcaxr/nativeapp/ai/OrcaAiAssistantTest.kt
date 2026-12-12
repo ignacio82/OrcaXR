@@ -537,4 +537,63 @@ class OrcaAiAssistantTest {
         assertEquals(listOf(8192, 4096), LiteRtEngine.candidateTokenBudgets(8L * 1024 * 1024 * 1024))
         assertEquals(listOf(4096), LiteRtEngine.candidateTokenBudgets(4L * 1024 * 1024 * 1024))
     }
+
+    @Test
+    fun testCompactFilamentContextSanitizesAliasesAndStaysUnder400Tokens() {
+        val options = (0 until 64).map { idx ->
+            dev.orcaxr.core.FilamentOption(
+                id = if (idx < 48) "phys:$idx" else "mix:$idx",
+                mixed = idx >= 48,
+                name = "Filament\n\"Inject\" #$idx — very long display name exceeding 24 chars",
+                color = "#${((idx * 37) % 256).toString(16).padStart(2, '0')}88CC",
+                enabled = true,
+                material = "PLA",
+                presetId = null,
+                toolId = if (idx < 48) idx else null,
+                distributionMode = if (idx >= 48) "ratio" else null,
+                recipe = emptyList(),
+                warnings = emptyList(),
+            )
+        }
+        val compact = OrcaAiAssistant.buildCompactFilamentContext(options)
+        assertTrue(compact.isNotEmpty())
+        assertTrue("Compact context must be <= 1200 chars (~<=400 tokens), got ${compact.length}", compact.length <= 1200)
+        // Approximate whitespace/punctuation token count must stay well under 400 tokens.
+        val approxTokens = compact.split(Regex("\\s+")).filter { it.isNotEmpty() }.size
+        assertTrue("Expected <= 400 tokens, got $approxTokens", approxTokens <= 400)
+        assertFalse("Control chars / quotes must be stripped", compact.contains("\""))
+        assertTrue(compact.contains("T1:"))
+    }
+
+    @Test
+    fun testVoiceAssistantControllerEmitsColorRemapHandoffWithUtteranceScope() = kotlinx.coroutines.runBlocking {
+        var handedOff: VoiceColorRemapHandoff? = null
+        val controller = VoiceAssistantController(
+            voice = object : VoiceSessionGateway {
+                override fun startListening(onResult: (String) -> Unit) = onResult("swap blue to purple")
+                override fun stopListening() {}
+                override fun cancel() {}
+                override fun clearError() {}
+                override fun speak(text: String) {}
+            },
+            assistant = object : VoiceAssistantQueryGateway {
+                override suspend fun query(prompt: String, history: List<AssistantMessage>): AssistantResponse =
+                    AssistantResponse(
+                        text = "Opening Change Model Colors so you can review and confirm the color mapping.",
+                        colorRemapHandoff = VoiceColorRemapHandoff(
+                            handoffNote = "AMBIGUOUS_FILAMENT: blue matches T1, T3",
+                        ),
+                    )
+            },
+            scope = this,
+            logSanitizedError = { _, _ -> },
+            captureUtteranceContext = { VoiceUtteranceContext(guard = null, selectedObjectIds = listOf("obj:1")) },
+            onColorRemapHandoff = { handedOff = it },
+        )
+        controller.startListening()
+        kotlinx.coroutines.delay(50)
+        val h = requireNotNull(handedOff)
+        assertEquals(listOf("obj:1"), h.explicitObjectIds)
+        assertTrue(h.handoffNote.contains("AMBIGUOUS_FILAMENT"))
+    }
 }

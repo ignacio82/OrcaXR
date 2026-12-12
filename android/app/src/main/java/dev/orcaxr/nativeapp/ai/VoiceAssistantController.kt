@@ -1,5 +1,6 @@
 package dev.orcaxr.nativeapp.ai
 
+import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.mcp.McpVoiceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -44,6 +45,12 @@ interface VoiceAssistantQueryGateway {
     suspend fun query(prompt: String, history: List<AssistantMessage>): AssistantResponse
 }
 
+/** Snapshot captured at speech start so Voice color handoffs preserve the spoken scope/guard. */
+data class VoiceUtteranceContext(
+    val guard: ProjectIntents.SessionGuard? = null,
+    val selectedObjectIds: List<String> = emptyList(),
+)
+
 /**
  * Pure-Kotlin voice orchestration controller owned by [VoiceAssistantViewModel].
  * Sanitizes voice/LLM exceptions to error class name before logging so raw spoken prompts
@@ -55,12 +62,15 @@ class VoiceAssistantController(
     private val scope: CoroutineScope,
     private val logSanitizedError: (scope: String, sanitized: String) -> Unit,
     private val clockMs: () -> Long = System::currentTimeMillis,
+    private val captureUtteranceContext: (() -> VoiceUtteranceContext?)? = null,
+    private val onColorRemapHandoff: ((VoiceColorRemapHandoff) -> Unit)? = null,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
 
     private val history = ArrayDeque<AssistantMessage>()
     private var activeJob: Job? = null
+    @Volatile private var utteranceContext: VoiceUtteranceContext? = null
 
     fun syncRuntime(
         available: Boolean,
@@ -80,6 +90,7 @@ class VoiceAssistantController(
     }
 
     fun startListening() {
+        utteranceContext = runCatching { captureUtteranceContext?.invoke() }.getOrNull()
         _state.value = _state.value.copy(statusText = null, isErrorOutcome = false)
         voice.startListening(::handleSpeechResult)
     }
@@ -119,6 +130,14 @@ class VoiceAssistantController(
                     ),
                 )
                 while (history.size > 8) history.removeFirst()
+                res.colorRemapHandoff?.let { rawHandoff ->
+                    val captured = utteranceContext
+                    val enriched = rawHandoff.copy(
+                        explicitObjectIds = rawHandoff.explicitObjectIds ?: captured?.selectedObjectIds?.takeIf { it.isNotEmpty() },
+                        capturedGuard = rawHandoff.capturedGuard ?: captured?.guard,
+                    )
+                    onColorRemapHandoff?.invoke(enriched)
+                }
                 voice.speak(res.text)
                 _state.value = _state.value.copy(
                     executing = false,

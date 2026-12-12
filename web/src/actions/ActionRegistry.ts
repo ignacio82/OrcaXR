@@ -36,6 +36,7 @@ import type {
   CanonicalVirtualFilamentMutationRequest,
 } from '../workspace/CanonicalWorkspaceController';
 import type { RecreateModelColorsOptions } from '../project/filaments/recreateModelColors';
+import type { ModelColorScope } from '../project/filaments/colorUsage';
 import {
   parityHelpHrefForTask,
   parityTaskForAction,
@@ -244,6 +245,8 @@ export interface ActionInvocation {
   };
   /** Options for matching/recreating model colors using available filaments / FullSpectrum. */
   recreateModelColors?: RecreateModelColorsOptions;
+  /** Optional explicit scope when opening Change Model Colors (`model_remap_colors`). */
+  changeModelColorsScope?: ModelColorScope;
   /**
    * Bounded colour-paint configuration from a paint surface. `filamentId`
    * carries a stable physical or mixed identity; `null` selects erase-to-inherit.
@@ -347,6 +350,7 @@ export type ActionInvocationResult =
 export type ActionHandler = (
   ctx: ActionContext,
   invocation: Readonly<ActionInvocation>,
+  surface?: ActionSurface,
 ) => void | ActionResult | Promise<void | ActionResult>;
 
 /** Source presentation before ActionRegistry attaches validated capability truth. */
@@ -911,7 +915,7 @@ export class ActionRegistry {
       }
       return Object.freeze({ invoked: false, reason: availability.reason });
     }
-    const result = await action.run?.(ctx, invocation);
+    const result = await action.run?.(ctx, invocation, surface);
     return Object.freeze({ invoked: true, result });
   }
 

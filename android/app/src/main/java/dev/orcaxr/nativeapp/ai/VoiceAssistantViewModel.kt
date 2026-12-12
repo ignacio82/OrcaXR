@@ -21,6 +21,12 @@ class VoiceAssistantViewModel(application: Application) : AndroidViewModel(appli
     private val voiceManager = VoiceInputManager.getInstance(appContext)
     private val assistant = OrcaAiAssistant(appContext, modelManager)
 
+    /** Optional utterance-start hook capturing `(SessionGuard, selectedObjectIds)` for Voice color handoff. */
+    @Volatile var captureUtteranceContext: (() -> VoiceUtteranceContext?)? = null
+
+    /** Optional UI navigation hook opening the pre-filled Change Model Colors sheet on ambiguity/merge/stale outcomes. */
+    @Volatile var onColorRemapHandoff: ((VoiceColorRemapHandoff) -> Unit)? = null
+
     private val controller = VoiceAssistantController(
         voice = object : VoiceSessionGateway {
             override fun startListening(onResult: (String) -> Unit) = voiceManager.startListening(onResult)
@@ -37,6 +43,8 @@ class VoiceAssistantViewModel(application: Application) : AndroidViewModel(appli
         logSanitizedError = { scope, sanitized ->
             DiagnosticsLog.record(Diagnostics.Level.ERROR, scope, sanitized)
         },
+        captureUtteranceContext = { captureUtteranceContext?.invoke() },
+        onColorRemapHandoff = { handoff -> onColorRemapHandoff?.invoke(handoff) },
     )
 
     val state: StateFlow<VoiceUiState> = controller.state

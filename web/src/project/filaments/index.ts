@@ -1,4 +1,5 @@
 export * from './commands';
+export * from './colorUsage';
 export * from './autoPairProjection';
 export * from './autoPairReconciliation';
 export * from './colorMatchSearch';

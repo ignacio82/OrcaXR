@@ -28,6 +28,8 @@ import {
 export interface TransportAcknowledgement<T> extends AsyncSessionAcknowledgement<T> {
   /** Preserves explicit display-label truncation without changing canonical history. */
   readonly wireHistory: ProjectSessionHistoryWire;
+  /** Whether the committed operation mutated canonical state (`SessionAcknowledgement.changed`). */
+  readonly changed: boolean;
 }
 export class ProjectReceiptUnavailableError extends Error {
   constructor(readonly changed: boolean) {
@@ -176,6 +178,7 @@ export class LocalProjectSessionTransport {
       requestId: receipt.requestId,
       guard: localSessionGuard(guard, this.owner),
       value: value(changed),
+      changed,
       wireHistory: history,
       history: Object.freeze({
         undoCount: history.undoCount,

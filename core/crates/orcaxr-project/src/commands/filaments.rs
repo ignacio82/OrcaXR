@@ -6,7 +6,7 @@
 //! reproduced; printer sync draws each adopted tool's ID once, so apply and
 //! redo agree.
 use super::*;
-use crate::facets::{Channel, FacetChannel, PaintValue, ValidationOptions};
+use crate::facets::{EncodingUpdate, ValidationOptions, remap_color_values};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone)]
@@ -72,6 +72,13 @@ pub(super) enum Op {
     },
     Mixed(super::mixed::MixedOp),
     Recreate(Box<Recreate>),
+    RemapModelColors(Box<RemapModelColorsOp>),
+}
+#[derive(Clone)]
+pub(super) struct RemapModelColorsOp {
+    scope: wire::ModelColorScope,
+    mappings: Vec<(Option<FilamentId>, FilamentId)>,
+    new_mixed: Vec<MixedFilament>,
 }
 #[derive(Clone)]
 pub(super) struct FilamentCommand {
@@ -79,6 +86,7 @@ pub(super) struct FilamentCommand {
     label: Text,
     previous: Option<ValidatedProject>,
     next: Option<ValidatedProject>,
+    staged: Option<(u64, ValidatedProject)>,
 }
 
 fn u(text: &str) -> Vec<u16> {
@@ -256,6 +264,7 @@ impl FilamentCommand {
             label,
             previous: None,
             next: None,
+            staged: None,
         }
     }
     fn assign(
@@ -454,6 +463,80 @@ impl FilamentCommand {
         let (recreate, label) = Recreate::new(v)?;
         Ok(Self::new(Op::Recreate(Box::new(recreate)), label))
     }
+    /// `RemapModelColorsCommand`: simultaneous, concrete-scoped model assignment remap
+    /// with optional atomic `newMixedFilaments`, leaving `state.filaments.mixed` ingredients,
+    /// `plate.wipe_tower`, `custom_gcode`, and `extension_data` untouched.
+    pub(super) fn remap_model_colors(v: wire::RemapModelColors) -> Result<Self, PreparationError> {
+        let refuse = |m: &str| Err(PreparationError::Domain(Text::from_utf8(m)));
+        if let wire::ModelColorScope::Objects(ref object_ids) = v.scope {
+            if object_ids.is_empty() {
+                return refuse("Model color scope requires at least one object");
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for raw in object_ids {
+                let parsed = id::<crate::ids::kind::Object>(raw.clone())?;
+                if !seen.insert(parsed) {
+                    return refuse("Model color scope objects must be unique");
+                }
+            }
+        } else if let wire::ModelColorScope::Plate(ref plate) = v.scope {
+            let _ = id::<crate::ids::kind::Plate>(plate.plate_id.clone())?;
+        }
+        if v.mappings.is_empty() {
+            return refuse("Model color remap requires at least one mapping");
+        }
+        let mut mappings = Vec::with_capacity(v.mappings.len());
+        let mut seen_sources: std::collections::BTreeSet<Option<Vec<u16>>> =
+            std::collections::BTreeSet::new();
+        let mut destination_ids: std::collections::BTreeSet<Vec<u16>> =
+            std::collections::BTreeSet::new();
+        for entry in v.mappings {
+            let source = match entry.source_filament_id {
+                wire::OptionalId::Absent(_) => None,
+                wire::OptionalId::Value(raw) => Some(id(raw)?),
+            };
+            let destination: FilamentId = id(entry.destination_filament_id)?;
+            if source.as_ref() == Some(&destination) {
+                return refuse("Model color remap cannot map a source to itself");
+            }
+            let key = source.as_ref().map(|s| s.as_utf16().to_vec());
+            if !seen_sources.insert(key) {
+                return refuse("Model color remap sources must be unique");
+            }
+            destination_ids.insert(destination.as_utf16().to_vec());
+            mappings.push((source, destination));
+        }
+        let mut new_mixed = Vec::with_capacity(v.new_mixed_filaments.len());
+        let mut seen_mixed: std::collections::BTreeSet<Vec<u16>> =
+            std::collections::BTreeSet::new();
+        for item in v.new_mixed_filaments {
+            let mixed = super::mixed::mixed_filament(item)?;
+            if !mixed.enabled {
+                return refuse("Inline virtual filaments must be enabled");
+            }
+            let key = mixed.id.as_utf16().to_vec();
+            if !seen_mixed.insert(key.clone()) {
+                return refuse("Inline virtual filament IDs must be unique");
+            }
+            if !destination_ids.contains(&key) {
+                return refuse("Every inline virtual filament must be referenced by a mapping");
+            }
+            new_mixed.push(mixed);
+        }
+        let label = if mappings.len() == 1 {
+            Text::from_utf8("Change model color")
+        } else {
+            Text::from_utf8(&format!("Change {} model colors", mappings.len()))
+        };
+        Ok(Self::new(
+            Op::RemapModelColors(Box::new(RemapModelColorsOp {
+                scope: v.scope,
+                mappings,
+                new_mixed,
+            })),
+            label,
+        ))
+    }
     /// A mixed-filament recipe command (`mixedCommands.ts`).
     pub(super) fn mixed(op: super::mixed::MixedOp, add_label: Option<Text>) -> Self {
         let label = op
@@ -473,6 +556,7 @@ impl FilamentCommand {
             Op::Sync { .. } => "sync-physical-filaments-from-printer",
             Op::Mixed(op) => op.reason(),
             Op::Recreate(_) => "recreate-model-colors",
+            Op::RemapModelColors(_) => "remap-model-colors",
         }
     }
     fn class(&self) -> &'static str {
@@ -483,6 +567,7 @@ impl FilamentCommand {
             Op::Sync { .. } => "SyncPhysicalFilamentsFromPrinterCommand",
             Op::Mixed(op) => op.class(),
             Op::Recreate(_) => "RecreateModelColorsCommand",
+            Op::RemapModelColors(_) => "RemapModelColorsCommand",
         }
     }
 
@@ -506,6 +591,7 @@ impl FilamentCommand {
             } => sync(state, slots, ids.as_deref(), consumed, adopted),
             Op::Mixed(op) => op.mutate(state),
             Op::Recreate(recreate) => recreate.mutate(state),
+            Op::RemapModelColors(op) => remap_model_colors(state, op),
         }
     }
     /// `buildNext`: mutate a copy and validate it like `assertValidProjectState`.
@@ -523,7 +609,13 @@ impl FilamentCommand {
     ) -> Result<bool, CommandError<P::Error>> {
         let current = context.snapshot();
         let next = self.build_next(context)?;
-        Ok(next.state() == current.state())
+        let noop = next.state() == current.state();
+        self.staged = if noop {
+            None
+        } else {
+            Some((current.revision(), next))
+        };
+        Ok(noop)
     }
     pub(super) fn apply<P: TimestampPolicy>(
         &mut self,
@@ -531,7 +623,10 @@ impl FilamentCommand {
         reason: Text,
     ) -> Result<(), CommandError<P::Error>> {
         let current = context.snapshot();
-        let next = self.build_next(context)?;
+        let next = match self.staged.take() {
+            Some((rev, staged)) if rev == current.revision() => staged,
+            _ => self.build_next(context)?,
+        };
         self.previous = Some(current.project().clone());
         self.next = Some(next.clone());
         context.replace_validated(next, reason, PROJECT)
@@ -700,22 +795,215 @@ fn remap<E>(
     Ok(())
 }
 
+fn remap_model_colors<E>(
+    state: &mut ProjectState,
+    op: &RemapModelColorsOp,
+) -> Result<(), CommandError<E>> {
+    use crate::filaments::compatibility::{self, Decision};
+    use crate::filaments::usage::{
+        PINNED_MAXIMUM_FILAMENT_NUMBER, object_inherits_unassigned, paint_color_has_match,
+        resolve_scope_targets,
+    };
+
+    let (targets, _) = resolve_scope_targets(state, &op.scope)
+        .map_err(|err| CommandError::Domain(Text::new(err.message_utf16())))?;
+
+    // Explicit sources must exist in state.filaments (disabled/tombstoned allowed).
+    for (source, _) in &op.mappings {
+        if let Some(src) = source {
+            require(state, src.as_utf16())?;
+        }
+    }
+
+    // Validate inline virtual filaments before evaluating isNoop so invalid mixes
+    // never silently succeed as no-ops.
+    if !op.new_mixed.is_empty() {
+        if state.printer.tool_count.get() < 2.0 {
+            return Err(CommandError::domain(
+                "Virtual mixed filaments require a multi-head printer",
+            ));
+        }
+        let active_count = state.filaments.physical.len()
+            + state.filaments.mixed.iter().filter(|f| f.enabled).count();
+        if active_count + op.new_mixed.len() > PINNED_MAXIMUM_FILAMENT_NUMBER {
+            return Err(CommandError::domain(
+                "Adding inline virtual filaments would exceed the 64-filament engine limit",
+            ));
+        }
+        for mixed in &op.new_mixed {
+            let exists_physical = state
+                .filaments
+                .physical
+                .iter()
+                .any(|f| f.id.as_utf16() == mixed.id.as_utf16());
+            let exists_mixed = state
+                .filaments
+                .mixed
+                .iter()
+                .any(|f| f.id.as_utf16() == mixed.id.as_utf16());
+            if exists_physical || exists_mixed {
+                return Err(domain(&[
+                    &u("Filament "),
+                    mixed.id.as_utf16(),
+                    &u(" already exists"),
+                ]));
+            }
+            let component_ids: Vec<PhysicalFilamentId> = mixed
+                .components
+                .iter()
+                .map(|c| c.filament_id.clone())
+                .collect();
+            if let Decision::Refused { reason, .. } =
+                compatibility::inspect(&state.filaments.physical, &component_ids)
+            {
+                return Err(CommandError::Domain(reason));
+            }
+        }
+    }
+
+    let new_mixed_ids: std::collections::BTreeSet<&[u16]> =
+        op.new_mixed.iter().map(|m| m.id.as_utf16()).collect();
+    for (_, destination) in &op.mappings {
+        if !new_mixed_ids.contains(destination.as_utf16()) {
+            require_enabled(state, destination.as_utf16())?;
+        }
+    }
+
+    let mut by_id: HashMap<&[u16], &FilamentId> = HashMap::new();
+    let mut unassigned_target: Option<&FilamentId> = None;
+    for (source, destination) in &op.mappings {
+        match source {
+            Some(src) => {
+                by_id.insert(src.as_utf16(), destination);
+            }
+            None => {
+                unassigned_target = Some(destination);
+            }
+        }
+    }
+
+    let mut plates = state.plates.to_vec();
+    let mut changed = false;
+    for (p, o) in targets {
+        let plate_ref = &plates[p];
+        let object_ref = &plate_ref.objects[o];
+
+        let obj_changes = match &object_ref.filament_id {
+            Some(fid) => by_id.contains_key(fid.as_utf16()),
+            None => unassigned_target.is_some() && object_inherits_unassigned(object_ref),
+        };
+        let ranges_change = object_ref.layer_ranges.iter().any(|r| {
+            r.filament_id
+                .as_ref()
+                .is_some_and(|fid| by_id.contains_key(fid.as_utf16()))
+        });
+        let volumes_change = object_ref.volumes.iter().any(|v| {
+            let explicit_match =
+                matches!(v.role, VolumeRole::Model | VolumeRole::ParameterModifier)
+                    && v.filament_id
+                        .as_ref()
+                        .is_some_and(|fid| by_id.contains_key(fid.as_utf16()));
+            let paint_match = v.role == VolumeRole::Model
+                && paint_color_has_match(v, &|id| by_id.contains_key(id));
+            explicit_match || paint_match
+        });
+        if !obj_changes && !ranges_change && !volumes_change {
+            continue;
+        }
+
+        changed = true;
+        let plate = Arc::make_mut(&mut plates[p]);
+        let mut objects = plate.objects.to_vec();
+        let object = Arc::make_mut(&mut objects[o]);
+
+        if obj_changes {
+            object.filament_id = match &object.filament_id {
+                Some(fid) => by_id.get(fid.as_utf16()).map(|&d| d.clone()),
+                None => unassigned_target.cloned(),
+            };
+        }
+
+        if ranges_change {
+            let mut ranges = object.layer_ranges.to_vec();
+            for range in ranges.iter_mut() {
+                if let Some(fid) = &range.filament_id
+                    && let Some(&dst) = by_id.get(fid.as_utf16())
+                {
+                    Arc::make_mut(range).filament_id = Some(dst.clone());
+                }
+            }
+            object.layer_ranges = ranges.into();
+        }
+
+        if volumes_change {
+            let mut volumes = object.volumes.to_vec();
+            for volume_arc in volumes.iter_mut() {
+                let explicit_dst = if matches!(
+                    volume_arc.role,
+                    VolumeRole::Model | VolumeRole::ParameterModifier
+                ) {
+                    volume_arc
+                        .filament_id
+                        .as_ref()
+                        .and_then(|fid| by_id.get(fid.as_utf16()).copied())
+                        .cloned()
+                } else {
+                    None
+                };
+                let needs_paint = volume_arc.role == VolumeRole::Model
+                    && paint_color_has_match(volume_arc, &|id| by_id.contains_key(id));
+                if explicit_dst.is_none() && !needs_paint {
+                    continue;
+                }
+                let volume = Arc::make_mut(volume_arc);
+                if let Some(dst) = explicit_dst {
+                    volume.filament_id = Some(dst);
+                }
+                if needs_paint {
+                    remap_paint(volume, &mut |id| {
+                        by_id.get(id).map(|d| d.as_utf16().to_vec())
+                    })?;
+                }
+            }
+            object.volumes = volumes.into();
+        }
+
+        plate.objects = objects.into();
+    }
+
+    // Zero-orphan no-op rule: only insert newMixedFilaments when at least one
+    // in-scope assignment actually changed.
+    if changed {
+        state.plates = plates.into();
+        if !op.new_mixed.is_empty() {
+            let mut filaments = state.filaments.clone();
+            let mut mixed = filaments.mixed.to_vec();
+            mixed.extend(op.new_mixed.iter().cloned().map(Arc::new));
+            filaments.mixed = mixed.into();
+            state.filaments = filaments;
+        }
+    }
+    Ok(())
+}
+
 /// `remapFacetChannelValues` on the colour channel: both halves together, so a
 /// split that becomes uniform moves into the whole-facet assignments.
+/// Borrows `annotations.refinement` directly without cloning the refinement tree.
 fn remap_paint<E>(
     volume: &mut ProjectVolume,
     map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>,
 ) -> Result<(), CommandError<E>> {
     let annotations = Arc::make_mut(&mut volume.annotations);
-    let mut refinement = annotations
+    let color_key = u("color");
+    let refinement_map: Option<&BTreeMap<Vec<u16>, Value>> = annotations
         .refinement
         .as_ref()
-        .map(|r| fields(&Some(r.clone())));
-    let encoding = refinement
-        .as_ref()
-        .and_then(|r| r.get(&u("color")))
-        .cloned();
-    let triangle_count = match &encoding {
+        .and_then(|r| match r.value() {
+            Value::Object(fields) => Some(fields),
+            _ => None,
+        });
+    let encoding: Option<&Value> = refinement_map.and_then(|r| r.get(&color_key));
+    let triangle_count = match encoding {
         Some(Value::Object(e)) => match e.get(&u("triangleCount")) {
             Some(Value::Number(n)) => *n,
             _ => volume.source.triangle_count.get(),
@@ -724,44 +1012,38 @@ fn remap_paint<E>(
     };
     let options = ValidationOptions::new(triangle_count, "");
     let invalid = || CommandError::domain("Facet paint cannot be remapped");
-    let channel = FacetChannel::decode(
-        Channel::Color,
-        annotations.color.value(),
-        encoding.as_ref(),
-        &options,
-    )
-    .map_err(|_| invalid())?;
-    let remapped = channel
-        .remap(
-            |value| match value {
-                PaintValue::Text(id) => match map(id) {
-                    Some(next) => PaintValue::text(next),
-                    None => value.clone(),
-                },
-                other => other.clone(),
-            },
-            None,
-        )
+    let remapped = remap_color_values(annotations.color.value(), encoding, &options, map)
         .map_err(|_| invalid())?;
-    let Value::Object(mut result) = remapped.to_value() else {
-        unreachable!("channel value is an object")
-    };
-    let assignments = result.remove(&u("assignments")).expect("assignments");
-    annotations.color = Assignments::from_value(assignments).map_err(|_| invalid())?;
-    if let Some(refinement_fields) = &mut refinement {
-        match result.remove(&u("encoding")) {
-            Some(encoding) => {
-                refinement_fields.insert(u("color"), encoding);
-            }
-            None => {
-                refinement_fields.remove(&u("color"));
+    annotations.color = Assignments::from_value(remapped.assignments).map_err(|_| invalid())?;
+    match remapped.encoding {
+        EncodingUpdate::Unchanged => {}
+        EncodingUpdate::Cleared => {
+            if let Some(existing) = refinement_map {
+                let mut next_fields = BTreeMap::new();
+                for (k, v) in existing {
+                    if k != &color_key {
+                        next_fields.insert(k.clone(), v.clone());
+                    }
+                }
+                annotations.refinement = if next_fields.is_empty() {
+                    None
+                } else {
+                    Some(json_object(next_fields)?)
+                };
             }
         }
-        annotations.refinement = if refinement_fields.is_empty() {
-            None
-        } else {
-            Some(json_object(std::mem::take(refinement_fields))?)
-        };
+        EncodingUpdate::Replaced(new_encoding) => {
+            let mut next_fields = BTreeMap::new();
+            if let Some(existing) = refinement_map {
+                for (k, v) in existing {
+                    if k != &color_key {
+                        next_fields.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            next_fields.insert(color_key, new_encoding);
+            annotations.refinement = Some(json_object(next_fields)?);
+        }
     }
     Ok(())
 }

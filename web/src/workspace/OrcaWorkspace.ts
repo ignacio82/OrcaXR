@@ -39,7 +39,14 @@ import type { ProjectSummaryInput } from '../diagnostics/DiagnosticsBundle';
 import type { FilamentId, InstanceId, LayerRangeId, ObjectId, PlateId, VolumeId } from '../project/domain/ids';
 import { UuidIdSource } from '../project/domain/ids';
 import { canonicalStringify } from '../project/domain/canonical';
-import type { ConfigMap, FacetRefinementEncoding, JsonValue, Transform, Vec3 } from '../project/domain/model';
+import type {
+  ConfigMap,
+  FacetRefinementEncoding,
+  JsonValue,
+  MixedFilament,
+  Transform,
+  Vec3,
+} from '../project/domain/model';
 import type { FacetAnnotationGuard } from '../project/annotations';
 import { paintOverlayFacets } from '../project/painting/PaintOverlay';
 import {
@@ -49,6 +56,9 @@ import {
 } from '../project/domain/facetRefinement';
 import type { FullSpectrumAutoPairGenerationPreferences } from '../project/filaments/autoPairReconciliation';
 import type { RecreateModelColorsPlan, RecreateModelColorsOptions } from '../project/filaments/recreateModelColors';
+import type { ModelColorMappingEntry } from '../project/filaments/commands';
+import type { ModelColorScope, ModelColorUsageSummary } from '../project/filaments/colorUsage';
+import type { ChangeModelColorsController, ChangeModelColorsHost } from './ChangeModelColorsController';
 import { askRecreateModelColors } from '../ui/dom/RecreateModelColorsDialog';
 import type { ImportCommitConfirmation, ProjectImportPreview } from '../project/import/types';
 import type { ObjectTreeEntityRef } from '../project/objects';
@@ -161,12 +171,16 @@ import { gizmoDragChanges, transformFromObject } from './transformGizmoChanges';
 import { selectedInstanceOrigins, transformProxyPose } from './transformProxy';
 import { authoredProjectPreflightTarget, catalogPreflightTarget } from './AuthoredSlicingTarget';
 import { deriveLiveProfilePreflightConstraints, LiveProfileSlicePreflight } from './ProfilePreflightConstraints';
-import { PaintOverlayRegistry } from './PaintOverlayRegistry';
+import { PaintOverlayRegistry, type PaintOverlayColorMeta } from './PaintOverlayRegistry';
 
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import type { ActionRegistry, ActionSurface, TransformEditRequest, ActionInvocation } from '../actions/ActionRegistry';
-import { AsyncSessionError, type AsyncSessionAcknowledgement } from '../project/AsyncEditorSession';
+import {
+  AsyncSessionError,
+  type AsyncSessionAcknowledgement,
+  type AsyncSessionGuard,
+} from '../project/AsyncEditorSession';
 import { type ContextTarget } from '../actions/ActionRegistry';
 import type { ActionContext } from '../actions/ActionContext';
 import type { CanonicalUiFacts } from '../actions/canonicalUiFacts';
@@ -2090,7 +2104,12 @@ export class OrcaWorkspace extends xb.Script {
   // ---------------------------------------------------------------------------
 
   private paintServiceInstance: PaintStrokeService | null = null;
-  private paintOverlays = new PaintOverlayRegistry<THREE.Mesh, VolumeId, THREE.Mesh>();
+  private paintOverlays = new PaintOverlayRegistry<THREE.Mesh, VolumeId, THREE.Mesh, PaintOverlayColorMeta>();
+  private activeColorRemapPreview: {
+    readonly revision: number;
+    readonly scopeObjectIds: ReadonlySet<ObjectId> | null;
+    readonly colorBySource: ReadonlyMap<FilamentId | null, string>;
+  } | null = null;
   private paintPreviewOverlay: THREE.Mesh | null = null;
   private paintPreviewHiddenOverlay: THREE.Mesh | null = null;
   private paintStroke: {
@@ -3725,6 +3744,7 @@ export class OrcaWorkspace extends xb.Script {
         continue;
       }
       live.add(target.display);
+      let colorMeta: PaintOverlayColorMeta | undefined;
       const geometry = this.buildPaintOverlayGeometry(
         target.display,
         snapshot.assignments,
@@ -3733,6 +3753,11 @@ export class OrcaWorkspace extends xb.Script {
         snapshot.topologyRevision,
         snapshot.triangleCount,
         channel,
+        channel === 'color'
+          ? (meta) => {
+              colorMeta = { ...meta, objectId: target.objectId };
+            }
+          : undefined,
       );
       if (!geometry) {
         if (existing) this.disposeOverlay(target.display, existing);
@@ -3741,6 +3766,7 @@ export class OrcaWorkspace extends xb.Script {
       if (existing) {
         existing.geometry.dispose();
         existing.geometry = geometry;
+        this.paintOverlays.setMeta(target.display, colorMeta);
         if (existing.parent !== target.display) target.display.add(existing);
       } else {
         const overlay = new THREE.Mesh(geometry, PAINT_OVERLAY_MATERIAL.clone());
@@ -3748,10 +3774,21 @@ export class OrcaWorkspace extends xb.Script {
         overlay.raycast = () => {};
         overlay.renderOrder = 2;
         target.display.add(overlay);
-        this.paintOverlays.set(target.display, target.volumeId, overlay);
+        this.paintOverlays.set(target.display, target.volumeId, overlay, colorMeta);
       }
     }
     this.paintOverlays.prune(live, (overlay) => this.disposeOverlayResource(overlay));
+    if (this.activeColorRemapPreview) {
+      const currentRev = this.canonicalProject.getProjectSnapshot().revision;
+      if (currentRev !== this.activeColorRemapPreview.revision) {
+        this.clearColorRemapPreview();
+      } else {
+        this.recolorPaintOverlaysInPlace(
+          this.activeColorRemapPreview.scopeObjectIds,
+          this.activeColorRemapPreview.colorBySource,
+        );
+      }
+    }
   }
 
   private disposeOverlay(display: THREE.Mesh, overlay: THREE.Mesh): void {
@@ -3773,6 +3810,7 @@ export class OrcaWorkspace extends xb.Script {
     topologyRevision = 0,
     triangleCount?: number,
     channel: PaintChannel = this.paintChannel,
+    onColorMeta?: (meta: PaintOverlayColorMeta) => void,
   ): THREE.BufferGeometry | null {
     const source = display.geometry;
     const position = source.getAttribute('position');
@@ -3799,7 +3837,17 @@ export class OrcaWorkspace extends xb.Script {
       refinement ? { refinement, topologyRevision, triangleCount: triangleCount ?? mesh.triangles.length } : {},
     );
     if (facets.stateIndices.length === 0) return null;
-    const stateColors = facets.states.map((state) => new THREE.Color(paintStateColor(colors, state)));
+    const baseColors = facets.states.map((state) => paintStateColor(colors, state));
+    const stateColors = baseColors.map((hex) => new THREE.Color(hex));
+    if (onColorMeta) {
+      onColorMeta({
+        stateIndices: Array.from(facets.stateIndices),
+        stateFilamentIds: facets.states.map((state) =>
+          state.kind === 'assigned' && typeof state.value === 'string' ? state.value : null,
+        ),
+        baseColors,
+      });
+    }
     const positions = facets.positions;
     const vertexColors = new Float32Array(positions.length);
     facets.stateIndices.forEach((state, slot) => {
@@ -4930,6 +4978,49 @@ export class OrcaWorkspace extends xb.Script {
     ((preview: ProjectImportPreview, signal?: AbortSignal) => Promise<ImportCommitConfirmation | null>) | null = null;
   /** Injected by main.ts: requests the browser to open the file picker. */
   onRequestLoadStl: (() => void) | null = null;
+  onRequestChangeModelColors:
+    ((options?: { readonly scope?: ModelColorScope; readonly surface?: ActionSurface }) => void) | null = null;
+  changeModelColorsController: ChangeModelColorsController | null = null;
+
+  public createChangeModelColorsHost(callbacks?: {
+    readonly onApplied?: (message: string, canUndo: boolean) => void;
+    readonly openVirtualFilamentLibrary?: () => void;
+  }): ChangeModelColorsHost {
+    return {
+      getProjectState: () => {
+        const snap = this.canonicalProject.getProjectSnapshot();
+        return { revision: snap.revision, hash: snap.hash, state: snap.state };
+      },
+      captureSessionGuard: () => this.canonicalProject.captureSessionGuard(),
+      getSelectedObjectIds: () => this.canonicalProject.getSelectedObjectIds(),
+      getActivePlateId: () => this.activePlateId,
+      getModelColorUsage: (scope) => this.getModelColorUsage(scope),
+      remapModelColors: (scope, mappings, newMixedFilaments, options) =>
+        this.remapModelColors(scope, mappings, newMixedFilaments, options),
+      setColorRemapPreview: (revision, scopeObjectIds, colorBySource) =>
+        this.setColorRemapPreview(revision, scopeObjectIds, colorBySource),
+      clearColorRemapPreview: () => this.clearColorRemapPreview(),
+      undo: async () => {
+        await this.undo();
+      },
+      refreshAfterUnknownOutcome: () => {
+        this.refreshPaintOverlays();
+        this.recomputePreflight();
+      },
+      ...(callbacks?.onApplied ? { onApplied: callbacks.onApplied } : {}),
+      ...(callbacks?.openVirtualFilamentLibrary
+        ? { openVirtualFilamentLibrary: callbacks.openVirtualFilamentLibrary }
+        : {}),
+    };
+  }
+
+  public openXrChangeModelColors(): void {
+    this.xrShell?.openChangeModelColors();
+  }
+
+  public refreshXrInspector(): void {
+    this.xrShell?.refreshState();
+  }
   /** Injected by main.ts: opens a .zip-filtered picker (Import Zip Archive). */
   onRequestLoadZip: (() => void) | null = null;
   /** Injected by main.ts: opens a .3mf picker for Open Project. */
@@ -7136,6 +7227,7 @@ export class OrcaWorkspace extends xb.Script {
           });
       },
       workspaceMode: () => this.xrMode,
+      changeModelColors: () => this.changeModelColorsController,
       setWorkspaceMode: (mode) => this.setXrMode(mode),
       modeDetail: () => this.xrModeDetail(),
       printerStatus: () => this.xrPrinterSummary(),
@@ -9379,6 +9471,97 @@ export class OrcaWorkspace extends xb.Script {
     }
   }
 
+  public getModelColorUsage(scope: ModelColorScope): Promise<ModelColorUsageSummary> {
+    return this.canonicalProject.getModelColorUsage(scope);
+  }
+
+  public async remapModelColors(
+    scope: ModelColorScope,
+    mappings: readonly ModelColorMappingEntry[],
+    newMixedFilaments: readonly MixedFilament[] = [],
+    options: { readonly guard?: AsyncSessionGuard; readonly signal?: AbortSignal } = {},
+  ): Promise<{ readonly changed: boolean; readonly emptyEffectiveDelta: boolean; readonly revision: number }> {
+    this.clearColorRemapPreview();
+    try {
+      const receipt = await this.canonicalProject.remapModelColors(scope, mappings, newMixedFilaments, options);
+      if (receipt.changed) {
+        this.refreshPaintOverlays();
+        this.recomputePreflight();
+        this.setStatus(t('workspace.orcaWorkspace.filamentsRemapped', 'Filaments remapped.'));
+      }
+      return receipt;
+    } catch (error) {
+      this.setStatus(t('workspace.orcaWorkspace.filamentRemapFailed', 'Filament remap failed.'));
+      throw error;
+    }
+  }
+
+  /**
+   * Applies non-destructive live color-remap preview on the Three.js surface and color paint
+   * overlays without mutating canonical state, filamentMaterials, or refinement trees.
+   */
+  public setColorRemapPreview(
+    revision: number,
+    scopeObjectIds: ReadonlySet<ObjectId> | null,
+    colorBySource: ReadonlyMap<FilamentId | null, string>,
+  ): void {
+    if (this.disposed) return;
+    if (colorBySource.size === 0 || this.canonicalProject.getProjectSnapshot().revision !== revision) {
+      this.clearColorRemapPreview();
+      return;
+    }
+    this.activeColorRemapPreview = {
+      revision,
+      scopeObjectIds: scopeObjectIds ? new Set(scopeObjectIds) : null,
+      colorBySource: new Map(colorBySource),
+    };
+    this.canonicalProject.surface.setColorRemapPreview(revision, scopeObjectIds, colorBySource);
+    this.recolorPaintOverlaysInPlace(scopeObjectIds, colorBySource);
+  }
+
+  /** Restores canonical materials and paint overlay vertex colors, disposing transient preview caches. */
+  public clearColorRemapPreview(): void {
+    const hadPreview = this.activeColorRemapPreview !== null || this.canonicalProject.surface.hasColorRemapPreview;
+    this.activeColorRemapPreview = null;
+    this.canonicalProject.surface.clearColorRemapPreview();
+    if (hadPreview) {
+      this.recolorPaintOverlaysInPlace(null, null);
+    }
+  }
+
+  private recolorPaintOverlaysInPlace(
+    scopeObjectIds: ReadonlySet<ObjectId> | null,
+    colorBySource: ReadonlyMap<FilamentId | null, string> | null,
+  ): void {
+    const scratch = new THREE.Color();
+    for (const [, record] of this.paintOverlays.entries()) {
+      const meta = record.meta;
+      if (!meta) continue;
+      const colorAttr = record.overlay.geometry.getAttribute('color');
+      if (!(colorAttr instanceof THREE.BufferAttribute)) continue;
+      const inScope =
+        colorBySource !== null &&
+        (scopeObjectIds === null || (meta.objectId !== undefined && scopeObjectIds.has(meta.objectId as ObjectId)));
+      const stateColors = meta.baseColors.map((baseHex, idx) => {
+        const fid = meta.stateFilamentIds[idx] as FilamentId | null;
+        const hex = inScope && fid !== null ? (colorBySource.get(fid) ?? baseHex) : baseHex;
+        return scratch.set(hex).clone();
+      });
+      const array = colorAttr.array as Float32Array;
+      for (let slot = 0; slot < meta.stateIndices.length; slot += 1) {
+        const color = stateColors[meta.stateIndices[slot]];
+        if (!color) continue;
+        for (let corner = 0; corner < 3; corner += 1) {
+          const offset = slot * 9 + corner * 3;
+          array[offset] = color.r;
+          array[offset + 1] = color.g;
+          array[offset + 2] = color.b;
+        }
+      }
+      colorAttr.needsUpdate = true;
+    }
+  }
+
   public planRecreateModelColors(options?: RecreateModelColorsOptions): RecreateModelColorsPlan {
     return this.canonicalProject.planRecreateModelColors(options);
   }
@@ -10029,7 +10212,17 @@ export class OrcaWorkspace extends xb.Script {
         }
         return requests;
       },
-      render: (request, plateId) => renderer.render(request, plateId),
+      render: (request, plateId) => {
+        const savedPreview = this.activeColorRemapPreview;
+        if (savedPreview) this.clearColorRemapPreview();
+        try {
+          return renderer.render(request, plateId);
+        } finally {
+          if (savedPreview && !this.disposed) {
+            this.setColorRemapPreview(savedPreview.revision, savedPreview.scopeObjectIds, savedPreview.colorBySource);
+          }
+        }
+      },
     };
   }
 

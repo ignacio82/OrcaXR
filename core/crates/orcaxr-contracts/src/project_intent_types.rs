@@ -6,12 +6,12 @@ pub const VERSION: usize = 1;
 pub const SESSION_VERSION: usize = 1;
 pub const MAX_BYTES: usize = 1048576;
 pub const MAX_NODES: usize = 131072;
-pub const MAX_DEPTH: usize = 12;
+pub const MAX_DEPTH: usize = 16;
 /// The bulk tier's bounds, for roots carrying a printer's replies decoded.
 pub const BULK: super::project_intents::Limits = super::project_intents::Limits {
     bytes: 16777216,
     nodes: 4194304,
-    depth: 12,
+    depth: 16,
 };
 pub type Unit = u16;
 fn read_unit(v: &Value) -> Result<Unit, InvalidIntent> {
@@ -2101,6 +2101,73 @@ fn read_delete_auxiliary(v: &Value) -> Result<DeleteAuxiliary, InvalidIntent> {
         path: read_edit_text(&object["path"])?,
     })
 }
+pub type ModelColorObjectIds = Vec<Id>;
+fn read_model_color_object_ids(v: &Value) -> Result<ModelColorObjectIds, InvalidIntent> {
+    list(v, 1, 512)?.iter().map(read_id).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ModelColorScope {
+    Objects(ModelColorObjectIds),
+    Plate(PlateScope),
+    Project(Empty),
+}
+fn read_model_color_scope(v: &Value) -> Result<ModelColorScope, InvalidIntent> {
+    let object = fields(v, &["objects", "plate", "project"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "objects" => Ok(ModelColorScope::Objects(read_model_color_object_ids(
+            value,
+        )?)),
+        "plate" => Ok(ModelColorScope::Plate(read_plate_scope(value)?)),
+        "project" => Ok(ModelColorScope::Project(read_empty(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelColorMapping {
+    pub source_filament_id: OptionalId,
+    pub destination_filament_id: Id,
+}
+fn read_model_color_mapping(v: &Value) -> Result<ModelColorMapping, InvalidIntent> {
+    let object = fields(v, &["sourceFilamentId", "destinationFilamentId"], false)?;
+    Ok(ModelColorMapping {
+        source_filament_id: read_optional_id(&object["sourceFilamentId"])?,
+        destination_filament_id: read_id(&object["destinationFilamentId"])?,
+    })
+}
+pub type ModelColorMappings = Vec<ModelColorMapping>;
+fn read_model_color_mappings(v: &Value) -> Result<ModelColorMappings, InvalidIntent> {
+    list(v, 1, 128)?
+        .iter()
+        .map(read_model_color_mapping)
+        .collect()
+}
+pub type ModelColorMixedFilamentInputs = Vec<MixedFilamentInput>;
+fn read_model_color_mixed_filament_inputs(
+    v: &Value,
+) -> Result<ModelColorMixedFilamentInputs, InvalidIntent> {
+    list(v, 0, 16)?
+        .iter()
+        .map(read_mixed_filament_input)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemapModelColors {
+    pub scope: ModelColorScope,
+    pub mappings: ModelColorMappings,
+    pub new_mixed_filaments: ModelColorMixedFilamentInputs,
+}
+fn read_remap_model_colors(v: &Value) -> Result<RemapModelColors, InvalidIntent> {
+    let object = fields(v, &["scope", "mappings", "newMixedFilaments"], false)?;
+    Ok(RemapModelColors {
+        scope: read_model_color_scope(&object["scope"])?,
+        mappings: read_model_color_mappings(&object["mappings"])?,
+        new_mixed_filaments: read_model_color_mixed_filament_inputs(&object["newMixedFilaments"])?,
+    })
+}
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Command {
@@ -2164,6 +2231,7 @@ pub enum Command {
     CreateAuxiliaryFolder(CreateAuxiliaryFolder),
     RenameAuxiliary(RenameAuxiliary),
     DeleteAuxiliary(DeleteAuxiliary),
+    RemapModelColors(RemapModelColors),
 }
 fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
     let object = fields(
@@ -2229,6 +2297,7 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
             "createAuxiliaryFolder",
             "renameAuxiliary",
             "deleteAuxiliary",
+            "remapModelColors",
         ],
         true,
     )?;
@@ -2346,6 +2415,7 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
         )),
         "renameAuxiliary" => Ok(Command::RenameAuxiliary(read_rename_auxiliary(value)?)),
         "deleteAuxiliary" => Ok(Command::DeleteAuxiliary(read_delete_auxiliary(value)?)),
+        "remapModelColors" => Ok(Command::RemapModelColors(read_remap_model_colors(value)?)),
         _ => Err(InvalidIntent),
     }
 }
@@ -17102,6 +17172,91 @@ fn read_spoolman_check_reply(v: &Value) -> Result<SpoolmanCheckReply, InvalidInt
         requires_confirmation: read_flag(&object["requiresConfirmation"])?,
     })
 }
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelColorUsageRequest {
+    pub scope: ModelColorScope,
+}
+fn read_model_color_usage_request(v: &Value) -> Result<ModelColorUsageRequest, InvalidIntent> {
+    let object = fields(v, &["scope"], false)?;
+    Ok(ModelColorUsageRequest {
+        scope: read_model_color_scope(&object["scope"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelColorUsageEntry {
+    pub filament_id: OptionalId,
+    pub object_count: Counter,
+    pub volume_count: Counter,
+    pub layer_range_count: Counter,
+    pub painted_facet_count: Counter,
+    pub referenced_by_wipe_tower: Flag,
+    pub referenced_by_layer_event_count: Counter,
+}
+fn read_model_color_usage_entry(v: &Value) -> Result<ModelColorUsageEntry, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "filamentId",
+            "objectCount",
+            "volumeCount",
+            "layerRangeCount",
+            "paintedFacetCount",
+            "referencedByWipeTower",
+            "referencedByLayerEventCount",
+        ],
+        false,
+    )?;
+    Ok(ModelColorUsageEntry {
+        filament_id: read_optional_id(&object["filamentId"])?,
+        object_count: read_counter(&object["objectCount"])?,
+        volume_count: read_counter(&object["volumeCount"])?,
+        layer_range_count: read_counter(&object["layerRangeCount"])?,
+        painted_facet_count: read_counter(&object["paintedFacetCount"])?,
+        referenced_by_wipe_tower: read_flag(&object["referencedByWipeTower"])?,
+        referenced_by_layer_event_count: read_counter(&object["referencedByLayerEventCount"])?,
+    })
+}
+pub type ModelColorUsageEntries = Vec<ModelColorUsageEntry>;
+fn read_model_color_usage_entries(v: &Value) -> Result<ModelColorUsageEntries, InvalidIntent> {
+    list(v, 0, 128)?
+        .iter()
+        .map(read_model_color_usage_entry)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelColorUsageReply {
+    pub revision: SourceRevision,
+    pub hash: Fingerprint,
+    pub scope_object_count: Counter,
+    pub affected_instance_count: Counter,
+    pub entries: ModelColorUsageEntries,
+    pub remaining_filament_budget: Counter,
+}
+fn read_model_color_usage_reply(v: &Value) -> Result<ModelColorUsageReply, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "revision",
+            "hash",
+            "scopeObjectCount",
+            "affectedInstanceCount",
+            "entries",
+            "remainingFilamentBudget",
+        ],
+        false,
+    )?;
+    Ok(ModelColorUsageReply {
+        revision: read_source_revision(&object["revision"])?,
+        hash: read_fingerprint(&object["hash"])?,
+        scope_object_count: read_counter(&object["scopeObjectCount"])?,
+        affected_instance_count: read_counter(&object["affectedInstanceCount"])?,
+        entries: read_model_color_usage_entries(&object["entries"])?,
+        remaining_filament_budget: read_counter(&object["remainingFilamentBudget"])?,
+    })
+}
 pub fn decode_intent(text: &str) -> Result<Intent, InvalidIntent> {
     read_intent(&super::project_intents::parse(text)?)
 }
@@ -19860,5 +20015,27 @@ pub fn decode_spoolman_check_reply(text: &str) -> Result<SpoolmanCheckReply, Inv
 pub fn encode_spoolman_check_reply(value: &SpoolmanCheckReply) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_spoolman_check_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_model_color_usage_request(
+    text: &str,
+) -> Result<ModelColorUsageRequest, InvalidIntent> {
+    read_model_color_usage_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_model_color_usage_request(
+    value: &ModelColorUsageRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_model_color_usage_request(&text)?;
+    Ok(text)
+}
+pub fn decode_model_color_usage_reply(text: &str) -> Result<ModelColorUsageReply, InvalidIntent> {
+    read_model_color_usage_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_model_color_usage_reply(
+    value: &ModelColorUsageReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_model_color_usage_reply(&text)?;
     Ok(text)
 }

@@ -117,4 +117,7 @@
     <string name="action_view_open_gcode">G kodunu aç…</string>
     <string name="action_help_config_folder">Yapılandırma Klasörünü Göster</string>
     <string name="project_aux_open">Aç</string>
+    <string name="change_colors_reset">Sıfırla</string>
+    <string name="change_colors_cancel">İptal</string>
+    <string name="change_colors_apply">Uygula</string>
 </resources>

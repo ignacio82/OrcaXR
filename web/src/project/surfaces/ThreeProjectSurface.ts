@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { contentDigest, type AssetPayload, type AssetRepository } from '../assets';
 import { canonicalStringify } from '../domain/canonical';
-import type { AssetId, InstanceId, ObjectId, PlateId, VolumeId } from '../domain/ids';
+import type { AssetId, FilamentId, InstanceId, ObjectId, PlateId, VolumeId } from '../domain/ids';
 import type { ProjectState, ProjectVolume, Transform, Vec3 } from '../domain/model';
 import { assertValidProjectState } from '../domain/validation';
 import type { EditorSurfacePort } from '../ports';
@@ -120,6 +120,10 @@ interface PlannedVolume {
    * base material rather than borrowing another tool's colour.
    */
   readonly filamentColor?: string;
+  /** Effective filament binding (volume override or object default) for live color-remap preview. */
+  readonly effectiveFilamentId: FilamentId | null;
+  /** True for roles whose color is eligible for RemapModelColors (`model`, `parameter-modifier`). */
+  readonly canRemapColor: boolean;
 }
 
 interface PlannedInstance {
@@ -141,6 +145,10 @@ interface ProjectionPlan {
 interface MeshRecord {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   geometry: GeometryEntry;
+  canonicalMaterial: THREE.Material;
+  objectId: ObjectId;
+  effectiveFilamentId: FilamentId | null;
+  canRemapColor: boolean;
 }
 
 interface InstanceRecord {
@@ -190,6 +198,10 @@ export class ThreeProjectSurface implements EditorSurfacePort {
   private readonly ownsMaterial: boolean;
   /** One material per distinct assigned filament colour, owned by this surface. */
   private readonly filamentMaterials = new Map<string, THREE.Material>();
+  /** Bounded disposable cache for transient color-remap preview materials (never mutates filamentMaterials). */
+  private readonly previewMaterials = new Map<string, THREE.Material>();
+  private static readonly MAX_PREVIEW_MATERIALS = 64;
+  private colorRemapPreviewRevision: number | undefined;
   private mapping: ThreePrinterSpaceMapping;
   private selection: SelectionSnapshot = { refs: [] };
   private status: ThreeProjectProjectionStatus = { state: 'idle' };
@@ -227,10 +239,78 @@ export class ThreeProjectSurface implements EditorSurfacePort {
     return material;
   }
 
+  private previewMaterialFor(filamentColor: string): THREE.Material {
+    const cached = this.previewMaterials.get(filamentColor);
+    if (cached) return cached;
+    if (this.previewMaterials.size >= ThreeProjectSurface.MAX_PREVIEW_MATERIALS) {
+      const oldestKey = this.previewMaterials.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.previewMaterials.get(oldestKey)?.dispose();
+        this.previewMaterials.delete(oldestKey);
+      }
+    }
+    const base = this.material as THREE.MeshStandardMaterial;
+    const material = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(filamentColor),
+      roughness: base.roughness ?? 0.72,
+      metalness: base.metalness ?? 0.04,
+    });
+    this.previewMaterials.set(filamentColor, material);
+    return material;
+  }
+
+  /**
+   * Applies non-destructive live color-remap preview materials to scoped volume meshes without
+   * mutating canonical `filamentMaterials` or invalidating `assertProjectionCurrent`.
+   */
+  setColorRemapPreview(
+    revision: number,
+    scopeObjectIds: ReadonlySet<ObjectId> | null,
+    colorBySource: ReadonlyMap<FilamentId | null, string>,
+  ): void {
+    if (this.disposed) return;
+    if (this.status.state !== 'ready' || this.status.sourceRevision !== revision || colorBySource.size === 0) {
+      this.clearColorRemapPreview();
+      return;
+    }
+    this.colorRemapPreviewRevision = revision;
+    for (const record of this.instances.values()) {
+      for (const meshRecord of record.meshes.values()) {
+        const inScope =
+          meshRecord.canRemapColor && (scopeObjectIds === null || scopeObjectIds.has(meshRecord.objectId));
+        const previewColor = inScope ? colorBySource.get(meshRecord.effectiveFilamentId) : undefined;
+        const targetMaterial = previewColor ? this.previewMaterialFor(previewColor) : meshRecord.canonicalMaterial;
+        if (meshRecord.mesh.material !== targetMaterial) {
+          meshRecord.mesh.material = targetMaterial;
+        }
+      }
+    }
+  }
+
+  /** Restores canonical materials on all meshes and disposes transient preview materials. */
+  clearColorRemapPreview(): void {
+    if (this.colorRemapPreviewRevision === undefined && this.previewMaterials.size === 0) return;
+    this.colorRemapPreviewRevision = undefined;
+    for (const record of this.instances.values()) {
+      for (const meshRecord of record.meshes.values()) {
+        if (meshRecord.mesh.material !== meshRecord.canonicalMaterial) {
+          meshRecord.mesh.material = meshRecord.canonicalMaterial;
+        }
+      }
+    }
+    for (const material of this.previewMaterials.values()) material.dispose();
+    this.previewMaterials.clear();
+  }
+
+  get hasColorRemapPreview(): boolean {
+    return this.colorRemapPreviewRevision !== undefined;
+  }
+
   renderProject(snapshot: ProjectSnapshot): void {
     if (this.disposed) {
       throw this.fail(snapshot, 'surface-disposed', 'Cannot project into a disposed Three project surface');
     }
+    this.clearColorRemapPreview();
     try {
       const plan = this.buildPlan(snapshot.state);
       this.commitPlan(plan);
@@ -330,6 +410,9 @@ export class ThreeProjectSurface implements EditorSurfacePort {
     if (this.ownsMaterial) this.material.dispose();
     for (const material of this.filamentMaterials.values()) material.dispose();
     this.filamentMaterials.clear();
+    for (const material of this.previewMaterials.values()) material.dispose();
+    this.previewMaterials.clear();
+    this.colorRemapPreviewRevision = undefined;
     this.status = { state: 'disposed' };
     this.lastError = undefined;
   }
@@ -369,7 +452,15 @@ export class ThreeProjectSurface implements EditorSurfacePort {
               );
             }
             const filamentColor = volumeDisplayColor(state, object, volume);
-            return { volume, geometry, ...(filamentColor ? { filamentColor } : {}) };
+            const canRemapColor = volume.role === 'model' || volume.role === 'parameter-modifier';
+            const effectiveFilamentId = canRemapColor ? (volume.filamentId ?? object.filamentId ?? null) : null;
+            return {
+              volume,
+              geometry,
+              ...(filamentColor ? { filamentColor } : {}),
+              effectiveFilamentId,
+              canRemapColor,
+            };
           });
           for (const instance of object.instances) {
             instances.push({
@@ -533,12 +624,19 @@ export class ThreeProjectSurface implements EditorSurfacePort {
       meshes.delete(volumeId);
     }
 
-    for (const { volume, geometry, filamentColor } of planned.volumes) {
+    for (const { volume, geometry, filamentColor, effectiveFilamentId, canRemapColor } of planned.volumes) {
       const material = this.materialFor(filamentColor);
       let meshRecord = meshes.get(volume.id);
       if (!meshRecord) {
         const mesh = new THREE.Mesh(geometry.geometry, material);
-        meshRecord = { mesh, geometry };
+        meshRecord = {
+          mesh,
+          geometry,
+          canonicalMaterial: material,
+          objectId: planned.objectId,
+          effectiveFilamentId,
+          canRemapColor,
+        };
         meshes.set(volume.id, meshRecord);
         group.add(mesh);
       } else {
@@ -546,6 +644,10 @@ export class ThreeProjectSurface implements EditorSurfacePort {
           meshRecord.mesh.geometry = geometry.geometry;
           meshRecord.geometry = geometry;
         }
+        meshRecord.canonicalMaterial = material;
+        meshRecord.objectId = planned.objectId;
+        meshRecord.effectiveFilamentId = effectiveFilamentId;
+        meshRecord.canRemapColor = canRemapColor;
         if (meshRecord.mesh.material !== material) meshRecord.mesh.material = material;
       }
       const { mesh } = meshRecord;

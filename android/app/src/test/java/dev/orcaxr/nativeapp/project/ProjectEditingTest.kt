@@ -164,7 +164,7 @@ class ProjectEditingTest {
             listOf(
                 "split_to_objects", "split_to_parts", "tool_cut", "simplify_model", "repair_model", "mesh_boolean_union", "mesh_boolean_subtract", "mesh_boolean_intersection",
                 "variable_layer_height", "tool_measure", "tool_assembly", "tool_brim_ears", "add_emboss", "tool_svg",
-                "auto_place_wipe",
+                "model_remap_colors", "auto_place_wipe",
             ),
             ProjectEditing.TOOLS_MENU,
         )

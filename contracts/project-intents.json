@@ -3,11 +3,11 @@
   "version": 1,
   "maxBytes": 1048576,
   "maxNodes": 131072,
-  "maxDepth": 12,
+  "maxDepth": 16,
   "bulk": {
     "maxBytes": 16777216,
     "maxNodes": 4194304,
-    "maxDepth": 12
+    "maxDepth": 16
   },
   "bulkRoots": ["PrinterStorageResult", "PrintHistoryResult", "PrintHistoryJob", "PrintHistoryJobView", "GcodeAssessment", "ConsolePlan", "ConsoleResult", "MacroInvocation", "CameraListResult", "PrinterCamera", "CameraSnapshotRequest", "CameraSnapshotPlan", "CameraSnapshotFinish", "CameraFailure", "CameraMechanismsRequest", "CameraDescribeRequest", "CameraFrameRequest", "OptionalPrinterReplyText", "RememberedCredentials", "ExternalSlicerAttestationPlan", "ExternalSlicerReply", "ExternalSlicerAttestation", "ExternalSlicerPlan", "ExternalSlicerSubmitRead", "ExternalSlicerSubmission", "ExternalSlicerPollRead", "ExternalSlicerPollStep", "ExternalSlicerCancelRead", "ExternalSlicerCancelStep", "ExternalSlicerArtifactRead", "ExternalSlicerArtifact", "ExternalSlicerDownloadRead", "ExternalSlicerDownloadStep", "CalibrationDefinitionsRequest", "CalibrationDefinitionsReply", "CalibrationFormRequest", "CalibrationFormReply", "CalibrationInstructionsRequest", "CalibrationInstructionsReply", "CalibrationHistoryRequest", "CalibrationHistoryReply", "CalibrationApplyRequest", "CalibrationApplyReply", "PrintabilityRiskOverlayReply", "BestOrientationReply", "ExcludeObjectState", "ExcludeObjectCommandRequest", "SpoolmanInventory", "SpoolmanCheckRequest"],
   "description": "Prepared project commands, session messages and slice preflight exchanges. Text is lossless UTF-16 units. Project transport, command format and persisted schema versions are distinct.",
@@ -1116,6 +1116,47 @@
         "path": "EditText"
       }
     },
+    "ModelColorObjectIds": {
+      "kind": "array",
+      "items": "Id",
+      "min": 1,
+      "max": 512
+    },
+    "ModelColorScope": {
+      "kind": "union",
+      "variants": {
+        "objects": "ModelColorObjectIds",
+        "plate": "PlateScope",
+        "project": "Empty"
+      }
+    },
+    "ModelColorMapping": {
+      "kind": "object",
+      "fields": {
+        "sourceFilamentId": "OptionalId",
+        "destinationFilamentId": "Id"
+      }
+    },
+    "ModelColorMappings": {
+      "kind": "array",
+      "items": "ModelColorMapping",
+      "min": 1,
+      "max": 128
+    },
+    "ModelColorMixedFilamentInputs": {
+      "kind": "array",
+      "items": "MixedFilamentInput",
+      "min": 0,
+      "max": 16
+    },
+    "RemapModelColors": {
+      "kind": "object",
+      "fields": {
+        "scope": "ModelColorScope",
+        "mappings": "ModelColorMappings",
+        "newMixedFilaments": "ModelColorMixedFilamentInputs"
+      }
+    },
     "Command": {
       "kind": "union",
       "variants": {
@@ -1178,7 +1219,8 @@
         "separateObjectVolumes": "SeparateObjectVolumes",
         "createAuxiliaryFolder": "CreateAuxiliaryFolder",
         "renameAuxiliary": "RenameAuxiliary",
-        "deleteAuxiliary": "DeleteAuxiliary"
+        "deleteAuxiliary": "DeleteAuxiliary",
+        "remapModelColors": "RemapModelColors"
       }
     },
     "Commands": {
@@ -8002,6 +8044,41 @@
         "warnings": "SpoolmanWarnings",
         "requiresConfirmation": "Flag"
       }
+    },
+    "ModelColorUsageRequest": {
+      "kind": "object",
+      "fields": {
+        "scope": "ModelColorScope"
+      }
+    },
+    "ModelColorUsageEntry": {
+      "kind": "object",
+      "fields": {
+        "filamentId": "OptionalId",
+        "objectCount": "Counter",
+        "volumeCount": "Counter",
+        "layerRangeCount": "Counter",
+        "paintedFacetCount": "Counter",
+        "referencedByWipeTower": "Flag",
+        "referencedByLayerEventCount": "Counter"
+      }
+    },
+    "ModelColorUsageEntries": {
+      "kind": "array",
+      "items": "ModelColorUsageEntry",
+      "min": 0,
+      "max": 128
+    },
+    "ModelColorUsageReply": {
+      "kind": "object",
+      "fields": {
+        "revision": "SourceRevision",
+        "hash": "Fingerprint",
+        "scopeObjectCount": "Counter",
+        "affectedInstanceCount": "Counter",
+        "entries": "ModelColorUsageEntries",
+        "remainingFilamentBudget": "Counter"
+      }
     }
   },
   "roots": [
@@ -8296,7 +8373,9 @@
     "ToolWeights",
     "SpoolmanInventory",
     "SpoolmanCheckRequest",
-    "SpoolmanCheckReply"
+    "SpoolmanCheckReply",
+    "ModelColorUsageRequest",
+    "ModelColorUsageReply"
   ],
   "sessionVersion": 1
 }

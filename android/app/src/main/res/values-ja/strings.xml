@@ -98,4 +98,7 @@
     <string name="action_view_open_gcode">G-codeを開く…</string>
     <string name="action_help_config_folder">構成フォルダを表示</string>
     <string name="project_aux_open">開く</string>
+    <string name="change_colors_reset">リセット</string>
+    <string name="change_colors_cancel">取消し</string>
+    <string name="change_colors_apply">適用</string>
 </resources>

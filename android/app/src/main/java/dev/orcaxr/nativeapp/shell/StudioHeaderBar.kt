@@ -7,10 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,7 +57,11 @@ import dev.orcaxr.nativeapp.xr.LocalXrCapabilities
 
 /**
  * Reserved 48 dp top utility chrome bar replacing floating TopEnd buttons, FABs,
- * and WorkspaceScreen's overloaded top row. Enforces three explicit width tiers:
+ * and WorkspaceScreen's overloaded top row. The chrome [Surface] extends behind
+ * the status bar and display cutout for edge-to-edge rendering while interactive
+ * controls stay strictly clear of [windowInsets] (top status/caption bars and
+ * top/horizontal display cutouts and side navigation bars). Enforces three
+ * explicit width tiers measured against the inset-free usable width:
  * - `< 560 dp`: `<= 4` end slots (`CommandPalette`, `VoiceHeaderTrigger` if ready else `Save`,
  *   `ThemeSwitch` on Workspace else `Printer Monitor` on Prepare/Preview, overflow menu).
  * - `560..759 dp`: inline `Save`, `CommandPalette` (icon only), `VoiceHeaderTrigger`,
@@ -72,6 +83,9 @@ fun StudioHeaderBar(
     onTogglePrinterDrawer: () -> Unit,
     onToggleXrSpace: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    windowInsets: WindowInsets = WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
 ) {
     val view = project.view
     val saveAction = view.actions["file_save_project"]
@@ -100,19 +114,23 @@ fun StudioHeaderBar(
         color = LocalOrcaTheme.current.chrome,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val widthDp = maxWidth.value.toInt()
-            val tierNarrow = widthDp < 560
-            val tierWide = widthDp >= 760
+        Column(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(windowInsets),
+            ) {
+                val widthDp = maxWidth.value.toInt()
+                val tierNarrow = widthDp < 560
+                val tierWide = widthDp >= 760
 
-            val showVoiceInline = !tierNarrow || voiceState.available
-            val showSaveInline = !tierNarrow || !voiceState.available
-            val showUndoRedoInline = tierWide
-            val showThemeInline = !tierNarrow || isWorkspace
-            val showPrinterInline = printerPermitted && (!tierNarrow || !isWorkspace)
-            val showShortcutPill = tierWide && hasHardwareKeyboard && fontScale < 1.5f
+                val showVoiceInline = !tierNarrow || voiceState.available
+                val showSaveInline = !tierNarrow || !voiceState.available
+                val showUndoRedoInline = tierWide
+                val showThemeInline = !tierNarrow || isWorkspace
+                val showPrinterInline = printerPermitted && (!tierNarrow || !isWorkspace)
+                val showShortcutPill = tierWide && hasHardwareKeyboard && fontScale < 1.5f
 
-            Column(Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -372,8 +390,8 @@ fun StudioHeaderBar(
                         }
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

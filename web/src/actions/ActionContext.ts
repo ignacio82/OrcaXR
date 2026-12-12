@@ -44,6 +44,7 @@ import type {
   CanonicalVirtualFilamentMutationRequest,
 } from '../workspace/CanonicalWorkspaceController';
 import type { RecreateModelColorsOptions } from '../project/filaments/recreateModelColors';
+import type { ModelColorScope } from '../project/filaments/colorUsage';
 import type { ActionRegistry, ActionSurface } from './ActionRegistry';
 import type { UiState, WorkspaceMode } from './UiState';
 import { ABOUT_HTML, TUTORIAL_HTML, shortcutsHtml, tipOfTheDayHtml } from './helpContent';
@@ -459,6 +460,9 @@ export class ActionContext {
   // ---- Filaments ------------------------------------------------------
   async remapFilaments(sourceIds: readonly FilamentId[], destinationId: FilamentId): Promise<void> {
     await this.workspace.remapFilaments(sourceIds, destinationId);
+  }
+  openChangeModelColors(options?: { readonly scope?: ModelColorScope; readonly surface?: ActionSurface }): void {
+    this.workspace.onRequestChangeModelColors?.(options);
   }
 
   // ---- Transforms -----------------------------------------------------

@@ -231,6 +231,9 @@ fun WorkspaceScreen(
     }
     // The palette follows the project's filaments while painting.
     LaunchedEffect(view.revision, paint.state.active) { if (paint.state.active) paint.refreshPalette() }
+    // Color-remap preview is mutually exclusive with Printability Heatmap.
+    val colorPreviewActive = model.changeModelColors.activeChangeCount > 0 && !model.changeModelColors.stale
+    LaunchedEffect(colorPreviewActive) { renderer.setColorRemapPreviewActive(colorPreviewActive) }
     // A camera view chosen elsewhere (the command palette's View menu entries).
     val camera = model.cameraRequest
     LaunchedEffect(camera) {
@@ -580,6 +583,10 @@ private class WorkspaceRenderer(
         renderActive = active
         scene?.setActive(active)
     }
+
+    fun setColorRemapPreviewActive(active: Boolean) {
+        scene?.setColorRemapPreviewActive(active)
+    }
     private var surface: WorkspaceSurface? = null
     private var scene: FilamentScene? = null
     private var listening: AutoCloseable? = null
@@ -906,6 +913,7 @@ private class WorkspaceRenderer(
         val view = surface ?: return
         val epoch = telemetrySlot?.nextEpoch() ?: 1L
         val renderer = FilamentScene(view, engineEpoch = epoch, onLifecycle = { ev -> telemetrySlot?.recordLifecycle(ev) })
+        renderer.onColorRemapPreviewCleared = { model.resetChangeColorsDraft() }
         scene = renderer
         telemetrySlot?.attach(renderer)
         theme?.let { dress(renderer, it) }

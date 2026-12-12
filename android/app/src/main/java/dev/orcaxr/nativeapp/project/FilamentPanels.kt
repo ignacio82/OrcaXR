@@ -79,6 +79,7 @@ fun FilamentList(
     onOpenLibrary: () -> Unit,
     onSyncFilaments: (() -> Unit)? = null,
     onRecreateColors: (() -> Unit)? = null,
+    onChangeModelColors: (() -> Unit)? = null,
 ) {
     if (!profiles.ready) return
     val editable = enabled && profiles.machine != null && !profiles.authored
@@ -88,6 +89,15 @@ fun FilamentList(
             Text(stringResource(R.string.filament_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             val add = stringResource(R.string.filament_add)
             OutlinedButton(onClick = onAdd, enabled = editable, modifier = Modifier.semantics { contentDescription = add }) { Text("+") }
+        }
+        if (onChangeModelColors != null && view.hasObjects) {
+            androidx.compose.material3.Button(
+                onClick = onChangeModelColors,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.action_model_remap_colors), maxLines = 1)
+            }
         }
         if (onSyncFilaments != null || onRecreateColors != null) {
             Row(
@@ -216,7 +226,13 @@ private fun ColourDialog(slot: Filaments.Slot, onClose: () -> Unit, onApply: (St
  * one undoable step; then what the last press did.
  */
 @Composable
-fun SelectionFilamentBar(assignment: FilamentAssignment, status: Filaments.Status?, busy: Boolean, onAssign: (String?, String) -> Unit) {
+fun SelectionFilamentBar(
+    assignment: FilamentAssignment,
+    status: Filaments.Status?,
+    busy: Boolean,
+    onAssign: (String?, String) -> Unit,
+    onChangeModelColors: (() -> Unit)? = null,
+) {
     if (!Filaments.shown(assignment)) return
     val assigning = busy || status == Filaments.Status.Assigning
     val current = Filaments.uniform(assignment)
@@ -260,6 +276,14 @@ fun SelectionFilamentBar(assignment: FilamentAssignment, status: Filaments.Statu
                 label = { Text(default) },
                 modifier = Modifier.semantics { contentDescription = "$default · $hint" },
             )
+            if (onChangeModelColors != null) {
+                OutlinedButton(
+                    onClick = onChangeModelColors,
+                    enabled = !assigning,
+                ) {
+                    Text(stringResource(R.string.action_model_remap_colors))
+                }
+            }
         }
         status?.let { now ->
             val (words, error) = when (now) {

@@ -923,6 +923,37 @@ class ProjectSnapshot internal constructor(handle: Long) : ProjectHandle(handle)
     fun paintPalette(request: ProjectIntents.PaintPaletteRequest): ProjectIntents.PaintPalette = read {
         ProjectIntents.decodePaintPalette(NativeProject.projectPaintPalette(it, ProjectIntents.encodePaintPaletteRequest(request)))
     }
+    /** Distinct filament color usage across a model, plate, or project scope. */
+    fun modelColorUsage(scope: ProjectIntents.ModelColorScope): ProjectIntents.ModelColorUsageReply = read {
+        ProjectIntents.decodeModelColorUsageReply(
+            NativeProject.projectModelColorUsage(
+                it,
+                ProjectIntents.encodeModelColorUsageRequest(ProjectIntents.ModelColorUsageRequest(scope)),
+            ),
+        )
+    }
+    /** Lightweight per-volume effective filament bindings (`volumeId -> filamentId?`) for live preview. */
+    fun volumeFilamentBindings(scope: ProjectIntents.ModelColorScope): Map<String, String?> = read {
+        val raw = NativeProject.projectVolumeFilamentBindings(
+            it,
+            ProjectIntents.encodeModelColorUsageRequest(ProjectIntents.ModelColorUsageRequest(scope)),
+        )
+        val array = CanonicalJson.read(raw) as ProjectJsonArray
+        val out = LinkedHashMap<String, String?>(array.length())
+        for (i in 0 until array.length()) {
+            val pair = array.get(i) as ProjectJsonArray
+            val volUnits = pair.get(0) as ProjectJsonArray
+            val volId = String(CharArray(volUnits.length()) { idx -> (volUnits.get(idx) as Number).toInt().toChar() })
+            val filValue = pair.get(1)
+            val filId = if (filValue is ProjectJsonArray) {
+                String(CharArray(filValue.length()) { idx -> (filValue.get(idx) as Number).toInt().toChar() })
+            } else {
+                null
+            }
+            out[volId] = filId
+        }
+        out
+    }
     /** One page of the Objects tree's visible rows under the host's expansion,
      * filter, selection and focus, or the selection activating a row commits.
      * [folder] folds non-ASCII search text; without one such text is refused. */

@@ -49,6 +49,7 @@ interface RustProjectSession extends RustFreed {
   audit_printability?(request: string): string;
   audit_printability_overlay?(request: string): RustPrintabilityOverlay;
   suggest_best_orientations?(request: string): string;
+  model_color_usage?(request: string): string;
   dispose(): void;
 }
 interface RustProjectReply extends RustFreed {
@@ -151,6 +152,12 @@ export function hostRustProjectSession(
         if (!session.suggest_best_orientations) return fail('suggest_best_orientations unavailable in project core');
         const text = session.suggest_best_orientations(request.text);
         post({ kind: 'suggestBestOrientations', incarnation, id: request.id, text }, []);
+        return;
+      }
+      if (request.kind === 'modelColorUsage') {
+        if (!session.model_color_usage) return fail('model_color_usage unavailable in project core');
+        const text = session.model_color_usage(request.text);
+        post({ kind: 'modelColorUsage', incarnation, id: request.id, text }, []);
         return;
       }
       const checkpoint = capture(session, layout);

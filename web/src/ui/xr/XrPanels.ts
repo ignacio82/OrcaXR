@@ -18,7 +18,7 @@ import { GROUPS } from '../../actions/ActionRegistry';
 import { groupLabel } from '../ActionPresentation';
 import { t } from '../../l10n/t';
 
-export type XrPanelId = 'objects' | 'settings' | 'wave-overhangs' | `group:${GroupId}`;
+export type XrPanelId = 'objects' | 'settings' | 'wave-overhangs' | 'change-colors' | `group:${GroupId}`;
 
 export interface XrPanelDescriptor {
   readonly id: XrPanelId;
@@ -56,6 +56,12 @@ export function xrInspectorPanels(registry: ActionRegistry): readonly XrPanelDes
       id: 'wave-overhangs',
       label: t('ui.xrPanels.waveOverhangs', 'Wave overhangs'),
       icon: 'wave_overhangs',
+      actionCount: 0,
+    },
+    {
+      id: 'change-colors',
+      label: t('ui.changeModelColors.title', 'Change Model Colors'),
+      icon: 'palette',
       actionCount: 0,
     },
   ];

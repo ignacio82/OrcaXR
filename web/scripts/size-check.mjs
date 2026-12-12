@@ -40,7 +40,10 @@ const css = files.filter((file) => extname(file.name) === '.css');
 const main = resolveHtmlEntryChunk(readFileSync(join(dist, 'index.html'), 'utf8'), js);
 
 // Raised from 2,350,000 to 2,400,000 on 2026-12-12 after sparse-slot remap and
-// filament/print-start updates pushed the main chunk to 2,350,419 bytes (+419 B).
+// filament/print-start updates pushed the main chunk to 2,350,419 bytes (+419 B),
+// and Change Model Colors added schema-1 wire codecs, RemapModelColorsCommand,
+// model_color_usage, and live Three.js preview overrides while code-splitting
+// ChangeModelColorsController and ChangeModelColorsPanel into on-demand chunks.
 assert.ok(main.bytes <= 2_400_000, `Main chunk ${main.name} is ${main.bytes} bytes (budget 2,400,000).`);
 for (const file of js) {
   assert.ok(file.bytes <= 5_200_000, `Chunk ${file.name} is ${file.bytes} bytes (budget 5,200,000).`);
@@ -70,6 +73,9 @@ const cssTotal = css.reduce((sum, file) => sum + file.bytes, 0);
 // worker became the default browser session authority: its on-demand worker
 // chunk (projectSession.worker, ~67 KB) and ProjectSessionBridge add ~134 KB
 // to total JS while main stays under its 2.35 MB ceiling.
-assert.ok(jsTotal <= 10_950_000, `JavaScript total is ${jsTotal} bytes (budget 10,950,000).`);
+// Raised again from 10,950,000 on 2026-12-12 when Change Model Colors added
+// on-demand ChangeModelColorsController/Panel chunks (~22 KB), the XR panel,
+// and schema-1 remap codecs/commands/preview overrides (~24 KB).
+assert.ok(jsTotal <= 11_050_000, `JavaScript total is ${jsTotal} bytes (budget 11,050,000).`);
 assert.ok(cssTotal <= 200_000, `CSS total is ${cssTotal} bytes (budget 200,000).`);
 console.log(`Bundle budgets passed: main=${main.bytes}, JS total=${jsTotal}, CSS total=${cssTotal}.`);

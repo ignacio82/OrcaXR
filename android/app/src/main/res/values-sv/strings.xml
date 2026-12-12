@@ -105,4 +105,7 @@
     <string name="action_view_open_gcode">Öppna G-kod…</string>
     <string name="action_help_config_folder">Visa Konfigurations Mapp</string>
     <string name="project_aux_open">Öppna</string>
+    <string name="change_colors_reset">Återställ</string>
+    <string name="change_colors_cancel">Avbryt</string>
+    <string name="change_colors_apply">Applicera</string>
 </resources>

@@ -59,7 +59,7 @@ object AppActions {
         "paint_configure", "paint_erase_all",
         "paint_smart_configure", "paint_smart_request", "paint_smart_apply", "paint_smart_cancel",
         "objects_select", "objects_rename", "objects_reveal", "objects_assign_filament",
-        "filament_remap", "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range",
+        "filament_remap", "model_remap_colors", "objects_convert_volume_role", "layer_event_mutate", "objects_edit_layer_range",
         "add_height_range",
         "activate_plate", "rename_plate", "reorder_plates", "set_plate_printable",
         "toggle_preview", "view_open_gcode", "preview_configure",

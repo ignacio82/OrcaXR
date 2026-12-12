@@ -70,6 +70,12 @@ export type SessionWorkerRequest =
       readonly incarnation: number;
       readonly id: number;
       readonly text: string;
+    }
+  | {
+      readonly kind: 'modelColorUsage';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
     };
 
 export type SessionWorkerReply =
@@ -92,6 +98,12 @@ export type SessionWorkerReply =
     }
   | {
       readonly kind: 'suggestBestOrientations';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'modelColorUsage';
       readonly incarnation: number;
       readonly id: number;
       readonly text: string;
@@ -221,6 +233,14 @@ export class SessionWorkerChannel {
       (id) => ({ kind: 'suggestBestOrientations', incarnation: this.incarnation, id, text: requestJson }),
       [],
     ).then((reply) => (reply.kind === 'suggestBestOrientations' ? reply.text : this.mismatch()));
+  }
+
+  /** Query distinct filament color usage over a model/plate/project scope on the Rust core. */
+  modelColorUsage(requestJson: string): Promise<string> {
+    return this.call(
+      (id) => ({ kind: 'modelColorUsage', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) => (reply.kind === 'modelColorUsage' ? reply.text : this.mismatch()));
   }
 
   /** Stop the worker; everything in flight is rejected. */
@@ -388,6 +408,12 @@ export class ProjectSessionSupervisor {
     const current = this.active();
     if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
     return current.channel.suggestBestOrientations(requestJson);
+  }
+
+  async modelColorUsage(requestJson: string): Promise<string> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.modelColorUsage(requestJson);
   }
 
   /**

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.core.ProjectRowSelection
 import dev.orcaxr.nativeapp.R
+import dev.orcaxr.nativeapp.project.ChangeModelColorsSheet
 import dev.orcaxr.nativeapp.project.ProjectModel
 import dev.orcaxr.nativeapp.shell.LocalActionRunner
 
@@ -95,6 +96,22 @@ fun SpatialInspector(
                 .padding(XrSpatialTokens.PanelPadding)
                 .fillMaxHeight()
         ) {
+            if (model.changeModelColors.isOpen) {
+                ChangeModelColorsSheet(
+                    state = model.changeModelColors,
+                    onSelectScope = model::selectChangeColorsScope,
+                    onUpdateSelection = model::updateChangeColorsSelection,
+                    onReload = model::reloadChangeColorsAfterStale,
+                    onSelectDestination = model::setChangeColorsDestination,
+                    onSwapFirstTwo = model::swapChangeColorsFirstTwo,
+                    onAutoMatch = model::autoMatchChangeColors,
+                    onReset = model::resetChangeColorsDraft,
+                    onApply = model::applyChangeModelColors,
+                    onCancel = model::closeChangeModelColors,
+                    xrMode = true,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            } else {
             // Header with Title, Pin toggle, and Close button
             Row(
                 modifier = Modifier
@@ -358,6 +375,16 @@ fun SpatialInspector(
                             }
 
                             OutlinedButton(
+                                onClick = { run("model_remap_colors") },
+                                enabled = !model.busy && view.hasObjects,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = XrSpatialTokens.MinTouchTarget)
+                            ) {
+                                Text(stringResource(R.string.action_model_remap_colors))
+                            }
+
+                            OutlinedButton(
                                 onClick = { run("printer_inspect_filaments") },
                                 enabled = !model.busy,
                                 modifier = Modifier
@@ -491,6 +518,7 @@ fun SpatialInspector(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -2,19 +2,32 @@ package dev.orcaxr.nativeapp.ai
 
 import android.content.Context
 import android.util.Log
+import dev.orcaxr.core.FilamentOption
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.mcp.McpContent
 import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.nativeapp.mcp.McpManager
 import dev.orcaxr.nativeapp.mcp.McpToolResult
+import dev.orcaxr.nativeapp.mcp.tools.WorkspaceTools
+import dev.orcaxr.nativeapp.project.ChangeModelColorsScopeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** Navigation handoff from Voice to the pre-filled Change Model Colors sheet on ambiguity, lossy merge, or stale state. */
+data class VoiceColorRemapHandoff(
+    val scopeMode: ChangeModelColorsScopeMode? = null,
+    val explicitObjectIds: List<String>? = null,
+    val prefillDestinations: Map<String?, String> = emptyMap(),
+    val handoffNote: String,
+    val capturedGuard: ProjectIntents.SessionGuard? = null,
+)
 
 data class AssistantResponse(
     val text: String,
     val toolCall: LlmToolCall? = null,
     val toolResultText: String? = null,
     val isError: Boolean = false,
+    val colorRemapHandoff: VoiceColorRemapHandoff? = null,
 )
 
 data class AssistantMessage(
@@ -45,6 +58,29 @@ class OrcaAiAssistant(
          * `get_ui_tree`, `click_ui_element`, `ping`, `get_app_logs`) so on-device models stay within
          * their token budget and maintain high tool-selection accuracy.
          */
+        /**
+         * Compact, sanitized filament alias context (`T1..Tn` physical + `M1..Mm` virtual,
+         * printable ASCII <= 24 chars, bounded to <= 1,200 chars / <= 400 tokens even at 64 filaments).
+         */
+        internal fun buildCompactFilamentContext(options: List<FilamentOption>, maxChars: Int = 1200): String {
+            val sb = StringBuilder()
+            val physical = options.filter { !it.mixed }
+            val virtual = options.filter { it.mixed }
+            for ((idx, opt) in physical.withIndex()) {
+                val safeName = WorkspaceTools.sanitizeAliasName(opt.name, 24)
+                val line = "- T${idx + 1}: ${ColorNames.nameOf(opt.color)} (${opt.color}) $safeName\n"
+                if (sb.length + line.length > maxChars) break
+                sb.append(line)
+            }
+            for ((idx, opt) in virtual.take(16).withIndex()) {
+                val safeName = WorkspaceTools.sanitizeAliasName(opt.name, 24)
+                val line = "- M${idx + 1} [virtual]: ${ColorNames.nameOf(opt.color)} (${opt.color}) $safeName\n"
+                if (sb.length + line.length > maxChars) break
+                sb.append(line)
+            }
+            return sb.toString().trimEnd()
+        }
+
         internal val ASSISTANT_TOOL_NAMES: Set<String> = setOf(
             // Colors, filaments & painting
             "remap_filaments",
@@ -584,9 +620,10 @@ class OrcaAiAssistant(
 
         // 1. Prepare compact structured context (no duplicate raw workspace JSON blob)
         val project = McpManager.context?.project
-        val filamentSummaries = project?.view?.filaments?.options
-            ?.filter { !it.mixed }
-            ?.mapIndexed { idx, opt ->
+        val allOptions = project?.view?.filaments?.options.orEmpty()
+        val filamentSummaries = allOptions
+            .filter { !it.mixed }
+            .mapIndexed { idx, opt ->
                 FilamentSlotSummary(
                     slot = idx + 1,
                     colorHex = opt.color,
@@ -594,11 +631,8 @@ class OrcaAiAssistant(
                     name = opt.name,
                 )
             }
-            .orEmpty()
 
-        val filamentsSummary = filamentSummaries.joinToString("\n") { f ->
-            "- Slot ${f.slot}: ${f.colorName} (${f.colorHex}) - ${f.name}"
-        }
+        val filamentsSummary = buildCompactFilamentContext(allOptions)
 
         val allObjects = project?.view?.rows?.filter { it.kind.name == "Object" }.orEmpty()
         val activePlateObjects = allObjects.take(12).joinToString("\n") { row ->
@@ -760,12 +794,32 @@ class OrcaAiAssistant(
                 }
             } ?: "Tool executed."
 
+            var colorHandoff: VoiceColorRemapHandoff? = null
             val summaryText = if (result?.isError == true) {
-                val cleanError = VoiceInputManager.sanitizeForTts(resultText)
-                    .removePrefix("Failed to")
-                    .removePrefix("Error:")
-                    .trim()
-                "Could not execute ${toolCall.name}: $cleanError."
+                val isRemapHandoff = toolCall.name == "remap_filaments" && (
+                    resultText.contains("AMBIGUOUS_FILAMENT") ||
+                        resultText.contains("LOSSY_MERGE_REQUIRES_CONFIRMATION") ||
+                        resultText.contains("STALE_STATE")
+                    )
+                if (isRemapHandoff) {
+                    val requestedScope = when (parsedArgs["scope"] as? String) {
+                        "selected" -> ChangeModelColorsScopeMode.SELECTED
+                        "active_plate" -> ChangeModelColorsScopeMode.ACTIVE_PLATE
+                        "project" -> ChangeModelColorsScopeMode.PROJECT
+                        else -> null
+                    }
+                    colorHandoff = VoiceColorRemapHandoff(
+                        scopeMode = requestedScope,
+                        handoffNote = resultText.trim(),
+                    )
+                    "Opening Change Model Colors so you can review and confirm the color mapping."
+                } else {
+                    val cleanError = VoiceInputManager.sanitizeForTts(resultText)
+                        .removePrefix("Failed to")
+                        .removePrefix("Error:")
+                        .trim()
+                    "Could not execute ${toolCall.name}: $cleanError."
+                }
             } else {
                 when (toolCall.name) {
                     "scale_model" -> resultText.trim()
@@ -806,7 +860,8 @@ class OrcaAiAssistant(
                 text = summaryText,
                 toolCall = toolCall,
                 toolResultText = resultText,
-                isError = result?.isError ?: false,
+                isError = (result?.isError ?: false) && colorHandoff == null,
+                colorRemapHandoff = colorHandoff,
             )
         }
 

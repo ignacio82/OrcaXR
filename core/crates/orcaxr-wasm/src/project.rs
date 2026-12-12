@@ -687,6 +687,21 @@ impl ProjectSession {
             .map_err(|_| error("disposed"))?;
         wire::encode_brim_ear_view_reply(&reply).map_err(|_| error("output_limit"))
     }
+    /// Distinct filament color usage over a model/plate/project scope:
+    /// a `ModelColorUsageRequest`; returns a `ModelColorUsageReply`.
+    pub fn model_color_usage(&self, request: &str) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_model_color_usage_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .model_color_usage(&request)
+            .map_err(|value| error(session_error(value)))?;
+        wire::encode_model_color_usage_reply(&reply).map_err(|_| error("output_limit"))
+    }
     /// Runs the deterministic geometry printability analyzer over the active
     /// or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
     pub fn audit_printability(&self, request: &str) -> Result<String, JsValue> {

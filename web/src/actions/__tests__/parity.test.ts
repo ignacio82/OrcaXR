@@ -354,7 +354,7 @@ test('every XR toolbar action is on the rail, and the rail is only toolbar actio
   // is a ray against a mesh, which the four paint tools on this same toolbar
   // already do in a headset. A reason that has stopped being true is worse
   // than no reason, because it reads as a considered limit.
-  assert.strictEqual(toolbar.length, 14);
+  assert.strictEqual(toolbar.length, 15);
   for (const excluded of [
     'tool_smart_paint',
     'tool_smart_paint_image',

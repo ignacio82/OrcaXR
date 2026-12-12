@@ -190,6 +190,39 @@ object ProjectFilamentChecks {
                 check(badge(until(workspace) { it.undo == label }, cube) == null, "cube_badge_undone")
                 // A disabled or unknown destination is refused in the browser's words.
                 check(attempt(workspace.assignFilament("import:filament:none")).exceptionOrNull()?.message == "Unknown filament import:filament:none", "unknown_refused")
+
+                // Change Model Colors JNI check: modelColorUsage + atomic RemapModelColors (unassigned -> slot 0 -> swap 0 <-> 1) + exact undo.
+                val beforeRemapHash = workspace.view.revision?.semanticHash
+                val usageUnassigned = done(workspace.modelColorUsage(ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty)))
+                check(usageUnassigned.scopeObjectCount == 1L && usageUnassigned.entries.size == 1, "usage_unassigned $usageUnassigned")
+                val firstPhys = workspace.view.filaments.options.first { !it.mixed }.id
+                val secondPhys = workspace.view.filaments.options.filter { !it.mixed }[1].id
+                fun u(s: String) = List(s.length) { s[it].code }
+                val r1 = done(
+                    workspace.remapModelColors(
+                        scope = ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty),
+                        mappings = listOf(
+                            ProjectIntents.ModelColorMapping(
+                                ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                                u(firstPhys),
+                            ),
+                        ),
+                    ),
+                )
+                check(r1.changed && !r1.emptyEffectiveDelta, "remap_unassigned_changed")
+                val r2 = done(
+                    workspace.remapModelColors(
+                        scope = ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty),
+                        mappings = listOf(
+                            ProjectIntents.ModelColorMapping(ProjectIntents.OptionalId.Value(u(firstPhys)), u(secondPhys)),
+                            ProjectIntents.ModelColorMapping(ProjectIntents.OptionalId.Value(u(secondPhys)), u(firstPhys)),
+                        ),
+                    ),
+                )
+                check(r2.changed, "remap_swap_changed")
+                done(workspace.undo())
+                done(workspace.undo())
+                check(workspace.view.revision?.semanticHash == beforeRemapHash, "remap_undone_exact_hash")
             }
         }
         return checks

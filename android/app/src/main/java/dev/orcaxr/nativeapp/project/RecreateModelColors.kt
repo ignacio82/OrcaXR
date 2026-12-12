@@ -3,6 +3,7 @@ package dev.orcaxr.nativeapp.project
 import dev.orcaxr.core.FilamentOption
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.core.ProjectView
+import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.core.VirtualFilamentLibraryResult
 import dev.orcaxr.core.VirtualFilamentSearchRequest
 import dev.orcaxr.core.VirtualFilaments
@@ -266,13 +267,60 @@ object RecreateModelColorsEngine {
         }.sortedWith(compareByDescending<ModelColorUsage> { it.usageCount }.thenBy { it.color })
     }
 
+    /**
+     * Extracts model color usages directly from the canonical Rust `modelColorUsage` reply
+     * (replacing the 8 MiB `exportJson()` string scanner).
+     */
+    fun planRecreateModelColorsFromUsage(
+        view: ProjectView,
+        usageReply: ProjectIntents.ModelColorUsageReply,
+        printerSlotsToAdopt: List<ProjectIntents.PrinterSlot> = emptyList(),
+    ): RecreateModelColorsPlan {
+        class UsageBucket(val color: String) {
+            val sourceIds = LinkedHashSet<String>()
+            var materialName: String? = null
+            val sampleNames = LinkedHashSet<String>()
+            var count = 0
+        }
+        val byId = view.filaments.options.associateBy { it.id }
+        val grouped = LinkedHashMap<String, UsageBucket>()
+        for (entry in usageReply.entries) {
+            val fid = when (val opt = entry.filamentId) {
+                is ProjectIntents.OptionalId.Value -> String(CharArray(opt.value.size) { opt.value[it].toChar() })
+                is ProjectIntents.OptionalId.Absent -> null
+            }
+            val option = fid?.let(byId::get)
+            val color = ColorMath.normalizeHex(option?.color ?: "#B8BEC8") ?: "#B8BEC8"
+            val count = (entry.objectCount + entry.volumeCount + entry.layerRangeCount + entry.paintedFacetCount).toInt().coerceAtLeast(1)
+            val bucket = grouped.getOrPut(color) { UsageBucket(color) }
+            if (fid != null) bucket.sourceIds.add(fid)
+            if (bucket.materialName == null && option != null) bucket.materialName = option.name
+            bucket.count += count
+        }
+        val usages = grouped.values.map {
+            ModelColorUsage(
+                color = it.color,
+                sourceFilamentIds = it.sourceIds.toList(),
+                sourceMaterialName = it.materialName,
+                sampleNames = it.sampleNames.toList(),
+                usageCount = it.count,
+            )
+        }.sortedWith(compareByDescending<ModelColorUsage> { it.usageCount }.thenBy { it.color })
+        return planFromExtractedUsages(view, usages, printerSlotsToAdopt)
+    }
+
     /** Compute the best physical and Full-Spectrum mixed filament matches for the extracted colors. */
     fun planRecreateModelColors(
         view: ProjectView,
         stateJson: String,
         printerSlotsToAdopt: List<ProjectIntents.PrinterSlot> = emptyList(),
+    ): RecreateModelColorsPlan = planFromExtractedUsages(view, extractModelColorUsages(stateJson), printerSlotsToAdopt)
+
+    private fun planFromExtractedUsages(
+        view: ProjectView,
+        usages: List<ModelColorUsage>,
+        printerSlotsToAdopt: List<ProjectIntents.PrinterSlot>,
     ): RecreateModelColorsPlan {
-        val usages = extractModelColorUsages(stateJson)
         val physicalChoices = view.filaments.options.filter { !it.mixed && it.enabled }
         val existingMixed = view.filaments.options.filter { it.mixed && it.enabled }
 
@@ -357,18 +405,26 @@ object RecreateModelColorsEngine {
         )
     }
 
-    /** Builds the ProjectIntents.RecreateModelColors command for execution. */
+    /** Builds the ProjectIntents.RecreateModelColors command for execution, wiring any new Full-Spectrum mixes. */
     fun buildRecreateCommand(
         plan: RecreateModelColorsPlan,
         overrides: Map<String, String>, // sourceColor -> destinationFilamentId
     ): ProjectIntents.RecreateModelColors {
         val mappings = ArrayList<ProjectIntents.ColorMapping>()
+        val newMixedFilaments = ArrayList<ProjectIntents.MixedFilamentInput>()
         val newFilamentIds = ArrayList<String>()
 
         for (match in plan.matches) {
-            val chosenId = overrides[match.source.color] ?: match.destination.filamentId ?: run {
-                val newId = UUID.randomUUID().toString()
-                newFilamentIds.add(newId)
+            val overrideId = overrides[match.source.color]
+            val chosenId = overrideId ?: match.destination.filamentId ?: run {
+                val newId = "mix:fullspectrum:${UUID.randomUUID()}"
+                val draftJson = match.destination.draftJson
+                val builtMix = draftJson?.let { buildMixedFilamentInput(newId, match.destination, it) }
+                if (builtMix != null) {
+                    newMixedFilaments.add(builtMix)
+                } else {
+                    newFilamentIds.add(newId)
+                }
                 newId
             }
             mappings.add(
@@ -386,7 +442,7 @@ object RecreateModelColorsEngine {
 
         return ProjectIntents.RecreateModelColors(
             mappings = mappings,
-            newMixedFilaments = emptyList(),
+            newMixedFilaments = newMixedFilaments,
             printerSlots = plan.printerSlotsToAdopt,
             candidateTools = emptyList(),
             newFilamentIds = if (newFilamentIds.isNotEmpty()) {
@@ -396,4 +452,40 @@ object RecreateModelColorsEngine {
             },
         )
     }
+
+    private fun buildMixedFilamentInput(
+        id: String,
+        destination: ModelColorMatchDestination,
+        draftJson: String,
+    ): ProjectIntents.MixedFilamentInput? = runCatching {
+        val obj = McpJson.parseObject(draftJson) ?: return null
+        val componentsArr = (obj["components"] as? List<*>)
+            ?: ((obj["recipe"] as? Map<*, *>)?.get("components") as? List<*>)
+            ?: return null
+        val components = ArrayList<ProjectIntents.MixedComponentInput>(componentsArr.size)
+        for (raw in componentsArr) {
+            val item = raw as? Map<*, *> ?: continue
+            val fid = (item["filamentId"] as? String)?.takeIf { it.isNotEmpty() } ?: continue
+            val weight = (item["weight"] as? Number)?.toDouble()
+                ?: ((item["percent"] as? Number)?.toDouble()?.div(100.0))
+                ?: 0.5
+            if (weight > 0.0) {
+                components.add(ProjectIntents.MixedComponentInput(units(fid), weight))
+            }
+        }
+        if (components.size < 2) return null
+        val name = destination.name.ifBlank { "Full-Spectrum Mix" }
+        val color = ColorMath.normalizeHex(destination.displayColor) ?: "#B8BEC8"
+        ProjectIntents.MixedFilamentInput(
+            mixedFilamentId = units(id),
+            name = units(name),
+            displayColor = units(color),
+            components = components,
+            distribution = ProjectIntents.MixedDistributionInput.Ratio(ProjectIntents.Empty),
+            fullSpectrum = ProjectIntents.OptionalFullSpectrum.Absent(ProjectIntents.Empty),
+            configJson = units("{}"),
+            enabled = true,
+            extensionDataJson = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
+        )
+    }.getOrNull()
 }

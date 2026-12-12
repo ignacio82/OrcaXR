@@ -769,6 +769,221 @@ impl FacetChannel {
     }
 }
 
+/// Outcome for `annotations.refinement["color"]` during streaming colour remap.
+pub enum EncodingUpdate {
+    /// No split leaf matched the remap; caller may keep the existing `Arc` untouched.
+    Unchanged,
+    /// All splits collapsed into whole-facet assignments; caller should remove `"color"`.
+    Cleared,
+    /// At least one split changed and one or more splits remain.
+    Replaced(Value),
+}
+
+pub struct RemapColorResult {
+    pub assignments: Value,
+    pub encoding: EncodingUpdate,
+}
+
+/// Single-pass, zero-clone colour-channel remap operating directly on borrowed
+/// canonical `Value`s. Bit-for-bit equivalent to `FacetChannel::decode` +
+/// `FacetChannel::remap` + `to_value`, without cloning `annotations.refinement`,
+/// materializing intermediate `Node` trees, or building per-triangle `BTreeMap`s.
+pub fn remap_color_values(
+    assignments: &Value,
+    encoding: Option<&Value>,
+    options: &ValidationOptions<'_>,
+    map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>,
+) -> Result<RemapColorResult, FacetError> {
+    let opts = ValidationOptions {
+        require_split: true,
+        ..*options
+    };
+    let mut issues = validation::validate_assignments(Channel::Color, assignments, &opts);
+    if let Some(value) = encoding {
+        issues.extend(validate_refinement(
+            Channel::Color,
+            value,
+            assignments,
+            &opts,
+        ));
+    }
+    let triangle_count = Triangle::new(opts.triangle_count)?;
+    if !issues.is_empty() {
+        return Err(FacetError::InvalidValue);
+    }
+
+    // Group whole-facet triangles by mapped PaintValue without per-triangle BTreeMap entries.
+    let mut groups: BTreeMap<PaintValue, (Vec<Triangle>, bool)> = BTreeMap::new();
+    for entry in array(Some(assignments)).unwrap() {
+        let Some(Value::String(raw_id)) = field(entry, "value") else {
+            return Err(FacetError::InvalidValue);
+        };
+        let mapped = match map(raw_id) {
+            Some(next) => PaintValue::text(next),
+            None => PaintValue::text(raw_id.as_slice()),
+        };
+        let tris = array(field(entry, "triangles")).unwrap();
+        let entry_group = groups.entry(mapped);
+        match entry_group {
+            std::collections::btree_map::Entry::Vacant(vacant) => {
+                let mut vec = Vec::with_capacity(tris.len());
+                for t in tris {
+                    vec.push(Triangle::new(number(Some(t)).unwrap()).unwrap());
+                }
+                vacant.insert((vec, false));
+            }
+            std::collections::btree_map::Entry::Occupied(mut occupied) => {
+                let (vec, needs_sort) = occupied.get_mut();
+                vec.reserve(tris.len());
+                for t in tris {
+                    vec.push(Triangle::new(number(Some(t)).unwrap()).unwrap());
+                }
+                *needs_sort = true;
+            }
+        }
+    }
+
+    // Check whether any leaf in `encoding` actually maps before allocating any split Values.
+    let encoding_update = match encoding {
+        None => EncodingUpdate::Unchanged,
+        Some(enc_val) => {
+            let splits_in = array(field(enc_val, "splits")).unwrap();
+            let mut any_leaf_matches = false;
+            for split in splits_in {
+                if node_has_match(field(split, "node").unwrap(), map) {
+                    any_leaf_matches = true;
+                    break;
+                }
+            }
+            if !any_leaf_matches {
+                EncodingUpdate::Unchanged
+            } else {
+                let mut new_splits: Vec<Value> = Vec::with_capacity(splits_in.len());
+                for split in splits_in {
+                    let tri = Triangle::new(number(field(split, "triangle")).unwrap()).unwrap();
+                    let node_val = field(split, "node").unwrap();
+                    match remap_node_value(node_val, map) {
+                        RemappedNode::Leaf(State::Assigned(val)) => {
+                            let (vec, needs_sort) =
+                                groups.entry(val).or_insert_with(|| (Vec::new(), false));
+                            vec.push(tri);
+                            *needs_sort = true;
+                        }
+                        RemappedNode::Leaf(State::Unpainted) => {}
+                        RemappedNode::Split(remapped_node) => {
+                            new_splits.push(object([
+                                ("triangle", Value::Number(tri.0)),
+                                ("node", remapped_node),
+                            ]));
+                        }
+                    }
+                }
+                if new_splits.is_empty() {
+                    EncodingUpdate::Cleared
+                } else {
+                    EncodingUpdate::Replaced(object([
+                        ("version", Value::Number(f64::from(ENCODING_VERSION))),
+                        ("triangleCount", Value::Number(triangle_count.0)),
+                        ("splits", Value::Array(new_splits)),
+                    ]))
+                }
+            }
+        }
+    };
+
+    let mut finalized: Vec<Assignment> = groups
+        .into_iter()
+        .filter_map(|(value, (mut triangles, needs_sort))| {
+            if triangles.is_empty() {
+                return None;
+            }
+            if needs_sort {
+                triangles.sort();
+                triangles.dedup();
+            }
+            Some(Assignment { value, triangles })
+        })
+        .collect();
+    finalized.sort_by_cached_key(|assignment| assignment.value.canonical_key());
+
+    Ok(RemapColorResult {
+        assignments: Value::Array(finalized.iter().map(Assignment::to_value).collect()),
+        encoding: encoding_update,
+    })
+}
+
+enum RemappedNode {
+    Leaf(State),
+    Split(Value),
+}
+
+fn node_has_match(value: &Value, map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>) -> bool {
+    if is_text(field(value, "kind"), "leaf") {
+        let Some(state) = field(value, "state") else {
+            return false;
+        };
+        if is_text(field(state, "kind"), "assigned")
+            && let Some(Value::String(raw_id)) = field(state, "value")
+        {
+            return map(raw_id).is_some();
+        }
+        return false;
+    }
+    array(field(value, "children"))
+        .unwrap_or(&[])
+        .iter()
+        .any(|child| node_has_match(child, map))
+}
+
+fn remap_node_value(
+    value: &Value,
+    map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>,
+) -> RemappedNode {
+    if is_text(field(value, "kind"), "leaf") {
+        let state = field(value, "state").expect("validated state");
+        if is_text(field(state, "kind"), "unpainted") {
+            return RemappedNode::Leaf(State::Unpainted);
+        }
+        let Some(Value::String(raw_id)) = field(state, "value") else {
+            unreachable!("validated color leaf value")
+        };
+        let mapped = match map(raw_id) {
+            Some(next) => PaintValue::text(next),
+            None => PaintValue::text(raw_id.as_slice()),
+        };
+        return RemappedNode::Leaf(State::Assigned(mapped));
+    }
+    let split_sides = number(field(value, "splitSides")).unwrap();
+    let special_side = number(field(value, "specialSide")).unwrap();
+    let raw_children = array(field(value, "children")).unwrap();
+    let mut children: Vec<RemappedNode> = Vec::with_capacity(raw_children.len());
+    for child in raw_children {
+        children.push(remap_node_value(child, map));
+    }
+    if let Some(RemappedNode::Leaf(first)) = children.first()
+        && children
+            .iter()
+            .all(|c| matches!(c, RemappedNode::Leaf(state) if state == first))
+    {
+        return RemappedNode::Leaf(first.clone());
+    }
+    let child_values: Vec<Value> = children
+        .into_iter()
+        .map(|c| match c {
+            RemappedNode::Leaf(state) => {
+                object([("kind", string("leaf")), ("state", state_value(&state))])
+            }
+            RemappedNode::Split(val) => val,
+        })
+        .collect();
+    RemappedNode::Split(object([
+        ("kind", string("split")),
+        ("splitSides", Value::Number(split_sides)),
+        ("specialSide", Value::Number(special_side)),
+        ("children", Value::Array(child_values)),
+    ]))
+}
+
 fn validate_nodes<'a>(
     channel: Channel,
     roots: impl Iterator<Item = &'a Node>,

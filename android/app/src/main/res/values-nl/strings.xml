@@ -106,4 +106,7 @@
     <string name="action_view_open_gcode">Open G-code…</string>
     <string name="action_help_config_folder">Toon de configuratie map</string>
     <string name="project_aux_open">Open</string>
+    <string name="change_colors_reset">Terugzetten</string>
+    <string name="change_colors_cancel">Annuleren</string>
+    <string name="change_colors_apply">Toepassen</string>
 </resources>

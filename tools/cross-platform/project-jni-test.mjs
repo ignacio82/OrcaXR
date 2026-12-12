@@ -669,7 +669,7 @@ try {
     decodeBytes("stl-binary/cube"),
     await readFile(new URL("web/public/profiles/catalog.json", root)),
   );
-  assert.equal(filamentChecks, 76);
+  assert.equal(filamentChecks, 80);
   // The virtual filament library through the JNI exports, then on a real
   // session: the browser's library, dialog fields, Match search, draft, hash
   // and undo label at every step of its journey, and every undo.

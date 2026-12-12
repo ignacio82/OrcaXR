@@ -12,6 +12,7 @@ export interface SelectionFilamentBarAdapter {
   getSnapshot(): CanonicalFilamentAssignmentSnapshot;
   subscribe?(listener: () => void): () => void;
   onApply(request: FilamentAssignmentApplyRequest): MaybePromise;
+  onChangeModelColors?(): void;
   onError?(error: unknown): void;
 }
 
@@ -101,6 +102,16 @@ export class SelectionFilamentBar {
       chips.appendChild(this.createChip(option, current === option.id));
     }
     chips.appendChild(this.createInheritChip(current === null));
+    if (this.adapter.onChangeModelColors) {
+      const remapBtn = document.createElement('button');
+      remapBtn.type = 'button';
+      remapBtn.className = 'selection-filament-chip selection-filament-remap-btn';
+      remapBtn.dataset.selectionFilamentAction = 'model_remap_colors';
+      remapBtn.disabled = this.applying;
+      remapBtn.textContent = t('ui.changeModelColors.title', 'Change Model Colors');
+      remapBtn.addEventListener('click', () => this.adapter.onChangeModelColors?.());
+      chips.appendChild(remapBtn);
+    }
     fragment.appendChild(chips);
 
     const status = document.createElement('span');

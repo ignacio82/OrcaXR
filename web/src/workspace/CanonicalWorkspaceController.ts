@@ -34,6 +34,8 @@ import {
 } from '../project/ProjectSessionWorker';
 import {
   PROJECT_INTENT_VERSION,
+  decodeProjectModelColorUsageReply,
+  encodeProjectModelColorUsageRequest,
   type ProjectCommandWire,
   type ProjectLayerEventTypeWire,
 } from '../../../contracts/generated/project-intents';
@@ -155,11 +157,21 @@ import {
 } from '../project/layerEventCommands';
 import {
   RemapFilamentsCommand,
+  RemapModelColorsCommand,
   SetFilamentAssignmentsCommand,
   SyncPhysicalFilamentsFromPrinterCommand,
+  type ModelColorMappingEntry,
   type PrinterFilamentSyncSummary,
   type PrinterFilamentSlotFacts,
 } from '../project/filaments/commands';
+import {
+  computeModelColorUsage,
+  computeVolumeFilamentBindings,
+  modelColorScopeToWire,
+  modelColorUsageFromWire,
+  type ModelColorScope,
+  type ModelColorUsageSummary,
+} from '../project/filaments/colorUsage';
 import {
   allocateFullSpectrumAutoPairIdentity,
   ReconcileFullSpectrumAutoPairsCommand,
@@ -4644,6 +4656,108 @@ export class CanonicalWorkspaceController {
     await this.executeEditIntent((text) => ({
       remapFilaments: { sourceIds: sourceIds.map(text), destinationId: text(destinationId) },
     }));
+  }
+
+  /** Current immutable canonical project snapshot (revision, hash, state). */
+  getProjectSnapshot() {
+    this.assertActive();
+    return this.session.project.getSnapshot();
+  }
+
+  /** Capture optimistic concurrency guard for guarded async intents. */
+  captureSessionGuard(): AsyncSessionGuard {
+    this.assertActive();
+    return this.asyncSession.captureGuard();
+  }
+
+  /** Distinct parent object IDs referenced by the current canonical selection, in order. */
+  getSelectedObjectIds(): readonly ObjectId[] {
+    this.assertActive();
+    const state = this.session.project.getSnapshot().state;
+    const selection = this.session.selection.getSnapshot();
+    const ids: ObjectId[] = [];
+    const seen = new Set<ObjectId>();
+    const add = (id: ObjectId | undefined): void => {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    };
+    for (const ref of selection.refs) {
+      if (ref.kind === 'object') add(ref.id);
+      else if (ref.kind === 'instance') add(findInstance(state, ref.id)?.object.id);
+      else if (ref.kind === 'volume') add(findVolume(state, ref.id)?.object.id);
+      else if (ref.kind === 'layer-range') add(findLayerRange(state, ref.id)?.object.id);
+    }
+    return ids;
+  }
+
+  /**
+   * Query distinct filament colors used across the requested scope (objects, plate, or project).
+   * Routes through the off-thread Rust WASM authority when active, falling back cleanly to the
+   * bit-exact TypeScript mirror under `?project-core=typescript` or degraded mode.
+   */
+  async getModelColorUsage(scope: ModelColorScope): Promise<ModelColorUsageSummary> {
+    this.assertActive();
+    const requestJson = encodeProjectModelColorUsageRequest({ scope: modelColorScopeToWire(scope) });
+    const rustJson = await this.sessionTransport.modelColorUsage(requestJson);
+    if (rustJson !== undefined) {
+      const decoded = modelColorUsageFromWire(decodeProjectModelColorUsageReply(rustJson));
+      const localSnap = this.session.project.getSnapshot();
+      if (decoded.hash === localSnap.hash) {
+        return decoded;
+      }
+      console.warn('[OrcaXR][ProjectSessionBridge] modelColorUsage hash drift; using local snapshot', {
+        rustRevision: decoded.revision,
+        localRevision: localSnap.revision,
+      });
+    }
+    return computeModelColorUsage(this.session.project.getSnapshot(), scope);
+  }
+
+  /** Lightweight per-volume effective filament bindings for live 3D color-remap preview. */
+  getVolumeFilamentBindings(scope: ModelColorScope): ReadonlyMap<VolumeId, FilamentId | null> {
+    this.assertActive();
+    return computeVolumeFilamentBindings(this.session.project.getSnapshot().state, scope);
+  }
+
+  /**
+   * Atomically execute simultaneous model color mappings (arbitrary swaps, cycles, chains,
+   * unassigned assignment, physical/virtual targets, and optional inline virtual mixes)
+   * over an explicit scope, leaving recipes, wipe towers, layer events, and forbidden roles intact.
+   */
+  async remapModelColors(
+    scope: ModelColorScope,
+    mappings: readonly ModelColorMappingEntry[],
+    newMixedFilaments: readonly MixedFilament[] = [],
+    options: { readonly guard?: AsyncSessionGuard; readonly signal?: AbortSignal } = {},
+  ): Promise<{ readonly changed: boolean; readonly emptyEffectiveDelta: boolean; readonly revision: number }> {
+    this.assertActive();
+    new RemapModelColorsCommand(scope, mappings, newMixedFilaments);
+    const guard = options.guard ?? this.asyncSession.captureGuard();
+    const text = createIntentTextEncoder();
+    const ack = await this.sessionTransport.executeIntent(
+      {
+        version: PROJECT_INTENT_VERSION,
+        command: {
+          remapModelColors: {
+            scope: modelColorScopeToWire(scope),
+            mappings: mappings.map((entry) => ({
+              sourceFilamentId:
+                entry.sourceFilamentId === null ? { absent: {} } : { value: text(entry.sourceFilamentId) },
+              destinationFilamentId: text(entry.destinationFilamentId),
+            })),
+            newMixedFilaments: newMixedFilaments.map((mixed) => mixedFilamentWire(mixed, text)),
+          },
+        },
+      },
+      { guard, signal: options.signal },
+    );
+    return {
+      changed: ack.changed,
+      emptyEffectiveDelta: !ack.changed,
+      revision: ack.guard.project.revision,
+    };
   }
 
   /** Calculate a color recreation plan matching model colors to available filaments / FullSpectrum. */

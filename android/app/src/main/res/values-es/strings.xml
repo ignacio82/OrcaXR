@@ -114,4 +114,7 @@
     <string name="action_view_open_gcode">Abrir G-Code (O)…</string>
     <string name="action_help_config_folder">Mostrar Carpeta de Configuración</string>
     <string name="project_aux_open">Abrir</string>
+    <string name="change_colors_reset">Reiniciar</string>
+    <string name="change_colors_cancel">Cancelar</string>
+    <string name="change_colors_apply">Aplicar</string>
 </resources>

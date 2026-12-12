@@ -86,6 +86,24 @@ export const objectsActions: Action[] = [
     },
   },
   {
+    id: 'model_remap_colors',
+    mcpTool: 'remap_filaments',
+    label: 'Change Model Colors',
+    icon: 'palette',
+    group: 'filament',
+    disclosure: 'toolbar',
+    menuSection: 'tools',
+    context: ['object'],
+    hint: 'Simultaneously swap or remap model colors to physical or virtual filaments with live preview',
+    isEnabled: (s) => s.modelCount > 0 && s.mode === 'prepare',
+    run: (ctx, invocation, surface) => {
+      ctx.openChangeModelColors({
+        ...(invocation.changeModelColorsScope ? { scope: invocation.changeModelColorsScope } : {}),
+        ...(surface ? { surface } : {}),
+      });
+    },
+  },
+  {
     id: 'objects_convert_volume_role',
     label: 'Convert semantic volume role',
     icon: 'modifier',

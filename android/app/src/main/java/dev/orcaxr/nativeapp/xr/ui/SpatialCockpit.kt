@@ -97,6 +97,9 @@ fun SpatialCockpit(
     var isScrubberPinned by rememberSaveable { mutableStateOf(false) }
     var isPrinterMonitorPinned by rememberSaveable { mutableStateOf(false) }
     var showInspector by rememberSaveable { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(projectModel.changeModelColors.isOpen) {
+        if (projectModel.changeModelColors.isOpen) showInspector = true
+    }
     var showPrinterMonitor by rememberSaveable { mutableStateOf(false) }
     var showTabletopPreview by rememberSaveable { mutableStateOf(false) }
     var recenterEpoch by rememberSaveable { mutableIntStateOf(0) }

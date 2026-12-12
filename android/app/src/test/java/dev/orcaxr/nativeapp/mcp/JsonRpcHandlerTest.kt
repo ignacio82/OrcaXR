@@ -230,5 +230,21 @@ class JsonRpcHandlerTest {
         assertTrue(tools.contains("list_recent_projects"))
         assertTrue(tools.contains("open_recent_project"))
         assertTrue(tools.contains("disable_wipe_tower"))
+
+        // Verify remap_filaments schema exposes extended scopes and allowMerge confirmation flag.
+        val remapTool = registry.getTool("remap_filaments")
+        assertNotNull(remapTool)
+        @Suppress("UNCHECKED_CAST")
+        val props = remapTool!!.inputSchema["properties"] as Map<String, Map<String, Any?>>
+        assertTrue(props.containsKey("allowMerge"))
+        @Suppress("UNCHECKED_CAST")
+        val scopes = props["scope"]?.get("enum") as List<String>
+        assertEquals(listOf("model", "selected", "active_plate", "project", "palette"), scopes)
+
+        // Verify alias sanitization strips quotes/newlines/non-ASCII and enforces 24-char ceiling.
+        val sanitized = dev.orcaxr.nativeapp.mcp.tools.WorkspaceTools.sanitizeAliasName("Blue\n\"PLA\" — Extra Long Name 123456")
+        assertTrue(sanitized.length <= 24)
+        assertFalse(sanitized.contains("\""))
+        assertFalse(sanitized.contains("\n"))
     }
 }

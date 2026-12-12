@@ -2,6 +2,7 @@ package dev.orcaxr.nativeapp
 
 import android.view.View
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,16 +40,34 @@ class FoldPostureContinuityDeviceTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
+    private data class InspectionSnapshot(
+        val rootWidth: Int,
+        val topSystemInsetPx: Int,
+        val leftSystemInsetPx: Int,
+        val rightSystemInsetPx: Int,
+        val elements: List<Map<String, Any?>>,
+    )
+
     @Suppress("UNCHECKED_CAST")
-    private fun inspectInteractive(scenario: ActivityScenario<out androidx.activity.ComponentActivity>): Pair<Int, List<Map<String, Any?>>> {
+    private fun inspectInteractive(scenario: ActivityScenario<out androidx.activity.ComponentActivity>): InspectionSnapshot {
         var rootWidth = 0
+        var topInset = 0
+        var leftInset = 0
+        var rightInset = 0
         var elements: List<Map<String, Any?>> = emptyList()
         scenario.onActivity { activity ->
             val decor: View = activity.window.decorView
             rootWidth = decor.width
+            val insets = decor.rootWindowInsets?.let { raw ->
+                WindowInsetsCompat.toWindowInsetsCompat(raw, decor)
+                    .getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            }
+            topInset = insets?.top ?: 0
+            leftInset = insets?.left ?: 0
+            rightInset = insets?.right ?: 0
             elements = UiInspector.getInteractiveElements(decor)
         }
-        return rootWidth to elements
+        return InspectionSnapshot(rootWidth, topInset, leftInset, rightInset, elements)
     }
 
     private fun clickByLabel(scenario: ActivityScenario<MainActivity>, label: String): Boolean {
@@ -63,15 +82,15 @@ class FoldPostureContinuityDeviceTest {
     @Suppress("UNCHECKED_CAST")
     private fun assertNoCollisionsOrVerticalWrap(
         tag: String,
-        rootWidth: Int,
+        snapshot: InspectionSnapshot,
         density: Float,
-        elements: List<Map<String, Any?>>,
         verticalHingePx: IntRange? = null,
         horizontalHingePx: IntRange? = null,
     ) {
+        val rootWidth = snapshot.rootWidth
         val topChrome = mutableListOf<Pair<String, List<Int>>>()
-        val headerThresholdPx = (72f * density).roundToInt()
-        for (el in elements) {
+        val headerThresholdPx = snapshot.topSystemInsetPx + (72f * density).roundToInt()
+        for (el in snapshot.elements) {
             val clickable = el["clickable"] == true
             val bounds = el["bounds"] as? List<Int> ?: continue
             if (bounds.size != 4) continue
@@ -83,11 +102,24 @@ class FoldPostureContinuityDeviceTest {
             val label = (el["text"] as? String) ?: (el["description"] as? String) ?: ""
             val role = (el["role"] as? String) ?: ""
 
-            // Zero horizontal clipping past the window right edge (2 px rounding tolerance).
-            if (rootWidth > 0) {
+            // Every clickable control must stay clear of the Android status bar, caption bar, and display cutout.
+            if (clickable) {
                 assertTrue(
-                    "$tag: '$label' clipped past rootWidth=$rootWidth ($bounds)",
-                    r <= rootWidth + 2,
+                    "$tag: '$label' overlaps top system bar/cutout (top=$t < inset=${snapshot.topSystemInsetPx}, bounds=$bounds)",
+                    t >= snapshot.topSystemInsetPx - 2,
+                )
+                assertTrue(
+                    "$tag: '$label' overlaps left system bar/cutout (left=$l < inset=${snapshot.leftSystemInsetPx}, bounds=$bounds)",
+                    l >= snapshot.leftSystemInsetPx - 2,
+                )
+            }
+
+            // Zero horizontal clipping past the window right edge or right system bar/cutout (2 px rounding tolerance).
+            if (rootWidth > 0) {
+                val maxRight = if (clickable) rootWidth - snapshot.rightSystemInsetPx else rootWidth
+                assertTrue(
+                    "$tag: '$label' clipped past maxRight=$maxRight ($bounds)",
+                    r <= maxRight + 2,
                 )
             }
 
@@ -99,7 +131,7 @@ class FoldPostureContinuityDeviceTest {
                 )
             }
 
-            // Top-chrome pairwise collision check.
+            // Top-chrome pairwise collision check (includes StudioHeaderBar strictly below top system insets).
             if (clickable && b <= headerThresholdPx) {
                 topChrome.add(label to bounds)
             }
@@ -120,6 +152,8 @@ class FoldPostureContinuityDeviceTest {
                 )
             }
         }
+
+        assertTrue("$tag: expected interactive top-bar controls below topSystemInsetPx=${snapshot.topSystemInsetPx}", topChrome.isNotEmpty())
 
         for (i in topChrome.indices) {
             val (na, a) = topChrome[i]
@@ -152,8 +186,8 @@ class FoldPostureContinuityDeviceTest {
                 ),
             )
             waitIdle()
-            val (wFolded, elsFolded) = inspectInteractive(scenario)
-            assertNoCollisionsOrVerticalWrap("Folded-412dp", wFolded, density, elsFolded)
+            val snapFolded = inspectInteractive(scenario)
+            assertNoCollisionsOrVerticalWrap("Folded-412dp", snapFolded, density)
 
             // 2. FlatUnfolded inner display (790 dp) — expanded and collapsed panel
             FoldPostureSource.setOverride(
@@ -165,13 +199,13 @@ class FoldPostureContinuityDeviceTest {
             )
             waitIdle()
             clickByLabel(scenario, "Prepare")
-            val (wUnfolded, elsUnfolded) = inspectInteractive(scenario)
-            assertNoCollisionsOrVerticalWrap("FlatUnfolded-790dp-Prepare", wUnfolded, density, elsUnfolded)
+            val snapUnfolded = inspectInteractive(scenario)
+            assertNoCollisionsOrVerticalWrap("FlatUnfolded-790dp-Prepare", snapUnfolded, density)
 
             // Toggle panel collapse/expand in FlatUnfolded
             if (clickByLabel(scenario, "Collapse panel")) {
-                val (wCollapsed, elsCollapsed) = inspectInteractive(scenario)
-                assertNoCollisionsOrVerticalWrap("FlatUnfolded-collapsed", wCollapsed, density, elsCollapsed)
+                val snapCollapsed = inspectInteractive(scenario)
+                assertNoCollisionsOrVerticalWrap("FlatUnfolded-collapsed", snapCollapsed, density)
                 clickByLabel(scenario, "Expand panel")
             }
 
@@ -185,8 +219,8 @@ class FoldPostureContinuityDeviceTest {
             )
             waitIdle()
             val vHingePx = (390 * density).roundToInt()..(400 * density).roundToInt()
-            val (wBook, elsBook) = inspectInteractive(scenario)
-            assertNoCollisionsOrVerticalWrap("BookHorizontalSplit", wBook, density, elsBook, verticalHingePx = vHingePx)
+            val snapBook = inspectInteractive(scenario)
+            assertNoCollisionsOrVerticalWrap("BookHorizontalSplit", snapBook, density, verticalHingePx = vHingePx)
 
             // 4. TabletopVerticalSplit (horizontal hinge at 340..352 dp, with status bar + IME toggled)
             FoldPostureSource.setOverride(
@@ -200,8 +234,8 @@ class FoldPostureContinuityDeviceTest {
             )
             waitIdle()
             val hHingePx = (340 * density).roundToInt()..(352 * density).roundToInt()
-            val (wTabletop, elsTabletop) = inspectInteractive(scenario)
-            assertNoCollisionsOrVerticalWrap("Tabletop-noIME", wTabletop, density, elsTabletop, horizontalHingePx = hHingePx)
+            val snapTabletop = inspectInteractive(scenario)
+            assertNoCollisionsOrVerticalWrap("Tabletop-noIME", snapTabletop, density, horizontalHingePx = hHingePx)
 
             FoldPostureSource.setOverride(
                 FoldPostureOverride(
@@ -213,8 +247,8 @@ class FoldPostureContinuityDeviceTest {
                 ),
             )
             waitIdle()
-            val (wTabletopIme, elsTabletopIme) = inspectInteractive(scenario)
-            assertNoCollisionsOrVerticalWrap("Tabletop-IME", wTabletopIme, density, elsTabletopIme)
+            val snapTabletopIme = inspectInteractive(scenario)
+            assertNoCollisionsOrVerticalWrap("Tabletop-IME", snapTabletopIme, density)
 
             FoldPostureSource.setOverride(
                 FoldPostureOverride(
@@ -260,8 +294,8 @@ class FoldPostureContinuityDeviceTest {
                 waitIdle(250L)
                 for (area in areas) {
                     clickByLabel(scenario, area)
-                    val (wStress, elsStress) = inspectInteractive(scenario)
-                    assertNoCollisionsOrVerticalWrap("$label-$area", wStress, density, elsStress)
+                    val snapStress = inspectInteractive(scenario)
+                    assertNoCollisionsOrVerticalWrap("$label-$area", snapStress, density)
                 }
             }
         }
@@ -288,7 +322,7 @@ class FoldPostureContinuityDeviceTest {
             assertEquals("XR harness background must match dark studio bg token", expectedArgb, surfaceArgb)
             assertTrue("XR harness must enforce >= 58 dp touch floor (was $minTouchDp)", minTouchDp >= 58f)
 
-            val (_, elements) = inspectInteractive(scenario)
+            val elements = inspectInteractive(scenario).elements
             val primary = elements.firstOrNull { it["test_tag"] == "xr-harness-primary" }
             assertTrue("Expected xr-harness-primary control in semantics tree", primary != null)
             @Suppress("UNCHECKED_CAST")

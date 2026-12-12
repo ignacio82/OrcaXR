@@ -107,4 +107,7 @@
     <string name="action_view_open_gcode">Otevřít G-kód…</string>
     <string name="action_help_config_folder">Zobrazit konfigurační složku</string>
     <string name="project_aux_open">Otevřít</string>
+    <string name="change_colors_reset">Výchozí</string>
+    <string name="change_colors_cancel">Zrušit</string>
+    <string name="change_colors_apply">Použít</string>
 </resources>

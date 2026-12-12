@@ -91,6 +91,7 @@ import { ContextMenu, contextMenuGroups } from './ui/dom/ContextMenu';
 import { ObjectsPanel } from './ui/dom/ObjectsPanel';
 import { FilamentAssignmentSelector } from './ui/dom/FilamentAssignmentSelector';
 import { SelectionFilamentBar } from './ui/dom/SelectionFilamentBar';
+import type { ChangeModelColorsController } from './workspace/ChangeModelColorsController';
 import { askThreeMfIntake } from './ui/dom/FileIntakeDialog';
 import { PrintWorkflowController } from './printer/PrintWorkflowController';
 import { askPrintJobConfirmation } from './ui/dom/PrintJobConfirmDialog';
@@ -4130,6 +4131,88 @@ function setupDomUI(
     selector.mount();
   }
 
+  let changeModelColorsController: ChangeModelColorsController | null = null;
+  let changeModelColorsLoader: Promise<ChangeModelColorsController> | null = null;
+  let changeModelColorsDisposed = false;
+  let unsubChangeColorsCanonical: (() => void) | null = null;
+  let unsubChangeColorsXr: (() => void) | null = null;
+
+  const ensureChangeModelColors = async (): Promise<ChangeModelColorsController | null> => {
+    if (changeModelColorsDisposed) return null;
+    if (changeModelColorsController) return changeModelColorsController;
+    if (!changeModelColorsLoader) {
+      changeModelColorsLoader = Promise.all([
+        import('./workspace/ChangeModelColorsController'),
+        import('./ui/dom/ChangeModelColorsPanel'),
+      ]).then(([{ ChangeModelColorsController: Controller }, { ChangeModelColorsPanel: Panel }]) => {
+        const controller = new Controller(
+          workspace.createChangeModelColorsHost({
+            onApplied: (message, canUndo) => {
+              statusText.textContent = message;
+              if (canUndo) {
+                const undoBtn = document.createElement('button');
+                undoBtn.type = 'button';
+                undoBtn.className = 'cmc-inline-btn';
+                undoBtn.textContent = t('ui.changeModelColors.undo', 'Undo');
+                undoBtn.style.marginInlineStart = '8px';
+                undoBtn.addEventListener('click', () => void workspace.undo(), { once: true });
+                statusText.replaceChildren(document.createTextNode(message), undoBtn);
+              }
+            },
+            openVirtualFilamentLibrary: () => {
+              const panel = document.getElementById('virtual-filament-library-host');
+              panel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            },
+          }),
+        );
+        if (changeModelColorsDisposed) {
+          controller.close();
+          return controller;
+        }
+        changeModelColorsController = controller;
+        workspace.changeModelColorsController = controller;
+        unsubChangeColorsCanonical = workspace.subscribeCanonicalState(() => {
+          controller.notifyProjectChanged();
+          controller.notifySelectionChanged();
+        });
+        unsubChangeColorsXr = controller.subscribe(() => {
+          workspace.refreshXrInspector();
+        });
+        const changeModelColorsHost = document.getElementById('change-model-colors-host');
+        if (changeModelColorsHost) {
+          const cmcPanel = new Panel(changeModelColorsHost, controller);
+          surfaces.own(cmcPanel);
+          cmcPanel.mount();
+        }
+        return controller;
+      });
+    }
+    const controller = await changeModelColorsLoader;
+    return changeModelColorsDisposed ? null : controller;
+  };
+
+  surfaces.own({
+    dispose: () => {
+      changeModelColorsDisposed = true;
+      unsubChangeColorsCanonical?.();
+      unsubChangeColorsXr?.();
+      changeModelColorsController?.close();
+      if (workspace.changeModelColorsController === changeModelColorsController) {
+        workspace.changeModelColorsController = null;
+      }
+      changeModelColorsController = null;
+    },
+  });
+  surfaces.bind(workspace, 'onRequestChangeModelColors', (options) => {
+    void ensureChangeModelColors().then((controller) => {
+      if (!controller) return;
+      void controller.open(options?.scope);
+      if (options?.surface?.startsWith('xr-')) {
+        workspace.openXrChangeModelColors();
+      }
+    });
+  });
+
   // The same canonical action as the inspector selector, one press away from a
   // model the operator just clicked in the viewport.
   const selectionFilamentHost = document.getElementById('selection-filament-host');
@@ -4142,6 +4225,9 @@ function setupDomUI(
           objectsFilamentAssignment: request,
         });
         if (!invoked) throw new Error('Filament assignment is unavailable in the current workspace state.');
+      },
+      onChangeModelColors: () => {
+        void registry.invoke('model_remap_colors', 'dom-inspector', actionCtx, uiState.get());
       },
       onError: (error) => {
         statusText.textContent = t('app.main.filamentAssignmentFailed', 'Filament assignment: {reason}', {

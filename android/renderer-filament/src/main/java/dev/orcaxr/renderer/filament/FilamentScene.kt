@@ -123,6 +123,9 @@ class FilamentScene(
     private val heatmapSplits = LinkedHashMap<Pair<String, String>, List<Chunk>>()
     private var overlayMode: RenderOverlayMode = RenderOverlayMode.None
     private var heatmapMasks: Map<Pair<String, String>, PrintabilityMaskData> = emptyMap()
+    private var colorRemapPreviewActive = false
+    /** Notified when Printability Heatmap or surface teardown clears an active color-remap preview. */
+    var onColorRemapPreviewCleared: (() -> Unit)? = null
     private val placed = LinkedHashMap<String, Placed>()
     private var bed: Lines? = null
     private var bedPlate: Plate? = null
@@ -706,11 +709,28 @@ class FilamentScene(
      * positions/indices. Shared-volume instances whose `maskHash` values differ
      * lazily receive split chunk copies and are restored cleanly when turned off.
      */
+    /**
+     * Marks color-remap preview active or inactive. Mutually exclusive with
+     * [RenderOverlayMode.PrintabilityHeatmap] so preview colors are never masked by heat-map tints.
+     */
+    fun setColorRemapPreviewActive(active: Boolean) {
+        checkOpen()
+        if (active == colorRemapPreviewActive) return
+        colorRemapPreviewActive = active
+        if (active && overlayMode == RenderOverlayMode.PrintabilityHeatmap) {
+            setPrintabilityHeatmap(RenderOverlayMode.None)
+        }
+    }
+
     fun setPrintabilityHeatmap(
         mode: RenderOverlayMode,
         masks: Map<Pair<String, String>, PrintabilityMaskData> = emptyMap(),
     ) {
         checkOpen()
+        if (mode == RenderOverlayMode.PrintabilityHeatmap && colorRemapPreviewActive) {
+            colorRemapPreviewActive = false
+            onColorRemapPreviewCleared?.invoke()
+        }
         overlayMode = mode
         heatmapMasks = if (mode == RenderOverlayMode.PrintabilityHeatmap) masks else emptyMap()
         if (mode == RenderOverlayMode.None) {
@@ -1497,6 +1517,10 @@ class FilamentScene(
     override fun close() {
         requireUi(); if (closed) return
         closed = true; active = false
+        if (colorRemapPreviewActive) {
+            colorRemapPreviewActive = false
+            onColorRemapPreviewCleared?.invoke()
+        }
         publishSnapshot()
         onLifecycle?.invoke("close")
         unschedule(); worker.shutdownNow(); helper.detach()

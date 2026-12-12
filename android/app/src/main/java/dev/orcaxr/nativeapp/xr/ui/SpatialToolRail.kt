@@ -333,6 +333,7 @@ private fun SpatialToolRailList(
         ToolGroupSection(
             title = stringResource(R.string.xr_rail_group_paint),
             actionIds = listOf(
+                "model_remap_colors",
                 "tool_paint",
                 "tool_support_paint",
                 "tool_seam_paint",

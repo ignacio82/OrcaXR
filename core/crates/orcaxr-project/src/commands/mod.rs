@@ -571,6 +571,9 @@ pub(crate) fn prepare_decoded(command: wire::Command) -> Result<PreparedCommand,
             Kind::RemoveMixed(Box::new(mixed::RemoveMixed::new(v)?)),
         ),
         wire::Command::RecreateModelColors(v) => filament(filaments::FilamentCommand::recreate(v)?),
+        wire::Command::RemapModelColors(v) => {
+            filament(filaments::FilamentCommand::remap_model_colors(v)?)
+        }
         wire::Command::SetFilamentAssignments(v) => {
             filament(filaments::FilamentCommand::assignments(v)?)
         }

@@ -2548,6 +2548,105 @@
       "arguments": [
         "time"
       ]
+    },
+    "action_model_remap_colors": {
+      "key": "action.model_remap_colors.label"
+    },
+    "action_hint_model_remap_colors": {
+      "key": "action.model_remap_colors.hint"
+    },
+    "change_colors_title": {
+      "key": "ui.changeModelColors.title"
+    },
+    "change_colors_default_unassigned": {
+      "key": "ui.changeModelColors.defaultUnassigned"
+    },
+    "change_colors_scope_selected": {
+      "key": "ui.changeModelColors.scopeSelected"
+    },
+    "change_colors_scope_active_plate": {
+      "key": "ui.changeModelColors.scopeActivePlate"
+    },
+    "change_colors_scope_project": {
+      "key": "ui.changeModelColors.scopeProject"
+    },
+    "change_colors_swap": {
+      "key": "ui.changeModelColors.swap"
+    },
+    "change_colors_auto_match": {
+      "key": "ui.changeModelColors.autoMatch"
+    },
+    "change_colors_reset": {
+      "key": "ui.changeModelColors.reset"
+    },
+    "change_colors_cancel": {
+      "key": "ui.changeModelColors.cancel"
+    },
+    "change_colors_apply": {
+      "key": "ui.changeModelColors.apply"
+    },
+    "change_colors_apply_changes": {
+      "key": "ui.changeModelColors.applyChanges",
+      "arguments": [
+        "count"
+      ]
+    },
+    "change_colors_previewing": {
+      "key": "ui.changeModelColors.previewing"
+    },
+    "change_colors_update_selection": {
+      "key": "ui.changeModelColors.updateSelection"
+    },
+    "change_colors_physical_filaments": {
+      "key": "ui.changeModelColors.physicalFilaments"
+    },
+    "change_colors_virtual_filaments": {
+      "key": "ui.changeModelColors.virtualFilaments"
+    },
+    "change_colors_create_virtual": {
+      "key": "ui.changeModelColors.createVirtual"
+    },
+    "change_colors_no_colors": {
+      "key": "ui.changeModelColors.noColors"
+    },
+    "change_colors_warning_merge": {
+      "key": "ui.changeModelColors.warningMerge"
+    },
+    "change_colors_warning_material": {
+      "key": "ui.changeModelColors.warningMaterial"
+    },
+    "change_colors_warning_shared_copy": {
+      "key": "ui.changeModelColors.warningSharedCopy",
+      "arguments": [
+        "count"
+      ]
+    },
+    "change_colors_warning_wipe_tower": {
+      "key": "ui.changeModelColors.warningWipeTower"
+    },
+    "change_colors_warning_layer_events": {
+      "key": "ui.changeModelColors.warningLayerEvents",
+      "arguments": [
+        "count"
+      ]
+    },
+    "change_colors_warning_stale": {
+      "key": "ui.changeModelColors.warningStale"
+    },
+    "change_colors_reload": {
+      "key": "ui.changeModelColors.reload"
+    },
+    "change_colors_applied_toast": {
+      "key": "ui.changeModelColors.appliedToast",
+      "arguments": [
+        "count"
+      ]
+    },
+    "change_colors_no_changes_toast": {
+      "key": "ui.changeModelColors.noChangesToast"
+    },
+    "change_colors_unknown_outcome": {
+      "key": "ui.changeModelColors.unknownOutcome"
     }
   },
   "english": [

@@ -96,6 +96,10 @@ final class NativeProject {
     static native String projectFilamentSlots(long handle, String request);
     static native String projectFilamentAssignment(long handle, String request);
     static native String projectFilamentAssignmentChanges(long handle, String request);
+    // Distinct filament color usage and per-volume effective filament bindings
+    // for Change Model Colors (ModelColorUsageRequest -> ModelColorUsageReply / bindings JSON).
+    static native String projectModelColorUsage(long handle, String request);
+    static native String projectVolumeFilamentBindings(long handle, String request);
     // The virtual filament library (the browser's VirtualFilamentExchange):
     // the library a captured project shows and a library edit's step over it;
     // the author dialog's opening fields, validations, triangle picker and

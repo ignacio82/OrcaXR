@@ -990,9 +990,12 @@ Local starting seams: [`Paint3mf.ts`](../web/src/features/Paint3mf.ts),
     homogeneous remapped leaves, preserves source definitions, rejects self/disabled destinations
     and virtual destinations for physical-only recipe components, and round-trips through history.
     `filament_remap` action routes through `ActionContext.remapFilaments` and executes `RemapFilamentsCommand`.
-    Reference discovery/preview UX,
-    default-state and deletion/reorder hooks, cancellation flow, tombstone retention policy,
-    live legends/surfaces, save/reopen, and G-code comparison remain open.
+    `model_remap_colors` (`RemapModelColors` + `model_color_usage` in Rust/TS/WASM/JNI) now provides
+    reference discovery, simultaneous cycle/swap/default-state (`null`) and physical/virtual remapping,
+    non-destructive 3D live preview (`ThreeProjectSurface` / `PaintOverlayRegistry` and Android `SceneSync` / `ScenePaint`),
+    cross-surface UI (Web DOM `ChangeModelColorsPanel`, WebXR paged `XrChangeModelColorsPanel`, Android 2D/Foldable/XR `ChangeModelColorsSheet`),
+    and headless Voice/MCP `remap_filaments` parity with ambiguity/merge/stale handoff.
+    Deletion/reorder automatic hooks, tombstone retention policy, save/reopen end-to-end oracle, and hardware/device benchmarks remain open.
 
 - [~] **P4.6 — Implement support painting.** Support enforcer, blocker, and reset/erase states;
   brush/smart-fill behavior; clipping and visibility; clear all; rendering; 3MF annotation; and

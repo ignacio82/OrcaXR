@@ -115,4 +115,7 @@
     <string name="action_view_open_gcode">Otwórz plik G-code…</string>
     <string name="action_help_config_folder">Otwórz katalog konfiguracji</string>
     <string name="project_aux_open">Otwórz</string>
+    <string name="change_colors_reset">Resetuj</string>
+    <string name="change_colors_cancel">Anuluj</string>
+    <string name="change_colors_apply">Zastosuj</string>
 </resources>
