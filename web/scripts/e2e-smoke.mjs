@@ -528,13 +528,21 @@ async function transformImportedModels(page) {
     { id: instance, expected: scaleBefore[0] },
   );
 
+  const undoBeforeCenter = await page.evaluate(
+    () => globalThis.window.workspace.getCanonicalSummary().history.undoCount,
+  );
   await clickMenuAction(page, 'center_on_plate');
   await page.waitForFunction(
-    (count) => globalThis.window.workspace.getCanonicalSummary().history.undoCount === count,
+    (expected) => globalThis.window.workspace.getCanonicalSummary().history.undoCount === expected,
     {},
-    await page.evaluate(() => globalThis.window.workspace.getCanonicalSummary().history.undoCount),
+    undoBeforeCenter + 1,
   );
   await clickMenuAction(page, 'edit_undo');
+  await page.waitForFunction(
+    (expected) => globalThis.window.workspace.getCanonicalSummary().history.undoCount === expected,
+    {},
+    undoBeforeCenter,
+  );
 }
 
 /** Auto-arrange is one canonical command over the real menu action. */

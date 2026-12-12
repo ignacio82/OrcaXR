@@ -92,6 +92,6 @@
   "overrides": {
     "glob": "^14.0.7",
     "minimatch": "^11.0.10",
-    "protobufjs": "^7.6.5"
+    "protobufjs": "^7.6.6"
   }
 }
