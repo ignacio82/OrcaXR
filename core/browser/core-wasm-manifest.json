@@ -234,7 +234,7 @@
     "core/crates/orcaxr-printer/src/summary.rs": "0e81eb498ec17da4e95574f024190e042a6744b0ead9a76cb28af16b352e6b14",
     "core/crates/orcaxr-printer/src/tools.rs": "fb608c05e280e16537f2c5f7882c1c7685f3250f4bb3a4694d9e4bfb446e87c4",
     "core/crates/orcaxr-printer/src/transport.rs": "f4d76ef1379aca47a4d2ec8c172d2a8a3a2fd4af13db7d4233308ebc6d23341e",
-    "core/crates/orcaxr-printer/src/workflow.rs": "89bc8a0b625e640a8884919b6c73e74cc55d90e575ade0bd84ff72b65573fb1c",
+    "core/crates/orcaxr-printer/src/workflow.rs": "1bf7986d0806f7e6487b8838b23216d30302a9df4e61357f67e8982d78fb688e",
     "core/crates/orcaxr-printer/tests/camera.rs": "63bb54ac0c88194c59f07fc440e4e682969a8a1dc12263f1a686b0bc0e6e20d6",
     "core/crates/orcaxr-printer/tests/console.rs": "c8e1c79bec980d8a24579bc94e2628f7f1c296bdf3636953b9cd145316263956",
     "core/crates/orcaxr-printer/tests/control.rs": "05d2d5e752c8f812933066c169b37296abd6e2b25e9c9e78d11d94a92a1a4152",

@@ -268,7 +268,7 @@ fun StudioShell(
             val sidePanelSlot = remember(project, prepare, preview, device) {
                 movableContentOf<Modifier, Int, ShellLayout> { mod, activeArea, currentLayout ->
                     saveableHolder.SaveableStateProvider(key = activeArea) {
-                        BoxWithConstraints(mod) {
+                        Box(mod) {
                             when (activeArea) {
                                 R.string.nav_prepare -> PrepareScreen(
                                     model = prepare,

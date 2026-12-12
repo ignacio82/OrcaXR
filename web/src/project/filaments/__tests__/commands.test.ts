@@ -421,9 +421,7 @@ test('remaps Full-Spectrum mixed recipes and collapses degenerate pairs without 
     },
   });
   state.plates[0].objects[0].filamentId = collapsingPairId;
-  state.plates[0].objects[0].volumes[0].annotations.color = [
-    { value: fixture.ids.physical1, triangles: [0] },
-  ];
+  state.plates[0].objects[0].volumes[0].annotations.color = [{ value: fixture.ids.physical1, triangles: [0] }];
 
   const { project, bus } = harness(state);
   const before = bytes(project);

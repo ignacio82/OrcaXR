@@ -1,8 +1,8 @@
 {
   "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
-  "defaultFeatures": true,
+  "defaultFeatures": false,
   "features": [
-    "gcode"
+    "printer"
   ],
   "inputs": {
     "contracts/calibration-definitions.json": "6d5fdb97c3f3237b83c4977a7cb75a24931d7e01d70a7c085847d715f9a7e101",
@@ -234,7 +234,7 @@
     "core/crates/orcaxr-printer/src/summary.rs": "0e81eb498ec17da4e95574f024190e042a6744b0ead9a76cb28af16b352e6b14",
     "core/crates/orcaxr-printer/src/tools.rs": "fb608c05e280e16537f2c5f7882c1c7685f3250f4bb3a4694d9e4bfb446e87c4",
     "core/crates/orcaxr-printer/src/transport.rs": "f4d76ef1379aca47a4d2ec8c172d2a8a3a2fd4af13db7d4233308ebc6d23341e",
-    "core/crates/orcaxr-printer/src/workflow.rs": "89bc8a0b625e640a8884919b6c73e74cc55d90e575ade0bd84ff72b65573fb1c",
+    "core/crates/orcaxr-printer/src/workflow.rs": "1bf7986d0806f7e6487b8838b23216d30302a9df4e61357f67e8982d78fb688e",
     "core/crates/orcaxr-printer/tests/camera.rs": "63bb54ac0c88194c59f07fc440e4e682969a8a1dc12263f1a686b0bc0e6e20d6",
     "core/crates/orcaxr-printer/tests/console.rs": "c8e1c79bec980d8a24579bc94e2628f7f1c296bdf3636953b9cd145316263956",
     "core/crates/orcaxr-printer/tests/control.rs": "05d2d5e752c8f812933066c169b37296abd6e2b25e9c9e78d11d94a92a1a4152",
@@ -538,12 +538,12 @@
     "tools/cross-platform/build-wasm.py": "6311757d4e2261a1121247fabf0b6eaa0b8840ef371e161d407c4a1c0d75b53c",
     "tools/cross-platform/verify-artifacts.py": "8f4be878e78be1b1c9fdce8e9a79afecef0eeb8a04c12e0a713a5e767753cbbd"
   },
-  "kind": "browser-wasm",
+  "kind": "browser-printer-wasm",
   "outputs": {
-    "orcaxr_core.d.ts": "2986a7c8943b013e676ecd4aed1e042691d421f55c991eb433b9ccaf1939fd1b",
-    "orcaxr_core.js": "20ba45aa5d5b4096b832454b13abb18133ac4bffbf33ff6bf1252a50008adcf5",
-    "orcaxr_core_bg.wasm": "a89e61ed8410a2ca7d5aef1d69a53b1e35572dcfb3449c27ac6b25e4257e2e5f",
-    "orcaxr_core_bg.wasm.d.ts": "f2e3e7552d2a73710a9f6c98d73d5898ab8164c33831875afd290352fa37fb6c"
+    "orcaxr_core.d.ts": "df6bc62af761894ad16ef6de42a360ad1ac92f7c3c3871dddc0f6017ac037c73",
+    "orcaxr_core.js": "2c695aaa847b702400242c316ace90237bda8d8425782de13125eb5a49a34eb6",
+    "orcaxr_core_bg.wasm": "218816ac69e32afc7e2f2990ee13c0d2bd40e723005840f6bf52fa591328df57",
+    "orcaxr_core_bg.wasm.d.ts": "d6c517722e91959601d8fadbee8287a771c20bde55e9b5e09ef5a0d4e3a708fd"
   },
   "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "schemaVersion": 1,

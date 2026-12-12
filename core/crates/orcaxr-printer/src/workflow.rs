@@ -1174,7 +1174,9 @@ impl Sending {
                             &step.label,
                             &t(" request has an uncertain outcome"),
                             &detail,
-                            &t("; check fresh printer status before trying again. Nothing was retried."),
+                            &t(
+                                "; check fresh printer status before trying again. Nothing was retried.",
+                            ),
                         ]),
                     ));
                 }
