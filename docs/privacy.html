@@ -3,84 +3,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy — OrcaXR</title>
+    <title>Privacy Policy &mdash; OrcaXR</title>
     <meta name="description" content="Privacy Policy for OrcaXR. We do not collect, store, or transmit your personal data.">
-    <meta name="theme-color" content="#000B1E">
-    <link rel="stylesheet" href="style.css">
-    <link rel="icon" type="image/png" href="images/icon.png">
+    <meta name="theme-color" content="#050A14">
+    <link rel="icon" href="images/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="images/icon.png" type="image/png" sizes="512x512">
+    <link rel="apple-touch-icon" href="images/icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-    <style>
-        .content-section {
-            padding: 8.5rem 0 6rem;
-            max-width: 800px;
-            margin: 0 auto;
-        }
-        .content-body h1 {
-            margin-bottom: 2rem;
-            font-size: clamp(2.5rem, 5vw, 3.5rem);
-        }
-        .content-body h2 {
-            margin: 2.5rem 0 1rem;
-            font-size: 1.8rem;
-            color: var(--text-color);
-        }
-        .content-body p {
-            margin-bottom: 1.5rem;
-            font-size: 1.1rem;
-            line-height: 1.7;
-        }
-        .content-body ul {
-            margin-bottom: 1.5rem;
-            padding-left: 1.5rem;
-        }
-        .content-body li {
-            margin-bottom: 0.75rem;
-            color: var(--text-muted);
-            font-size: 1.1rem;
-        }
-        .content-body strong {
-            color: var(--text-color);
-        }
-        .last-updated {
-            font-size: 0.9rem;
-            color: var(--primary);
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            margin-bottom: 0.5rem;
-            display: block;
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="page-glow page-glow-left" aria-hidden="true"></div>
-    <div class="page-glow page-glow-right" aria-hidden="true"></div>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <div class="spatial-backdrop" aria-hidden="true"></div>
+    <div class="spatial-grid" aria-hidden="true"></div>
 
-    <header>
+    <header class="site-header">
         <div class="nav-container">
             <a href="index.html" class="logo-link">
-                <img src="images/icon.png" alt="" class="logo">
-                <span class="logo-text">OrcaXR</span>
+                <img src="images/icon.svg" alt="" class="logo-icon" width="34" height="34">
+                <span class="logo-text">Orca<span class="logo-xr">XR</span></span>
             </a>
-            <nav>
-                <a href="index.html#features">Features</a>
-                <a href="index.html#slicing">Spatial slicing</a>
-                <a href="index.html#compatibility">Compatibility</a>
+            <nav class="site-nav" aria-label="Primary">
+                <a href="index.html#features" class="nav-hide-sm">Features</a>
+                <a href="index.html#setup" class="nav-hide-sm">Setup</a>
                 <a href="https://github.com/ignacio82/OrcaXR" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a href="index.html#early-access" class="nav-cta">Join beta</a>
+                <a href="privacy.html" class="nav-hide-sm" aria-current="page">Privacy</a>
+                <a href="slicer/" class="nav-cta">Launch Slicer</a>
             </nav>
         </div>
     </header>
 
-    <main class="container">
-        <article class="content-section">
-            <header class="section-heading">
-                <span class="last-updated">Effective Date: April 28, 2026</span>
-                <h1>Privacy Policy for OrcaXR</h1>
-            </header>
-            
-            <div class="content-body">
+    <main id="main-content" class="container">
+        <article class="prose-article">
+            <div class="prose-card">
+                <header>
+                    <span class="section-kicker">Effective Date: April 28, 2026</span>
+                    <h1>Privacy Policy for OrcaXR</h1>
+                </header>
+
                 <p>This Privacy Policy applies to the OrcaXR Android application ("the App").</p>
 
                 <h2>1. Data Collection and Usage</h2>
@@ -101,18 +63,18 @@
                 <p>If we add optional cloud features or opt-in crash reporting in the future, this Privacy Policy will be updated to reflect those changes, and you will be prompted to review them.</p>
 
                 <h2>5. Contact Us</h2>
-                <p>If you have any questions or concerns about this Privacy Policy or how your data is handled, please open an issue on our GitHub repository.</p>
+                <p>If you have any questions or concerns about this Privacy Policy or how your data is handled, please open an issue on our <a href="https://github.com/ignacio82/OrcaXR/issues" target="_blank" rel="noopener noreferrer" class="inline-link">GitHub repository</a>.</p>
             </div>
         </article>
     </main>
 
-    <footer>
+    <footer class="site-footer">
         <div class="footer-container">
             <div class="footer-left">
-                <img src="images/icon.png" alt="" class="footer-logo">
+                <img src="images/icon.png" alt="" class="footer-logo" width="38" height="38" loading="lazy">
                 <div>
-                    <p>&copy; 2026 OrcaXR Contributors. Open-source spatial slicing for the open makers.</p>
-                    <p class="footer-fine">Licensed under <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">AGPL-3.0</a> — derivative works must stay open.</p>
+                    <p class="footer-copy">&copy; 2026 OrcaXR Contributors. Open-source spatial slicing for the open makers.</p>
+                    <p class="footer-fine">Licensed under <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer" class="inline-link">AGPL-3.0</a> &mdash; derivative works must stay open.</p>
                 </div>
             </div>
             <div class="footer-links">
