@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.png" />
+    <img alt="OrcaXR" src="docs/images/logo-light.png" width="420" />
+  </picture>
+</p>
+
 # OrcaXR
 
 **OrcaXR** is an XR-first 3D printing slicer built around **OrcaSlicer's `libslic3r` engine** (Snapmaker Orca v2.3.5) and a **shared Rust core**, running natively on **Android** (phones, tablets, foldables, and **Android XR** such as Samsung Galaxy XR) and in the **browser / WebXR**.
