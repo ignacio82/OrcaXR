@@ -1,8 +1,8 @@
 {
   "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
-  "defaultFeatures": true,
+  "defaultFeatures": false,
   "features": [
-    "gcode"
+    "project"
   ],
   "inputs": {
     "contracts/calibration-definitions.json": "6d5fdb97c3f3237b83c4977a7cb75a24931d7e01d70a7c085847d715f9a7e101",
@@ -227,7 +227,7 @@
     "core/crates/orcaxr-printer/src/moonraker.rs": "bd0cf20cc49067b072f3b7a02078a3c9a13c99900424a5b8a44340e7599c597b",
     "core/crates/orcaxr-printer/src/preparation.rs": "b153540ac28cce6daa86a127925b5c6071d503322befbe5f5c7c0bb63bd0c45d",
     "core/crates/orcaxr-printer/src/reply.rs": "4bee825414080ba1d7aa257a4bb1968aaa7918ea4f9a280899cfe79cc4244aea",
-    "core/crates/orcaxr-printer/src/session.rs": "d24c365cd23ec02f7e3f01b1cdc9191be29895c5a46b826ee466560a196b8277",
+    "core/crates/orcaxr-printer/src/session.rs": "a17950b41257667651d287344feab2d4e5b37b932bf7b16a7c615ab926602302",
     "core/crates/orcaxr-printer/src/slicer.rs": "1c2da80885a2e37859c6952c119627fd57bd68117fbbb997c0d633d0b7475a42",
     "core/crates/orcaxr-printer/src/status.rs": "6fd91f74951f1968f75bbd7a654aaef3f4d3045caee4019a1deed781c1a6e085",
     "core/crates/orcaxr-printer/src/storage.rs": "bc762f395dbe783dd660cefa05ab09510b444bd06cece740e2b782073181a5e4",
@@ -245,7 +245,7 @@
     "core/crates/orcaxr-printer/tests/klipper_automation.rs": "66addcab56f3d303c9e4e52adc683139099cbf3b9dbd44e923267d21624a6b6f",
     "core/crates/orcaxr-printer/tests/moonraker.rs": "11d619b08b5db0e351168e596e73a6be0539af5c2afcede67d2760fc54871e89",
     "core/crates/orcaxr-printer/tests/preparation.rs": "4aa74d371def452350da03e96780fae66c229c0c0ad5c1b6895ff6b847bc2de7",
-    "core/crates/orcaxr-printer/tests/session.rs": "0defa04ff39adddf84316c338996ed8f61b6cf956d36bd02d82b2ddc8ab1f081",
+    "core/crates/orcaxr-printer/tests/session.rs": "4cdf8f848e6c76a20ef60bb422ef0c6b125e5d92fe800ae31dbfa96933d2d3ea",
     "core/crates/orcaxr-printer/tests/slicer.rs": "0cf3846ae8f4bc52e2c0f52d8e154abb026d98ac1a03f383930a4a8f30f4c245",
     "core/crates/orcaxr-printer/tests/status.rs": "41376282dd9a36b9f13be710bf611c2cc5cdc7d51321c0f1c23c68279edb15bd",
     "core/crates/orcaxr-printer/tests/storage.rs": "f7d71d4bf05d4a271c33703821798ba8873b5d909392f5e86bd6fcb69e0aaedf",
@@ -540,12 +540,12 @@
     "tools/cross-platform/build-wasm.py": "6311757d4e2261a1121247fabf0b6eaa0b8840ef371e161d407c4a1c0d75b53c",
     "tools/cross-platform/verify-artifacts.py": "8f4be878e78be1b1c9fdce8e9a79afecef0eeb8a04c12e0a713a5e767753cbbd"
   },
-  "kind": "browser-wasm",
+  "kind": "browser-project-wasm",
   "outputs": {
-    "orcaxr_core.d.ts": "2986a7c8943b013e676ecd4aed1e042691d421f55c991eb433b9ccaf1939fd1b",
-    "orcaxr_core.js": "20ba45aa5d5b4096b832454b13abb18133ac4bffbf33ff6bf1252a50008adcf5",
-    "orcaxr_core_bg.wasm": "a89e61ed8410a2ca7d5aef1d69a53b1e35572dcfb3449c27ac6b25e4257e2e5f",
-    "orcaxr_core_bg.wasm.d.ts": "f2e3e7552d2a73710a9f6c98d73d5898ab8164c33831875afd290352fa37fb6c"
+    "orcaxr_core.d.ts": "b835289a38a3cb80c012dbb533ee5167f6202365dfafa09e6a1a7a5f89b9223d",
+    "orcaxr_core.js": "38fbee94576e4202bfbdab60fec5b84c7d5cfb06679bdcbc22387953970d9126",
+    "orcaxr_core_bg.wasm": "5d396353da27b6988cd3cf089b609437d6a8183c5ecfa7c8873aab05dcf1bfd7",
+    "orcaxr_core_bg.wasm.d.ts": "fbe19cf913becc295837dba4e0f064de735c680b60d5c353ef75f8f1c0280914"
   },
   "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "schemaVersion": 1,

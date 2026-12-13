@@ -65,6 +65,8 @@ class PrintSendService : Service() {
         private const val COLOR_PRINTING = 0xFF009688.toInt()
         private const val HEATING_SEGMENT_LEN = 15
         private const val PRINTING_SEGMENT_LEN = 85
+        private const val WAKELOCK_TIMEOUT_MS = 45L * 60L * 1000L
+        private const val WAKELOCK_REFRESH_INTERVAL_MS = 15L * 60L * 1000L
 
         /** Invoked if the operator taps "Cancel send" from the upload notification. */
         @Volatile
@@ -167,6 +169,7 @@ class PrintSendService : Service() {
     private var mode: Mode = Mode.Idle
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var lastWakeLockRefreshMs: Long = 0L
     private var filename: String = ""
     private var printerName: String = ""
     private var printerId: String = ""
@@ -192,6 +195,7 @@ class PrintSendService : Service() {
     private fun updateUploadNotificationDirect(status: String, progressPercent: Int, indeterminate: Boolean) {
         if (mode != Mode.Upload || !foreground) return
         currentStatus = status
+        refreshWakeLockIfNeeded()
         runCatching {
             getSystemService(NotificationManager::class.java)
                 ?.notify(NOTIFICATION_ID, uploadNotification(status, progressPercent, indeterminate))
@@ -217,6 +221,7 @@ class PrintSendService : Service() {
             }
             ACTION_UPDATE -> {
                 if (mode == Mode.Upload) {
+                    refreshWakeLockIfNeeded()
                     intent.getStringExtra(EXTRA_STATUS)?.let { status ->
                         currentStatus = status
                         val percent = intent.getIntExtra(EXTRA_PROGRESS_PERCENT, -1)
@@ -415,8 +420,9 @@ class PrintSendService : Service() {
             val power = getSystemService(PowerManager::class.java)
             wakeLock = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "OrcaXR:PrintSend")?.apply {
                 setReferenceCounted(false)
-                acquire(45 * 60 * 1000L) // 45 minutes maximum send hold
+                acquire(WAKELOCK_TIMEOUT_MS)
             }
+            lastWakeLockRefreshMs = System.currentTimeMillis()
         }.onFailure {
             dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "WakeLock acquire failed: ${it.javaClass.simpleName}: ${it.message}")
         }
@@ -437,7 +443,20 @@ class PrintSendService : Service() {
         }
     }
 
+    /** Extends the bounded wake-lock lease during legitimate slow uploads that exceed 45 minutes. */
+    private fun refreshWakeLockIfNeeded() {
+        val lock = wakeLock ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastWakeLockRefreshMs < WAKELOCK_REFRESH_INTERVAL_MS) return
+        lastWakeLockRefreshMs = now
+        runCatching { lock.acquire(WAKELOCK_TIMEOUT_MS) }
+            .onFailure {
+                dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "WakeLock refresh failed: ${it.javaClass.simpleName}: ${it.message}")
+            }
+    }
+
     private fun releaseLocks() {
+        lastWakeLockRefreshMs = 0L
         runCatching {
             wakeLock?.let { if (it.isHeld) it.release() }
             wakeLock = null

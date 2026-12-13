@@ -188,6 +188,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var lastTransportError: String? = null
     @Volatile private var lastSentSlice: SliceToSend? = null
     @Volatile private var pendingStartStoredAfterCancel: String? = null
+    @Volatile private var userCancelledSend: Boolean = false
 
     init {
         work {
@@ -681,6 +682,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         lastSentSlice = slice
         lastTransportError = null
         pendingStartStoredAfterCancel = null
+        userCancelledSend = false
         cancelCameraFrame()
         PrintSendService.start(app, printerLabel, slice.filename)
         PrintSendService.onCancel = { cancelSend() }
@@ -753,6 +755,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             pendingSendAlreadyUploadedPath = lookupVerifiedUpload(activePrinterId, artifact.outputHash, artifact.byteLength)
             var lastNotifiedPercent = -1
             var lastNotifiedAtMs = 0L
+            var lastLoggedPercent = -1
+            var lastLoggedAtMs = 0L
             val progress = PrintSendProgress(
                 onPhase = { phase ->
                     main.post {
@@ -804,6 +808,11 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     if (shouldNotify) {
                         lastNotifiedPercent = snapshot.percent
                         lastNotifiedAtMs = now
+                    }
+                    val shouldLog = snapshot.percent != lastLoggedPercent || now - lastLoggedAtMs >= 10_000L
+                    if (shouldLog) {
+                        lastLoggedPercent = snapshot.percent
+                        lastLoggedAtMs = now
                         dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "Upload progress: ${snapshot.status}")
                     }
                     main.post {
@@ -865,10 +874,23 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     android.util.Log.e("OrcaXRSend", "DeviceModel send failed: $errorMsg", cause)
                     dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRSend", "DeviceModel send failed: $errorMsg")
                 }
+                val workflowCancelled =
+                    (cause as? dev.orcaxr.core.PrintSubmissionException)?.code == ProjectIntents.PrintSubmissionErrorCode.Cancelled
+                val declined = cause == null && result == null
+                val cancelled = declined || (workflowCancelled && userCancelledSend)
+                val isError = cause != null && !cancelled
                 val finishStatus = when {
+                    declined -> SendWords.DECLINED
+                    cancelled -> errorMsg ?: "Upload cancelled."
+                    workflowCancelled -> SendWords.failed(
+                        if (errorMsg.isNullOrBlank() || errorMsg == "Upload cancelled.") {
+                            "Connection to the printer was lost during upload."
+                        } else {
+                            errorMsg
+                        },
+                    )
                     cause != null -> SendWords.failed(errorMsg ?: "Unknown error")
-                    result == null -> SendWords.DECLINED
-                    else -> SendWords.result(result)
+                    else -> SendWords.result(result!!)
                 }
                 val storedPath = when {
                     cause != null -> SendWords.extractStoredPath(baseErrorMsg)
@@ -888,9 +910,6 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     null
                 }
-                val cancelled = (cause as? dev.orcaxr.core.PrintSubmissionException)?.code == ProjectIntents.PrintSubmissionErrorCode.Cancelled ||
-                    (cause == null && result == null)
-                val isError = cause != null && !cancelled
                 finish(finishStatus, isError, cancelled, storedPath, monitorTarget)
             }
         }
@@ -899,6 +918,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     /** "Cancel send": what the send started stops, and it ends in the workflow's own outcome. */
     fun cancelSend() {
         if (!sendState.busy) return
+        userCancelledSend = true
         stopPrepareTicker()
         sendState = sendState.copy(status = SendWords.CANCELLING)
         work { workspace.cancelSend() }
@@ -1050,13 +1070,17 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
 
     // --- Cameras -----------------------------------------------------------------------------
 
-    fun loadCameras() = work {
-        val result = exchanges().cameras().get()
-        failure(result)?.let { failed -> main.post { message = failed } }
-        val list = (result as? ProjectIntents.CameraListResult.Cameras)?.value.orEmpty()
-        val selected = list.indexOfFirst { it.enabled && PrinterCamera.mechanisms(mechanismsRequest(it)).isNotEmpty() }.coerceAtLeast(0)
-        chooseRoutes(list.getOrNull(selected))
-        main.post { cameras = CameraView(list, selected, description = describe(list.getOrNull(selected))) }
+    fun loadCameras() {
+        // Never compete with an active G-code upload over the printer's Wi-Fi / 2-slot HTTP budget.
+        if (sendState.busy) return
+        work {
+            val result = exchanges().cameras().get()
+            failure(result)?.let { failed -> main.post { message = failed } }
+            val list = (result as? ProjectIntents.CameraListResult.Cameras)?.value.orEmpty()
+            val selected = list.indexOfFirst { it.enabled && PrinterCamera.mechanisms(mechanismsRequest(it)).isNotEmpty() }.coerceAtLeast(0)
+            chooseRoutes(list.getOrNull(selected))
+            main.post { cameras = CameraView(list, selected, description = describe(list.getOrNull(selected))) }
+        }
     }
 
     fun selectCamera(index: Int) {

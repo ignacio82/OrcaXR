@@ -330,7 +330,7 @@ if (isMainThread) {
         result.printerSessionReplies,
         result.printerSessionRefusals,
       ],
-      [80, 3254, 557, 8],
+      [80, 3259, 563, 8],
     );
     // The Moonraker transport policy.
     assert.equal(result.moonrakerPolicyAnswers, 853);

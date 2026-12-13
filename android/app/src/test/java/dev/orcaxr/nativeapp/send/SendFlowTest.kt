@@ -266,7 +266,10 @@ class SendFlowTest {
         assertEquals(100, done.percent)
         assertNull(done.speedBytesPerSec)
         assertNull(done.etaSeconds)
+        assertTrue(done.status.contains("Finishing upload of dragon.gcode"))
         assertTrue(done.status.contains("waiting for printer to save"))
+        assertTrue(done.status.contains("2m 40s"))
+        assertTrue(done.detail.contains("2m 40s"))
     }
 
     @Test

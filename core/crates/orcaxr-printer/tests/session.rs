@@ -114,5 +114,5 @@ fn printer_session_steps_as_the_browser_does() {
         }
         counts[3] += 1;
     }
-    assert_eq!(counts, [3254, 557, 8, 80]);
+    assert_eq!(counts, [3259, 563, 8, 80]);
 }

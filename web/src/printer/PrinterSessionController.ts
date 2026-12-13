@@ -107,6 +107,9 @@ export class PrinterSessionController<
   private transportValue: T | null = null;
   private generationValue = 0;
   private epoch = new AbortController();
+  private leaseGeneration = 1;
+  private leaseEpoch = new AbortController();
+  private nextEpoch = 2;
   private stops: (() => void)[] = [];
   private readonly listeners = new Set<() => void>();
   private model = new PrintJobStatusModel();
@@ -200,7 +203,7 @@ export class PrinterSessionController<
             state.status === 'connected' &&
             previousState.socketEpoch !== state.socketEpoch)
         )
-          this.invalidate();
+          this.invalidate(!sameLiveTransportSession(previousState, state));
         this.stateValue = state;
         this.emit();
         if (state.status === 'connected' && previousState?.status !== 'connected') this.refreshInBackground();
@@ -224,7 +227,7 @@ export class PrinterSessionController<
   captureLease(): PrinterSessionLease<T> {
     const selected = this.selected;
     const transport = this.transportValue;
-    const generation = this.generationValue;
+    const generation = this.leaseGeneration;
     if (!selected || !transport || this.stateValue?.status !== 'connected')
       throw new Error('Connect to the selected printer first.');
     return Object.freeze({
@@ -232,13 +235,13 @@ export class PrinterSessionController<
       label: selected.name ?? selected.endpoint,
       generation,
       transport,
-      signal: this.epoch.signal,
+      signal: this.leaseEpoch.signal,
       assertCurrent: () => {
         if (
           this.disposed ||
           this.transportValue !== transport ||
-          this.generationValue !== generation ||
-          this.stateValue?.status !== 'connected'
+          this.leaseGeneration !== generation ||
+          !isLiveTransportStatus(this.stateValue?.status)
         ) {
           throw new Error('The selected printer or connection changed. Confirm a new send.');
         }
@@ -248,7 +251,7 @@ export class PrinterSessionController<
 
   clear(): void {
     for (const stop of this.stops.splice(0)) stop();
-    this.invalidate();
+    this.invalidate(true);
     this.transportValue?.dispose();
     this.transportValue = null;
     this.selected = null;
@@ -511,10 +514,15 @@ export class PrinterSessionController<
     }
   }
 
-  private invalidate(): void {
+  private invalidate(endLease = true): void {
     this.epoch.abort();
     this.epoch = new AbortController();
-    this.generationValue++;
+    this.generationValue = this.nextEpoch++;
+    if (endLease) {
+      this.leaseEpoch.abort();
+      this.leaseEpoch = new AbortController();
+      this.leaseGeneration = this.nextEpoch++;
+    }
     this.refreshSequence++;
     this.identity = undefined;
     this.statusVerified = false;
@@ -530,6 +538,19 @@ export class PrinterSessionController<
   private emit(): void {
     for (const listener of this.listeners) listener();
   }
+}
+
+function isLiveTransportStatus(status: MoonrakerConnectionState['status'] | undefined): boolean {
+  return status === 'connected' || status === 'reconnecting';
+}
+
+function sameLiveTransportSession(previous: MoonrakerConnectionState | null, next: MoonrakerConnectionState): boolean {
+  return (
+    previous !== null &&
+    previous.generation === next.generation &&
+    isLiveTransportStatus(previous.status) &&
+    isLiveTransportStatus(next.status)
+  );
 }
 
 function readIdentity(value: unknown, filename: string): PrintJobIdentity | undefined {

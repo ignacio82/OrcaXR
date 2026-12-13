@@ -185,6 +185,8 @@ struct Shared {
     transport: Option<u64>,
     generation: u64,
     epoch: u64,
+    lease_epoch: u64,
+    next_epoch: u64,
     model: Model,
     snapshot: Option<wire::PrintJobSnapshot>,
     identity: Option<wire::PrintJobIdentity>,
@@ -238,6 +240,24 @@ fn connected(s: &Shared) -> bool {
         .as_ref()
         .is_some_and(|state| state.status == Status::Connected)
 }
+fn live_transport_status(status: Status) -> bool {
+    matches!(status, Status::Connected | Status::Reconnecting)
+}
+fn live_transport(s: &Shared) -> bool {
+    s.state
+        .as_ref()
+        .is_some_and(|state| live_transport_status(state.status))
+}
+fn same_live_transport_session(
+    previous: Option<&wire::ConnectionSignal>,
+    next: &wire::ConnectionSignal,
+) -> bool {
+    previous.is_some_and(|p| {
+        p.generation == next.generation
+            && live_transport_status(p.status)
+            && live_transport_status(next.status)
+    })
+}
 fn emit(s: &mut Shared) {
     // `dispose` drops every listener.
     if !s.disposed {
@@ -252,8 +272,9 @@ fn settle(s: &mut Shared, id: u64, answer: Answer) {
     }
 }
 /// End the epoch: what it carried is withdrawn, and everything bound to the
-/// old reading is forgotten.
-fn invalidate(s: &mut Shared) {
+/// old reading is forgotten. Only a real session end (not a transient socket
+/// reconnect on the same transport generation) ends the send lease epoch.
+fn invalidate(s: &mut Shared, end_lease: bool) {
     let ended = s.epoch;
     s.aborted.push(ended);
     let carried: Vec<(u64, Kind)> = s
@@ -275,8 +296,15 @@ fn invalidate(s: &mut Shared) {
         };
         settle(s, id, answer);
     }
-    s.epoch += 1;
-    s.generation += 1;
+    s.epoch = s.next_epoch;
+    s.next_epoch += 1;
+    s.generation = s.epoch;
+    if end_lease {
+        let ended_lease = s.lease_epoch;
+        s.aborted.push(ended_lease);
+        s.lease_epoch = s.next_epoch;
+        s.next_epoch += 1;
+    }
     s.refresh_sequence += 1;
     s.identity = None;
     s.status_verified = false;
@@ -285,7 +313,7 @@ fn invalidate(s: &mut Shared) {
     lock(&s.model).reset();
 }
 fn clear(s: &mut Shared) {
-    invalidate(s);
+    invalidate(s, true);
     if let Some(transport) = s.transport.take() {
         s.closed.push(transport);
     }
@@ -698,7 +726,10 @@ fn transport_state(flow: &Flow, state: wire::ConnectionSignal) {
             }
         };
         if changed {
-            invalidate(&mut s);
+            invalidate(
+                &mut s,
+                !same_live_transport_session(previous.as_ref(), &state),
+            );
         }
         let was_connected = previous.is_some_and(|p| p.status == Status::Connected);
         let now_connected = state.status == Status::Connected;
@@ -1014,6 +1045,8 @@ impl PrinterSession {
                 transport: None,
                 generation: 0,
                 epoch: 0,
+                lease_epoch: 1,
+                next_epoch: 2,
                 model: Arc::new(Mutex::new(JobStatus::new())),
                 snapshot: None,
                 identity: None,
@@ -1316,7 +1349,7 @@ impl PrinterSession {
                     printer_id: selected.id.clone(),
                     label: text_of(&selected.name)
                         .map_or_else(|| selected.endpoint.clone(), <[u16]>::to_vec),
-                    generation: s.generation,
+                    generation: s.lease_epoch,
                     transport,
                 })
             }
@@ -1330,8 +1363,8 @@ impl PrinterSession {
         let s = lock(&self.shared);
         !s.disposed
             && s.transport == Some(lease.transport)
-            && s.generation == lease.generation
-            && connected(&s)
+            && s.lease_epoch == lease.generation
+            && live_transport(&s)
     }
 
     // --- The executor -----------------------------------------------------------------------

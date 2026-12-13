@@ -101,7 +101,7 @@ assert.deepEqual(
     result.printerSessionReplies,
     result.printerSessionRefusals,
   ],
-  [80, 3254, 557, 8],
+  [80, 3259, 563, 8],
 );
 assert.equal(result.moonrakerPolicyAnswers, 853);
 assert.deepEqual(

@@ -354,4 +354,83 @@ await test('a superseded slow refresh cannot erase the newer printer reading', a
   controller.dispose();
 });
 
+await test('a send lease survives transient WebSocket reconnects on the same transport generation', async () => {
+  const { controller, transport } = await fixture();
+  const intent = controller.captureIntent('cancel');
+  const confirmation = controller.confirm(intent);
+  const lease = controller.captureLease();
+  assert.equal(lease.signal.aborted, false);
+  lease.assertCurrent();
+
+  // Transient WebSocket drop on the same transport generation (1):
+  // job-control intents MUST invalidate, while the HTTP send lease MUST survive.
+  transport.transition({
+    status: 'reconnecting',
+    generation: 1,
+    attempt: 1,
+    delayMs: 500,
+    lastError: {
+      name: 'MoonrakerTransportError',
+      code: 'websocket_failed',
+      operation: 'websocket_close',
+      recoverable: true,
+    },
+  });
+  assert.equal(lease.signal.aborted, false, 'transient reconnect must not abort an in-flight upload lease');
+  lease.assertCurrent();
+  await assert.rejects(controller.execute(intent, confirmation), /session changed|changed/);
+
+  // WebSocket comes back on the same transport generation with a newer socketEpoch:
+  transport.transition({
+    status: 'connected',
+    generation: 1,
+    socketEpoch: 2,
+    connectedAtMs: 2,
+    lastHeartbeatAtMs: 2,
+    handshake,
+  });
+  assert.equal(lease.signal.aborted, false, 'reconnected socket on same transport generation keeps the lease');
+  lease.assertCurrent();
+
+  // Fatal session error ends the lease immediately:
+  transport.transition({
+    status: 'error',
+    generation: 1,
+    error: {
+      name: 'MoonrakerTransportError',
+      code: 'reconnect_exhausted',
+      operation: 'reconnect',
+      recoverable: false,
+    },
+  });
+  assert.equal(lease.signal.aborted, true, 'terminal transport error must abort the send lease');
+  assert.throws(() => lease.assertCurrent(), /changed/);
+  controller.dispose();
+});
+
+await test('a send lease ends on disconnect, new transport generation, or printer switch', async () => {
+  for (const reason of ['disconnected', 'new-generation', 'printer'] as const) {
+    const { controller, transport } = await fixture();
+    const lease = controller.captureLease();
+    assert.equal(lease.signal.aborted, false);
+    if (reason === 'disconnected') {
+      transport.transition({ status: 'disconnected', generation: 1, reason: 'user' });
+    } else if (reason === 'new-generation') {
+      transport.transition({
+        status: 'connected',
+        generation: 2,
+        socketEpoch: 1,
+        connectedAtMs: 2,
+        lastHeartbeatAtMs: 2,
+        handshake,
+      });
+    } else {
+      controller.select({ ...selection, id: 'printer-b' });
+    }
+    assert.equal(lease.signal.aborted, true, `send lease must abort on ${reason}`);
+    assert.throws(() => lease.assertCurrent(), /changed/);
+    controller.dispose();
+  }
+});
+
 console.log(`\nPrinter session controller: ${passed} tests passed.`);

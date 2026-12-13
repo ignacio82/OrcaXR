@@ -715,14 +715,26 @@ await scenario(
     const second = h.recorder.records.at(-1).lease.lease;
     await h.state("reconnecting", 1);
     h.recorder.leaseCurrent(second);
+    await h.state("connected", 1, 3);
+    h.recorder.leaseCurrent(second);
+    await h.state("reconnecting", 1);
+    h.recorder.leaseCurrent(second);
+    await h.state("error", 1);
+    h.recorder.leaseCurrent(second);
     await h.state("connected", 2, 1);
     h.recorder.leaseCurrent(second);
     h.recorder.captureLease();
     const third = h.recorder.records.at(-1).lease.lease;
+    await h.state("disconnected", 2);
+    h.recorder.leaseCurrent(third);
+    await h.state("connected", 3, 1);
+    h.recorder.leaseCurrent(third);
+    h.recorder.captureLease();
+    const fourth = h.recorder.records.at(-1).lease.lease;
     await h.select(selection("printer-b"));
-    h.recorder.leaseCurrent(third);
+    h.recorder.leaseCurrent(fourth);
     await h.recorder.dispose();
-    h.recorder.leaseCurrent(third);
+    h.recorder.leaseCurrent(fourth);
     h.recorder.captureLease();
   },
 );

@@ -1765,7 +1765,7 @@ try {
   );
   assert.deepEqual(
     Object.values(replayPrinterSession(projectJniCore(jvm.call), sessionFixture)),
-    [80, 3254, 557, 8],
+    [80, 3259, 563, 8],
   );
   const base64 = (text) => Buffer.from(text, "utf8").toString("base64");
   const sessionScript = sessionFixture.scenarios.flatMap((scenario) => [

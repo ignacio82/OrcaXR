@@ -1111,7 +1111,7 @@ try {
   );
   assert.equal(result.printerPreparationAnswers, 1002);
   assert.deepEqual(result.printerWorkflow, [403, 19772, 13]);
-  assert.deepEqual(result.printerSession, [80, 3254, 557, 8]);
+  assert.deepEqual(result.printerSession, [80, 3259, 563, 8]);
   assert.equal(result.moonrakerPolicyAnswers, 853);
   assert.deepEqual(result.moonrakerTransport, [88, 2533, 94, 20, 64]);
   assert.deepEqual(result.printerStorageAnswers, [218, 1460, 326, 64]);

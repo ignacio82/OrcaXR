@@ -90,6 +90,7 @@ class MoonrakerUpload(
                         }
                     }
                 }
+                sink.flush()
                 runCatching { report(written, length) }
             }
             if (written != length) throw IOException("The file to upload changed: $written bytes, not $length.")

@@ -156,8 +156,13 @@ object SendWords {
         } else {
             null
         }
+        val elapsedSec = if (elapsedMs >= 1000L) elapsedMs / 1000L else null
         val detail = if (finished) {
-            "${bytes(clampedTotal)} · saving on printer"
+            if (elapsedSec != null) {
+                "${bytes(clampedTotal)} · saving on printer · ${duration(elapsedSec)}"
+            } else {
+                "${bytes(clampedTotal)} · saving on printer"
+            }
         } else {
             buildList {
                 add("${bytes(clampedWritten)} / ${bytes(clampedTotal)}")
@@ -166,7 +171,11 @@ object SendWords {
             }.joinToString(" · ")
         }
         val status = if (finished) {
-            "Uploaded $filename (${bytes(clampedTotal)}) — waiting for printer to save…"
+            if (elapsedSec != null) {
+                "Finishing upload of $filename (${bytes(clampedTotal)}) — waiting for printer to save… (${duration(elapsedSec)})"
+            } else {
+                "Finishing upload of $filename (${bytes(clampedTotal)}) — waiting for printer to save…"
+            }
         } else {
             "Uploading $filename — $percent% ($detail)"
         }
