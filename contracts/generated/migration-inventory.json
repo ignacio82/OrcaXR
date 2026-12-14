@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "eb8f0447b8fe2bbcb9584ce9b3d78a71fb7a3f97",
+  "sourceCommit": "fdd0a586c1b0c0a6c0ce9e14d59dd32d57559aba",
   "sources": {
-    "docs/parity/release-report.json": "f85a8421e75d4fe2b02c680c76bb5fb93a1d71469d49f6795df1818f80082b45",
+    "docs/parity/release-report.json": "e800ad34dc0142dda5826c9c055d8db14e6e4a14ce666326e2fdd93a44e65e32",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
-    "web/src/actions/ActionContext.ts": "a0e5a7be8d02f7941c59c223ba4cd78a801ffed33be6b2276cb0865b767d263b",
-    "web/src/actions/ActionRegistry.ts": "be5aaf796e5b6db7d0391383f9257b1fcf4900edc1a44e7eadda16dc84d4f202",
-    "web/src/actions/CapabilityEvidence.ts": "2b1cbf9ef153eeebf2ba361b9998318a209711ca8da1660231b8b6151e56e4ad",
+    "web/src/actions/ActionContext.ts": "295baafb8cfabece4c8c83b510d8e4f3cde2131e1e22309c09f412ba594cec1a",
+    "web/src/actions/ActionRegistry.ts": "2d5996ca991006f3cd912316db84a9e551120ad9f965b542d18d060299cdaa50",
+    "web/src/actions/CapabilityEvidence.ts": "a4b67f804070583570c0ac53dbb2ca507b8da55961a6072209cb3ded9f72abe3",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
     "web/src/actions/UiState.ts": "3c84536ac8b62015968068916422ae0c0027351c74badf6392c523616f58d271",
     "web/src/actions/canonicalUiFacts.ts": "750a56b4cbd2f3037b532047f214781b98e25d00f8b86b8cd643bae09ce80b28",
@@ -15,10 +15,10 @@
     "web/src/actions/groups/advanced.ts": "448b9933ab8f908b53ba047554e182608071b35c6dd1cf75925165a91cccbdf9",
     "web/src/actions/groups/calibration.ts": "b58e3d4859341a8bd6356e41cc25a7276cda73c650fdf767c9b24044aa142047",
     "web/src/actions/groups/edit.ts": "d22a9ae736d6a2d617a19b725c462cc975d21be4d964e9c82188375f845cb3d0",
-    "web/src/actions/groups/file.ts": "4c45b42fd0b13aa4ac69930cf1ec057e31712b5c5ab0c28da509ea4e3d95b5f3",
+    "web/src/actions/groups/file.ts": "a794edc00f442b0ea2e0c0e58ac7f236d9ed3e5308669403f4fb2c46e2db76e0",
     "web/src/actions/groups/gizmos.ts": "0dfd331f11867be5836dacf20af97cd091b4c8fb61040a37867733933c603714",
     "web/src/actions/groups/help.ts": "3c8c1cdc2c97da06a886a1f17b286b94f144b810bd09e7c500ff2d4d5187b724",
-    "web/src/actions/groups/objects.ts": "85e56e679b33efa7edc80f3e94cfd8a3e159568bab668ea426ead4e4a45d2277",
+    "web/src/actions/groups/objects.ts": "0cadd454c791f259d7a94b3166b234ae0c77f8eea7387d544cf8ae5ef26ecdd8",
     "web/src/actions/groups/output.ts": "f614e70c6785e536652d01b34b73fb57b80ed757a04dd132d4ee25819d5a5c4e",
     "web/src/actions/groups/painting.ts": "6469c4b93643cd34300d64a745d9b02df1ad800caba5cb3c9f5a9d21f881cccd",
     "web/src/actions/groups/presets.ts": "a312478fe985703bb7c6266597d11dc7c11eb13e5a382130259ebcb1803bb469",
@@ -27,14 +27,14 @@
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "932e7daa99cef62ede99af397ed40188f95fde4ca211a575ce01ee51e7e39cff",
+    "web/src/l10n/generated/catalog-manifest.json": "6b3e4d29282285fd77868674235f9d1118ff399b2cd2e340fdb14170cb0866a0",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 231,
+  "actionCount": 233,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 226,
+    "partial": 228,
     "blocked": 0,
     "unavailable": 5
   },
@@ -245,6 +245,38 @@
         "prerequisites": [],
         "testIds": [
           "actions.registry.metadata-only.p5.6.file_import_model"
+        ],
+        "parityTaskId": "P5.6",
+        "helpHref": "docs/parity.md#11-p5--prepare-tools-geometry-plates-and-file-interchange"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "model_import_external",
+      "label": "Import External Model (MCP)",
+      "group": "file",
+      "disclosure": "inspector",
+      "automationTool": "model_import",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P5.6.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector",
+          "automation"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p5.6.model_import_external"
         ],
         "parityTaskId": "P5.6",
         "helpHref": "docs/parity.md#11-p5--prepare-tools-geometry-plates-and-file-interchange"
@@ -1316,6 +1348,41 @@
         "prerequisites": [],
         "testIds": [
           "actions.registry.metadata-only.p4.5.filament_remap"
+        ],
+        "parityTaskId": "P4.5",
+        "helpHref": "docs/parity.md#10-p4--facet-annotations-and-painting-parity"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "model_remap_colors",
+      "label": "Change Model Colors",
+      "group": "filament",
+      "disclosure": "toolbar",
+      "menuSection": "tools",
+      "automationTool": "remap_filaments",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P4.5.",
+        "surfaces": [
+          "command-palette",
+          "dom-toolbar",
+          "xr-toolbar",
+          "dom-context",
+          "xr-context",
+          "automation"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p4.5.model_remap_colors"
         ],
         "parityTaskId": "P4.5",
         "helpHref": "docs/parity.md#10-p4--facet-annotations-and-painting-parity"
