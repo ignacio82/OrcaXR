@@ -961,11 +961,11 @@ try {
   );
   assert.deepEqual(
     [result.capabilityPages, result.capabilityRefusals],
-    [384, 192],
+    [402, 201],
   );
   assert.deepEqual(
     [result.renderPages, result.renderRefusals, result.renderRequests],
-    [331, 60, 278],
+    [347, 63, 292],
   );
   assert.deepEqual(
     [result.facetRegionReplies, result.facetRegionRefusals],
@@ -1153,7 +1153,7 @@ try {
   // The transform gizmo: geometry, pointer sequences and their steps, drag changes, refusals.
   assert.deepEqual(result.transformGizmoAnswers, [1, 564, 14161, 198, 34]);
   // The painter's settings and paint colours.
-  assert.deepEqual(result.paintToolAnswers, [427, 34, 775]);
+  assert.deepEqual(result.paintToolAnswers, [427, 34, 785]);
   // Primitives and helper volumes: meshes, refusals, plans and malformed plans.
   assert.deepEqual(result.primitiveAnswers, [48, 7, 11, 37, 16]);
   assert.deepEqual(

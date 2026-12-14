@@ -143,12 +143,12 @@ if (isMainThread) {
     // Capability pages over live sessions, selected and edited.
     assert.deepEqual(
       [result.capabilityPages, result.capabilityRefusals],
-      [384, 192],
+      [402, 201],
     );
     // Render deltas over live sessions, edited and paged.
     assert.deepEqual(
       [result.renderPages, result.renderRefusals, result.renderRequests],
-      [331, 60, 278],
+      [347, 63, 292],
     );
     // Facet region selection over a live session.
     assert.deepEqual(
@@ -411,7 +411,7 @@ if (isMainThread) {
     // The painter's settings and paint colours: samples and refusals, malformed requests, colour sets.
     assert.deepEqual(
       [result.paintToolSamples, result.paintToolRefusals, result.paintColorSets],
-      [427, 34, 775],
+      [427, 34, 785],
     );
     // Primitives and helper volumes: meshes (seven byte for byte), refusals,
     // plans in recorded states and malformed plans.

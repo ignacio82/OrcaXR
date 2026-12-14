@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 object ProjectCommandPaletteChecks {
     private const val WAIT_S = 60L
     /** The browser catalogue's size (`buildRegistry`), every action on `command-palette`. */
-    private const val CATALOGUE = 231
+    private const val CATALOGUE = 233
     private const val NEEDS_INSTANCE = "Select a model instance for this action."
 
     private fun <T> done(future: CompletableFuture<T>): T = future.get(WAIT_S, TimeUnit.SECONDS)
@@ -130,14 +130,19 @@ object ProjectCommandPaletteChecks {
             val runs = ActionPresentation.arrange(toolbar, ActionArrangement.TOOLBAR) { it.id }
             check(runs.flatMap { it.second } == toolbar, "runs cover the toolbar")
             check(runs.zipWithNext().all { (a, b) -> a.first.group != b.first.group }, "a run per change of group")
-            check(runs.first().first.label == "Scene" && runs.any { it.first.label == "Paint" }, "runs ${runs.map { it.first.label }}")
+            check(
+                runs.first().first.label == "Filament" &&
+                    runs.any { it.first.label == "Scene" } &&
+                    runs.any { it.first.label == "Paint" },
+                "runs ${runs.map { it.first.label }}",
+            )
             check(toolbar.single { it.id == "delete_models" }.enabled, "delete for a selection")
             palette = done(workspace.surfaceActions(ProjectIntents.ActionSurface.CommandPalette))
             check(palette.single { it.id == "delete_models" }.enabled, "palette follows the selection")
 
             // The scene's context menus, in the browser's sections.
             val objectMenu = ActionPresentation.arrange(view.objectMenu, ActionArrangement.CONTEXT) { it.id }
-            check(objectMenu.map { it.first.label } == listOf("Edit", "Scene"), "object sections ${objectMenu.map { it.first.label }}")
+            check(objectMenu.map { it.first.label } == listOf("Edit", "Scene", "Filament"), "object sections ${objectMenu.map { it.first.label }}")
             check(objectMenu[0].second.map { it.id } == listOf("edit_duplicate", "edit_delete_selected"), "object edits")
             check(objectMenu.flatMap { it.second }.all { it.enabled || it.reason != null }, "disabled entries say why")
             val plateMenu = ActionPresentation.arrange(view.plateMenu, ActionArrangement.CONTEXT) { it.id }

@@ -563,7 +563,7 @@ try {
   // The painter's settings and paint colours through the JNI exports, then the Kotlin wrapper.
   const paintToolFixture = await json("testdata/cross-platform/paint-tool-vectors.json");
   const paintTool = replayPaintTool(projectJniCore(jvm.call), paintToolFixture);
-  assert.deepEqual(Object.values(paintTool), [427, 34, 775]);
+  assert.deepEqual(Object.values(paintTool), [427, 34, 785]);
   const paintToolChecks = jvm.call(
     "paintToolChecks",
     [
@@ -573,7 +573,7 @@ try {
       ...paintToolFixture.colorRefusals.map((request) => `Y\t${request}`),
     ].join("\n"),
   );
-  assert.equal(paintToolChecks, 1661);
+  assert.equal(paintToolChecks, 1671);
   // Primitives and helper volumes through the JNI exports, then the Kotlin wrapper.
   const primitiveFixture = await json("testdata/cross-platform/primitive-vectors.json");
   const primitives = replayPrimitives(projectJniCore(jvm.call), primitiveFixture, layout, (text) => Uint8Array.from(Buffer.from(text, "base64")));
@@ -1038,7 +1038,7 @@ try {
   );
   assert.deepEqual(
     [capabilities.capabilityPages, capabilities.capabilityRefusals],
-    [384, 192],
+    [402, 201],
   );
   const capabilityState = capabilityFixture.states[0];
   const capabilityChecks = jvm.call(
@@ -1059,7 +1059,7 @@ try {
   const renders = replayRender(projectJniCore(jvm.call), renderFixture, layout);
   assert.deepEqual(
     [renders.renderPages, renders.renderRefusals, renders.renderRequests],
-    [331, 60, 278],
+    [347, 63, 292],
   );
   const renderState = renderFixture.states[0];
   const renderChecks = jvm.call(
@@ -1793,7 +1793,7 @@ try {
       return [kind, ...columns, expected, record.view ?? ""].join("\t");
     }),
   ]);
-  assert.equal(jvm.call("printerSessionChecks", sessionScript.join("\n")), 3820);
+  assert.equal(jvm.call("printerSessionChecks", sessionScript.join("\n")), 3831);
   // The Moonraker transport policy through the real JNI exports, then the
   // Kotlin wrapper.
   const policyFixture = JSON.parse(
