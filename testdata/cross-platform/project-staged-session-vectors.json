@@ -20,7 +20,7 @@
     },
     {
       "path": "testdata/cross-platform/project-captured-command-vectors.json",
-      "sha256": "1d1ba22eb289ea92430712e4fe59cc3789e6691499d9187d618e48772e1934b8"
+      "sha256": "ca9ab2053d75d4b47528275222af6559c1113836de5441bf8e50d4a16b188734"
     },
     {
       "path": "testdata/cross-platform/project-asset-command-vectors.json",
@@ -28,7 +28,7 @@
     },
     {
       "path": "testdata/cross-platform/project-clipboard-vectors.json",
-      "sha256": "d227f7a9fafea3952908d60f2cca4d70d3822c5ccef56043058fa37c59a815f9"
+      "sha256": "0f08f34eac2db0cec2d1eddc7b97faf79630c57831b4ce876afe6811dc469754"
     },
     {
       "path": "web/src/project/StagedProjectCommands.ts",

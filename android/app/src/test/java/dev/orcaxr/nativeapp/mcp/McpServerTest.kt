@@ -295,12 +295,14 @@ class McpServerTest {
             // WebSocket frame with 64-bit signed-negative length (0x8000000000000000) closes cleanly
             Socket("127.0.0.1", port).use { ws ->
                 ws.soTimeout = 3000
+                val wsNonce = java.util.Base64.getEncoder()
+                    .encodeToString("0123456789abcdef".toByteArray(Charsets.UTF_8))
                 val upgrade = "GET /mcp/ws HTTP/1.1\r\n" +
                     "Host: 127.0.0.1:$port\r\n" +
                     "Authorization: Bearer $token\r\n" +
                     "Upgrade: websocket\r\n" +
                     "Connection: Upgrade\r\n" +
-                    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" +
+                    "Sec-WebSocket-Key: $wsNonce\r\n" +
                     "Sec-WebSocket-Version: 13\r\n\r\n"
                 ws.getOutputStream().write(upgrade.toByteArray(Charsets.UTF_8))
                 ws.getOutputStream().flush()

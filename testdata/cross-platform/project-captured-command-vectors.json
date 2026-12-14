@@ -15,7 +15,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "b7834292a04dc83814eabb407c23fd89f30054ccf14f5b6ffb429beff8562c75"
+      "sha256": "a43fcae77f09857d7bf61a564f55e1ba0c766123be06b6ac42a1e59af4ae49f0"
     },
     {
       "path": "web/src/project/history/command.ts",

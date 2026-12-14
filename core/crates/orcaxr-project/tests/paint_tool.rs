@@ -56,7 +56,7 @@ fn paint_colours_match_the_browser() {
             "{request}"
         );
     }
-    assert_eq!(f["colors"].as_array().unwrap().len(), 775);
+    assert_eq!(f["colors"].as_array().unwrap().len(), 785);
 }
 
 #[test]

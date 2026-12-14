@@ -89,5 +89,5 @@ fn palettes_match_the_browser() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 310);
+    assert_eq!(checked, 314);
 }
