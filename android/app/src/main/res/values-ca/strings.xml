@@ -118,4 +118,5 @@
     <string name="change_colors_reset">Restablir</string>
     <string name="change_colors_cancel">Cancel·lar</string>
     <string name="change_colors_apply">Aplicar</string>
+    <string name="parametric_override_cancel">Cancel·lar</string>
 </resources>

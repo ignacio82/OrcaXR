@@ -73,6 +73,7 @@
   "actions.actionContext.keyboardShortcuts": "Гарячі клавіші",
   "app.externalSlicer.offline": "Не в мережі",
   "app.main.del": "Видалити",
+  "dialog.parametricOverride.cancel": "Скасувати",
   "dialog.recreateModelColors.cancel": "Скасувати",
   "menuSection.add.label": "Додати",
   "menuSection.calibration.label": "Калібрування",

@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orcaxr.martinez.fyi/schemas/mcp-modeling.schema.json",
+  "title": "OrcaXR MCP Modeling Tool Suite Schema",
+  "description": "Canonical tool input schemas and diagnostic taxonomy shared by OrcaXR Android MCP and Browser WebMCP.",
+  "version": 1,
+  "diagnosticCodes": [
+    "budget_exceeded",
+    "invalid_recipe",
+    "expression_error",
+    "non_manifold_output",
+    "empty_geometry",
+    "draft_expired",
+    "base_revision_mismatch",
+    "paint_or_edit_conflict",
+    "confirmation_busy",
+    "confirmation_expired",
+    "confirmation_declined",
+    "step_converter_unavailable",
+    "unsupported_format",
+    "invalid_upload_handle",
+    "payload_too_large",
+    "raw_host_path_forbidden",
+    "parametric_disabled",
+    "cancelled"
+  ],
+  "tools": {
+    "model_import": {
+      "name": "model_import",
+      "description": "Import an external 3D model (STEP, 3MF, STL, OBJ, AMF, ZIP) onto the active plate via upload_handle, user-granted handle/URI, or small inline base64 payload.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "upload_handle": {
+            "type": "string",
+            "description": "Single-use upload handle obtained from POST /mcp/upload (Android MCP)."
+          },
+          "uri": {
+            "type": "string",
+            "description": "User-granted content:// URI (Android) or staged browser file handle ID (WebMCP). Raw host paths are forbidden."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Filename with format extension (e.g. bracket.step, model.3mf, part.stl)."
+          },
+          "data_base64": {
+            "type": "string",
+            "description": "Optional small inline base64 payload (<= 700 KiB on WebMCP, <= 4 MiB on Android MCP)."
+          },
+          "placement_transform": {
+            "type": "object",
+            "description": "Optional plate-space placement override in Z-up mm.",
+            "properties": {
+              "translation_mm": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_deg": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "scale": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "additionalProperties": false
+          },
+          "target_plate_id": {
+            "type": "string",
+            "description": "Optional target plate ID; defaults to the active plate."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "model_draft": {
+      "name": "model_draft",
+      "description": "Evaluate a JSON Operation Graph parametric recipe in isolation without mutating the canonical plate or undo stack. Returns draft_id, measurements, and nozzle-aware printability diagnostics.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recipe": {
+            "type": "object",
+            "description": "Schema-1 parametric recipe JSON object (Z-up mm)."
+          },
+          "params": {
+            "type": "object",
+            "description": "Optional parameter overrides applied to recipe.params.",
+            "additionalProperties": { "type": "number" }
+          },
+          "draft_id": {
+            "type": "string",
+            "description": "Optional existing draft_id to update in place."
+          },
+          "placement_transform": {
+            "type": "object",
+            "properties": {
+              "translation_mm": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_deg": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "additionalProperties": false
+          },
+          "target_plate_id": {
+            "type": "string",
+            "description": "Optional plate ID used for nozzle/bed printability evaluation."
+          }
+        },
+        "required": ["recipe"],
+        "additionalProperties": false
+      }
+    },
+    "model_commit": {
+      "name": "model_commit",
+      "description": "Commit an evaluated parametric draft onto the active plate as one undoable transaction, storing the recipe inline in canonical project metadata.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Draft ID returned by model_draft."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional display name for the committed object."
+          },
+          "target_object_id": {
+            "type": "string",
+            "description": "Optional existing parametric object ID to update in place."
+          },
+          "base_revision": {
+            "type": "integer",
+            "description": "Optional expected project revision guard."
+          },
+          "conflict_policy": {
+            "type": "string",
+            "enum": ["refuse", "fork_new_object", "detach_parametric", "request_override"],
+            "description": "Conflict policy when target_object_id has manual paint or downstream mesh edits."
+          },
+          "filament_role_map": {
+            "type": "object",
+            "description": "Map of recipe filamentRole names to filament slot indices (1-based) or filament IDs.",
+            "additionalProperties": { "type": ["string", "integer"] }
+          },
+          "placement_transform": {
+            "type": "object",
+            "properties": {
+              "translation_mm": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_deg": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["draft_id"],
+        "additionalProperties": false
+      }
+    },
+    "model_update_params": {
+      "name": "model_update_params",
+      "description": "Update parameters on a committed parametric object (absolute values or relative deltas), re-bake watertight geometry, and commit one undoable update.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "object_id": {
+            "type": "string",
+            "description": "Target parametric object ID. Optional if one parametric object is selected or is the sole parametric object on the plate."
+          },
+          "params": {
+            "type": "object",
+            "description": "Absolute parameter values to set.",
+            "additionalProperties": { "type": "number" }
+          },
+          "deltas": {
+            "type": "object",
+            "description": "Relative parameter deltas added to current values (applied before absolute params if both provided).",
+            "additionalProperties": { "type": "number" }
+          },
+          "base_revision": {
+            "type": "integer",
+            "description": "Optional expected project revision guard."
+          },
+          "conflict_policy": {
+            "type": "string",
+            "enum": ["refuse", "fork_new_object", "detach_parametric", "request_override"],
+            "description": "How to handle manual paint or downstream mesh edits."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "model_inspect": {
+      "name": "model_inspect",
+      "description": "Inspect a parametric draft, a committed parametric object, or a pending override confirmation. Returns compact structured measurements and optional bounded 2D Z-section SVG.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "description": "Draft ID to inspect."
+          },
+          "object_id": {
+            "type": "string",
+            "description": "Committed object ID to inspect."
+          },
+          "confirmation_id": {
+            "type": "string",
+            "description": "Read-only poll for a pending request_override confirmation modal."
+          },
+          "section_z_mm": {
+            "type": "number",
+            "description": "Optional Z height in mm to emit a bounded <= 64 KiB 2D cross-section SVG."
+          },
+          "include_recipe": {
+            "type": "boolean",
+            "description": "Whether to include the full recipe JSON (omitted by default for compact LLM replies)."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

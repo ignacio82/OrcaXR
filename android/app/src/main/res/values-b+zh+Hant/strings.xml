@@ -120,4 +120,5 @@
     <string name="change_colors_reset">重設</string>
     <string name="change_colors_cancel">取消</string>
     <string name="change_colors_apply">套用</string>
+    <string name="parametric_override_cancel">取消</string>
 </resources>

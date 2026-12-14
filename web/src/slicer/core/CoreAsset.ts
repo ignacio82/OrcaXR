@@ -18,11 +18,12 @@ export interface CoreAsset {
 export interface CoreAssetLoad {
   /** The largest file this component may be. */
   readonly maxBytes: number;
-  readonly component: 'preview' | 'printer' | 'project';
+  readonly component: 'preview' | 'printer' | 'project' | 'cad';
 }
 
 const PREVIEW: CoreAssetLoad = { maxBytes: 8 * 1024 * 1024, component: 'preview' };
 export const PROJECT_CORE_LOAD: CoreAssetLoad = { maxBytes: 12 * 1024 * 1024, component: 'project' };
+export const CAD_CORE_LOAD: CoreAssetLoad = { maxBytes: 4 * 1024 * 1024, component: 'cad' };
 
 const SENTENCES = {
   preview: {
@@ -42,6 +43,12 @@ const SENTENCES = {
     length: 'The shared project component has an incompatible length.',
     limit: 'The shared project component exceeds its size limit.',
     identity: 'The shared project component does not match this application. Reload to update it.',
+  },
+  cad: {
+    unavailable: 'The parametric CAD component could not be loaded. Retry when online.',
+    length: 'The parametric CAD component has an incompatible length.',
+    limit: 'The parametric CAD component exceeds its size limit.',
+    identity: 'The parametric CAD component does not match this application. Reload to update it.',
   },
 } as const;
 

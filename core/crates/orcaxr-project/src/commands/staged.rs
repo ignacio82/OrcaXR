@@ -201,6 +201,60 @@ impl CapturedCommand {
             .map_err(CaptureError::Preparation)?;
         Ok(Self::with_assets(command, units, vec![asset]))
     }
+    /// `["upsertParametricObject",plateId,record,descriptors,replaceObjectId,allowOverride]`.
+    pub fn upsert_parametric_object(
+        plate: PlateId,
+        record: Arc<ProjectObject>,
+        assets: Vec<StagedAsset>,
+        replace_object_id: Option<ObjectId>,
+        allow_override: bool,
+        max_units: u64,
+    ) -> Result<Self, CaptureError> {
+        let units = measure(max_units, |out| {
+            out.write_all(b"[\"upsertParametricObject\",")?;
+            plate.write_json(out)?;
+            out.write_all(b",")?;
+            record.write_json(out)?;
+            out.write_all(b",[")?;
+            for (idx, asset) in assets.iter().enumerate() {
+                if idx > 0 {
+                    out.write_all(b",")?;
+                }
+                asset.lease().descriptor().write_canonical(&mut &mut *out)?;
+            }
+            out.write_all(b"],")?;
+            optional(&replace_object_id, out)?;
+            out.write_all(if allow_override {
+                b",true]"
+            } else {
+                b",false]"
+            })
+        })?;
+        let command = PreparedCommand::upsert_parametric_object(
+            plate,
+            record,
+            assets.clone(),
+            replace_object_id,
+            allow_override,
+        )
+        .map_err(CaptureError::Preparation)?;
+        Ok(Self::with_assets(command, units, assets))
+    }
+    /// `["detachParametricObject",objectId]`.
+    pub fn detach_parametric_object(
+        object_id: ObjectId,
+        max_units: u64,
+    ) -> Result<Self, CaptureError> {
+        let units = measure(max_units, |out| {
+            out.write_all(b"[\"detachParametricObject\",")?;
+            object_id.write_json(out)?;
+            out.write_all(b"]")
+        })?;
+        Ok(Self::plain(
+            PreparedCommand::detach_parametric_object(object_id),
+            units,
+        ))
+    }
     /// `["addVolume",objectId,record,descriptor]`.
     pub fn add_volume(
         object: ObjectId,

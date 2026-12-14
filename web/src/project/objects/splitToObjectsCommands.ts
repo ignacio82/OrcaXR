@@ -27,9 +27,17 @@ import { SplitVolumeToPartsCommand, type PreparedVolumeSplitPart, type VolumeSpl
  */
 export const DISTRIBUTED_OBJECT_EXTENSION_KEYS: readonly string[] = Object.freeze(['orcaxr:importSource']);
 
-/** Whether [object] carries object extension data a promotion cannot distribute. */
+export const PARAMETRIC_BINDING_KEY = 'https://orcaxr.martinez.fyi/3mf/project/1/parametric-binding';
+export const PARAMETRIC_BODY_TAG_KEY = 'https://orcaxr.martinez.fyi/3mf/project/1/parametric-body-tag';
+
+/** Extension keys intentionally dropped when splitting a multi-volume parametric object. */
+export const DROPPED_ON_SPLIT_OBJECT_EXTENSION_KEYS: readonly string[] = Object.freeze([PARAMETRIC_BINDING_KEY]);
+
+/** Whether [object] carries object extension data a promotion cannot distribute or detach. */
 export function hasUndistributedObjectExtension(object: ProjectObject): boolean {
-  return Object.keys(object.extensionData ?? {}).some((key) => !DISTRIBUTED_OBJECT_EXTENSION_KEYS.includes(key));
+  return Object.keys(object.extensionData ?? {}).some(
+    (key) => !DISTRIBUTED_OBJECT_EXTENSION_KEYS.includes(key) && !DROPPED_ON_SPLIT_OBJECT_EXTENSION_KEYS.includes(key),
+  );
 }
 
 /** What each object promoted from [source] carries of its extension data: a copy of every distributed key. */
@@ -319,6 +327,15 @@ function promotedObject(
   };
   volume.config = {};
   delete volume.filamentId;
+  if (volume.extensionData && PARAMETRIC_BODY_TAG_KEY in volume.extensionData) {
+    const rest = { ...volume.extensionData };
+    delete rest[PARAMETRIC_BODY_TAG_KEY];
+    if (Object.keys(rest).length === 0) {
+      delete volume.extensionData;
+    } else {
+      volume.extensionData = rest;
+    }
+  }
 
   const object: ProjectObject = {
     id: identity.objectId,

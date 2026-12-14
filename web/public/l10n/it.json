@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "Scorciatoie da tastiera",
   "app.externalSlicer.offline": "Non in linea",
   "app.main.del": "Elimina",
+  "dialog.parametricOverride.cancel": "Annulla",
   "dialog.recreateModelColors.cancel": "Annulla",
   "menuSection.add.label": "Aggiungi",
   "menuSection.calibration.label": "Calibrazione",

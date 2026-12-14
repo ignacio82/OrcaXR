@@ -1,6 +1,8 @@
 use wasm_bindgen::prelude::*;
 #[cfg(feature = "project")]
 mod archive;
+#[cfg(feature = "cad")]
+mod cad;
 #[cfg(feature = "project")]
 mod catalog;
 #[cfg(feature = "project")]
@@ -19,7 +21,7 @@ mod printer;
 mod project;
 
 /// A refusal code, as every binding of this module throws it.
-#[cfg(feature = "printer")]
+#[cfg(any(feature = "printer", feature = "cad"))]
 pub(crate) fn error(code: &str) -> JsValue {
     JsValue::from_str(code)
 }

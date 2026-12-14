@@ -50,6 +50,10 @@ pub const COMMAND_REPLACE_PROJECT: usize = 14;
 pub const COMMAND_REPLACE_PROJECT_LENGTH: usize = 3;
 pub const COMMAND_IMPORT_PROJECT: usize = 15;
 pub const COMMAND_IMPORT_PROJECT_LENGTH: usize = 4;
+pub const COMMAND_UPSERT_PARAMETRIC_OBJECT: usize = 16;
+pub const COMMAND_UPSERT_PARAMETRIC_OBJECT_LENGTH: usize = 6;
+pub const COMMAND_DETACH_PARAMETRIC_OBJECT: usize = 17;
+pub const COMMAND_DETACH_PARAMETRIC_OBJECT_LENGTH: usize = 2;
 #[derive(Debug, Clone, Copy)]
 pub struct InputOptions {
     pub bytes: usize,

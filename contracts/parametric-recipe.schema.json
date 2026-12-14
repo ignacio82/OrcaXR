@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orcaxr.martinez.fyi/schemas/parametric-recipe.schema.json",
+  "title": "OrcaXR Parametric Recipe IR (Schema v1)",
+  "description": "Typed JSON Operation Graph for Z-up millimeter parametric 3D models. Maximum serialized size: 64 KiB.",
+  "type": "object",
+  "required": ["schemaVersion", "nodes", "outputs"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "units": {
+      "const": "mm"
+    },
+    "upAxis": {
+      "const": "Z"
+    },
+    "params": {
+      "type": "object",
+      "description": "Named scalar parameters in millimeters, degrees, or counts.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value"],
+        "additionalProperties": false,
+        "properties": {
+          "value": { "type": "number" },
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "unit": { "type": "string", "enum": ["mm", "deg", "count", "ratio"] },
+          "description": { "type": "string", "maxLength": 160 }
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["bodyTag", "node"],
+        "additionalProperties": false,
+        "properties": {
+          "bodyTag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_\\-\\.]+$"
+          },
+          "node": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "role": {
+            "type": "string",
+            "enum": ["model", "modifier", "negative_volume", "support_enforcer", "support_blocker"],
+            "default": "model"
+          },
+          "filamentRole": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Logical multi-material role (forbidden when role == negative_volume)."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scalar": {
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Bounded scalar arithmetic expression referencing declared params."
+        }
+      ]
+    },
+    "vec2": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/scalar" }
+    },
+    "vec3": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/scalar" }
+    },
+    "anchor": {
+      "type": "string",
+      "enum": ["bottom_center", "center", "min_corner"],
+      "default": "bottom_center"
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "op"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-\\.]+$"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "rect_2d",
+            "circle_2d",
+            "polygon_2d",
+            "offset_2d",
+            "fillet_2d",
+            "boolean_2d",
+            "box",
+            "cylinder",
+            "extrude",
+            "transform",
+            "boolean",
+            "linear_pattern",
+            "polar_pattern",
+            "mirror"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "const": "rect_2d" } } },
+          "then": {
+            "required": ["width", "height"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "width": { "$ref": "#/$defs/scalar" },
+              "height": { "$ref": "#/$defs/scalar" },
+              "center": { "type": "boolean", "default": true }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "circle_2d" } } },
+          "then": {
+            "required": ["radius"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "radius": { "$ref": "#/$defs/scalar" },
+              "segments": { "$ref": "#/$defs/scalar" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "polygon_2d" } } },
+          "then": {
+            "required": ["points"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "points": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 256,
+                "items": { "$ref": "#/$defs/vec2" }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "offset_2d" } } },
+          "then": {
+            "required": ["input", "delta"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "delta": { "$ref": "#/$defs/scalar" },
+              "join": { "type": "string", "enum": ["round", "miter", "bevel", "square"], "default": "round" },
+              "segments": { "$ref": "#/$defs/scalar" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "fillet_2d" } } },
+          "then": {
+            "required": ["input", "radius"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "radius": { "$ref": "#/$defs/scalar" },
+              "segments": { "$ref": "#/$defs/scalar" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "boolean_2d" } } },
+          "then": {
+            "required": ["mode", "inputs"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "mode": { "type": "string", "enum": ["union", "difference", "intersection"] },
+              "inputs": { "type": "array", "minItems": 2, "maxItems": 32, "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "box" } } },
+          "then": {
+            "required": ["size"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "size": { "$ref": "#/$defs/vec3" },
+              "anchor": { "$ref": "#/$defs/anchor" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "cylinder" } } },
+          "then": {
+            "required": ["height", "radius"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "height": { "$ref": "#/$defs/scalar" },
+              "radius": { "$ref": "#/$defs/scalar" },
+              "topRadius": { "$ref": "#/$defs/scalar" },
+              "segments": { "$ref": "#/$defs/scalar" },
+              "anchor": { "$ref": "#/$defs/anchor" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "extrude" } } },
+          "then": {
+            "required": ["profile", "height"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "profile": { "type": "string" },
+              "height": { "$ref": "#/$defs/scalar" },
+              "twistDeg": { "$ref": "#/$defs/scalar" },
+              "scaleTop": { "$ref": "#/$defs/vec2" },
+              "divisions": { "$ref": "#/$defs/scalar" },
+              "anchor": { "$ref": "#/$defs/anchor" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "transform" } } },
+          "then": {
+            "required": ["input"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "translate": { "$ref": "#/$defs/vec3" },
+              "rotateDeg": { "$ref": "#/$defs/vec3" },
+              "scale": { "$ref": "#/$defs/vec3" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "boolean" } } },
+          "then": {
+            "required": ["mode", "inputs"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "mode": { "type": "string", "enum": ["union", "difference", "intersection"] },
+              "inputs": { "type": "array", "minItems": 2, "maxItems": 32, "items": { "type": "string" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "linear_pattern" } } },
+          "then": {
+            "required": ["input", "count", "step"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "count": { "$ref": "#/$defs/scalar" },
+              "step": { "$ref": "#/$defs/vec3" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "polar_pattern" } } },
+          "then": {
+            "required": ["input", "count"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "count": { "$ref": "#/$defs/scalar" },
+              "angleDeg": { "$ref": "#/$defs/scalar" },
+              "radius": { "$ref": "#/$defs/scalar" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "mirror" } } },
+          "then": {
+            "required": ["input", "normal"],
+            "properties": {
+              "id": {},
+              "op": {},
+              "input": { "type": "string" },
+              "normal": { "$ref": "#/$defs/vec3" }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

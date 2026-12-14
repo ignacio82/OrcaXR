@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "키보드 단축키",
   "app.externalSlicer.offline": "오프라인",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "취소",
   "dialog.recreateModelColors.cancel": "취소",
   "menuSection.add.label": "추가",
   "menuSection.calibration.label": "교정",

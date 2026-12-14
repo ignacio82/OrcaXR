@@ -143,6 +143,16 @@ export const PROJECT_STAGING = {
       "state",
       "descriptors",
       "label"
+    ],
+    "upsertParametricObject": [
+      "plateId",
+      "record",
+      "descriptors",
+      "replaceObjectId",
+      "allowOverride"
+    ],
+    "detachParametricObject": [
+      "objectId"
     ]
   }
 } as const;

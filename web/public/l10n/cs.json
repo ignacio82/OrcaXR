@@ -66,6 +66,7 @@
   "actions.actionContext.keyboardShortcuts": "Klávesové zkratky",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Smazat",
+  "dialog.parametricOverride.cancel": "Zrušit",
   "dialog.recreateModelColors.cancel": "Zrušit",
   "menuSection.add.label": "Přidat",
   "menuSection.calibration.label": "Kalibrace",

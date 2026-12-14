@@ -76,6 +76,7 @@
   "actions.actionContext.keyboardShortcuts": "快捷鍵",
   "app.externalSlicer.offline": "離線",
   "app.main.del": "刪除",
+  "dialog.parametricOverride.cancel": "取消",
   "dialog.recreateModelColors.cancel": "取消",
   "menuSection.add.label": "新增",
   "menuSection.calibration.label": "校正",

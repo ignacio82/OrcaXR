@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "Chained Coplanar And Polar Flange",
+  "units": "mm",
+  "upAxis": "Z",
+  "params": {
+    "flange_r": { "value": 30, "min": 15, "max": 100, "unit": "mm" },
+    "bolt_count": { "value": 6, "min": 3, "max": 16, "unit": "count" }
+  },
+  "nodes": [
+    { "id": "disk", "op": "cylinder", "height": 8, "radius": "flange_r", "segments": 48, "anchor": "bottom_center" },
+    { "id": "center_bore", "op": "cylinder", "height": 8, "radius": 10, "segments": 32, "anchor": "bottom_center" },
+    { "id": "bolt_hole", "op": "cylinder", "height": 8, "radius": 2.2, "segments": 20, "anchor": "bottom_center" },
+    { "id": "bolt_ring", "op": "polar_pattern", "input": "bolt_hole", "count": "bolt_count", "angleDeg": 360, "radius": "flange_r - 8" },
+    { "id": "flange", "op": "boolean", "mode": "difference", "inputs": ["disk", "center_bore", "bolt_ring"] }
+  ],
+  "outputs": [
+    { "bodyTag": "flange", "node": "flange", "role": "model" }
+  ]
+}

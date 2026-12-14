@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
                         this@MainActivity.device.sendConfirmation != null -> "send_confirmation"
                         this@MainActivity.palette -> "command_palette"
                         this@MainActivity.project.showMcpSettingsDialog -> "mcp_settings"
+                        this@MainActivity.project.pendingParametricOverride != null -> "parametric_override"
                         this@MainActivity.project.showAiAssistantDialog -> "ai_assistant"
                         this@MainActivity.project.showShortcutsDialog -> "shortcuts"
                         this@MainActivity.project.showAboutDialog -> "about"
@@ -547,6 +548,9 @@ class MainActivity : ComponentActivity() {
                             "send_confirmation" -> this@MainActivity.device.answerSend(dev.orcaxr.nativeapp.send.SendDialogView.CANCEL)
                             "command_palette" -> this@MainActivity.palette = false
                             "mcp_settings" -> this@MainActivity.project.dismissMcpSettingsDialog()
+                            "parametric_override" -> this@MainActivity.project.resolveParametricOverride(
+                                dev.orcaxr.nativeapp.mcp.tools.ModelingTools.OverrideDecision.CANCEL,
+                            )
                             "ai_assistant" -> this@MainActivity.project.dismissAiAssistantDialog()
                             "shortcuts" -> this@MainActivity.project.dismissShortcutsDialog()
                             "about" -> this@MainActivity.project.dismissAboutDialog()
@@ -571,7 +575,7 @@ class MainActivity : ComponentActivity() {
                     val future = java.util.concurrent.CompletableFuture<Boolean>()
                     runOnUiThread {
                         try {
-                            runAction(actionId)
+                            this@MainActivity.runAction(actionId)
                             future.complete(true)
                         } catch (t: Throwable) {
                             future.complete(false)
@@ -1014,6 +1018,26 @@ class MainActivity : ComponentActivity() {
                 if (project.showShortcutsDialog) ShortcutsDialog(project::dismissShortcutsDialog)
                 if (project.showAboutDialog) AboutDialog(project::dismissAboutDialog)
                 if (project.showMcpSettingsDialog) McpSettingsDialog(project::dismissMcpSettingsDialog)
+                project.pendingParametricOverride?.let { pending ->
+                    dev.orcaxr.nativeapp.project.ParametricOverrideDialog(
+                        pending = pending,
+                        onOverwrite = {
+                            project.resolveParametricOverride(
+                                dev.orcaxr.nativeapp.mcp.tools.ModelingTools.OverrideDecision.OVERWRITE,
+                            )
+                        },
+                        onForkNewObject = {
+                            project.resolveParametricOverride(
+                                dev.orcaxr.nativeapp.mcp.tools.ModelingTools.OverrideDecision.FORK_NEW_OBJECT,
+                            )
+                        },
+                        onCancel = {
+                            project.resolveParametricOverride(
+                                dev.orcaxr.nativeapp.mcp.tools.ModelingTools.OverrideDecision.CANCEL,
+                            )
+                        },
+                    )
+                }
                 if (project.showAiAssistantDialog) AiAssistantDialog(project::dismissAiAssistantDialog)
                 if (project.showLanguageDialog) LanguageDialog(project::dismissLanguageDialog)
                 if (project.showTutorialDialog) TutorialDialog(project::dismissTutorialDialog)

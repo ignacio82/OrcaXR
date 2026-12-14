@@ -12,7 +12,12 @@ import type { PrimitiveKind } from '../project/objects/primitives';
 import type { EmbossRecipePatch } from '../workspace/OrcaWorkspace';
 import type { AssemblyAlignmentKind } from '../project/objects/assembly';
 import type { SimplifyConfiguration } from '../project/objects/simplify';
-import type { ActionInvocation, ActionResult, TransformEditRequest } from './ActionRegistry';
+import type {
+  ActionInvocation,
+  ActionResult,
+  ExternalModelImportInvocation,
+  TransformEditRequest,
+} from './ActionRegistry';
 import type { OrcaWorkspace } from '../workspace/OrcaWorkspace';
 import type { FilamentPalette } from '../workspace/FilamentPalette';
 import type { FilamentId, InstanceId, PlateId } from '../project/domain/ids';
@@ -80,6 +85,10 @@ export class ActionContext {
   }
   importZip(): void {
     this.workspace.onRequestLoadZip?.();
+  }
+  async importExternalModel(request: ExternalModelImportInvocation): Promise<void> {
+    const outcome = await this.workspace.importExternalModelForAutomation(request);
+    request.onOutcome?.(outcome);
   }
   async addFromLibrary(): Promise<void> {
     await this.workspace.addFromLibrary();

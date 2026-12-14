@@ -24,6 +24,7 @@ export class ApplicationInitialization {
       ['ai', 'AI integration'],
       ['printer', 'Printer connection'],
       ['xr', 'Immersive XR'],
+      ['parametric', 'Parametric CAD'],
     ] as const)
       this.registry.define({ id, label });
     this.lifetime.defer(() => this.registry.dispose());

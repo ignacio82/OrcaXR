@@ -49,6 +49,8 @@ assert.deepEqual(Object.keys(s.commandKinds), [
   "editEmbossText",
   "replaceProject",
   "importProject",
+  "upsertParametricObject",
+  "detachParametricObject",
 ]);
 assert.ok(
   Number.isSafeInteger(s.maxPreparations) &&
@@ -129,6 +131,14 @@ assert.deepEqual(s.commandKinds, {
   editEmbossText: ["volumeId", "configuration", "descriptor", "triangleCount"],
   replaceProject: ["state", "label"],
   importProject: ["state", "descriptors", "label"],
+  upsertParametricObject: [
+    "plateId",
+    "record",
+    "descriptors",
+    "replaceObjectId",
+    "allowOverride",
+  ],
+  detachParametricObject: ["objectId"],
 });
 const snake = (n) => n.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 const header =

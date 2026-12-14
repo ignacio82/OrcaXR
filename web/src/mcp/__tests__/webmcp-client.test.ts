@@ -204,4 +204,43 @@ async function nextTask(): Promise<void> {
   assert.deepEqual(client.status, { state: 'disconnected', message: 'Disabled during registration.' });
 }
 
+{
+  // Outbound MAX_WIRE_MESSAGE_LENGTH (1,000,000 bytes) guard replaces oversized tool replies
+  // with a bounded structured error rather than pushing an oversized frame over WebSocket.
+  const sockets: FakeSocket[] = [];
+  const client = new OrcaWebMcpClient({
+    pageHost: () => 'localhost:5173',
+    socketFactory: (url) => {
+      const socket = new FakeSocket(url);
+      sockets.push(socket);
+      return socket;
+    },
+  });
+  client.registerTool(
+    'huge_reply',
+    'Returns an oversized payload',
+    { type: 'object', properties: {}, additionalProperties: false },
+    () => ({ content: [{ type: 'text', text: 'x'.repeat(1_100_000) }] }),
+  );
+  const connecting = client.connect(encodeToken());
+  sockets[0].open();
+  sockets[0].message({ type: 'registerSuccess', channel: '/localhost_5173', token: 'tok' });
+  await nextTask();
+  const channel = sockets[1];
+  channel.open();
+  await connecting;
+
+  channel.message({ type: 'callTool', id: 99, tool: 'huge_reply', arguments: {} });
+  await nextTask();
+  const replyRaw = channel.sent.at(-1);
+  assert.ok(replyRaw, 'expected bounded error response frame');
+  assert.ok(replyRaw.length <= 1_000_000, 'outbound frame must not exceed MAX_WIRE_MESSAGE_LENGTH');
+  const reply = JSON.parse(replyRaw) as Record<string, unknown>;
+  assert.equal(reply.id, 99);
+  assert.equal(reply.type, 'toolResponse');
+  assert.equal(typeof reply.error, 'string');
+  assert.match(String(reply.error), /wire limit/i);
+  client.disconnect();
+}
+
 console.log('webmcp-client tests passed');

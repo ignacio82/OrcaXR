@@ -149,10 +149,18 @@
 
                 <article class="feature-card">
                     <div class="feature-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M12 22V12"/><path d="m21 7-9 5-9-5"/><path d="M7.5 4.5 16.5 9.5"/></svg>
+                    </div>
+                    <h3>MCP Parametric CAD</h3>
+                    <p>Create, inspect, and tweak watertight multi-body parametric 3D models or import external CAD via AI agents (WebMCP &amp; Android MCP) on a deterministic Rust <code>manifold-rust</code> engine &mdash; plus on-device voice parameter tuning.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
                     </div>
                     <h3>Shared Rust Core</h3>
-                    <p>One deterministic Rust project, archive, preflight, G-code, and printer engine compiled to both browser WASM and Android JNI for exact cross-platform parity.</p>
+                    <p>One deterministic Rust project, CAD, archive, preflight, G-code, and printer engine compiled to both browser WASM and Android JNI for exact cross-platform parity.</p>
                 </article>
             </div>
         </section>
@@ -175,7 +183,8 @@
                         Manipulate models directly in 3D space with floating frosted-glass panels that stay legible over passthrough without desktop clutter.
                     </p>
                     <ul class="showcase-points">
-                        <li><span class="point-bullet" aria-hidden="true"></span><span><strong>Full canonical 3MF editing:</strong> multi-plate layouts, adaptive facet painting, height ranges, and lossless round-trips.</span></li>
+                        <li><span class="point-bullet" aria-hidden="true"></span><span><strong>Full canonical 3MF editing:</strong> multi-plate layouts, adaptive facet painting, height ranges, inline parametric recipes, and lossless round-trips.</span></li>
+                        <li><span class="point-bullet" aria-hidden="true"></span><span><strong>AI &amp; MCP parametric modeling:</strong> draft, inspect Z-sections, commit, and adjust dimensions via WebMCP, Android MCP, or on-device AI with paint-conflict protection.</span></li>
                         <li><span class="point-bullet" aria-hidden="true"></span><span><strong>Direct LAN printing:</strong> inspect live Klipper/Moonraker status and send verified G-code straight to your printer.</span></li>
                         <li><span class="point-bullet" aria-hidden="true"></span><span><strong>Offline-first PWA &amp; APK:</strong> zero cloud lock-in, zero telemetry, and local on-device slicing everywhere.</span></li>
                     </ul>
@@ -212,6 +221,13 @@
                         <li>Approve Chrome's Local Network Access prompt. Use HTTP only on a trusted LAN because traffic and uploaded G-code are unencrypted.</li>
                         <li>Fallback: use an HTTPS reverse proxy, or join your device and printer to the same tailnet and use <a href="https://github.com/paxx12-snapmaker-u1/SnapmakerU1-Extended-Firmware" target="_blank" rel="noopener noreferrer" class="inline-link">Extended Firmware</a> with <code>tailscale serve --bg http://127.0.0.1:80</code>, then connect to <code>https://printer.tailnet-name.ts.net</code>.</li>
                     </ol>
+                </div>
+
+                <div class="usage-block">
+                    <h3>MCP Parametric Modeling &amp; AI Agents</h3>
+                    <p>
+                        Enable the embedded <strong>MCP Server</strong> in Android Settings (or <strong>WebMCP</strong> in the browser) to connect Claude, Codex, or Antigravity with a Bearer token. Agents can call <code>model_import</code>, <code>model_draft</code>, <code>model_inspect</code>, <code>model_commit</code>, and <code>model_update_params</code> to build multi-body parts, check printability, and iterate on dimensions while manual facet paint and mesh edits stay protected behind explicit confirmation modals.
+                    </p>
                 </div>
 
                 <div class="usage-block">

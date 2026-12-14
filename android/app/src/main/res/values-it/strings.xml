@@ -118,4 +118,5 @@
     <string name="change_colors_reset">Reimposta</string>
     <string name="change_colors_cancel">Annulla</string>
     <string name="change_colors_apply">Applica</string>
+    <string name="parametric_override_cancel">Annulla</string>
 </resources>

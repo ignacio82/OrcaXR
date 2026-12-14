@@ -81,6 +81,9 @@ export default defineConfig({
                 // Project editing has its own WASM package cached NetworkFirst once fetched,
                 // keeping cold first paint and standalone preview free of precaching it.
                 '**/core-project/**',
+                // Lazy-loaded parametric CAD WASM (`core-cad`, < 4 MiB) is fetched on demand
+                // in a disposable Web Worker and must never enter the offline precache.
+                '**/core-cad/**',
                 // Optional features use normal network-on-demand requests. Keeping
                 // them out of precache protects first launch on headset Wi-Fi.
                 '**/assets/SimulatorAddons-*.js',
@@ -125,6 +128,15 @@ export default defineConfig({
                   handler: 'NetworkFirst',
                   options: {
                     cacheName: 'orcaxr-project-core',
+                    expiration: { maxEntries: 4 },
+                    cacheableResponse: { statuses: [0, 200] },
+                  },
+                },
+                {
+                  urlPattern: ({ url }: { url: URL }) => url.pathname.includes('/core-cad/'),
+                  handler: 'NetworkFirst',
+                  options: {
+                    cacheName: 'orcaxr-cad-core',
                     expiration: { maxEntries: 4 },
                     cacheableResponse: { statuses: [0, 200] },
                   },

@@ -101,4 +101,5 @@
     <string name="change_colors_reset">リセット</string>
     <string name="change_colors_cancel">取消し</string>
     <string name="change_colors_apply">適用</string>
+    <string name="parametric_override_cancel">取消し</string>
 </resources>

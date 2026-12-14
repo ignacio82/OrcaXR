@@ -1502,4 +1502,13 @@
     <string name="change_colors_applied_toast">Updated %1$s model color(s).</string>
     <string name="change_colors_no_changes_toast">No model colors needed updating.</string>
     <string name="change_colors_unknown_outcome">Could not confirm whether the color remap completed; refreshing project state.</string>
+    <string name="parametric_override_title">Confirm Parametric Overwrite</string>
+    <string name="parametric_override_detail">Updating \"%1$s\" in place will discard manual edits on the baked mesh:</string>
+    <string name="parametric_override_painted_channels">Painted channels: %1$s (%2$s facets)</string>
+    <string name="parametric_override_modified_bodies">Modified bodies: %1$s</string>
+    <string name="parametric_override_added_parts">Added child parts: %1$s</string>
+    <string name="parametric_override_fork_hint">Choose \"Fork as New Object\" to keep your painted mesh untouched and add the updated model beside it.</string>
+    <string name="parametric_override_fork">Fork as New Object</string>
+    <string name="parametric_override_overwrite">Overwrite</string>
+    <string name="parametric_override_cancel">Cancel</string>
 </resources>

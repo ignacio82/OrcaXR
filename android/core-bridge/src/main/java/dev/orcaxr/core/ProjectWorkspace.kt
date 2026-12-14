@@ -2428,6 +2428,46 @@ class ProjectWorkspace(
     }
 
     /**
+     * Stages and commits a parametric object (`upsertParametricObject`) along with its baked
+     * mesh payloads as a single undoable transaction on [plateId].
+     */
+    fun upsertParametricObject(
+        plateId: String,
+        objectJson: String,
+        payloads: List<StagedPayload>,
+        replaceObjectId: String? = null,
+        allowOverride: Boolean = false,
+    ): CompletableFuture<Long?> = later {
+        create { _, snapshot ->
+            Creation(
+                StagedWork.Single(
+                    StagedCommand.UpsertParametricObject(
+                        plateId = plateId,
+                        record = StagedRecord.of(objectJson),
+                        payloads = payloads,
+                        replaceObjectId = replaceObjectId,
+                        allowOverride = allowOverride,
+                    ),
+                ),
+                snapshot.revision() + 1L,
+            )
+        }
+    }
+
+    /**
+     * Strips parametric recipe binding from [objectId] (`detachParametricObject`), converting
+     * it into a normal static mesh in one undoable step.
+     */
+    fun detachParametricObject(objectId: String): CompletableFuture<Long?> = later {
+        create { _, snapshot ->
+            Creation(
+                StagedWork.Single(StagedCommand.DetachParametricObject(objectId)),
+                snapshot.revision() + 1L,
+            )
+        }
+    }
+
+    /**
      * A helper volume (`add_modifier`, `add_support_enforcer`,
      * `add_support_blocker`; the browser's `addHelperVolume`): a 10 mm cube
      * part of the object the primary selected instance, object or part belongs

@@ -119,4 +119,5 @@
     <string name="change_colors_reset">Сброс</string>
     <string name="change_colors_cancel">Отмена</string>
     <string name="change_colors_apply">Применить</string>
+    <string name="parametric_override_cancel">Отмена</string>
 </resources>

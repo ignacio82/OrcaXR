@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "Adversarial 256-Instance Linear Pattern",
+  "units": "mm",
+  "upAxis": "Z",
+  "nodes": [
+    { "id": "pin", "op": "box", "size": [1.5, 1.5, 4], "anchor": "bottom_center" },
+    { "id": "array", "op": "linear_pattern", "input": "pin", "count": 256, "step": [2.2, 0, 0] }
+  ],
+  "outputs": [
+    { "bodyTag": "pins", "node": "array", "role": "model" }
+  ]
+}

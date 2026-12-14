@@ -73,6 +73,7 @@ engine (`libslic3r` via WASM) as the computational core.
   [Canonical slice fixtures](docs/engineering/native-slice-fixtures.md) exercise eleven
   authored archives through the browser engine; these are reference inputs.
   Shared Rust G-code search is browser-qualified; rendering/device gates stay open; no PCVR.
+  Parametric MCP CAD (`orcaxr-cad` on Apache-2.0 `manifold-rust 0.19.8`, 4th lazy `core-cad` WASM `< 4 MiB` excluded from Workbox/COI precache, inline `ProjectObject::extension_data` persistence, 5-tool MCP + tiered on-device AI) is host/unit/determinism verified; see project-contracts, native-core and large-models docs.
 
 ## Stack
 

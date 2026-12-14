@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "Klaviatūros nuorodos",
   "app.externalSlicer.offline": "Neprisijungus",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Atšaukti",
   "dialog.recreateModelColors.cancel": "Atšaukti",
   "menuSection.add.label": "Įtraukti",
   "menuSection.calibration.label": "Kalibravimas",

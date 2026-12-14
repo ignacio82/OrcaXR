@@ -17,18 +17,29 @@ use std::io::{self, Write};
 /// object it belongs to.
 pub const DISTRIBUTED_OBJECT_EXTENSION_KEYS: [&str; 1] = ["orcaxr:importSource"];
 
+/// Object extension keys that are intentionally dropped (detached) when an object
+/// is split into separate objects, matching `splitToObjectsCommands.ts`.
+pub const DROPPED_ON_SPLIT_OBJECT_EXTENSION_KEYS: [&str; 1] =
+    [crate::parametric::PARAMETRIC_BINDING_KEY];
+
 fn distributed(key: &[u16]) -> bool {
     DISTRIBUTED_OBJECT_EXTENSION_KEYS
         .iter()
         .any(|known| known.encode_utf16().eq(key.iter().copied()))
 }
 
+fn dropped_on_split(key: &[u16]) -> bool {
+    DROPPED_ON_SPLIT_OBJECT_EXTENSION_KEYS
+        .iter()
+        .any(|known| known.encode_utf16().eq(key.iter().copied()))
+}
+
 /// `hasUndistributedObjectExtension`: whether `object` carries object
-/// extension data a promotion cannot distribute.
+/// extension data a promotion cannot distribute or cleanly detach.
 pub fn has_undistributed_object_extension(object: &ProjectObject) -> bool {
-    object.extension_data.as_ref().is_some_and(
-        |data| matches!(data.value(), Value::Object(fields) if fields.keys().any(|key| !distributed(key))),
-    )
+    object.extension_data.as_ref().is_some_and(|data| {
+        matches!(data.value(), Value::Object(fields) if fields.keys().any(|key| !distributed(key) && !dropped_on_split(key)))
+    })
 }
 
 /// `distributedObjectExtension`: what each object promoted from `source`
@@ -429,6 +440,10 @@ fn promoted_object<E>(
     promoted.transform.translation_mm = [zero(), zero(), zero()];
     promoted.config = empty_object();
     promoted.filament_id = None;
+    promoted.extension_data = crate::parametric::remove_extension_key(
+        promoted.extension_data.as_ref(),
+        crate::parametric::PARAMETRIC_BODY_TAG_KEY,
+    );
     let mut config = match source.config.value() {
         Value::Object(fields) => fields.clone(),
         _ => BTreeMap::new(),

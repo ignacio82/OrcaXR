@@ -18,5 +18,6 @@ export * from './XrPreviewScrubber';
 export * from './XrDeviceWorkspace';
 export * from './XrProjectWorkspace';
 export * from './XrPrintSubmissionDialog';
+export * from './XrParametricOverrideDialog';
 export * from './XrImmersiveShell';
 export * from './SceneGestureGuard';

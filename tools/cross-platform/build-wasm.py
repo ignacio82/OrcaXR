@@ -9,10 +9,11 @@ parser = argparse.ArgumentParser()
 sets = parser.add_mutually_exclusive_group()
 sets.add_argument("--project", action="store_true", help="Build the separate project host module")
 sets.add_argument("--printer", action="store_true", help="Build the separate printer host module")
+sets.add_argument("--cad", action="store_true", help="Build the separate lazy-loaded CAD host module")
 args = parser.parse_args()
 # The computation (G-code preview) module is the default feature set; the
-# project and printer modules each select only their own feature.
-kind = "project" if args.project else "printer" if args.printer else None
+# project, printer, and cad modules each select only their own feature.
+kind = "project" if args.project else "printer" if args.printer else "cad" if args.cad else None
 cargo = tomllib.loads((ROOT / "core/Cargo.toml").read_text())
 dependency = cargo["workspace"]["dependencies"]["wasm-bindgen"]
 version = (dependency["version"] if isinstance(dependency, dict) else dependency).removeprefix("=")
@@ -32,4 +33,4 @@ result["wasmBindgenVersion"] = version
 for name in ("orcaxr_core.js", "orcaxr_core.d.ts", "orcaxr_core_bg.wasm", "orcaxr_core_bg.wasm.d.ts"):
     result["outputs"][name] = sha256(output / name)
 write_manifest(output / "core-wasm-manifest.json", result)
-print("Built matched shared-core WASM and browser bindings")
+print(f"Built matched shared-core {kind or 'computation'} WASM and browser bindings")

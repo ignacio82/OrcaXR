@@ -63,6 +63,7 @@
   "actions.actionContext.keyboardShortcuts": "ショートカット",
   "app.externalSlicer.offline": "オフライン",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "取消し",
   "dialog.recreateModelColors.cancel": "取消し",
   "menuSection.add.label": "追加",
   "menuSection.calibration.label": "キャリブレーション",

@@ -75,6 +75,7 @@
   "actions.actionContext.keyboardShortcuts": "Горячие клавиши",
   "app.externalSlicer.offline": "Не в сети",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Отмена",
   "dialog.recreateModelColors.cancel": "Отмена",
   "menuSection.add.label": "Добавить",
   "menuSection.calibration.label": "Калибровка",

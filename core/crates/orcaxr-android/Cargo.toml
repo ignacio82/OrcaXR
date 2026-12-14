@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 orcaxr-archive.workspace = true
+orcaxr-cad.workspace = true
 orcaxr-contracts.workspace = true
 orcaxr-gcode.workspace = true
 orcaxr-printer.workspace = true

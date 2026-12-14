@@ -31,6 +31,8 @@ object ProjectStaging {
     const val COMMAND_EDIT_EMBOSS_TEXT = 13
     const val COMMAND_REPLACE_PROJECT = 14
     const val COMMAND_IMPORT_PROJECT = 15
+    const val COMMAND_UPSERT_PARAMETRIC_OBJECT = 16
+    const val COMMAND_DETACH_PARAMETRIC_OBJECT = 17
 }
 
 data class ProjectStagingInputOptions(

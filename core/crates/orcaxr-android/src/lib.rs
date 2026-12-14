@@ -3,6 +3,7 @@ use jni::{
     objects::{JClass, JString},
     sys::jstring,
 };
+mod cad;
 mod gcode;
 mod project;
 use std::{

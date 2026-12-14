@@ -5043,32 +5043,61 @@ function setupDomUI(
     btnMcpConnect.textContent = connected ? 'Disconnect Server' : busy ? 'Connecting…' : 'Connect Server';
   };
 
-  const ensureMcpClient = (): OrcaWebMcpClient => {
-    if (mcp) return mcp;
-    mcp = new OrcaWebMcpClient({ onStatus: renderMcpStatus });
+  let mcpReady: Promise<OrcaWebMcpClient> | null = null;
+  const ensureMcpClient = (): Promise<OrcaWebMcpClient> => {
+    if (mcpReady) return mcpReady;
+    mcpReady = (async () => {
+      const client = new OrcaWebMcpClient({ onStatus: renderMcpStatus });
+      mcp = client;
 
-    mcp.registerTool(
-      'get_status',
-      'Get current OrcaXR workspace status',
-      { type: 'object', properties: {}, additionalProperties: false },
-      () => ({
-        content: [
-          {
-            type: 'text',
-            text: `Workspace has ${workspace.modelCount} models loaded across ${workspace.getPlates().length} plates.`,
-          },
-        ],
-      }),
-    );
-    registerWorkspaceTools(mcp, workspace, registry, actionCtx);
-    registerSystemTools(mcp);
-    return mcp;
+      mcp.registerTool(
+        'get_status',
+        'Get current OrcaXR workspace status',
+        { type: 'object', properties: {}, additionalProperties: false },
+        () => ({
+          content: [
+            {
+              type: 'text',
+              text: `Workspace has ${workspace.modelCount} models loaded across ${workspace.getPlates().length} plates.`,
+            },
+          ],
+        }),
+      );
+      registerWorkspaceTools(mcp, workspace, registry, actionCtx);
+      const [modelingMod, cadMod] = await Promise.all([import('./mcp/ModelingTools'), import('./cad/CadWorkerClient')]);
+      const parametricQuery = modelingMod.isParametricDisabledByQuery(window.location.search);
+      if (parametricQuery.disabled && parametricQuery.reason) {
+        initialization.registry.degrade('parametric', parametricQuery.reason);
+      }
+      const cadClient = new cadMod.CadWorkerClient();
+      const overrideCoordinator = new modelingMod.WebParametricOverrideCoordinator();
+      surfaces.defer(() => {
+        overrideCoordinator.clear();
+        cadClient.dispose();
+      });
+      const parametricBackend = modelingMod.createCadWorkerParametricBackend({
+        client: cadClient,
+        isEnabled: () => !parametricQuery.disabled,
+        disabledReason: () => parametricQuery.reason,
+      });
+      modelingMod.registerModelingTools(mcp, registry, actionCtx, {
+        parametricBackend,
+        overrideCoordinator,
+        onRequestHumanOverride: async (pending, signal) => {
+          const { askParametricOverrideDecision } = await import('./ui/dom/ParametricOverrideDialog');
+          return askParametricOverrideDecision(pending, signal);
+        },
+      });
+      registerSystemTools(mcp);
+      return client;
+    })();
+    return mcpReady;
   };
 
   surfaces.bind(chkMcpEnabled, 'onchange', () => {
     mcpControls.style.display = chkMcpEnabled.checked ? 'flex' : 'none';
     if (chkMcpEnabled.checked) {
-      ensureMcpClient();
+      void ensureMcpClient();
       statusText.textContent = t(
         'app.main.webMCPToolsAreReadyPaste',
         'WebMCP tools are ready. Paste a local bridge token and connect.',
@@ -5079,7 +5108,7 @@ function setupDomUI(
   });
 
   surfaces.bind(btnMcpConnect, 'onclick', async () => {
-    const client = ensureMcpClient();
+    const client = await ensureMcpClient();
     if (client.isConnected) {
       client.disconnect();
       return;

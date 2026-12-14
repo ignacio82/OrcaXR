@@ -8,6 +8,7 @@ import dev.orcaxr.nativeapp.mcp.McpContent
 import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.nativeapp.mcp.McpManager
 import dev.orcaxr.nativeapp.mcp.McpToolResult
+import dev.orcaxr.nativeapp.mcp.tools.ModelingTools
 import dev.orcaxr.nativeapp.mcp.tools.WorkspaceTools
 import dev.orcaxr.nativeapp.project.ChangeModelColorsScopeMode
 import kotlinx.coroutines.Dispatchers
@@ -22,12 +23,20 @@ data class VoiceColorRemapHandoff(
     val capturedGuard: ProjectIntents.SessionGuard? = null,
 )
 
+/** Conflict handoff when on-device AI hits protected paint or mesh edits on a parametric object. */
+data class VoiceParametricConflictHandoff(
+    val objectId: String? = null,
+    val options: List<String> = listOf("fork_new_object", "detach_parametric", "request_override"),
+    val handoffNote: String,
+)
+
 data class AssistantResponse(
     val text: String,
     val toolCall: LlmToolCall? = null,
     val toolResultText: String? = null,
     val isError: Boolean = false,
     val colorRemapHandoff: VoiceColorRemapHandoff? = null,
+    val parametricConflictHandoff: VoiceParametricConflictHandoff? = null,
 )
 
 data class AssistantMessage(
@@ -96,6 +105,9 @@ class OrcaAiAssistant(
             "arrange_bed",
             "add_primitive",
             "suggest_best_orientation",
+            // Parametric CAD parameter adjustment & inspection (gated on active parametric context)
+            "model_update_params",
+            "model_inspect",
             // Slicing, settings & printability
             "slice_active_plate",
             "cancel_slice",
@@ -116,6 +128,7 @@ class OrcaAiAssistant(
         )
 
         private val DEFAULT_TOOL_PRIORITY: List<String> = listOf(
+            "model_update_params",
             "remap_filaments",
             "scale_model",
             "transform_model",
@@ -130,6 +143,7 @@ class OrcaAiAssistant(
             "delete_model",
             "assign_filament",
             "audit_printability",
+            "model_inspect",
             "invoke_action",
             "control_printer",
             "send_to_printer",
@@ -148,6 +162,8 @@ class OrcaAiAssistant(
             "arrange_bed" to listOf("arrange", "pack", "nest", "layout", "organize"),
             "add_primitive" to listOf("add", "create", "cube", "sphere", "cylinder", "cone", "disc", "torus", "primitive"),
             "suggest_best_orientation" to listOf("orient", "orientation", "rotate", "best angle", "lay", "flat", "overhang"),
+            "model_update_params" to listOf("parameter", "parameters", "parametric", "width", "height", "depth", "thickness", "diameter", "hole", "holes", "radius", "fillet", "chamfer", "wall thickness", "wider", "thicker", "taller", "deeper", "mm", "millimeter", "millimeters"),
+            "model_inspect" to listOf("inspect", "measure", "dimensions", "bounds", "clearance", "section", "parameter", "parameters", "how wide", "how tall", "how thick"),
             "slice_active_plate" to listOf("slice", "slicing", "gcode", "prepare"),
             "cancel_slice" to listOf("cancel", "stop", "abort", "slice", "slicing"),
             "get_slice_summary" to listOf("slice", "estimate", "how long", "print time", "filament", "weight", "layer", "take to print"),
@@ -167,14 +183,22 @@ class OrcaAiAssistant(
         /**
          * Filters MCP tools to the assistant-safe subset and ranks the most relevant tools
          * for [prompt], returning at most [maxTools] ordered highest-relevance first.
+         *
+         * Parametric tools (`model_update_params`, `model_inspect`) are included ONLY when
+         * [hasParametricContext] is true, preventing collisions with `update_print_settings`
+         * for slicing queries such as "increase wall count" on static meshes.
          */
         internal fun selectToolsForPrompt(
             prompt: String,
             availableTools: List<LlmToolDefinition>,
             maxTools: Int = MAX_TOOLS_PER_QUERY,
+            hasParametricContext: Boolean = false,
         ): List<LlmToolDefinition> {
             if (availableTools.isEmpty() || maxTools <= 0) return emptyList()
-            val nonRecursive = availableTools.filter { it.name != "ask_local_ai" }
+            val parametricOnlyTools = setOf("model_update_params", "model_inspect")
+            val nonRecursive = availableTools.filter {
+                it.name != "ask_local_ai" && (hasParametricContext || it.name !in parametricOnlyTools)
+            }
             val candidates = nonRecursive.filter { it.name in ASSISTANT_TOOL_NAMES }
                 .ifEmpty { nonRecursive }
             if (candidates.size <= maxTools) {
@@ -191,6 +215,9 @@ class OrcaAiAssistant(
                 )
                 .take(maxTools)
         }
+
+        internal fun truncateToolResultForLlm(raw: String, maxChars: Int = 1600): String =
+            if (raw.length <= maxChars) raw else raw.substring(0, maxChars - 3) + "..."
 
         private fun scoreToolForPrompt(prompt: String, tool: LlmToolDefinition): Int {
             val lower = prompt.lowercase()
@@ -309,6 +336,12 @@ class OrcaAiAssistant(
         }
 
         internal fun buildCommandRules(selectedToolNames: Set<String>): String = buildString {
+            if ("model_update_params" in selectedToolNames) {
+                appendLine("- Adjust parametric dimensions (e.g. 'make wall 3mm thicker', 'set hole diameter to 5mm'): call `model_update_params` with `params` (absolute mm) or `deltas` (relative mm) using parameter names from PARAMETRIC OBJECT.")
+            }
+            if ("model_inspect" in selectedToolNames) {
+                appendLine("- Measure or inspect a parametric object's dimensions or parameters: call `model_inspect`.")
+            }
             if ("remap_filaments" in selectedToolNames) {
                 appendLine("- Replace color (e.g. 'replace blue for pink'): call `remap_filaments` with mapping={\"<src_slot>\": <dst_slot>} (ONLY changed slots).")
                 appendLine("- Swap two colors (e.g. 'swap blue and pink'): call `remap_filaments` with mapping={\"<slotA>\": <slotB>, \"<slotB>\": <slotA>}.")
@@ -683,6 +716,15 @@ class OrcaAiAssistant(
             "Plate not sliced"
         }
 
+        val selectedObjectId = project?.view?.selection?.primary?.let { primary ->
+            when (primary) {
+                is ProjectIntents.SelectionEntity.Object -> String(CharArray(primary.value.size) { primary.value[it].toChar() })
+                else -> null
+            }
+        }
+        val parametricSummary = ModelingTools.activeParametricSummaryForAi(selectedObjectId)
+        val hasParametricContext = !parametricSummary.isNullOrBlank()
+
         // 2. Filter and rank assistant-safe tools so on-device models stay within token limits
         val allTools = McpManager.registry?.listTools()?.map { mcpTool ->
             @Suppress("UNCHECKED_CAST")
@@ -692,7 +734,7 @@ class OrcaAiAssistant(
                 inputSchema = mcpTool.inputSchema as Map<String, Any>,
             )
         }.orEmpty()
-        val tools = selectToolsForPrompt(normalizedPrompt, allTools)
+        val tools = selectToolsForPrompt(normalizedPrompt, allTools, hasParametricContext = hasParametricContext)
         val selectedToolNames = tools.map { it.name }.toSet()
         val commandRules = buildCommandRules(selectedToolNames)
 
@@ -707,6 +749,9 @@ class OrcaAiAssistant(
             }
             if (workspaceHeader.isNotBlank()) {
                 appendLine("WORKSPACE: $workspaceHeader")
+            }
+            if (!parametricSummary.isNullOrBlank()) {
+                appendLine(parametricSummary)
             }
             if (filamentsSummary.isNotBlank()) {
                 appendLine("LOADED FILAMENTS:")
@@ -780,27 +825,40 @@ class OrcaAiAssistant(
 
         if (toolCall != null && McpManager.registry?.getTool(toolCall.name) != null) {
             Log.i(TAG, "Model selected tool: ${toolCall.name} with args: ${toolCall.arguments}")
-            val parsedArgs = McpJson.parseObject(toolCall.arguments) ?: emptyMap()
+            val rawParsedArgs = McpJson.parseObject(toolCall.arguments) ?: emptyMap()
+            val parsedArgs = if (toolCall.name == "model_update_params") {
+                LinkedHashMap(rawParsedArgs).apply { put("local_priority", true) }
+            } else {
+                rawParsedArgs
+            }
             val result = try {
                 McpManager.registry?.callTool(toolCall.name, parsedArgs)
             } catch (t: Throwable) {
                 McpToolResult.error(t.message ?: "Unexpected tool error")
             }
 
-            val resultText = result?.content?.joinToString("\n") {
+            val rawResultText = result?.content?.joinToString("\n") {
                 when (it) {
                     is McpContent.Text -> it.text
                     is McpContent.Image -> "[Image captured: ${it.mimeType}]"
                 }
             } ?: "Tool executed."
+            val resultText = if (toolCall.name in setOf("model_update_params", "model_inspect")) {
+                truncateToolResultForLlm(rawResultText)
+            } else {
+                rawResultText
+            }
 
             var colorHandoff: VoiceColorRemapHandoff? = null
+            var parametricConflictHandoff: VoiceParametricConflictHandoff? = null
             val summaryText = if (result?.isError == true) {
                 val isRemapHandoff = toolCall.name == "remap_filaments" && (
                     resultText.contains("AMBIGUOUS_FILAMENT") ||
                         resultText.contains("LOSSY_MERGE_REQUIRES_CONFIRMATION") ||
                         resultText.contains("STALE_STATE")
                     )
+                val isParametricConflict = toolCall.name == "model_update_params" &&
+                    resultText.contains("paint_or_edit_conflict")
                 if (isRemapHandoff) {
                     val requestedScope = when (parsedArgs["scope"] as? String) {
                         "selected" -> ChangeModelColorsScopeMode.SELECTED
@@ -813,6 +871,16 @@ class OrcaAiAssistant(
                         handoffNote = resultText.trim(),
                     )
                     "Opening Change Model Colors so you can review and confirm the color mapping."
+                } else if (isParametricConflict) {
+                    val errObj = McpJson.parseObject(rawResultText)
+                    @Suppress("UNCHECKED_CAST")
+                    val details = errObj?.get("details") as? Map<String, Any?>
+                    val conflictObjectId = details?.get("object_id") as? String
+                    parametricConflictHandoff = VoiceParametricConflictHandoff(
+                        objectId = conflictObjectId,
+                        handoffNote = resultText.trim(),
+                    )
+                    "That parametric model has manual paint or mesh edits. You can fork it as a new object or confirm overwriting it."
                 } else {
                     val cleanError = VoiceInputManager.sanitizeForTts(resultText)
                         .removePrefix("Failed to")
@@ -822,6 +890,12 @@ class OrcaAiAssistant(
                 }
             } else {
                 when (toolCall.name) {
+                    "model_update_params" -> "Updated the parametric model parameters."
+                    "model_inspect" -> {
+                        val obj = McpJson.parseObject(rawResultText)
+                        val name = obj?.get("name") as? String
+                        if (!name.isNullOrBlank()) "Inspected parametric model $name." else "Inspected the parametric model."
+                    }
                     "scale_model" -> resultText.trim()
                     "transform_model" -> resultText.trim()
                     "duplicate_model" -> resultText.trim()
@@ -860,8 +934,9 @@ class OrcaAiAssistant(
                 text = summaryText,
                 toolCall = toolCall,
                 toolResultText = resultText,
-                isError = (result?.isError ?: false) && colorHandoff == null,
+                isError = (result?.isError ?: false) && colorHandoff == null && parametricConflictHandoff == null,
                 colorRemapHandoff = colorHandoff,
+                parametricConflictHandoff = parametricConflictHandoff,
             )
         }
 

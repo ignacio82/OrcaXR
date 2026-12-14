@@ -104,6 +104,18 @@ sealed interface StagedCommand {
 
     /** `meshBoolean`: merges or subtracts under [guard] with [payload] and [operation]. */
     class MeshBoolean(val guard: BooleanGuard, val payload: StagedPayload, val operation: String) : StagedCommand
+
+    /** `upsertParametricObject`: creates or updates a parametric object and its baked mesh payloads atomically. */
+    class UpsertParametricObject(
+        val plateId: String,
+        val record: StagedRecord,
+        val payloads: List<StagedPayload>,
+        val replaceObjectId: String? = null,
+        val allowOverride: Boolean = false,
+    ) : StagedCommand
+
+    /** `detachParametricObject`: strips parametric binding from [objectId], converting it to a static mesh. */
+    data class DetachParametricObject(val objectId: String) : StagedCommand
 }
 
 data class TopologyGuard(
@@ -180,6 +192,13 @@ object ProjectStagedRecords {
             "[${ProjectStaging.COMMAND_REPLACE_VOLUME_MESH},${command.guard.json()},${command.payload.descriptor.json}]"
         is StagedCommand.MeshBoolean ->
             "[${ProjectStaging.COMMAND_MESH_BOOLEAN},${command.guard.json()},${command.payload.descriptor.json},${text(command.operation)}]"
+        is StagedCommand.UpsertParametricObject -> {
+            val descriptors = command.payloads.joinToString(",", "[", "]") { it.descriptor.json }
+            val replace = command.replaceObjectId?.let(::text) ?: "null"
+            "[${ProjectStaging.COMMAND_UPSERT_PARAMETRIC_OBJECT},${text(command.plateId)},${command.record.json},$descriptors,$replace,${command.allowOverride}]"
+        }
+        is StagedCommand.DetachParametricObject ->
+            "[${ProjectStaging.COMMAND_DETACH_PARAMETRIC_OBJECT},${text(command.objectId)}]"
     }
 
     /** The records of [work] as the bytes a command upload takes. */
@@ -195,15 +214,18 @@ object ProjectStagedRecords {
     fun payloads(work: StagedWork): List<StagedPayload> {
         val seen = LinkedHashMap<String, StagedPayload>()
         for (command in work.commands) {
-            val payload = when (command) {
-                is StagedCommand.AddVolume -> command.payload
-                is StagedCommand.AddObjectWithAsset -> command.payload
-                is StagedCommand.ReplaceVolumeMesh -> command.payload
-                is StagedCommand.MeshBoolean -> command.payload
-                else -> null
-            } ?: continue
-            val first = seen.getOrPut(payload.id) { payload }
-            require(first === payload || first.descriptor == payload.descriptor && first.bytes.contentEquals(payload.bytes)) { "invalid_payload" }
+            val list = when (command) {
+                is StagedCommand.AddVolume -> listOf(command.payload)
+                is StagedCommand.AddObjectWithAsset -> listOf(command.payload)
+                is StagedCommand.ReplaceVolumeMesh -> listOf(command.payload)
+                is StagedCommand.MeshBoolean -> listOf(command.payload)
+                is StagedCommand.UpsertParametricObject -> command.payloads
+                else -> emptyList()
+            }
+            for (payload in list) {
+                val first = seen.getOrPut(payload.id) { payload }
+                require(first === payload || first.descriptor == payload.descriptor && first.bytes.contentEquals(payload.bytes)) { "invalid_payload" }
+            }
         }
         return seen.values.toList()
     }

@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "Raccourcis Clavier",
   "app.externalSlicer.offline": "Hors ligne",
   "app.main.del": "Eff",
+  "dialog.parametricOverride.cancel": "Annuler",
   "dialog.recreateModelColors.cancel": "Annuler",
   "menuSection.add.label": "Ajouter",
   "menuSection.calibration.label": "Calibration",

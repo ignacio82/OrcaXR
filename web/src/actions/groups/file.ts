@@ -82,6 +82,17 @@ export const fileActions: Action[] = [
     run: (ctx) => ctx.loadModel(),
   },
   {
+    id: 'model_import_external',
+    mcpTool: 'model_import',
+    label: 'Import External Model (MCP)',
+    icon: 'load',
+    group: 'file',
+    disclosure: 'inspector',
+    hint: 'Import an external STEP, 3MF, STL, OBJ, AMF, or ZIP model via MCP automation',
+    run: (ctx, invocation) =>
+      invocation.externalModelImport ? ctx.importExternalModel(invocation.externalModelImport) : undefined,
+  },
+  {
     id: 'file_import_config',
     label: 'Import Config…',
     icon: 'settings_import',

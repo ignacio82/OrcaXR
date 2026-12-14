@@ -13,13 +13,16 @@ default = ["gcode"]
 gcode = ["dep:orcaxr-gcode"]
 project = ["dep:orcaxr-project", "dep:orcaxr-archive", "printer"]
 printer = ["dep:orcaxr-printer"]
+cad = ["dep:orcaxr-cad", "dep:serde_json"]
 
 [dependencies]
 orcaxr-contracts.workspace = true
 orcaxr-archive = { workspace = true, optional = true }
+orcaxr-cad = { workspace = true, optional = true }
 orcaxr-gcode = { workspace = true, optional = true }
 orcaxr-printer = { workspace = true, optional = true }
 orcaxr-project = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 wasm-bindgen.workspace = true
 
 [lints]

@@ -75,7 +75,8 @@ import type {
   ScopedOverrideTarget,
   ScopedOverrideTargetOption,
 } from '../project/scopedOverrides';
-import { detectModelFormat } from '../project/import/formats';
+import { UnsupportedModelFormatError, detectModelFormat } from '../project/import/formats';
+import type { ExternalModelImportInvocation, ExternalModelImportOutcome } from '../actions/ActionRegistry';
 import { decodeStl } from '../project/import/formats/stl';
 import { DEFAULT_MODEL_IMPORT_LIMITS } from '../project/import/formats/types';
 import type { LayerEventType } from '../project/domain/model';
@@ -5527,6 +5528,112 @@ export class OrcaWorkspace extends xb.Script {
    */
   async importZipArchive(buf: ArrayBuffer, name = 'archive.zip'): Promise<number> {
     return this.importModelFile(name, buf);
+  }
+
+  /**
+   * Non-interactive transactional import entry point for MCP `model_import`
+   * automation (routed exclusively through `ActionRegistry` `model_import_external`).
+   */
+  async importExternalModelForAutomation(request: ExternalModelImportInvocation): Promise<ExternalModelImportOutcome> {
+    const source = request.bytes;
+    const name = request.filename;
+    if (source.byteLength === 0) throw new Error(`${name} is empty.`);
+    if (this.projectImportInProgress) throw new Error('Another import preview is already open.');
+    const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
+    const bed = this.placementBed();
+    const bedWidthMm = Math.max(0, bed.areaMm.xMax - bed.areaMm.xMin);
+    const bedDepthMm = Math.max(0, bed.areaMm.yMax - bed.areaMm.yMin);
+    const bedHeightMm = bed.volumeMm ? bed.volumeMm.maxMm[2] : undefined;
+
+    this.projectImportInProgress = true;
+    try {
+      const beforeInstances = new Set(this.projectedModels().map((entry) => entry.instanceId));
+      const is3mf = ext === '3mf';
+      const prepared = is3mf
+        ? await this.canonicalProject.prepareGeometryImport(source, { filename: name }, { bedAreaMm: bed.areaMm })
+        : await this.canonicalProject.prepareModelImport(
+            source,
+            { filename: name },
+            { placement: { bedAreaMm: bed.areaMm, dropToBed: true } },
+          );
+      const preview = prepared.preview;
+      let committed = false;
+      try {
+        if (preview.blocked) {
+          const errors = preview.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+          throw new Error(
+            `${name} cannot be imported: ${errors[0]?.message ?? 'the preview reported an unresolved problem'}`,
+          );
+        }
+        await this.canonicalProject.confirmImport(prepared, {
+          confirmed: true,
+          acknowledgedNoticeIds: [...preview.requiredAcknowledgementIds],
+        });
+        committed = true;
+      } finally {
+        if (!committed) prepared.cancel('automation model import did not commit');
+      }
+
+      const added = this.projectedModels().filter((entry) => !beforeInstances.has(entry.instanceId));
+      added.forEach((entry, index) => {
+        if (this.wireframeOn) this.applyWireframe(entry, true);
+        if (this.labelsOn) this.applyLabel(entry, this.models.length - added.length + index, true);
+        if (this.overhangOn) this.applyOverhang(entry, true);
+      });
+      this.refreshSelectionOutlines();
+      const last = added[added.length - 1];
+      if (last) this.selectModel(last);
+      this.recomputePreflight();
+      this.warmSlicerAfterFirstModel();
+
+      const objectIds = [...new Set(added.map((entry) => entry.objectId))];
+      let maxDim: number | undefined;
+      let minDim: number | undefined;
+      for (const entry of added) {
+        const box = new THREE.Box3().setFromObject(entry.display);
+        if (!box.isEmpty()) {
+          // Scene is Y-up metres; convert extents to Z-up mm
+          const dx = (box.max.x - box.min.x) * 1000;
+          const dy = (box.max.z - box.min.z) * 1000;
+          const dz = (box.max.y - box.min.y) * 1000;
+          const localMax = Math.max(dx, dy, dz);
+          const localMin = Math.min(dx, dy, dz);
+          maxDim = maxDim === undefined ? localMax : Math.max(maxDim, localMax);
+          minDim = minDim === undefined ? localMin : Math.min(minDim, localMin);
+        }
+      }
+
+      const classification: ExternalModelImportOutcome['classification'] =
+        ext === 'step' || ext === 'stp' ? 'imported_brep_baked' : 'static_mesh';
+      const notices = preview.diagnostics.map((d) => d.message);
+      return {
+        objectIds,
+        classification,
+        editableParams: false,
+        maxDimensionMm: maxDim,
+        minDimensionMm: minDim,
+        bedWidthMm,
+        bedDepthMm,
+        bedHeightMm,
+        notices,
+        printability: {
+          fits_build_volume:
+            maxDim === undefined || maxDim <= Math.max(bedWidthMm, bedDepthMm, bedHeightMm ?? 0) + 0.05,
+          bed_width_mm: bedWidthMm,
+          bed_depth_mm: bedDepthMm,
+          bed_height_mm: bedHeightMm ?? null,
+        },
+      };
+    } catch (error) {
+      if (error instanceof UnsupportedModelFormatError && error.reasonCode === 'requires-native-kernel') {
+        const stepErr = new Error(error.message);
+        (stepErr as Error & { code?: string }).code = 'step_converter_unavailable';
+        throw stepErr;
+      }
+      throw error;
+    } finally {
+      this.projectImportInProgress = false;
+    }
   }
 
   /**

@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "Skróty klawiszowe",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Anuluj",
   "dialog.recreateModelColors.cancel": "Anuluj",
   "menuSection.add.label": "Dodaj",
   "menuSection.calibration.label": "Kalibracja",

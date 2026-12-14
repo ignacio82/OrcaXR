@@ -108,4 +108,5 @@
     <string name="change_colors_reset">Återställ</string>
     <string name="change_colors_cancel">Avbryt</string>
     <string name="change_colors_apply">Applicera</string>
+    <string name="parametric_override_cancel">Avbryt</string>
 </resources>

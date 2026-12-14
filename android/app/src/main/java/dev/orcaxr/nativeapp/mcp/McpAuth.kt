@@ -65,6 +65,37 @@ class McpAuth(
             prefs.edit().putInt(KEY_PORT, value).apply()
         }
 
+    var parametricEnabled: Boolean
+        get() = prefs.getBoolean(KEY_PARAMETRIC_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PARAMETRIC_ENABLED, value).apply()
+        }
+
+    /**
+     * Explicit additional CORS origins (scheme + host + optional port) configured by the user.
+     * Wildcards ("*") are never accepted. Loopback origins are always allowed implicitly.
+     */
+    var allowedCorsOrigins: Set<String>
+        get() {
+            val raw = prefs.getString(KEY_ALLOWED_CORS_ORIGINS, "") ?: ""
+            return raw
+                .split(',', '\n')
+                .map { normalizeOrigin(it) }
+                .filterNotNull()
+                .toSet()
+        }
+        set(value) {
+            val normalized = value.mapNotNull { normalizeOrigin(it) }.distinct().sorted()
+            prefs.edit().putString(KEY_ALLOWED_CORS_ORIGINS, normalized.joinToString(",")).apply()
+        }
+
+    fun isOriginAllowed(origin: String?): Boolean {
+        if (origin.isNullOrBlank()) return true
+        val normalized = normalizeOrigin(origin) ?: return false
+        if (isLoopbackOrigin(normalized)) return true
+        return allowedCorsOrigins.contains(normalized)
+    }
+
     fun adbForwardCommand(): String = "adb forward tcp:$serverPort tcp:$serverPort"
 
     private fun generateToken(): String {
@@ -80,5 +111,38 @@ class McpAuth(
         private const val KEY_ENABLED = "server_enabled"
         private const val KEY_ALLOW_LAN = "allow_lan"
         private const val KEY_PORT = "server_port"
+        private const val KEY_PARAMETRIC_ENABLED = "parametric_enabled"
+        private const val KEY_ALLOWED_CORS_ORIGINS = "allowed_cors_origins"
+
+        fun normalizeOrigin(raw: String?): String? {
+            val trimmed = raw?.trim()?.trimEnd('/') ?: return null
+            if (trimmed.isEmpty() || trimmed == "*" || trimmed.any { it.isISOControl() || it.isWhitespace() }) {
+                return null
+            }
+            val uri = try {
+                java.net.URI(trimmed)
+            } catch (_: Exception) {
+                return null
+            }
+            val scheme = uri.scheme?.lowercase() ?: return null
+            if (scheme != "http" && scheme != "https") return null
+            val host = uri.host?.lowercase() ?: return null
+            if (uri.rawPath?.isNotEmpty() == true || uri.rawQuery != null || uri.rawFragment != null) {
+                return null
+            }
+            val portPart = if (uri.port > 0) ":${uri.port}" else ""
+            val hostPart = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
+            return "$scheme://$hostPart$portPart"
+        }
+
+        fun isLoopbackOrigin(normalizedOrigin: String): Boolean {
+            val uri = try {
+                java.net.URI(normalizedOrigin)
+            } catch (_: Exception) {
+                return false
+            }
+            val host = uri.host?.lowercase()?.trim('[', ']') ?: return false
+            return host == "localhost" || host == "127.0.0.1" || host == "::1"
+        }
     }
 }

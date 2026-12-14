@@ -28,6 +28,7 @@ import { AddEmbossTextCommand, EditEmbossTextCommand, type EmbossPlacement } fro
 import type { EmbossTextConfiguration } from './objects/emboss';
 import { commitFacetRefinement, type FacetRefinementCommitRequest } from './annotations/FacetAnnotationStrokeCommand';
 import type { FacetAnnotationChannel } from './annotations/types';
+import { DetachParametricObjectCommand, UpsertParametricObjectCommand } from './objects/parametricCommands';
 
 export class StagedInputError extends Error {
   constructor(readonly code: 'limit' | 'invalid') {
@@ -300,6 +301,56 @@ export function captureAddObjectWithAssetCommand(
   } = capture(['addObjectWithAsset', plateId, object, asset.descriptor] as const, limits);
   const [payload] = ownPayloads([[descriptor, asset]], limits);
   return captured(new AddObjectWithAssetCommand(plainStable(plate) as PlateId, record, payload), units, [payload]);
+}
+/** `UpsertParametricObjectCommand`: insert or update a parametric object with pre-baked mesh assets. */
+export function captureUpsertParametricObjectCommand(
+  plateId: PlateId,
+  object: ProjectObject,
+  assets: readonly AssetPayload[],
+  replaceObjectId: ObjectId | null,
+  allowOverride: boolean,
+  limits: StagedInputLimits,
+): CapturedProjectCommand {
+  const {
+    value: [, plate, record, descriptors, replaceId, overrideFlag],
+    units,
+  } = capture(
+    [
+      'upsertParametricObject',
+      plateId,
+      object,
+      assets.map((asset) => asset.descriptor),
+      replaceObjectId,
+      allowOverride,
+    ] as const,
+    limits,
+  );
+  const payloads = ownPayloads(
+    descriptors.map((descriptor, index) => [descriptor, assets[index]]),
+    limits,
+  );
+  return captured(
+    new UpsertParametricObjectCommand(
+      plainStable(plate) as PlateId,
+      record,
+      payloads,
+      replaceId ? (plainStable(replaceId) as ObjectId) : null,
+      Boolean(overrideFlag),
+    ),
+    units,
+    payloads,
+  );
+}
+/** `DetachParametricObjectCommand`: strip parametric binding while keeping baked meshes and paint. */
+export function captureDetachParametricObjectCommand(
+  objectId: ObjectId,
+  limits: StagedInputLimits,
+): CapturedProjectCommand {
+  const {
+    value: [, target],
+    units,
+  } = capture(['detachParametricObject', objectId] as const, limits);
+  return captured(new DetachParametricObjectCommand(plainStable(target) as ObjectId), units);
 }
 /** `AddVolumeCommand`. */
 export function captureAddVolumeCommand(

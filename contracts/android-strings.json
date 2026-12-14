@@ -2647,6 +2647,46 @@
     },
     "change_colors_unknown_outcome": {
       "key": "ui.changeModelColors.unknownOutcome"
+    },
+    "parametric_override_title": {
+      "key": "dialog.parametricOverride.title"
+    },
+    "parametric_override_detail": {
+      "key": "dialog.parametricOverride.detail",
+      "arguments": [
+        "name"
+      ]
+    },
+    "parametric_override_painted_channels": {
+      "key": "dialog.parametricOverride.paintedChannels",
+      "arguments": [
+        "channels",
+        "count"
+      ]
+    },
+    "parametric_override_modified_bodies": {
+      "key": "dialog.parametricOverride.modifiedBodies",
+      "arguments": [
+        "bodies"
+      ]
+    },
+    "parametric_override_added_parts": {
+      "key": "dialog.parametricOverride.addedParts",
+      "arguments": [
+        "parts"
+      ]
+    },
+    "parametric_override_fork_hint": {
+      "key": "dialog.parametricOverride.forkHint"
+    },
+    "parametric_override_fork": {
+      "key": "dialog.parametricOverride.fork"
+    },
+    "parametric_override_overwrite": {
+      "key": "dialog.parametricOverride.overwrite"
+    },
+    "parametric_override_cancel": {
+      "key": "dialog.parametricOverride.cancel"
     }
   },
   "english": [
@@ -3429,6 +3469,11 @@
       "file": "android/app/src/main/java/dev/orcaxr/nativeapp/send/SendFlow.kt",
       "key": "persistence.cancel",
       "kept": "tested"
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/project/ChangeModelColorsDraft.kt",
+      "key": "ui.changeModelColors.defaultUnassigned",
+      "kept": "tested"
     }
   ],
   "declined": [
@@ -3534,6 +3579,23 @@
       "resource": "project_rename",
       "key": "ui.projectSummaryPanel.rename",
       "reason": "Objects/Plates tree rename label kept in English; Auxiliaries rows share the generic label."
+    },
+    {
+      "resource": "project_overwrite",
+      "key": "dialog.parametricOverride.overwrite",
+      "reason": "The saved-project overwrite prompt replaces a project file on disk, not a parametric model's baked mesh."
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/ai/OrcaAiAssistant.kt",
+      "text": "selected",
+      "key": "ui.selectionFilamentBar.selectedScopes",
+      "reason": "MCP JSON scope enum identifier parsed from tool arguments, not user-facing UI text."
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/mcp/tools/WorkspaceTools.kt",
+      "text": "selected",
+      "key": "ui.selectionFilamentBar.selectedScopes",
+      "reason": "MCP JSON schema enum identifier for remap_filaments scope, not user-facing UI text."
     }
   ]
 }

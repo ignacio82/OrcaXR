@@ -65,6 +65,7 @@
   "actions.actionContext.keyboardShortcuts": "Sneltoesten",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Annuleren",
   "dialog.recreateModelColors.cancel": "Annuleren",
   "menuSection.add.label": "Toevoegen",
   "menuSection.calibration.label": "Kalibratie",

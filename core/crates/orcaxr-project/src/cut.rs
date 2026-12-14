@@ -77,7 +77,7 @@ pub fn prepare(
     }
 }
 
-fn collect_painted_triangles(annotations: &FacetAnnotations) -> HashSet<u64> {
+pub(crate) fn collect_painted_triangles(annotations: &FacetAnnotations) -> HashSet<u64> {
     let mut out = HashSet::new();
     fn add_from<T>(assign: &Assignments<T>, set: &mut HashSet<u64>) {
         if let Value::Array(entries) = assign.value() {

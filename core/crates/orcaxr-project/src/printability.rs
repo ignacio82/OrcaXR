@@ -36,7 +36,9 @@ const BED_CONTACT_TOL_MM: f64 = 0.15;
 const SEVERE_OVERHANG_DEG: f64 = 15.0;
 const BRIDGE_MAX_SLOPE_DEG: f64 = 20.0;
 const LONG_BRIDGE_SPAN_MM: f64 = 12.0;
-const THIN_FEATURE_MAX_MM: f64 = 1.0;
+const DEFAULT_NOZZLE_DIAMETER_MM: f64 = 0.40;
+const DEFAULT_LINE_WIDTH_RATIO: f64 = 1.05;
+const THIN_FEATURE_MIN_FLOOR_MM: f64 = 0.45;
 const THIN_FEATURE_MIN_MM: f64 = 0.05;
 const MAX_AUDIT_FACETS: usize = 10_000_000;
 const MAX_GRID_CELLS: usize = 2_097_152;
@@ -169,12 +171,54 @@ fn value_as_ascii_lower(value: &Value) -> Option<String> {
     }
 }
 
+fn value_as_line_width_mm(value: &Value, nozzle_diameter_mm: f64) -> Option<f64> {
+    match value {
+        Value::Number(n) if n.is_finite() => {
+            if *n <= 0.0 {
+                Some(nozzle_diameter_mm * DEFAULT_LINE_WIDTH_RATIO)
+            } else {
+                Some(*n)
+            }
+        }
+        Value::String(text) => {
+            let trimmed = trim_utf16(text);
+            if trimmed.is_empty() {
+                return None;
+            }
+            if trimmed.last() == Some(&(b'%' as u16)) {
+                let pct_slice = trim_utf16(&trimmed[..trimmed.len() - 1]);
+                let pct = utf16_number(pct_slice);
+                if pct.is_finite() && pct > 0.0 {
+                    return Some(nozzle_diameter_mm * (pct / 100.0));
+                }
+                return None;
+            }
+            let parsed = utf16_number(trimmed);
+            if !parsed.is_finite() {
+                return None;
+            }
+            if parsed <= 0.0 {
+                Some(nozzle_diameter_mm * DEFAULT_LINE_WIDTH_RATIO)
+            } else {
+                Some(parsed)
+            }
+        }
+        Value::Array(items) => items
+            .first()
+            .and_then(|item| value_as_line_width_mm(item, nozzle_diameter_mm)),
+        _ => None,
+    }
+}
+
 struct EffectivePlateSettings {
     support_enabled: bool,
     brim_enabled: bool,
     support_threshold_deg: f64,
     layer_height_mm: f64,
     initial_layer_height_mm: f64,
+    nozzle_diameter_mm: f64,
+    line_width_mm: f64,
+    thin_wall_threshold_mm: f64,
 }
 
 struct EffectiveObjectSettings {
@@ -200,6 +244,35 @@ fn resolve_plate_settings(state: &ProjectState, plate: &ProjectPlate) -> Effecti
     let key_enable_support = units("enable_support");
     let key_support_angle = units("support_threshold_angle");
     let key_brim_type = units("brim_type");
+    let key_nozzle = units("nozzle_diameter");
+    let key_line_width = units("line_width");
+    let key_outer_wall_line_width = units("outer_wall_line_width");
+
+    let nozzle_diameter_mm = config_lookup(view, state, plate, None, &key_nozzle)
+        .and_then(value_as_f64)
+        .filter(|v| *v > 0.0)
+        .or_else(|| {
+            state
+                .filaments
+                .physical
+                .iter()
+                .find(|f| f.enabled)
+                .and_then(|f| f.nozzle_diameter_mm.map(|n| n.get()))
+                .filter(|v| v.is_finite() && *v > 0.0)
+        })
+        .map(|v| js_math::max(0.15, js_math::min(2.0, v)))
+        .unwrap_or(DEFAULT_NOZZLE_DIAMETER_MM);
+
+    let line_width_mm = config_lookup(view, state, plate, None, &key_line_width)
+        .and_then(|v| value_as_line_width_mm(v, nozzle_diameter_mm))
+        .or_else(|| {
+            config_lookup(view, state, plate, None, &key_outer_wall_line_width)
+                .and_then(|v| value_as_line_width_mm(v, nozzle_diameter_mm))
+        })
+        .map(|v| js_math::max(0.15, js_math::min(3.0, v)))
+        .unwrap_or_else(|| nozzle_diameter_mm * DEFAULT_LINE_WIDTH_RATIO);
+
+    let thin_wall_threshold_mm = js_math::max(2.0 * line_width_mm, THIN_FEATURE_MIN_FLOOR_MM);
 
     let layer_height_mm = config_lookup(view, state, plate, None, &key_layer)
         .and_then(value_as_f64)
@@ -268,6 +341,9 @@ fn resolve_plate_settings(state: &ProjectState, plate: &ProjectPlate) -> Effecti
         support_threshold_deg,
         layer_height_mm,
         initial_layer_height_mm,
+        nozzle_diameter_mm,
+        line_width_mm,
+        thin_wall_threshold_mm,
     }
 }
 
@@ -620,6 +696,7 @@ fn measure_thin_features(
     nx: usize,
     ny: usize,
     default_thickness_mm: f64,
+    thin_max_mm: f64,
     mut thin_cells: Option<&mut Vec<bool>>,
 ) -> (f64, u64) {
     let total = nx * ny;
@@ -629,7 +706,9 @@ fn measure_thin_features(
         mask.resize(total, false);
     }
 
-    // Check opposing horizontal wall pairs in each cell and direct +X/+Y neighbor cells.
+    let step_max = (thin_max_mm.ceil() as usize).max(1);
+
+    // Check opposing horizontal wall pairs in each cell and +X/+Y neighbor cells up to ceil(thin_max_mm).
     let scan_axis = |samples_a: &[WallSample], samples_b: &[WallSample], out: &mut f64| {
         for sa in samples_a {
             if sa.pos_normal {
@@ -644,7 +723,7 @@ fn measure_thin_features(
                     continue;
                 }
                 let d = sb.coord - sa.coord;
-                if d > THIN_FEATURE_MIN_MM && d < THIN_FEATURE_MAX_MM && d < *out {
+                if d > THIN_FEATURE_MIN_MM && d < thin_max_mm && d < *out {
                     *out = d;
                 }
             }
@@ -659,17 +738,21 @@ fn measure_thin_features(
 
             scan_axis(&cell.x_walls, &cell.x_walls, &mut local_min);
             scan_axis(&cell.y_walls, &cell.y_walls, &mut local_min);
-            if ix + 1 < nx {
-                scan_axis(&cell.x_walls, &cells[idx + 1].x_walls, &mut local_min);
+            for dx in 1..=step_max {
+                if ix + dx < nx {
+                    scan_axis(&cell.x_walls, &cells[idx + dx].x_walls, &mut local_min);
+                }
             }
-            if iy + 1 < ny {
-                scan_axis(&cell.y_walls, &cells[idx + nx].y_walls, &mut local_min);
+            for dy in 1..=step_max {
+                if iy + dy < ny {
+                    scan_axis(&cell.y_walls, &cells[idx + dy * nx].y_walls, &mut local_min);
+                }
             }
 
             // Also check thin Z sheets where interior neighbors share shallow vertical thickness.
             for iv in &cell.intervals {
                 let dz = iv.z_top - iv.z_bot;
-                if dz > THIN_FEATURE_MIN_MM && dz < THIN_FEATURE_MAX_MM {
+                if dz > THIN_FEATURE_MIN_MM && dz < thin_max_mm {
                     let is_interior = ix > 0
                         && ix + 1 < nx
                         && iy > 0
@@ -697,7 +780,7 @@ fn measure_thin_features(
     let dirs: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
     for start in 0..total {
-        if cell_min_thick[start] >= THIN_FEATURE_MAX_MM || visited[start] {
+        if cell_min_thick[start] >= thin_max_mm || visited[start] {
             continue;
         }
         thin_count += 1;
@@ -719,7 +802,7 @@ fn measure_thin_features(
                     continue;
                 }
                 let v = vy as usize * nx + vx as usize;
-                if !visited[v] && cell_min_thick[v] < THIN_FEATURE_MAX_MM {
+                if !visited[v] && cell_min_thick[v] < thin_max_mm {
                     visited[v] = true;
                     queue.push_back(v);
                 }
@@ -1429,6 +1512,7 @@ fn evaluate_plate_grid(
         nx,
         ny,
         js_math::max(0.0, default_thick),
+        plate_settings.thin_wall_threshold_mm,
         build_masks.then_some(&mut thin_cells),
     );
 
@@ -2477,5 +2561,503 @@ pub fn suggest_orientations_wire(
         has_layer_range_warning,
         warning_message,
         candidates,
+    })
+}
+
+/// One candidate mesh body submitted for non-mutating single-object printability auditing.
+#[derive(Debug, Clone)]
+pub struct CandidateMeshBody<'a> {
+    pub body_tag: &'a str,
+    /// Interleaved `[x0, y0, z0, x1, y1, z1, ...]` local coordinates in mm.
+    pub positions: &'a [f32],
+    /// Triangle vertex indices (`len() % 3 == 0`).
+    pub indices: &'a [u32],
+    /// Optional 1-based authoring node ID per triangle (`len() == indices.len() / 3`).
+    pub face_node_ids: Option<&'a [u32]>,
+}
+
+/// Feature-attributed printability defect summary for a single authoring node.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CandidateNodeDefect {
+    pub node_id: u32,
+    pub body_tag: String,
+    pub kind: &'static str,
+    pub measured_mm: f64,
+    pub threshold_mm: f64,
+    pub triangle_count: u64,
+    pub bounds_min_mm: [f64; 3],
+    pub bounds_max_mm: [f64; 3],
+}
+
+/// Non-mutating printability report for candidate meshes audited in plate orientation.
+#[derive(Debug, Clone)]
+pub struct CandidatePrintabilityReport {
+    pub nozzle_diameter_mm: f64,
+    pub line_width_mm: f64,
+    pub thin_wall_threshold_mm: f64,
+    pub layer_height_mm: f64,
+    pub support_threshold_deg: f64,
+    pub fits_build_volume: bool,
+    pub bed_area_min_mm: [f64; 2],
+    pub bed_area_max_mm: [f64; 2],
+    pub printable_height_mm: Option<f64>,
+    pub bounds_min_mm: [f64; 3],
+    pub bounds_max_mm: [f64; 3],
+    pub facet_count: u64,
+    pub overhang_area_mm2: f64,
+    pub overhang_percent: f64,
+    pub severe_overhang_percent: f64,
+    pub bed_contact_area_mm2: f64,
+    pub floating: bool,
+    pub min_feature_thickness_mm: f64,
+    pub thin_feature_count: u64,
+    pub node_defects: Vec<CandidateNodeDefect>,
+    pub warnings: Vec<String>,
+}
+
+fn ray_triangle_hit(
+    origin: [f64; 3],
+    dir: [f64; 3],
+    v0: [f64; 3],
+    v1: [f64; 3],
+    v2: [f64; 3],
+) -> Option<f64> {
+    let e1 = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
+    let e2 = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
+    let p = [
+        dir[1] * e2[2] - dir[2] * e2[1],
+        dir[2] * e2[0] - dir[0] * e2[2],
+        dir[0] * e2[1] - dir[1] * e2[0],
+    ];
+    let det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+    if det.abs() < 1e-11 {
+        return None;
+    }
+    let inv_det = 1.0 / det;
+    let tvec = [origin[0] - v0[0], origin[1] - v0[1], origin[2] - v0[2]];
+    let u = (tvec[0] * p[0] + tvec[1] * p[1] + tvec[2] * p[2]) * inv_det;
+    if !(0.0..=1.0).contains(&u) {
+        return None;
+    }
+    let q = [
+        tvec[1] * e1[2] - tvec[2] * e1[1],
+        tvec[2] * e1[0] - tvec[0] * e1[2],
+        tvec[0] * e1[1] - tvec[1] * e1[0],
+    ];
+    let v = (dir[0] * q[0] + dir[1] * q[1] + dir[2] * q[2]) * inv_det;
+    if v < 0.0 || u + v > 1.0 {
+        return None;
+    }
+    let t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv_det;
+    (t > THIN_FEATURE_MIN_MM).then_some(t)
+}
+
+/// Evaluates printability of candidate meshes against the requested (or active) plate's
+/// resolved nozzle diameter, line width, support angle, and `WorkspaceBed` build volume,
+/// without modifying `ProjectState` or decoding unrelated plate meshes.
+pub fn audit_candidate_meshes(
+    state: &ProjectState,
+    plate_id: Option<&[u16]>,
+    bodies: &[CandidateMeshBody<'_>],
+    placement_transform: Option<&Transform>,
+) -> Result<CandidatePrintabilityReport, &'static str> {
+    let plate = match plate_id {
+        Some(id) => state
+            .plates
+            .iter()
+            .find(|p| p.id.as_utf16() == id)
+            .ok_or("Requested build plate does not exist")?,
+        None => state
+            .plates
+            .iter()
+            .find(|p| p.id == state.active_plate_id)
+            .or_else(|| state.plates.first())
+            .ok_or("Project has no build plates")?,
+    };
+
+    let settings = resolve_plate_settings(state, plate);
+    let bed = crate::placement::bed::workspace_bed(crate::placement::bed::workspace_config(state));
+    let mat = placement_transform.map(compose).unwrap_or([
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ]);
+    let det = mat[0] * (mat[5] * mat[10] - mat[6] * mat[9])
+        - mat[4] * (mat[1] * mat[10] - mat[2] * mat[9])
+        + mat[8] * (mat[1] * mat[6] - mat[2] * mat[5]);
+    let mirrored = det < 0.0;
+
+    let mut total_facets = 0usize;
+    for body in bodies {
+        if body.positions.len() % 3 != 0 || body.indices.len() % 3 != 0 {
+            return Err("Invalid candidate mesh buffer alignment");
+        }
+        let tri_count = body.indices.len() / 3;
+        total_facets = total_facets.saturating_add(tri_count);
+        if total_facets > MAX_AUDIT_FACETS {
+            return Err("Candidate mesh exceeds printability facet cap");
+        }
+    }
+    if total_facets == 0 {
+        return Err("Candidate mesh has no triangles");
+    }
+
+    struct WorldTri {
+        body_idx: usize,
+        node_id: u32,
+        a: [f64; 3],
+        b: [f64; 3],
+        c: [f64; 3],
+        normal: [f64; 3],
+        centroid: [f64; 3],
+        min: [f64; 3],
+        max: [f64; 3],
+    }
+
+    let mut tris = Vec::with_capacity(total_facets);
+    let mut bmin = [f64::INFINITY; 3];
+    let mut bmax = [f64::NEG_INFINITY; 3];
+    let mut total_surface_area = 0.0;
+    let mut overhang_area_mm2 = 0.0;
+    let mut severe_overhang_area = 0.0;
+    let mut bed_contact_area_mm2 = 0.0;
+
+    let rad_to_deg = 180.0 / std::f64::consts::PI;
+    let cos_overhang =
+        js_math::cos((90.0 - settings.support_threshold_deg) * std::f64::consts::PI / 180.0);
+    let cos_severe = js_math::cos((90.0 - SEVERE_OVERHANG_DEG) * std::f64::consts::PI / 180.0);
+
+    // Deterministic node defect accumulator keyed by (node_id, body_idx, kind).
+    let mut node_acc: std::collections::BTreeMap<(u32, usize, &'static str), CandidateNodeDefect> =
+        std::collections::BTreeMap::new();
+
+    let mut record_defect = |node_id: u32,
+                             body_idx: usize,
+                             body_tag: &str,
+                             kind: &'static str,
+                             measured_mm: f64,
+                             threshold_mm: f64,
+                             t_min: [f64; 3],
+                             t_max: [f64; 3]| {
+        if node_id == 0 {
+            return;
+        }
+        let entry = node_acc
+            .entry((node_id, body_idx, kind))
+            .or_insert_with(|| CandidateNodeDefect {
+                node_id,
+                body_tag: body_tag.to_string(),
+                kind,
+                measured_mm,
+                threshold_mm,
+                triangle_count: 0,
+                bounds_min_mm: t_min,
+                bounds_max_mm: t_max,
+            });
+        entry.triangle_count += 1;
+        if measured_mm < entry.measured_mm {
+            entry.measured_mm = measured_mm;
+        }
+        for axis in 0..3 {
+            entry.bounds_min_mm[axis] = js_math::min(entry.bounds_min_mm[axis], t_min[axis]);
+            entry.bounds_max_mm[axis] = js_math::max(entry.bounds_max_mm[axis], t_max[axis]);
+        }
+    };
+
+    for (body_idx, body) in bodies.iter().enumerate() {
+        let vert_count = body.positions.len() / 3;
+        let mut world_pos = Vec::with_capacity(vert_count);
+        for v in 0..vert_count {
+            let p = apply(
+                &[
+                    f64::from(body.positions[v * 3]),
+                    f64::from(body.positions[v * 3 + 1]),
+                    f64::from(body.positions[v * 3 + 2]),
+                ],
+                &mat,
+            );
+            for axis in 0..3 {
+                if !p[axis].is_finite() {
+                    return Err("Candidate mesh contains non-finite coordinates");
+                }
+                bmin[axis] = js_math::min(bmin[axis], p[axis]);
+                bmax[axis] = js_math::max(bmax[axis], p[axis]);
+            }
+            world_pos.push(p);
+        }
+
+        let tri_count = body.indices.len() / 3;
+        for t in 0..tri_count {
+            let i0 = body.indices[t * 3] as usize;
+            let (i1, i2) = if mirrored {
+                (
+                    body.indices[t * 3 + 2] as usize,
+                    body.indices[t * 3 + 1] as usize,
+                )
+            } else {
+                (
+                    body.indices[t * 3 + 1] as usize,
+                    body.indices[t * 3 + 2] as usize,
+                )
+            };
+            if i0 >= vert_count || i1 >= vert_count || i2 >= vert_count {
+                return Err("Candidate mesh index out of bounds");
+            }
+            let a = world_pos[i0];
+            let b = world_pos[i1];
+            let c = world_pos[i2];
+            let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let cross = [
+                ab[1] * ac[2] - ab[2] * ac[1],
+                ab[2] * ac[0] - ab[0] * ac[2],
+                ab[0] * ac[1] - ab[1] * ac[0],
+            ];
+            let double_area = js_math::hypot(&cross);
+            if !double_area.is_finite() || double_area <= 1e-9 {
+                continue;
+            }
+            let area = 0.5 * double_area;
+            total_surface_area += area;
+            let normal = [
+                cross[0] / double_area,
+                cross[1] / double_area,
+                cross[2] / double_area,
+            ];
+            let centroid = [
+                (a[0] + b[0] + c[0]) / 3.0,
+                (a[1] + b[1] + c[1]) / 3.0,
+                (a[2] + b[2] + c[2]) / 3.0,
+            ];
+            let t_min = [
+                js_math::min(a[0], js_math::min(b[0], c[0])),
+                js_math::min(a[1], js_math::min(b[1], c[1])),
+                js_math::min(a[2], js_math::min(b[2], c[2])),
+            ];
+            let t_max = [
+                js_math::max(a[0], js_math::max(b[0], c[0])),
+                js_math::max(a[1], js_math::max(b[1], c[1])),
+                js_math::max(a[2], js_math::max(b[2], c[2])),
+            ];
+            let node_id = body
+                .face_node_ids
+                .and_then(|ids| ids.get(t).copied())
+                .unwrap_or(0);
+
+            if normal[2] < -0.5 && t_max[2] <= BED_CONTACT_TOL_MM && t_min[2] >= -BED_CONTACT_TOL_MM
+            {
+                bed_contact_area_mm2 += area;
+            } else if normal[2] < -cos_overhang && t_min[2] > BED_CONTACT_TOL_MM {
+                overhang_area_mm2 += area;
+                let angle_from_horiz = 90.0
+                    - js_math::acos(js_math::min(1.0, js_math::max(0.0, -normal[2]))) * rad_to_deg;
+                if normal[2] < -cos_severe {
+                    severe_overhang_area += area;
+                }
+                record_defect(
+                    node_id,
+                    body_idx,
+                    body.body_tag,
+                    "overhang",
+                    angle_from_horiz,
+                    settings.support_threshold_deg,
+                    t_min,
+                    t_max,
+                );
+            }
+
+            tris.push(WorldTri {
+                body_idx,
+                node_id,
+                a,
+                b,
+                c,
+                normal,
+                centroid,
+                min: t_min,
+                max: t_max,
+            });
+        }
+    }
+
+    if total_surface_area <= 0.0 || tris.is_empty() {
+        return Err("Candidate mesh has zero surface area");
+    }
+
+    // Normal-opposed ray thickness sampling on bounded spatial hash cells (BTreeMap for determinism)
+    // catches axis-aligned, diagonal, and cylindrical thin walls against nozzle-derived threshold.
+    let cell_size = js_math::max(settings.thin_wall_threshold_mm, 1.0);
+    let mut spatial: std::collections::BTreeMap<(i32, i32, i32), Vec<usize>> =
+        std::collections::BTreeMap::new();
+    let mut large_tris: Vec<usize> = Vec::new();
+    for (ti, tri) in tris.iter().enumerate() {
+        let gx0 = (tri.min[0] / cell_size).floor() as i32;
+        let gx1 = (tri.max[0] / cell_size).floor() as i32;
+        let gy0 = (tri.min[1] / cell_size).floor() as i32;
+        let gy1 = (tri.max[1] / cell_size).floor() as i32;
+        let gz0 = (tri.min[2] / cell_size).floor() as i32;
+        let gz1 = (tri.max[2] / cell_size).floor() as i32;
+        if (gx1 - gx0 + 1)
+            .saturating_mul(gy1 - gy0 + 1)
+            .saturating_mul(gz1 - gz0 + 1)
+            <= 64
+        {
+            for gx in gx0..=gx1 {
+                for gy in gy0..=gy1 {
+                    for gz in gz0..=gz1 {
+                        spatial.entry((gx, gy, gz)).or_default().push(ti);
+                    }
+                }
+            }
+        } else if large_tris.len() < 512 {
+            large_tris.push(ti);
+        }
+    }
+
+    let default_thick = js_math::min(
+        bmax[0] - bmin[0],
+        js_math::min(bmax[1] - bmin[1], bmax[2] - bmin[2]),
+    );
+    let mut min_feature_thickness_mm = js_math::max(0.0, default_thick);
+    let mut thin_feature_count = 0u64;
+    let sample_stride = (tris.len() / 4096).max(1);
+    let search_r = (settings.thin_wall_threshold_mm / cell_size).ceil() as i32;
+
+    for ti in (0..tris.len()).step_by(sample_stride) {
+        let tri = &tris[ti];
+        let dir = [-tri.normal[0], -tri.normal[1], -tri.normal[2]];
+        let origin = [
+            tri.centroid[0] + dir[0] * 1e-4,
+            tri.centroid[1] + dir[1] * 1e-4,
+            tri.centroid[2] + dir[2] * 1e-4,
+        ];
+        let gx = (origin[0] / cell_size).floor() as i32;
+        let gy = (origin[1] / cell_size).floor() as i32;
+        let gz = (origin[2] / cell_size).floor() as i32;
+        let mut closest = f64::INFINITY;
+        let mut test_candidate = |other_idx: usize| {
+            if other_idx == ti {
+                return;
+            }
+            let other = &tris[other_idx];
+            if other.body_idx != tri.body_idx {
+                return;
+            }
+            // Opposing wall normal check.
+            let dot = tri.normal[0] * other.normal[0]
+                + tri.normal[1] * other.normal[1]
+                + tri.normal[2] * other.normal[2];
+            if dot > -0.5 {
+                return;
+            }
+            if let Some(hit_t) = ray_triangle_hit(origin, dir, other.a, other.b, other.c)
+                && hit_t < closest
+            {
+                closest = hit_t;
+            }
+        };
+
+        for dx in -search_r..=search_r {
+            for dy in -search_r..=search_r {
+                for dz in -search_r..=search_r {
+                    let Some(bucket) = spatial.get(&(gx + dx, gy + dy, gz + dz)) else {
+                        continue;
+                    };
+                    for &other_idx in bucket {
+                        test_candidate(other_idx);
+                    }
+                }
+            }
+        }
+        for &other_idx in &large_tris {
+            test_candidate(other_idx);
+        }
+
+        if closest > THIN_FEATURE_MIN_MM && closest < settings.thin_wall_threshold_mm {
+            thin_feature_count += 1;
+            if closest < min_feature_thickness_mm {
+                min_feature_thickness_mm = closest;
+            }
+            record_defect(
+                tri.node_id,
+                tri.body_idx,
+                bodies[tri.body_idx].body_tag,
+                "thin_wall",
+                closest,
+                settings.thin_wall_threshold_mm,
+                tri.min,
+                tri.max,
+            );
+        }
+    }
+
+    let area = bed.area_mm;
+    let printable_height_mm = bed.volume_mm.map(|v| v.max[2]);
+    let fits_xy = bmin[0] >= area.x_min - 0.05
+        && bmax[0] <= area.x_max + 0.05
+        && bmin[1] >= area.y_min - 0.05
+        && bmax[1] <= area.y_max + 0.05;
+    let fits_z =
+        bmin[2] >= -BED_CONTACT_TOL_MM && printable_height_mm.is_none_or(|h| bmax[2] <= h + 0.05);
+    let fits_build_volume = fits_xy && fits_z;
+    let floating = bmin[2] > BED_CONTACT_TOL_MM;
+
+    let mut warnings = Vec::new();
+    if !fits_build_volume {
+        warnings.push(format!(
+            "Model bounds ({:.1}x{:.1}x{:.1} mm) exceed active build volume ({:.0}..{:.0}, {:.0}..{:.0} mm)",
+            bmax[0] - bmin[0],
+            bmax[1] - bmin[1],
+            bmax[2] - bmin[2],
+            area.x_min,
+            area.x_max,
+            area.y_min,
+            area.y_max,
+        ));
+    }
+    if floating {
+        warnings.push(format!(
+            "Model floats {:.2} mm above build plate (Z = 0)",
+            bmin[2]
+        ));
+    }
+    if thin_feature_count > 0 {
+        warnings.push(format!(
+            "Thin wall {:.2} mm is below {:.2} mm minimum (2x {:.2} mm line width for {:.2} mm nozzle)",
+            min_feature_thickness_mm,
+            settings.thin_wall_threshold_mm,
+            settings.line_width_mm,
+            settings.nozzle_diameter_mm,
+        ));
+    }
+    let overhang_percent = (overhang_area_mm2 / total_surface_area) * 100.0;
+    let severe_overhang_percent = (severe_overhang_area / total_surface_area) * 100.0;
+    if overhang_percent >= 5.0 || severe_overhang_percent >= 1.0 {
+        warnings.push(format!(
+            "Overhangs cover {:.1}% of surface ({:.1} mm²) above {:.0}° threshold",
+            overhang_percent, overhang_area_mm2, settings.support_threshold_deg
+        ));
+    }
+
+    Ok(CandidatePrintabilityReport {
+        nozzle_diameter_mm: settings.nozzle_diameter_mm,
+        line_width_mm: settings.line_width_mm,
+        thin_wall_threshold_mm: settings.thin_wall_threshold_mm,
+        layer_height_mm: settings.layer_height_mm,
+        support_threshold_deg: settings.support_threshold_deg,
+        fits_build_volume,
+        bed_area_min_mm: [area.x_min, area.y_min],
+        bed_area_max_mm: [area.x_max, area.y_max],
+        printable_height_mm,
+        bounds_min_mm: bmin,
+        bounds_max_mm: bmax,
+        facet_count: total_facets as u64,
+        overhang_area_mm2,
+        overhang_percent,
+        severe_overhang_percent,
+        bed_contact_area_mm2,
+        floating,
+        min_feature_thickness_mm,
+        thin_feature_count,
+        node_defects: node_acc.into_values().collect(),
+        warnings,
     })
 }

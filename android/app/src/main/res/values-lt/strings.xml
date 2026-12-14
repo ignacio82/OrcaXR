@@ -118,4 +118,5 @@
     <string name="change_colors_reset">Nustatyti iš naujo</string>
     <string name="change_colors_cancel">Atšaukti</string>
     <string name="change_colors_apply">Taikyti</string>
+    <string name="parametric_override_cancel">Atšaukti</string>
 </resources>

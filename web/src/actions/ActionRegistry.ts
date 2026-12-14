@@ -329,6 +329,28 @@ export interface ActionInvocation {
     readonly mediaType?: string;
     readonly label?: string;
   };
+  /** Bounded external CAD/mesh model import request routed from MCP automation. */
+  externalModelImport?: ExternalModelImportInvocation;
+}
+
+export interface ExternalModelImportOutcome {
+  readonly objectIds: readonly string[];
+  readonly classification: 'static_mesh' | 'imported_brep_baked' | 'parametric_recipe_attached';
+  readonly editableParams: boolean;
+  readonly maxDimensionMm?: number;
+  readonly minDimensionMm?: number;
+  readonly bedWidthMm: number;
+  readonly bedDepthMm: number;
+  readonly bedHeightMm?: number;
+  readonly notices: readonly string[];
+  readonly printability?: Readonly<Record<string, unknown>>;
+}
+
+export interface ExternalModelImportInvocation {
+  readonly filename: string;
+  readonly bytes: Uint8Array;
+  readonly targetPlateId?: string;
+  readonly onOutcome?: (outcome: ExternalModelImportOutcome) => void;
 }
 
 export interface TransformEditRequest {

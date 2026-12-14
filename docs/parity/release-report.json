@@ -132,22 +132,22 @@
       "targets": {
         "androidFlat": {
           "implemented": 229,
-          "unavailable": 3
+          "unavailable": 4
         },
         "androidXr": {
           "implemented": 229,
-          "unavailable": 3
+          "unavailable": 4
         },
         "webDom": {
-          "implemented": 227,
+          "implemented": 228,
           "unavailable": 5
         },
         "webXr": {
-          "implemented": 201,
+          "implemented": 202,
           "unavailable": 31
         }
       },
-      "total": 232
+      "total": 233
     },
     "upstreamMapped": {
       "absentByTarget": {

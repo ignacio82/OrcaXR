@@ -74,6 +74,7 @@
   "actions.actionContext.keyboardShortcuts": "Dreceres de teclat",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Esborrar",
+  "dialog.parametricOverride.cancel": "Cancel·lar",
   "dialog.recreateModelColors.cancel": "Cancel·lar",
   "menuSection.add.label": "Afegir",
   "menuSection.calibration.label": "Calibratge",

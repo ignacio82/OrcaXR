@@ -59,6 +59,7 @@ impl UsageError {
 
 /// Resolve a concrete `ModelColorScope` into deterministic document-ordered
 /// `(plate_index, object_index)` pairs and the set of intersecting plate indices.
+#[allow(clippy::type_complexity)]
 pub fn resolve_scope_targets(
     state: &ProjectState,
     scope: &wire::ModelColorScope,
@@ -432,6 +433,7 @@ pub fn model_color_usage(
 /// On-demand `(volume_id, resolved_effective_filament_id)` bindings for in-scope
 /// `model` and `parameter-modifier` volumes (used by live 3D preview without
 /// modifying canonical `RenderVolume`).
+#[allow(clippy::type_complexity)]
 pub fn volume_filament_bindings(
     state: &ProjectState,
     scope: &wire::ModelColorScope,

@@ -596,6 +596,26 @@ pub static ACTIONS: &[Action] = &[
         visible: None,
     },
     Action {
+        id: "model_import_external",
+        label: "Import External Model (MCP)",
+        group: Group::File,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomInspector,
+            Surface::XrInspector,
+            Surface::Automation,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P5.6.",
+        ),
+        prerequisites: &[],
+        xr_unsupported_reason: None,
+        enabled: None,
+        visible: None,
+    },
+    Action {
         id: "file_import_config",
         label: "Import Config…",
         group: Group::File,

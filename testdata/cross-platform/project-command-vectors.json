@@ -47,7 +47,7 @@
     },
     {
       "path": "web/src/project/objects/splitToObjectsCommands.ts",
-      "sha256": "7a9098dbff731347afeef1a22b1270fce763fde6ffd6eb013ab86a328233bdc6"
+      "sha256": "16c5422e1fc97b851ea6a141f954c0a76c527588305da8c6789c42c14885d810"
     },
     {
       "path": "web/src/project/filaments/autoPairReconciliation.ts",

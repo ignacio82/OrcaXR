@@ -552,7 +552,14 @@ export class OrcaWebMcpClient implements McpToolHost {
     const arguments_: McpToolArguments = isRecord(message.arguments) ? message.arguments : {};
     try {
       const result = await tool.handler(arguments_);
-      if (!this.send({ id, type: 'toolResponse', result })) {
+      const sendResult = this.send({ id, type: 'toolResponse', result });
+      if (sendResult === 'too_large') {
+        this.send({
+          id,
+          type: 'toolResponse',
+          error: `Tool response exceeded WebMCP wire limit (${MAX_WIRE_MESSAGE_LENGTH} bytes).`,
+        });
+      } else if (sendResult !== 'ok') {
         this.send({ id, type: 'toolResponse', error: 'Tool returned an invalid response.' });
       }
     } catch (value) {
@@ -570,15 +577,20 @@ export class OrcaWebMcpClient implements McpToolHost {
     });
   }
 
-  private send(message: Record<string, unknown>): boolean {
+  private send(message: Record<string, unknown>): 'ok' | 'too_large' | 'failed' {
     const socket = this.channelSocket;
-    if (!this.connected || !socket || socket.readyState !== SOCKET_OPEN) return false;
+    if (!this.connected || !socket || socket.readyState !== SOCKET_OPEN) return 'failed';
     try {
-      socket.send(JSON.stringify(message));
-      return true;
+      const encoded = JSON.stringify(message);
+      if (encoded.length > MAX_WIRE_MESSAGE_LENGTH) {
+        this.reportError(new RangeError("Outgoing WebMCP message exceeded OrcaXR's size limit."));
+        return 'too_large';
+      }
+      socket.send(encoded);
+      return 'ok';
     } catch (error) {
       this.reportError(toError(error, 'Could not send a WebMCP message.'));
-      return false;
+      return 'failed';
     }
   }
 

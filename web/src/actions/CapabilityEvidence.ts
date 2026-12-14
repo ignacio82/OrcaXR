@@ -137,7 +137,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'set_plate_printable',
   ],
   'P5.5': ['arrange_all', 'auto_place_wipe'],
-  'P5.6': ['file_import_model', 'file_import_zip', 'load_model_from_path'],
+  'P5.6': ['file_import_model', 'file_import_zip', 'load_model_from_path', 'model_import_external'],
   'P5.7': [
     'file_export_gcode',
     'file_export_all_plates',

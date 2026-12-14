@@ -1067,3 +1067,101 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
         "PLA + ABS must not recommend support interface"
     );
 }
+
+#[test]
+fn thin_wall_threshold_scales_with_nozzle_and_line_width() {
+    // 1.2 mm wall passes with a 0.4 mm nozzle (threshold 0.84 mm) but triggers with a 0.8 mm nozzle
+    // (105% line width = 0.84 mm -> threshold 1.68 mm).
+    let (pos, idx) = box_mesh([0.0, 0.0, 0.0], [1.2, 20.0, 15.0]);
+
+    let session_04 = build_session(
+        vec![("import:asset:wall12", pos.clone(), idx.clone())],
+        json!({ "nozzle_diameter": ["0.4"], "line_width": "105%" }),
+        vec![ObjectSpec {
+            id: "60c4270b-c049-442a-8313-7564f4cad7cf",
+            name: "1.2mm Wall",
+            asset_id: "import:asset:wall12",
+            triangle_count: 12,
+            translation_mm: [30.0, 30.0, 0.0],
+            config: json!({}),
+        }],
+    );
+    let summary_04 = audit(&session_04);
+    assert_eq!(summary_04.thin_feature_count, 0);
+
+    let session_08 = build_session(
+        vec![("import:asset:wall12", pos, idx)],
+        json!({ "nozzle_diameter": ["0.8"], "line_width": "0" }),
+        vec![ObjectSpec {
+            id: "60c4270b-c049-442a-8313-7564f4cad7d0",
+            name: "1.2mm Wall 0.8",
+            asset_id: "import:asset:wall12",
+            triangle_count: 12,
+            translation_mm: [30.0, 30.0, 0.0],
+            config: json!({}),
+        }],
+    );
+    let summary_08 = audit(&session_08);
+    assert!(summary_08.thin_feature_count > 0);
+    assert!(summary_08.min_feature_thickness_mm <= 1.25);
+}
+
+#[test]
+fn audit_candidate_meshes_reports_node_thin_wall_and_bed_overflow() {
+    let (pos, idx) = box_mesh([10.0, 10.0, 0.0], [10.6, 30.0, 15.0]);
+    let session = build_session(
+        vec![],
+        json!({
+            "nozzle_diameter": ["0.4"],
+            "line_width": "0.42",
+            "printable_area": ["0x0", "200x0", "200x200", "0x200"],
+            "printable_height": "200"
+        }),
+        vec![],
+    );
+    let snapshot = session.snapshot();
+    let state = snapshot.state();
+    let pos_f32: Vec<f32> = pos.iter().map(|&v| v as f32).collect();
+    let node_ids = vec![7u32; idx.len() / 3];
+    let report = orcaxr_project::printability::audit_candidate_meshes(
+        state,
+        None,
+        &[orcaxr_project::printability::CandidateMeshBody {
+            body_tag: "label_rim",
+            positions: &pos_f32,
+            indices: &idx,
+            face_node_ids: Some(&node_ids),
+        }],
+        None,
+    )
+    .expect("candidate audit should succeed");
+
+    assert!((report.thin_wall_threshold_mm - 0.84).abs() < 1e-6);
+    assert!(report.fits_build_volume);
+    assert!(report.thin_feature_count > 0);
+    assert!(report.min_feature_thickness_mm < 0.7);
+    assert!(
+        report
+            .node_defects
+            .iter()
+            .any(|d| d.node_id == 7 && d.kind == "thin_wall" && d.body_tag == "label_rim")
+    );
+
+    // Oversized candidate exceeding 200x200 bed
+    let (big_pos, big_idx) = box_mesh([0.0, 0.0, 0.0], [260.0, 50.0, 10.0]);
+    let big_pos_f32: Vec<f32> = big_pos.iter().map(|&v| v as f32).collect();
+    let big_report = orcaxr_project::printability::audit_candidate_meshes(
+        state,
+        None,
+        &[orcaxr_project::printability::CandidateMeshBody {
+            body_tag: "bracket",
+            positions: &big_pos_f32,
+            indices: &big_idx,
+            face_node_ids: None,
+        }],
+        None,
+    )
+    .expect("oversized candidate audit should succeed");
+    assert!(!big_report.fits_build_volume);
+    assert!(big_report.warnings.iter().any(|w| w.contains("exceed")));
+}

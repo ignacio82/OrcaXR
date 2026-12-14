@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,11 @@ fun McpSettingsDialog(onDismiss: () -> Unit) {
     val auth = McpManager.auth
     var isRunning by remember { mutableStateOf(McpManager.isRunning) }
     var allowLan by remember { mutableStateOf(auth?.allowLan ?: false) }
+    var parametricEnabled by remember { mutableStateOf(auth?.parametricEnabled ?: true) }
+    var cadStats by remember { mutableStateOf(dev.orcaxr.nativeapp.mcp.tools.ModelingTools.liveCadBridge.cacheStats()) }
+    var corsOriginsText by remember {
+        mutableStateOf(auth?.allowedCorsOrigins?.sorted()?.joinToString(", ") ?: "")
+    }
     var token by remember { mutableStateOf(auth?.token ?: "") }
     var clientCount by remember { mutableIntStateOf(McpManager.clientCount) }
     val port = McpManager.port
@@ -267,6 +273,82 @@ fun McpSettingsDialog(onDismiss: () -> Unit) {
                             "Binds to 0.0.0.0. Protected by Bearer token.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+
+                // Parametric CAD authoring toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = parametricEnabled,
+                        onCheckedChange = { checked ->
+                            parametricEnabled = checked
+                            auth?.parametricEnabled = checked
+                        },
+                    )
+                    Column(modifier = Modifier.padding(start = 8.dp)) {
+                        Text("Enable Parametric CAD Tools", fontWeight = FontWeight.Medium)
+                        Text(
+                            "Allows MCP model drafting and parameter updates inside bounded CAD budgets.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+
+                // CAD draft cache & budget stats card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Parametric CAD Cache & Budgets", fontWeight = FontWeight.SemiBold)
+                        val usedMb = cadStats.cacheBytes / (1024.0 * 1024.0)
+                        val maxMb = cadStats.maxCacheBytes / (1024.0 * 1024.0)
+                        Text(
+                            "Cached Drafts: ${cadStats.draftCount} / ${cadStats.maxDrafts} • Memory: ${"%.2f".format(usedMb)} / ${"%.0f".format(maxMb)} MiB",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                dev.orcaxr.nativeapp.mcp.tools.ModelingTools.liveCadBridge.clearDrafts()
+                                cadStats = dev.orcaxr.nativeapp.mcp.tools.ModelingTools.liveCadBridge.cacheStats()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Clear CAD Draft Cache")
+                        }
+                    }
+                }
+
+                // Allowed CORS origins (wildcards are never allowed; loopback is always permitted)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Allowed Browser Origins (CORS)", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Loopback origins are always allowed. Add comma-separated http(s)://host[:port] origins if needed (wildcards are rejected).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                        OutlinedTextField(
+                            value = corsOriginsText,
+                            onValueChange = { updated ->
+                                corsOriginsText = updated
+                                auth?.allowedCorsOrigins = updated
+                                    .split(',', '\n')
+                                    .mapNotNull { dev.orcaxr.nativeapp.mcp.McpAuth.normalizeOrigin(it) }
+                                    .toSet()
+                            },
+                            placeholder = { Text("https://studio.local:8443") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }

@@ -76,6 +76,7 @@
   "actions.actionContext.keyboardShortcuts": "Atalhos de Teclado",
   "app.externalSlicer.offline": "Desconectado",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Cancelar",
   "dialog.recreateModelColors.cancel": "Cancelar",
   "menuSection.add.label": "Adicionar",
   "menuSection.calibration.label": "Calibração",

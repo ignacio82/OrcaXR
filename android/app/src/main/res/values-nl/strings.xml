@@ -109,4 +109,5 @@
     <string name="change_colors_reset">Terugzetten</string>
     <string name="change_colors_cancel">Annuleren</string>
     <string name="change_colors_apply">Toepassen</string>
+    <string name="parametric_override_cancel">Annuleren</string>
 </resources>

@@ -596,4 +596,42 @@ class OrcaAiAssistantTest {
         assertEquals(listOf("obj:1"), h.explicitObjectIds)
         assertTrue(h.handoffNote.contains("AMBIGUOUS_FILAMENT"))
     }
+
+    @Test
+    fun testSelectToolsGatesParametricToolsToAvoidWallSettingCollision() {
+        val available = listOf(
+            LlmToolDefinition("update_print_settings", "Update slicer print settings", emptyMap()),
+            LlmToolDefinition("model_update_params", "Adjust named numeric parameters on a parametric model", emptyMap()),
+            LlmToolDefinition("model_inspect", "Inspect parametric model dimensions", emptyMap()),
+            LlmToolDefinition("slice_active_plate", "Slice active plate", emptyMap()),
+        )
+
+        // Without parametric context: "wall" must NOT expose model_update_params
+        val withoutParametric = OrcaAiAssistant.selectToolsForPrompt(
+            prompt = "increase wall loops to 4",
+            availableTools = available,
+            hasParametricContext = false,
+        )
+        assertFalse(withoutParametric.any { it.name == "model_update_params" })
+        assertFalse(withoutParametric.any { it.name == "model_inspect" })
+        assertEquals("update_print_settings", withoutParametric.first().name)
+
+        // With parametric context: "make wall thickness 3mm thicker" ranks model_update_params first
+        val withParametric = OrcaAiAssistant.selectToolsForPrompt(
+            prompt = "make wall thickness 3mm thicker",
+            availableTools = available,
+            hasParametricContext = true,
+        )
+        assertTrue(withParametric.any { it.name == "model_update_params" })
+        assertEquals("model_update_params", withParametric.first().name)
+    }
+
+    @Test
+    fun testTruncateToolResultForLlmCapsAt1600Chars() {
+        val huge = "A".repeat(4000)
+        val truncated = OrcaAiAssistant.truncateToolResultForLlm(huge)
+        assertEquals(1600, truncated.length)
+        assertTrue(truncated.endsWith("..."))
+        assertEquals("short", OrcaAiAssistant.truncateToolResultForLlm("short"))
+    }
 }

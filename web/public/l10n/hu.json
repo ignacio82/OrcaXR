@@ -65,6 +65,7 @@
   "actionGroup.view.label": "Nézet",
   "actions.actionContext.keyboardShortcuts": "Gyorsbillentyűk",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Mégse",
   "dialog.recreateModelColors.cancel": "Mégse",
   "menuSection.add.label": "Hozzáadás",
   "menuSection.calibration.label": "Kalibrálás",

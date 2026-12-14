@@ -15,7 +15,7 @@ from artifacts import ROOT, inputs, sha256
 def verify_manifest(path, directory, kind):
     value = json.loads(path.read_text())
     assert value["schemaVersion"] == 1 and value["kind"] == kind, "Wrong artifact manifest"
-    assert value["inputs"] == inputs(), "Shared-core inputs changed; rebuild before packaging"
+    assert value["inputs"] == inputs(kind), "Shared-core inputs changed; rebuild before packaging"
     for name, digest in value["outputs"].items():
         target = (directory / name).resolve()
         assert target.is_relative_to(directory.resolve()), "Invalid artifact path"
@@ -111,13 +111,19 @@ def main():
     parser.add_argument("--wasm", action="store_true")
     parser.add_argument("--project-wasm", action="store_true")
     parser.add_argument("--printer-wasm", action="store_true")
+    parser.add_argument("--cad-wasm", action="store_true")
     parser.add_argument("--apk", type=Path)
     parser.add_argument("--abi", choices=["arm64-v8a", "x86_64"], action="append")
     parser.add_argument("--ndk", type=Path)
     args = parser.parse_args()
-    assert args.wasm or args.project_wasm or args.printer_wasm or args.apk, (
-        "Choose --wasm, --project-wasm, --printer-wasm and/or --apk")
-    for selected, kind in [(args.wasm, None), (args.project_wasm, "project"), (args.printer_wasm, "printer")]:
+    assert args.wasm or args.project_wasm or args.printer_wasm or args.cad_wasm or args.apk, (
+        "Choose --wasm, --project-wasm, --printer-wasm, --cad-wasm and/or --apk")
+    for selected, kind in [
+        (args.wasm, None),
+        (args.project_wasm, "project"),
+        (args.printer_wasm, "printer"),
+        (args.cad_wasm, "cad"),
+    ]:
         if not selected:
             continue
         directory = ROOT / (f"core/dist/{kind}-wasm" if kind else "core/dist/wasm")

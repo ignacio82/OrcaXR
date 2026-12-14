@@ -27,29 +27,55 @@ const CORE_BUILD_SCRIPTS = [
   "tools/cross-platform/build-wasm.py",
   "tools/cross-platform/verify-artifacts.py",
 ];
-function inputs() {
-  const paths = [
-    "core/Cargo.toml",
-    "core/Cargo.lock",
-    "core/rust-toolchain.toml",
-    ...walk("core/crates").filter((p) => /\.(rs|toml)$/.test(p)),
-    ...walk("contracts").filter(
-      (p) => p.endsWith(".json") && p !== "contracts/android-strings.json",
-    ),
-    ...CORE_BUILD_SCRIPTS,
-  ];
-  return Object.fromEntries(paths.sort().map((p) => [p, hash(read(p))]));
+const CAD_ONLY_CONTRACTS = new Set([
+  "contracts/mcp-modeling.schema.json",
+  "contracts/parametric-recipe.schema.json",
+]);
+function inputs(kind) {
+  let paths;
+  if (kind === "cad") {
+    paths = [
+      "core/Cargo.toml",
+      "core/Cargo.lock",
+      "core/rust-toolchain.toml",
+      ...["orcaxr-cad", "orcaxr-contracts", "orcaxr-wasm"].flatMap((crate) =>
+        walk(`core/crates/${crate}`).filter((p) => /\.(rs|toml)$/.test(p)),
+      ),
+      "contracts/parametric-recipe.schema.json",
+      ...CORE_BUILD_SCRIPTS,
+    ];
+  } else {
+    paths = [
+      "core/Cargo.toml",
+      "core/Cargo.lock",
+      "core/rust-toolchain.toml",
+      ...walk("core/crates").filter(
+        (p) => /\.(rs|toml)$/.test(p) && !p.startsWith("core/crates/orcaxr-cad/"),
+      ),
+      ...walk("contracts").filter(
+        (p) =>
+          p.endsWith(".json") &&
+          p !== "contracts/android-strings.json" &&
+          !CAD_ONLY_CONTRACTS.has(p),
+      ),
+      ...CORE_BUILD_SCRIPTS,
+    ];
+  }
+  return Object.fromEntries(
+    [...new Set(paths)].sort().map((p) => [p, hash(read(p))]),
+  );
 }
 const writing = process.argv.includes("--write");
-// Three packages: the computation core (G-code preview, the default
-// features), the project core and the printer core, each selecting only its
-// own feature. The printer core is a production asset precached for offline
-// LAN printing, so it is kept apart from the much larger project core.
+// Four packages: the computation core (G-code preview, the default
+// features), the project core, the printer core, and the lazy-loaded CAD core,
+// each selecting only its own feature.
 const kind = process.argv.includes("--project")
   ? "project"
   : process.argv.includes("--printer")
     ? "printer"
-    : "computation";
+    : process.argv.includes("--cad")
+      ? "cad"
+      : "computation";
 const set = {
   computation: {
     browserRoot: "core/browser",
@@ -75,6 +101,14 @@ const set = {
     publicPrefix: "core-printer",
     constant: "CORE_PRINTER_ASSET",
   },
+  cad: {
+    browserRoot: "core/browser/cad",
+    distRoot: "core/dist/cad-wasm",
+    manifestKind: "browser-cad-wasm",
+    features: ["cad"],
+    publicPrefix: "core-cad",
+    constant: "CORE_CAD_ASSET",
+  },
 }[kind];
 const { browserRoot, distRoot, publicPrefix } = set;
 const manifest = json(
@@ -88,7 +122,7 @@ assert.deepEqual(manifest.features, set.features);
 assert.equal(manifest.defaultFeatures, kind === "computation");
 assert.deepEqual(
   manifest.inputs,
-  inputs(),
+  inputs(kind),
   "Shared core source drift; rebuild then package --write",
 );
 const names = [
@@ -135,8 +169,10 @@ const bytes = Object.fromEntries(
 // would slow the archive, mesh and paint paths, so the bound moves instead.
 assert.ok(
   bytes["orcaxr_core_bg.wasm"].length <
-    (kind === "printer" ? 3 : kind === "project" ? 12 : 10) * 1024 * 1024,
-  "Core executable exceeds its package bound",
+    (kind === "printer" ? 3 : kind === "cad" ? 4 : kind === "project" ? 12 : 10) *
+      1024 *
+      1024,
+  `Core executable exceeds its package bound (${bytes["orcaxr_core_bg.wasm"].length} bytes)`,
 );
 const asset = {
   setId,

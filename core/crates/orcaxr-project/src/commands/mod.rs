@@ -14,6 +14,7 @@ mod layer_ranges;
 mod lifecycle;
 mod mixed;
 mod objects;
+mod parametric;
 mod project_plate;
 mod settings_overrides;
 mod split_objects;
@@ -134,6 +135,8 @@ enum Kind {
     AddDrawn(Box<drawn_parts::AddDrawnPart>),
     Recut(Box<drawn_parts::RecutPart>),
     Auxiliary(Box<auxiliaries::AuxiliaryCommand>),
+    UpsertParametric(Box<parametric::UpsertParametricObject>),
+    DetachParametric(Box<parametric::DetachParametricObject>),
     /// `ReplaceProjectCommand`: a whole next state, validated on every apply.
     ReplaceProject {
         next: Arc<ProjectState>,
@@ -855,6 +858,34 @@ impl PreparedCommand {
             kind: Kind::AddObject(Box::new(command)),
         })
     }
+    /// `UpsertParametricObjectCommand`: insert or update a parametric object with pre-baked assets.
+    pub fn upsert_parametric_object(
+        plate: PlateId,
+        record: Arc<ProjectObject>,
+        assets: Vec<StagedAsset>,
+        replace_object_id: Option<ObjectId>,
+        allow_override: bool,
+    ) -> Result<Self, PreparationError> {
+        let (command, label) = parametric::UpsertParametricObject::new(
+            plate,
+            record,
+            assets,
+            replace_object_id,
+            allow_override,
+        )?;
+        Ok(Self {
+            label,
+            kind: Kind::UpsertParametric(Box::new(command)),
+        })
+    }
+    /// `DetachParametricObjectCommand`: strip parametric binding while keeping baked meshes and paint.
+    pub fn detach_parametric_object(object_id: ObjectId) -> Self {
+        let (command, label) = parametric::DetachParametricObject::new(object_id);
+        Self {
+            label,
+            kind: Kind::DetachParametric(Box::new(command)),
+        }
+    }
     /// `AddVolumeCommand`: a volume record and the payload it references.
     pub fn add_volume(object: ObjectId, volume: Arc<ProjectVolume>, asset: StagedAsset) -> Self {
         let (command, label) = asset_commands::AddVolume::new(object, volume, asset);
@@ -994,6 +1025,8 @@ impl PreparedCommand {
             Kind::AddDrawn(ref c) => c.reason(),
             Kind::Recut(ref c) => c.reason(),
             Kind::Auxiliary(ref c) => c.reason(),
+            Kind::UpsertParametric(_) => "upsert-parametric-object",
+            Kind::DetachParametric(_) => "detach-parametric-object",
         }
     }
 }
@@ -1075,6 +1108,8 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
             }
             Kind::Recut(c) => c.apply(context, reason)?,
             Kind::Auxiliary(c) => c.apply(context, reason)?,
+            Kind::UpsertParametric(c) => c.apply(context, reason)?,
+            Kind::DetachParametric(c) => c.apply(context, reason)?,
             Kind::Add {
                 plate,
                 activate,
@@ -1261,6 +1296,8 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
             }
             Kind::Recut(c) => return c.revert(context),
             Kind::Auxiliary(c) => return c.revert(context, reason),
+            Kind::UpsertParametric(c) => return c.revert(context, reason),
+            Kind::DetachParametric(c) => return c.revert(context, reason),
             Kind::LayerRange(_) => {
                 let Kind::LayerRange(c) = &mut self.kind else {
                     unreachable!()
@@ -1351,6 +1388,8 @@ impl<P: TimestampPolicy> ProjectCommand<P> for PreparedCommand {
             Kind::MeshBoolean(c) => c.estimate().map_err(|_| CommandError::Encoding),
             Kind::SplitParts(c) => c.estimate().map_err(|_| CommandError::Encoding),
             Kind::Auxiliary(c) => c.estimate().map_err(|_| CommandError::Encoding),
+            Kind::UpsertParametric(c) => c.estimate().map_err(|_| CommandError::Encoding),
+            Kind::DetachParametric(_) => Ok(128),
             Kind::ReplaceProject { next, previous } => {
                 let previous = match previous {
                     Some(p) => canonical_length(p.state()).map_err(|_| CommandError::Encoding)?,

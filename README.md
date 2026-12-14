@@ -31,6 +31,7 @@
   - **Single-Extruder Sparse-Slot Auto-Remap**: Slice a plate from a multi-color `.3mf` that uses only one non-zero filament slot on a single-extruder printer (like the Elegoo Centauri Carbon) — OrcaXR remaps it to `T0` while preserving all temperatures, color, material, flow, and volumetric speed without altering your multi-plate project.
   - **Device-Local Print Energy Cost Estimator**: Configure your local electricity rate and printer wattage profile to see estimated kWh and energy cost alongside filament usage in the G-code preview.
   - **Full Canonical Multi-Plate Editing**: Multi-plate layout, transforms, adaptive facet painting (color, support, seam, fuzzy skin, brim ears), height ranges, text/SVG emboss, wipe tower, and lossless `.3mf` round-trips.
+  - **MCP Parametric 3D Modeling & External CAD Import**: Connect AI agents (Claude, Codex, Antigravity) via **WebMCP** or the **embedded Android MCP server** to import external CAD (`STEP`, `3MF`, `STL`, `OBJ`, `AMF`, `ZIP`) or author and iterate on multi-body parametric models directly inside OrcaXR — powered by a deterministic pure-Rust **`orcaxr-cad`** engine (`manifold-rust`, lazy-loaded browser WASM & native Android JNI), inline `.3mf` parametric persistence, paint/mesh conflict protection with human confirmation modals, and on-device voice/AI parameter tuning.
   - **Powered by XRBlocks**: Spatial WebXR interactions and UI powered by [XRBlocks](https://xrblocks.github.io/).
 
 ## Getting Started
@@ -72,6 +73,15 @@ python3 fix-moonraker.py --host printer.local --username root
 ```
 
 They use keys or your SSH agent and require an already verified `known_hosts` entry. Verify the printer's host-key fingerprint through a trusted channel before adding it with your normal SSH client. `--known-hosts` selects another verified file; `--identity` selects a private key. If the printer requires a password, add `--password` to use OpenSSH's hidden terminal prompt. The scripts never embed, store, or log authentication credentials.
+
+### MCP Parametric Modeling & External CAD Import
+
+OrcaXR exposes a 5-tool Model Context Protocol (MCP) modeling suite across both the **Web App (WebMCP)** and the **Native Android App (embedded loopback/LAN MCP server)**:
+
+- **`model_import`**: Import `STEP`, `3MF`, `STL`, `OBJ`, `AMF`, or `ZIP` models via raw binary `POST /mcp/upload` (Android), user-granted `content://` / staged browser handles, or bounded inline base64 payloads, with automatic unitless STL/OBJ scale checks and printability audits.
+- **`model_draft` / `model_inspect`**: Evaluate Z-up mm schema-1 parametric JSON operation graphs (`contracts/parametric-recipe.schema.json`) in isolation using deterministic `manifold-rust` CSG, returning watertight mesh metrics, pairwise clearances, nozzle-aware printability checks, and `<= 64 KiB` 2D Z-section SVGs.
+- **`model_commit` / `model_update_params`**: Commit multi-body parametric parts onto the active build plate as one undoable step, persisting recipes inline inside `.3mf` (`ProjectObject::extension_data`) without auto-evaluating on load. Re-baking preserves plate placement, transforms, settings, and `bodyTag`-matched filament assignments while protecting manual facet paint and mesh edits behind explicit conflict policies (`refuse`, `fork_new_object`, `detach_parametric`, or human confirmation via `request_override`).
+- **On-Device Android AI**: Adjust named parameters on parametric models by voice or chat via Gemini Nano / LiteRT Gemma with automatic priority admission and conflict handoff.
 
 ### Self-Hosting / All-in-One Container (Docker)
 

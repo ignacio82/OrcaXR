@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "name": "Parametric Enclosure With Wall And Mounting Bosses",
+  "units": "mm",
+  "upAxis": "Z",
+  "params": {
+    "outer_w": { "value": 80, "min": 30, "max": 220, "unit": "mm" },
+    "outer_d": { "value": 50, "min": 25, "max": 200, "unit": "mm" },
+    "height": { "value": 24, "min": 8, "max": 120, "unit": "mm" },
+    "wall_t": { "value": 2.4, "min": 0.8, "max": 10, "unit": "mm" },
+    "hole_d": { "value": 3.2, "min": 1.5, "max": 10, "unit": "mm" }
+  },
+  "nodes": [
+    { "id": "outer_2d", "op": "rect_2d", "width": "outer_w", "height": "outer_d", "center": true },
+    { "id": "outer_fillet", "op": "fillet_2d", "input": "outer_2d", "radius": 5, "segments": 16 },
+    { "id": "inner_2d", "op": "offset_2d", "input": "outer_fillet", "delta": "-wall_t", "join": "round", "segments": 16 },
+    { "id": "outer_shell", "op": "extrude", "profile": "outer_fillet", "height": "height", "anchor": "bottom_center" },
+    { "id": "cavity_raw", "op": "extrude", "profile": "inner_2d", "height": "height", "anchor": "bottom_center" },
+    { "id": "cavity", "op": "transform", "input": "cavity_raw", "translate": [0, 0, "wall_t"] },
+    { "id": "enclosure", "op": "boolean", "mode": "difference", "inputs": ["outer_shell", "cavity"] },
+    { "id": "boss", "op": "cylinder", "height": "height - 4", "radius": "hole_d", "segments": 24, "anchor": "bottom_center" },
+    { "id": "boss_bore", "op": "cylinder", "height": "height", "radius": "hole_d / 2", "segments": 24, "anchor": "bottom_center" },
+    { "id": "boss_hollow", "op": "boolean", "mode": "difference", "inputs": ["boss", "boss_bore"] },
+    { "id": "boss_shifted", "op": "transform", "input": "boss_hollow", "translate": ["outer_w/2 - wall_t - hole_d - 2", "outer_d/2 - wall_t - hole_d - 2", "wall_t"] },
+    { "id": "boss_mirror_x", "op": "mirror", "input": "boss_shifted", "normal": [1, 0, 0] },
+    { "id": "enclosure_with_bosses", "op": "boolean", "mode": "union", "inputs": ["enclosure", "boss_shifted", "boss_mirror_x"] }
+  ],
+  "outputs": [
+    { "bodyTag": "enclosure", "node": "enclosure_with_bosses", "role": "model", "filamentRole": "primary" }
+  ]
+}

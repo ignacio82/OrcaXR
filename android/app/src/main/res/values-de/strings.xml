@@ -120,4 +120,5 @@
     <string name="change_colors_reset">Zurücksetzen</string>
     <string name="change_colors_cancel">Abbrechen</string>
     <string name="change_colors_apply">Anwenden</string>
+    <string name="parametric_override_cancel">Abbrechen</string>
 </resources>

@@ -107,4 +107,5 @@
     <string name="change_colors_reset">Visszaállítás</string>
     <string name="change_colors_cancel">Mégse</string>
     <string name="change_colors_apply">Alkalmaz</string>
+    <string name="parametric_override_cancel">Mégse</string>
 </resources>

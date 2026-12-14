@@ -14,6 +14,7 @@ assert.match(generated, /SKIP_WAITING/, 'application updates must wait for an ex
 assert.doesNotMatch(generated, /clientsClaim\(/, 'updates must not automatically replace controlled clients');
 assert.match(generated, /orcaxr-slicer/, 'PWA must keep a separate slicer cache');
 assert.match(generated, /orcaxr-project-core/, 'PWA must keep a separate project-core cache');
+assert.match(generated, /orcaxr-cad-core/, 'PWA must keep a separate cad-core cache');
 assert.match(generated, /orcaxr-settings-schema/, 'PWA must keep a bounded runtime settings-schema cache');
 assert.doesNotMatch(
   generated,
@@ -25,11 +26,17 @@ assert.doesNotMatch(
   /url:["'][^"']*core-project\//,
   'shared project WASM artifacts must not enter the preview precache',
 );
+assert.doesNotMatch(
+  generated,
+  /url:["'][^"']*core-cad\//,
+  'lazy CAD WASM artifacts must not enter the offline precache',
+);
 for (const file of iconFiles) {
   assert(generated.includes(`icons/material/${file}`), `${file} must be available offline`);
 }
 assert.match(staticWorker, /SLICER_CACHE/);
 assert.match(staticWorker, /PROJECT_CORE_CACHE/);
+assert.match(staticWorker, /CAD_CORE_CACHE/);
 assert.match(
   staticWorker,
   /shell-v4/,
@@ -42,6 +49,7 @@ const preview = JSON.parse(await readFile(join(root, 'dist', 'core-preview-asset
 assert.equal(preview.schemaVersion, 1);
 assert.equal(preview.workerProtocol, 2);
 assert.ok(preview.assets.every((asset) => !asset.startsWith('core-project/')));
+assert.ok(preview.assets.every((asset) => !asset.startsWith('core-cad/')));
 assert.ok(preview.assets.some((asset) => /projectArchive\.worker-.*\.js$/.test(asset)));
 assert.ok(preview.assets.some((asset) => /gcodePreview\.worker-.*\.js$/.test(asset)));
 assert.ok(preview.assets.some((asset) => /WorkerGcodePreviewSession-.*\.js$/.test(asset)));

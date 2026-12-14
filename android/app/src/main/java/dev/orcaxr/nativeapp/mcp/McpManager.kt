@@ -3,6 +3,7 @@ package dev.orcaxr.nativeapp.mcp
 import android.content.Context
 import dev.orcaxr.nativeapp.mcp.tools.ActionTools
 import dev.orcaxr.nativeapp.mcp.tools.DeviceTools
+import dev.orcaxr.nativeapp.mcp.tools.ModelingTools
 import dev.orcaxr.nativeapp.mcp.tools.PrintSettingsTools
 import dev.orcaxr.nativeapp.mcp.tools.SliceTools
 import dev.orcaxr.nativeapp.mcp.tools.SystemTools
@@ -50,11 +51,13 @@ object McpManager : AutoCloseable {
         DeviceTools.register(registry, mcpContext)
         UiTools.register(registry, mcpContext)
         VisionTools.register(registry, mcpContext)
+        ModelingTools.register(registry, mcpContext, { serverInstance }) { authInstance }
 
         val jsonRpc = McpJsonRpc(registry)
         jsonRpcInstance = jsonRpc
 
-        val server = McpServer(auth, jsonRpc)
+        val uploadDir = java.io.File(appContext.cacheDir, "mcp-uploads")
+        val server = McpServer(auth, jsonRpc, uploadDir = uploadDir)
         serverInstance = server
 
         if (auth.serverEnabled) {
@@ -80,6 +83,7 @@ object McpManager : AutoCloseable {
 
     override fun close() {
         stop()
+        ModelingTools.clearParametricState()
         serverInstance?.close()
         serverInstance = null
     }

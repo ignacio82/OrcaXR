@@ -117,4 +117,5 @@
     <string name="change_colors_reset">Скинути</string>
     <string name="change_colors_cancel">Скасувати</string>
     <string name="change_colors_apply">Застосувати</string>
+    <string name="parametric_override_cancel">Скасувати</string>
 </resources>

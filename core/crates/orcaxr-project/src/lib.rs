@@ -43,6 +43,7 @@ pub mod mesh;
 pub mod mesh_packet;
 pub mod model;
 pub mod objects_tree;
+pub mod parametric;
 pub mod picking;
 pub mod placement;
 pub mod primitives;

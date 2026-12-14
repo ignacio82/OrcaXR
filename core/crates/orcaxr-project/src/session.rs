@@ -533,6 +533,7 @@ impl<P: TimestampPolicy> ProjectSession<P> {
     }
     /// On-demand `(volumeId, effectiveFilamentId)` bindings for live 3D color-remap
     /// preview without modifying canonical `RenderVolume`.
+    #[allow(clippy::type_complexity)]
     pub fn volume_filament_bindings(
         &self,
         scope: &wire::ModelColorScope,

@@ -279,6 +279,9 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     })
 
     init {
+        dev.orcaxr.nativeapp.mcp.tools.ModelingTools.attachOverrideUiListener { pending ->
+            main.post { pendingParametricOverride = pending }
+        }
         work {
             workspace = ProjectWorkspace(recovery = recovery)
             val sync = SceneSync(
@@ -901,6 +904,126 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             }
         }
     }
+
+    /**
+     * Stages, validates, and commits an external model import for MCP `model_import`
+     * (`upload_handle` file or user-granted `content://` URI), routing STEP/STP through
+     * [LocalEngineClient.runStepImport] and 3MF through geometry-only merge, then returning
+     * the committed object IDs, bed bounds, and inline printability summary.
+     */
+    fun importExternalModelForMcp(
+        filename: String,
+        input: ProjectDocumentInput,
+        targetPlateId: String? = null,
+    ): CompletableFuture<McpImportedModelReport> = started.thenApply { ws ->
+        val ext = DropIntake.extension(filename)
+        val beforeIds = view.rows
+            .mapNotNull { row ->
+                val obj = ((row.entity as? ProjectIntents.OptionalObjectTreeEntity.Value)?.value
+                    as? ProjectIntents.ObjectTreeEntity.Object)?.value ?: return@mapNotNull null
+                String(CharArray(obj.size) { i -> obj[i].toChar() })
+            }
+            .toSet()
+
+        val candidate = when (ext) {
+            "step", "stp" -> {
+                val jobId = java.util.UUID.randomUUID().toString().replace("-", "")
+                val job = dev.orcaxr.core.LocalSlicing.stageStepImport(engineJobs, jobId) { out ->
+                    input.openInput().use { it.copyTo(out) }
+                }
+                try {
+                    val end = engine.runStepImport(job, { _, _ -> }, { false })
+                    val reported = (end as? dev.orcaxr.core.LocalEngineEnd.Reported)?.result
+                    val completed = reported as? dev.orcaxr.core.LocalEngineResult.MeshCompleted
+                        ?: throw IllegalStateException(
+                            (reported as? dev.orcaxr.core.LocalEngineResult.Failed)?.message ?: "STEP import failed.",
+                        )
+                    val part = File(engineJobs, "$jobId.stl")
+                    val (stlBytes, _) = dev.orcaxr.core.LocalSlicing.claimMesh(job.output, completed, part)
+                    val stlName = filename.substringBeforeLast('.', filename) + ".stl"
+                    ws.prepareImport(
+                        object : ProjectDocumentInput {
+                            override val reportedLength: Long = stlBytes.size.toLong()
+                            override fun openInput() = java.io.ByteArrayInputStream(stlBytes)
+                        },
+                        stlName,
+                    ).get()
+                } finally {
+                    dev.orcaxr.core.LocalSlicing.discard(job.directory)
+                }
+            }
+            "3mf" -> ws.prepareGeometryImport(input, filename).get()
+            else -> ws.prepareImport(input, filename).get()
+        }
+
+        val acknowledgements = mutableListOf<String>()
+        var previewObjectCount = 0
+        candidate.use { staged ->
+            if (staged.blocked) {
+                throw IllegalStateException("Import blocked by validation rules for $filename")
+            }
+            val preview = JSONObject(staged.preview)
+            val req = preview.optJSONArray("requiredAcknowledgementIds")
+            if (req != null) {
+                for (i in 0 until req.length()) {
+                    acknowledgements.add(req.getString(i))
+                }
+            }
+            previewObjectCount = preview.optJSONObject("counts")?.optInt("objects") ?: 0
+            ws.commitImport(staged, acknowledgements).get()
+        }
+
+        val newObjectIds = view.rows
+            .mapNotNull { row ->
+                val obj = ((row.entity as? ProjectIntents.OptionalObjectTreeEntity.Value)?.value
+                    as? ProjectIntents.ObjectTreeEntity.Object)?.value ?: return@mapNotNull null
+                String(CharArray(obj.size) { i -> obj[i].toChar() })
+            }
+            .filter { it !in beforeIds }
+        val audit = ws.auditPrintability(targetPlateId).get()
+        val summary = (audit as? ProjectIntents.PrintabilityReport.Summary)?.value
+        McpImportedModelReport(
+            filename = filename,
+            extension = ext,
+            objectIds = newObjectIds,
+            importedCount = if (newObjectIds.isNotEmpty()) newObjectIds.size else previewObjectCount,
+            bed = view.bed,
+            printability = summary,
+        )
+    }
+
+    /** Commits a pre-baked parametric object onto the active plate as one undoable step. */
+    fun upsertParametricObjectForMcp(
+        objectJson: String,
+        payloads: List<dev.orcaxr.core.StagedPayload>,
+        replaceObjectId: String? = null,
+        allowOverride: Boolean = false,
+        targetPlateId: String? = null,
+    ): CompletableFuture<Long?> = started.thenCompose { ws ->
+        val plateId = targetPlateId
+            ?: view.activePlate?.id
+            ?: throw IllegalStateException("No build plate is active.")
+        ws.upsertParametricObject(plateId, objectJson, payloads, replaceObjectId, allowOverride)
+    }
+
+    /** Strips parametric binding from [objectId] in one undoable step. */
+    fun detachParametricObjectForMcp(objectId: String): CompletableFuture<Long?> =
+        started.thenCompose { ws -> ws.detachParametricObject(objectId) }
+
+    /** Creates a [ProjectDocumentInput] for a user-granted `content://` URI. */
+    fun openContentDocumentForMcp(uri: Uri): Pair<String, ProjectDocumentInput> {
+        val name = displayName(uri)
+        return name to ContentProjectDocument(resolver, uri)
+    }
+
+    data class McpImportedModelReport(
+        val filename: String,
+        val extension: String,
+        val objectIds: List<String>,
+        val importedCount: Int,
+        val bed: dev.orcaxr.core.WorkspaceBed,
+        val printability: ProjectIntents.PrintabilitySummary?,
+    )
 
     /** The plate's slice preflight as the project stands ([ProjectWorkspace.preflight]), against
      * the chosen profile — or the project's own configuration while an opened project owns it. */
@@ -2024,6 +2147,8 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         private set
     var showAiAssistantDialog by mutableStateOf(false)
         private set
+    var pendingParametricOverride by mutableStateOf<dev.orcaxr.nativeapp.mcp.tools.ModelingTools.PendingOverrideConfirmation?>(null)
+        private set
     var urlRequest by mutableStateOf<String?>(null)
         private set
 
@@ -2039,6 +2164,11 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     fun dismissAiAssistantDialog() { showAiAssistantDialog = false }
     fun openAiAssistantDialog() { showAiAssistantDialog = true }
     fun dismissPresetLibraryDialog() { showPresetLibraryDialog = false }
+    fun resolveParametricOverride(decision: dev.orcaxr.nativeapp.mcp.tools.ModelingTools.OverrideDecision) {
+        work {
+            dev.orcaxr.nativeapp.mcp.tools.ModelingTools.resolvePendingParametricOverride(decision)
+        }
+    }
     fun urlHandled() { urlRequest = null }
 
     val calibrationStore by lazy { PreferencesTextStore(application, "orcaxr.calibration", "history") }
@@ -2831,6 +2961,8 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
 
     /** A new, opened or restored project replaced the last: its picks named the old project's parts, and the view is assembled again. */
     private fun projectReplaced() {
+        dev.orcaxr.nativeapp.mcp.tools.ModelingTools.clearParametricState()
+        pendingParametricOverride = null
         explosionFactor = 1.0
         if (measurePicks.isNotEmpty()) {
             measurePicks = emptyList()

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Sensor Bracket Multi-Body",
+  "units": "mm",
+  "upAxis": "Z",
+  "params": {
+    "w": { "value": 60, "min": 20, "max": 200, "unit": "mm" },
+    "d": { "value": 30, "min": 15, "max": 120, "unit": "mm" },
+    "h": { "value": 6, "min": 2, "max": 30, "unit": "mm" },
+    "hole_d": { "value": 4.2, "min": 2, "max": 12, "unit": "mm" },
+    "fillet_r": { "value": 4, "min": 0, "max": 10, "unit": "mm" }
+  },
+  "nodes": [
+    { "id": "base_rect", "op": "rect_2d", "width": "w", "height": "d", "center": true },
+    { "id": "base_fillet", "op": "fillet_2d", "input": "base_rect", "radius": "fillet_r", "segments": 16 },
+    { "id": "plate", "op": "extrude", "profile": "base_fillet", "height": "h", "anchor": "bottom_center" },
+    { "id": "hole_raw", "op": "cylinder", "height": "h + 2", "radius": "hole_d / 2", "segments": 24, "anchor": "center" },
+    { "id": "hole_left", "op": "transform", "input": "hole_raw", "translate": ["-w/2 + 8", 0, "h/2"] },
+    { "id": "hole_right", "op": "transform", "input": "hole_raw", "translate": ["w/2 - 8", 0, "h/2"] },
+    { "id": "bracket_solid", "op": "boolean", "mode": "difference", "inputs": ["plate", "hole_left", "hole_right"] },
+    { "id": "label_bar", "op": "box", "size": [24, 8, 1.2], "anchor": "bottom_center" },
+    { "id": "label_placed", "op": "transform", "input": "label_bar", "translate": [0, 0, "h"] }
+  ],
+  "outputs": [
+    { "bodyTag": "bracket", "node": "bracket_solid", "role": "model", "filamentRole": "primary" },
+    { "bodyTag": "label", "node": "label_placed", "role": "model", "filamentRole": "accent" }
+  ]
+}

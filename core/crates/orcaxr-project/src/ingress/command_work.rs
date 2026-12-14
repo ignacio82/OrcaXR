@@ -1031,6 +1031,40 @@ fn command(
                 CapturedCommand::import_project(state, assets, label, max_units)
             })
         }
+        layout::COMMAND_UPSERT_PARAMETRIC_OBJECT => {
+            let mut v = fields(layout::COMMAND_UPSERT_PARAMETRIC_OBJECT_LENGTH)?;
+            v.next();
+            let plate = decode::<PlateId>(v.next().unwrap())?;
+            let record = Arc::new(decode::<ProjectObject>(v.next().unwrap())?);
+            let Value::Array(descriptors) = v.next().unwrap() else {
+                return Err(CommandInputError::InvalidShape);
+            };
+            let slots = descriptors
+                .into_iter()
+                .map(|descriptor| declarations.declare(descriptor))
+                .collect::<Result<Vec<_>, _>>()?;
+            let replace_object_id = nullable::<ObjectId>(v.next().unwrap())?;
+            let Value::Bool(allow_override) = v.next().unwrap() else {
+                return Err(CommandInputError::InvalidShape);
+            };
+            Box::new(move |assets| {
+                let assets = slots.iter().map(|&slot| assets[slot].clone()).collect();
+                CapturedCommand::upsert_parametric_object(
+                    plate,
+                    record,
+                    assets,
+                    replace_object_id,
+                    allow_override,
+                    max_units,
+                )
+            })
+        }
+        layout::COMMAND_DETACH_PARAMETRIC_OBJECT => {
+            let mut v = fields(layout::COMMAND_DETACH_PARAMETRIC_OBJECT_LENGTH)?;
+            v.next();
+            let object_id = decode::<ObjectId>(v.next().unwrap())?;
+            Box::new(move |_| CapturedCommand::detach_parametric_object(object_id, max_units))
+        }
         _ => return Err(CommandInputError::InvalidShape),
     };
     Ok(build)

@@ -378,8 +378,8 @@ function releaseReportTests() {
 
   const c = report.targets?.catalog?.targets;
   assert.ok(c, "report has target classification for action catalog");
-  assert.equal(c.webDom.implemented, 227);
-  assert.equal(c.webXr.implemented, 201);
+  assert.equal(c.webDom.implemented, 228);
+  assert.equal(c.webXr.implemented, 202);
   assert.equal(c.androidFlat.implemented, 229);
   assert.equal(c.androidXr.implemented, 229);
 }

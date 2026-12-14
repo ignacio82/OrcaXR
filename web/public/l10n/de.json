@@ -76,6 +76,7 @@
   "actions.actionContext.keyboardShortcuts": "Tastaturkürzel",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Entf",
+  "dialog.parametricOverride.cancel": "Abbrechen",
   "dialog.recreateModelColors.cancel": "Abbrechen",
   "menuSection.add.label": "Hinzufügen",
   "menuSection.calibration.label": "Kalibrierung",

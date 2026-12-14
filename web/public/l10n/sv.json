@@ -65,6 +65,7 @@
   "actions.actionContext.keyboardShortcuts": "Kortkommando",
   "app.externalSlicer.offline": "Offline",
   "app.main.del": "Del",
+  "dialog.parametricOverride.cancel": "Avbryt",
   "dialog.recreateModelColors.cancel": "Avbryt",
   "menuSection.add.label": "Lägg till",
   "menuSection.calibration.label": "Kalibrering",
