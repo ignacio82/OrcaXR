@@ -17,8 +17,8 @@ use super::region::{
     self, Assignment, EncodedNode, Mesh, RegionError, RegionState, Request, Roots,
 };
 use super::region_exchange::{
-    assignments, channel_of, clipping_plane, issues_wire, optional, ranges_wire, region_tool,
-    state_of, transform_of,
+    channel_of, clipping_plane, issues_wire, optional, ranges_wire, region_tool, state_of,
+    transform_of,
 };
 use super::{Channel, FacetChannel, FacetError, Node, PaintValue, State};
 use crate::commands::{
@@ -76,7 +76,7 @@ pub struct PaintStroke {
     annotations_topology_revision: f64,
     assignments: Vec<Assignment>,
     /// The volume's persisted refinement container, shared via `Arc`, until a sample leaves a tree.
-    persisted: Option<crate::model::JsonObject>,
+    persisted: Option<crate::model::RefinementMap>,
     touched: Vec<bool>,
     /// Touched facets in the order a sample first touched them.
     touched_order: Vec<u32>,
@@ -139,13 +139,19 @@ impl PaintStroke {
                 .collect(),
             vertices: decoded.positions,
             annotations_topology_revision: annotations.topology_revision.get(),
-            assignments: assignments(match channel {
-                Channel::Color => annotations.color.value(),
-                Channel::Support => annotations.support.value(),
-                Channel::Seam => annotations.seam.value(),
-                Channel::FuzzySkin => annotations.fuzzy_skin.value(),
-                Channel::Brim => annotations.brim.value(),
-            }),
+            assignments: match channel {
+                Channel::Color => {
+                    super::region_exchange::assignments_from_model(&annotations.color)
+                }
+                Channel::Support => {
+                    super::region_exchange::assignments_from_model(&annotations.support)
+                }
+                Channel::Seam => super::region_exchange::assignments_from_model(&annotations.seam),
+                Channel::FuzzySkin => {
+                    super::region_exchange::assignments_from_model(&annotations.fuzzy_skin)
+                }
+                Channel::Brim => super::region_exchange::assignments_from_model(&annotations.brim),
+            },
             persisted: annotations.refinement.clone(),
             touched: vec![false; triangle_count as usize],
             touched_order: Vec::new(),
@@ -213,13 +219,20 @@ impl PaintStroke {
             tool = tool.with_triangle_splitting();
         }
         let triangle_count = self.guard.triangle_count as usize;
-        let channel_key = self.channel.name().encode_utf16().collect::<Vec<_>>();
-        let persisted_channel = self.persisted.as_ref().and_then(|refinement| {
-            let Value::Object(channels) = refinement.value() else {
-                return None;
-            };
-            channels.get(&channel_key)
-        });
+        let persisted_channel = self
+            .persisted
+            .as_ref()
+            .and_then(|refinement| refinement.get(self.channel.name()));
+        let (refinement_raw, refined_roots) = match self.refinement.as_deref() {
+            Some(roots) => (None, Some(Roots::Nodes(roots))),
+            None => match persisted_channel {
+                Some(crate::model::RefinementChannel::Compact(enc)) => {
+                    (None, Some(Roots::Encoding(enc.as_ref())))
+                }
+                Some(crate::model::RefinementChannel::Raw(raw)) => (Some(raw.as_ref()), None),
+                None => (None, None),
+            },
+        };
         let selected = region::select(&Request {
             mesh: Mesh {
                 vertices: &self.vertices,
@@ -235,11 +248,8 @@ impl PaintStroke {
             clipping_plane: clipping_plane(&request.clipping_plane),
             transform: transform_of(&request.transform),
             highlight_by_angle_degrees: optional(&request.highlight_by_angle_degrees),
-            refinement: match self.refinement {
-                Some(_) => None,
-                None => persisted_channel,
-            },
-            refined_roots: self.refinement.as_deref().map(Roots::Nodes),
+            refinement: refinement_raw,
+            refined_roots,
         })
         .and_then(|selection| {
             let after = region::refinement_after(
@@ -403,7 +413,9 @@ impl PaintStroke {
             .collect::<Result<Vec<_>, _>>()
             .map_err(invalid)?;
         let collapsed = FacetChannel::from_roots(self.channel, nodes, None).map_err(invalid)?;
-        let encoding = collapsed.encoding().map(|encoding| encoding.to_value());
+        let encoding = collapsed.encoding().map(|encoding| {
+            crate::model::RefinementChannel::Compact(std::sync::Arc::new(encoding.clone()))
+        });
         Overlay::draw(
             self.guard.clone(),
             mesh,
@@ -445,7 +457,9 @@ impl PaintStroke {
             .collect::<Result<Vec<_>, _>>()
             .map_err(invalid)?;
         let collapsed = FacetChannel::from_roots(self.channel, nodes, None).map_err(invalid)?;
-        let encoding = collapsed.encoding().map(|encoding| encoding.to_value());
+        let encoding = collapsed.encoding().map(|encoding| {
+            crate::model::RefinementChannel::Compact(std::sync::Arc::new(encoding.clone()))
+        });
         PaintFacets::draw(
             self.guard.clone(),
             self.channel,

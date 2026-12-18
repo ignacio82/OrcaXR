@@ -148,7 +148,7 @@ fn asset_digest_for(state: &ProjectState, asset_id_units: &[u16]) -> Option<Stri
 }
 
 fn has_non_empty_channel<T>(assign: &crate::model::Assignments<T>) -> bool {
-    matches!(assign.value(), Value::Array(items) if !items.is_empty())
+    !assign.is_empty()
 }
 
 /// Inspects a parametric object for manual facet paint, facet refinement, external-slicer

@@ -20,10 +20,12 @@ async function test(name: string, run: () => Promise<void>) {
 function fromSummary(controller: CanonicalWorkspaceController) {
   const summary = controller.getSummary();
   const active = summary.plates.find((plate) => plate.id === summary.activePlateId);
+  const selectionRefs = controller.getObjectsTree().selection.refs;
   return {
     modelCount: active?.instanceCount ?? 0,
     plateCount: summary.plates.length,
-    hasSelection: controller.getObjectsTree().selection.refs.length > 0,
+    hasSelection: selectionRefs.length > 0,
+    hasModelSelection: selectionRefs.some((ref) => ref.kind === 'object' || ref.kind === 'instance'),
     hasInstanceSelection: summary.primaryInstanceId !== undefined,
     canUndo: summary.history.undoCount > 0,
     canRedo: summary.history.redoCount > 0,
@@ -57,7 +59,10 @@ await test('facts follow imports, selection, plates and history', async () => {
     geometry.dispose();
     check('two models', { modelCount: 2 });
     controller.selectInstance(first.instanceId);
-    check('instance selected', { hasSelection: true, hasInstanceSelection: true });
+    check('instance selected', { hasSelection: true, hasModelSelection: true, hasInstanceSelection: true });
+    controller.setObjectsTreeSelection([{ kind: 'object', id: first.objectId }], { kind: 'object', id: first.objectId });
+    check('object selected', { hasSelection: true, hasModelSelection: true, hasInstanceSelection: false });
+    controller.selectInstance(first.instanceId);
     await controller.renameObject(first.objectId, 'Renamed');
     check('edited', { canRedo: false });
     assert.equal(await controller.undoAsync(), true);
@@ -65,7 +70,7 @@ await test('facts follow imports, selection, plates and history', async () => {
     await controller.addPlate('Second plate', { activate: true });
     check('second plate active', { modelCount: 0, plateCount: 2 });
     controller.clearSelection();
-    check('cleared', { hasSelection: false, hasInstanceSelection: false });
+    check('cleared', { hasSelection: false, hasModelSelection: false, hasInstanceSelection: false });
   } finally {
     controller.dispose();
   }

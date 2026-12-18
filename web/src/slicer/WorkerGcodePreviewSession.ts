@@ -110,6 +110,9 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
   get summary() {
     return this.current().summary;
   }
+  get waveScan() {
+    return this.current().waveScan;
+  }
   get layerBounds() {
     return this.current().layerBounds;
   }

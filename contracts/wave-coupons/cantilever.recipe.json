@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "name": "Wave Overhangs Cantilever Coupon (2 Notches)",
+  "units": "mm",
+  "upAxis": "Z",
+  "params": {
+    "shelf_span": {
+      "value": 15,
+      "min": 8,
+      "max": 30,
+      "unit": "mm",
+      "description": "Horizontal cantilever overhang span"
+    },
+    "shelf_z": {
+      "value": 8,
+      "min": 4,
+      "max": 16,
+      "unit": "mm",
+      "description": "Height of overhang underside above the build plate"
+    },
+    "shelf_thickness": {
+      "value": 4,
+      "min": 2,
+      "max": 8,
+      "unit": "mm",
+      "description": "Vertical thickness of the cantilever cap"
+    }
+  },
+  "nodes": [
+    {
+      "id": "pillar",
+      "op": "box",
+      "size": [10, 20, "shelf_z + shelf_thickness"],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "shelf_raw",
+      "op": "box",
+      "size": ["shelf_span + 1", 20, "shelf_thickness"],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "shelf",
+      "op": "transform",
+      "input": "shelf_raw",
+      "translate": [9, 0, "shelf_z"]
+    },
+    {
+      "id": "body_union",
+      "op": "boolean",
+      "mode": "union",
+      "inputs": ["pillar", "shelf"]
+    },
+    {
+      "id": "notch1_raw",
+      "op": "box",
+      "size": [3, 2.2, 2.7],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "notch1",
+      "op": "transform",
+      "input": "notch1_raw",
+      "translate": [1.5, -0.2, -0.2]
+    },
+    {
+      "id": "notch2_raw",
+      "op": "box",
+      "size": [3, 2.2, 2.7],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "notch2",
+      "op": "transform",
+      "input": "notch2_raw",
+      "translate": [6.0, -0.2, -0.2]
+    },
+    {
+      "id": "coupon",
+      "op": "boolean",
+      "mode": "difference",
+      "inputs": ["body_union", "notch1", "notch2"]
+    }
+  ],
+  "outputs": [
+    {
+      "bodyTag": "wave_cantilever_coupon",
+      "node": "coupon",
+      "role": "model"
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 //! reproduced; printer sync draws each adopted tool's ID once, so apply and
 //! redo agree.
 use super::*;
-use crate::facets::{EncodingUpdate, ValidationOptions, remap_color_values};
+use crate::facets::ValidationOptions;
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Clone)]
@@ -988,39 +988,37 @@ fn remap_model_colors<E>(
 
 /// `remapFacetChannelValues` on the colour channel: both halves together, so a
 /// split that becomes uniform moves into the whole-facet assignments.
-/// Borrows `annotations.refinement` directly without cloning the refinement tree.
+/// Operates directly on compact `Assignments<Text>` and `RefinementChannel`
+/// without allocating `Value` or `BTreeMap` trees.
 fn remap_paint<E>(
     volume: &mut ProjectVolume,
     map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>,
 ) -> Result<(), CommandError<E>> {
     let annotations = Arc::make_mut(&mut volume.annotations);
     let color_key = u("color");
-    let refinement_map: Option<&BTreeMap<Vec<u16>, Value>> = annotations
-        .refinement
-        .as_ref()
-        .and_then(|r| match r.value() {
-            Value::Object(fields) => Some(fields),
-            _ => None,
-        });
-    let encoding: Option<&Value> = refinement_map.and_then(|r| r.get(&color_key));
+    let encoding = annotations.refinement.as_ref().and_then(|r| r.get("color"));
     let triangle_count = match encoding {
-        Some(Value::Object(e)) => match e.get(&u("triangleCount")) {
-            Some(Value::Number(n)) => *n,
+        Some(RefinementChannel::Compact(enc)) => enc.triangle_count().number(),
+        Some(RefinementChannel::Raw(raw)) => match raw.as_ref() {
+            Value::Object(e) => match e.get(&u("triangleCount")) {
+                Some(Value::Number(n)) => *n,
+                _ => volume.source.triangle_count.get(),
+            },
             _ => volume.source.triangle_count.get(),
         },
-        _ => volume.source.triangle_count.get(),
+        None => volume.source.triangle_count.get(),
     };
     let options = ValidationOptions::new(triangle_count, "");
     let invalid = || CommandError::domain("Facet paint cannot be remapped");
-    let remapped = remap_color_values(annotations.color.value(), encoding, &options, map)
+    let remapped = crate::facets::remap_color_channel(&annotations.color, encoding, &options, map)
         .map_err(|_| invalid())?;
-    annotations.color = Assignments::from_value(remapped.assignments).map_err(|_| invalid())?;
+    annotations.color = remapped.assignments;
     match remapped.encoding {
-        EncodingUpdate::Unchanged => {}
-        EncodingUpdate::Cleared => {
-            if let Some(existing) = refinement_map {
+        crate::facets::CompactEncodingUpdate::Unchanged => {}
+        crate::facets::CompactEncodingUpdate::Cleared => {
+            if let Some(existing) = &annotations.refinement {
                 let mut next_fields = BTreeMap::new();
-                for (k, v) in existing {
+                for (k, v) in existing.channels() {
                     if k != &color_key {
                         next_fields.insert(k.clone(), v.clone());
                     }
@@ -1028,21 +1026,21 @@ fn remap_paint<E>(
                 annotations.refinement = if next_fields.is_empty() {
                     None
                 } else {
-                    Some(json_object(next_fields)?)
+                    Some(RefinementMap::from_channels(next_fields))
                 };
             }
         }
-        EncodingUpdate::Replaced(new_encoding) => {
+        crate::facets::CompactEncodingUpdate::Replaced(new_encoding) => {
             let mut next_fields = BTreeMap::new();
-            if let Some(existing) = refinement_map {
-                for (k, v) in existing {
+            if let Some(existing) = &annotations.refinement {
+                for (k, v) in existing.channels() {
                     if k != &color_key {
                         next_fields.insert(k.clone(), v.clone());
                     }
                 }
             }
             next_fields.insert(color_key, new_encoding);
-            annotations.refinement = Some(json_object(next_fields)?);
+            annotations.refinement = Some(RefinementMap::from_channels(next_fields));
         }
     }
     Ok(())
@@ -1297,29 +1295,20 @@ fn sync<E>(
                     );
                 }
             }
-            let painted = match volume.annotations.color.value() {
-                Value::Array(items) => items.clone(),
-                _ => Vec::new(),
-            };
-            if !painted.is_empty() {
+            if !volume.annotations.color.is_empty() {
                 let mut originals = spread(
                     extension
                         .as_ref()
                         .and_then(|e| e.get(&u("orcaxr:originalFilamentColors"))),
                 );
-                for assignment in &painted {
-                    let Some(Value::String(value)) = (match assignment {
-                        Value::Object(a) => a.get(&u("value")),
-                        _ => None,
-                    }) else {
-                        continue;
-                    };
-                    if let Some((color, _)) = before.get(value)
-                        && !truthy(originals.get(value))
+                volume.annotations.color.for_each_text_value(|_, value, _| {
+                    let key = value.to_vec();
+                    if let Some((color, _)) = before.get(&key)
+                        && !truthy(originals.get(&key))
                     {
-                        originals.insert(value.clone(), Value::String(color.clone()));
+                        originals.insert(key, Value::String(color.clone()));
                     }
-                }
+                });
                 if !originals.is_empty() {
                     extension
                         .get_or_insert_with(BTreeMap::new)

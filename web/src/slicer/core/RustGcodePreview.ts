@@ -5,6 +5,7 @@ import { GcodePreviewController, type GcodePreviewSessionSource } from '../Gcode
 import { CoreGcodeSource } from './CoreGcodeSource';
 import type { GcodeSourceOptions } from './GcodeRequests';
 import type { GcodeArtifactSummary } from '../GcodeArtifactSummary';
+import { scanWaveOverhangGcodeTs, type WaveScanReport } from '../waveGcodeScan';
 
 export { checkCoreHandshake, fetchCoreAsset } from './CoreAsset';
 
@@ -15,7 +16,11 @@ export async function createRustGcodePreview(
   gcode: string,
   source: GcodePreviewSessionSource,
   options: GcodeSourceOptions = {},
-): Promise<{ readonly preview: GcodePreviewController; readonly summary?: GcodeArtifactSummary }> {
+): Promise<{
+  readonly preview: GcodePreviewController;
+  readonly summary?: GcodeArtifactSummary;
+  readonly waveScan?: WaveScanReport;
+}> {
   const base = new URL(import.meta.env.BASE_URL, globalThis.location.origin);
   await fetchCoreAsset(CORE_BROWSER_ASSET.manifest, base);
   const bytes = await fetchCoreAsset(CORE_BROWSER_ASSET.wasm, base);
@@ -31,13 +36,19 @@ export async function createRustGcodePreview(
       // wasm-bindgen throws the core's refusal code as a string.
       if (error !== 'resource_limit') throw error;
     }
+    let waveScan: WaveScanReport | undefined;
+    try {
+      waveScan = owner.waveScan() ?? scanWaveOverhangGcodeTs(gcode);
+    } catch (error) {
+      if (error !== 'resource_limit' && error !== 'cancelled') throw error;
+    }
     const preview = GcodePreviewController.fromComputation(
       index,
       (window) => owner.openWindow(window),
       source,
       () => owner.dispose(),
     );
-    return { preview, summary };
+    return { preview, summary, waveScan };
   } catch (error) {
     owner.dispose();
     throw error;

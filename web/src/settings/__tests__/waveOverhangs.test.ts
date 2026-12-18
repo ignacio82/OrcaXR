@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { SAFE_KEYS } from '../../slicer/profileKeys';
-import { projectUsesWaveOverhangs, type WaveProjectShape } from '../waveOverhangsProject';
+import { hasScopedWaveOverrides, projectUsesWaveOverhangs, type WaveProjectShape } from '../waveOverhangsProject';
 import {
   WAVE_MASTER_KEY,
   WAVE_OPTION_GROUPS,
@@ -18,10 +19,16 @@ import {
   waveFlowForNozzle,
   waveGenerationBlockers,
   waveMaterialAssessment,
+  waveNotices,
   waveNozzleDiameter,
+  waveNozzleTempSafety,
   waveOption,
+  waveOptionNotes,
   waveOptionText,
   waveValueProblem,
+  withWaveAuto,
+  withWaveBatchOverrides,
+  withWaveTargetOrClear,
   withWaveValue,
   withoutUnknownWaveKeys,
   withoutWaveOverrides,
@@ -316,6 +323,118 @@ test('a project uses waves when any printing region resolves them on, chain by c
     true,
     'a value the engine refuses leaves the inherited one in force',
   );
+  assert.equal(hasScopedWaveOverrides(project({}, { wave_overhangs: '1' })), true);
+  assert.equal(hasScopedWaveOverrides(project({ wave_overhangs: '1' }, { wave_overhangs: '1' })), false);
+});
+
+test('replays shared cross-platform wave-overhang-vectors.json', () => {
+  const vectorsPath = fileURLToPath(
+    new URL('../../../../testdata/cross-platform/wave-overhang-vectors.json', import.meta.url),
+  );
+  const vectors = JSON.parse(readFileSync(vectorsPath, 'utf8'));
+
+  for (const v of vectors.nozzleTempSafety) {
+    const res = waveNozzleTempSafety(v.effectiveConfig, v.activeToolheads);
+    assert.equal(res.minSafeTemp, v.expectedMinSafeTemp, `${v.name}: minSafeTemp`);
+    assert.equal(res.customInitial, v.expectedCustomInitial, `${v.name}: customInitial`);
+    assert.equal(res.divergentMultiMaterial, v.expectedDivergent, `${v.name}: divergent`);
+  }
+
+  for (const v of vectors.sentinelStepping) {
+    const opt = option(v.key);
+    const next = steppedWaveValue(
+      { option: opt, value: v.current, source: 'override', applies: true, autoMode: v.current === opt.passthrough },
+      v.direction,
+      v.effectiveConfig,
+      v.activeToolheads,
+    );
+    assert.equal(next, v.expected, v.name);
+  }
+
+  for (const v of vectors.autoClearPreservesInherited) {
+    const next =
+      v.targetValue !== undefined
+        ? withWaveTargetOrClear(v.overrides, v.inheritedConfig, v.key, v.targetValue)
+        : withWaveAuto(v.overrides, v.inheritedConfig, v.key);
+    const hasKey = Object.prototype.hasOwnProperty.call(next, v.key);
+    assert.equal(hasKey, v.expectedHasKey, `${v.name}: hasKey`);
+    if (v.expectedHasKey) assert.equal(next[v.key], v.expectedValue, `${v.name}: value`);
+  }
+
+  for (const v of vectors.multiToolhead) {
+    const nozzle = waveNozzleDiameter(v.effectiveConfig, v.activeToolheads) ?? null;
+    assert.equal(nozzle, v.expectedSharedNozzle, `${v.name}: nozzle`);
+    const mat = waveMaterialAssessment(v.effectiveConfig, v.activeToolheads);
+    assert.deepEqual(mat.poor, v.expectedPoorMaterials, `${v.name}: poor`);
+    assert.deepEqual(mat.untested, v.expectedUntestedMaterials, `${v.name}: untested`);
+  }
+
+  for (const v of vectors.batchValidation) {
+    const res = withWaveBatchOverrides(v.overrides, {
+      aliases: v.aliases,
+      waveOverrides: v.waveOverrides,
+      resetWaveOverhangs: v.resetWaveOverhangs,
+    });
+    assert.equal(res.ok, v.expectedOk, `${v.name}: ok`);
+    if (v.expectedOk) {
+      assert.deepEqual(res.inertWarnings, v.expectedInertWarnings, `${v.name}: inertWarnings`);
+      assert.deepEqual(res.overrides, v.expectedOverrides, `${v.name}: overrides`);
+    } else {
+      assert.deepEqual(
+        res.errors.map((e) => e.key),
+        v.expectedErrorKeys,
+        `${v.name}: error keys`,
+      );
+      assert.deepEqual(
+        res.errors.map((e) => e.code),
+        v.expectedErrorCodes,
+        `${v.name}: error codes`,
+      );
+    }
+  }
+});
+
+test('Phase 1 gating: floor_layers == 0 disables Hilbert, nothing-to-ramp checks Hilbert, and card notices cover nozzle/temp/scope', () => {
+  const floorZero = resolveWaveSettings({
+    inheritedConfig: {},
+    overrides: { wave_overhangs: '1', wave_overhang_floor_layers: '0', wave_overhang_floor_use_hilbert: '1' },
+  });
+  const hilbert = floorZero.options.find((o) => o.option.key === 'wave_overhang_floor_use_hilbert')!;
+  assert.equal(hilbert.applies, false, 'Hilbert disabled when floor_layers == 0');
+
+  const rampNoHilbert = resolveWaveSettings({
+    inheritedConfig: {},
+    overrides: {
+      wave_overhangs: '1',
+      wave_overhang_floor_use_hilbert: '0',
+      wave_overhang_floor_print_speed: '25',
+      wave_overhang_floor_speed_ramp: '2',
+    },
+  });
+  const rampOpt = rampNoHilbert.options.find((o) => o.option.key === 'wave_overhang_floor_speed_ramp')!;
+  const rampNotes = waveOptionNotes(rampOpt, rampNoHilbert, {});
+  assert.ok(
+    rampNotes.some((n) => n.text.includes('nothing to ramp')),
+    'floor_print_speed ignored when Hilbert is off',
+  );
+
+  const mixedNotices = waveNotices(
+    resolveWaveSettings({ inheritedConfig: {}, overrides: { wave_overhangs: '1', wave_overhang_nozzle_temp: '205' } }),
+    {
+      inheritedConfig: {},
+      overrides: { wave_overhangs: '1', wave_overhang_nozzle_temp: '205' },
+      effectiveConfig: {
+        nozzle_diameter: ['0.4', '0.6'],
+        filament_type: ['PLA', 'PETG'],
+        nozzle_temperature: ['210', '245'],
+        nozzle_temperature_range_low: ['190', '225'],
+        nozzle_temperature_range_high: ['220', '260'],
+      },
+      activeToolheads: [0, 1],
+    },
+  );
+  assert.ok(mixedNotices.some((n) => n.kind === 'mixed-nozzle-bores'));
+  assert.ok(mixedNotices.some((n) => n.kind === 'multi-material-nozzle-temp'));
 });
 
 console.log(`${passed} wave-overhang settings checks passed`);

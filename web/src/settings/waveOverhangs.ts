@@ -1,476 +1,195 @@
 /**
- * Wave overhangs — the settings the engine's wave-overhang port adds, described once.
- *
- * The engine carries a port of dennisklappe/OrcaSlicer-WaveOverhangs (release
- * {@link WAVE_OVERHANGS_UPSTREAM}). Its options are not in the pinned upstream
- * `Tab.cpp`/`PrintConfig.cpp`, so the generated settings schema cannot describe
- * them; this table does instead, and it is the only description. The flat panel
- * and the immersive panel both draw from it, so a setting cannot exist on one
- * surface and be missing on the other.
- *
- * Three rules keep it honest:
- *
- * - **A value is shown where it comes from.** A key the project sets is an
- *   override, a key the profile or an imported project carries is inherited,
- *   and a key nobody sets shows the engine's own default — the number the slice
- *   will actually use. The panel this replaced displayed invented "defaults"
- *   (35 mm/s, three Hilbert floor layers) for keys the engine never received.
- * - **The defaults are the engine's.** `engineDefault` mirrors the patched
- *   `PrintConfig.cpp`, and `wasm/test_slice_wave_overhang.mjs` slices with no
- *   wave keys set and compares every entry against the CONFIG_BLOCK the engine
- *   wrote, so the two cannot drift apart silently.
- * - **An option the engine ignores says so.** Upstream still lists three knobs
- *   no generator reads (`min_angle` by design; `seam_mode` and `spacing_mode`
- *   since the second generator was removed). They stay editable for profile
- *   compatibility and are marked inert rather than presented as working.
- *
- * Page order, grouping, and visibility follow upstream's own Wave overhangs page
- * (`Tab.cpp`) and its gating (`ConfigManipulation.cpp`).
+ * Wave overhangs — lazy UI presentation layer owning static literal `t(...)`
+ * strings, tooltips, notices, and row notes. Pure contract evaluation lives in
+ * `waveOverhangsEvaluator.ts` (text-free) backed by `contracts/wave-overhangs.json`.
  */
 import { t } from '../l10n/t';
-import { WAVE_MASTER_KEY, parseWaveBool } from './waveOverhangsProject';
+import {
+  WAVE_MASTER_KEY,
+  WAVE_OPTION_GROUPS,
+  WAVE_OVERHANGS_UPSTREAM,
+  WAVE_OVERHANG_KEYS,
+  WAVE_OVERHANG_OPTIONS,
+  WAVE_PRINT_SPEED_GUIDANCE,
+  boolOf,
+  isWaveOverhangKey,
+  parseWaveValue,
+  resolveWaveSettings,
+  serializeWaveValue,
+  steppedWaveValue,
+  waveCustomInitialValue,
+  waveFlowForNozzle,
+  waveGenerationBlockers,
+  waveMaterialAssessment,
+  waveMaterialAssessmentEntries,
+  waveNozzleDiameter,
+  waveNozzleDiametersForTools,
+  waveNozzleTempSafety,
+  waveOption,
+  waveValueProblemCode,
+  withWaveAuto,
+  withWaveBatchOverrides,
+  withWaveCornerTaperInit,
+  withWaveCustom,
+  withWaveTargetOrClear,
+  withoutUnknownWaveKeys,
+  withoutWaveOverrides,
+  withoutWaveValue,
+  type ActiveToolNozzle,
+  type WaveBatchError,
+  type WaveBatchResult,
+  type WaveDisclosureTier,
+  type WaveGenerationBlocker,
+  type WaveMaterialAssessment,
+  type WaveMaterialEntry,
+  type WaveNozzleTempSafety,
+  type WaveOptionGroupId,
+  type WaveOptionKind,
+  type WaveOptionState,
+  type WaveOptionValue,
+  type WaveOverhangOption,
+  type WaveSettingsSnapshot,
+  type WaveSettingsState,
+  type WaveValueProblemCode,
+  type WaveValueSource,
+} from './waveOverhangsEvaluator';
+import { hasScopedWaveOverrides, projectUsesWaveOverhangs, type WaveProjectShape } from './waveOverhangsProject';
 
-export { WAVE_MASTER_KEY, projectUsesWaveOverhangs, type WaveProjectShape } from './waveOverhangsProject';
-
-/** The upstream release the engine port reproduces. */
-export const WAVE_OVERHANGS_UPSTREAM = Object.freeze({
-  repository: 'https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs',
-  release: 'v0.4.0',
-  commit: 'f6a901d57cd128c922c81591ceae4fd0b7cc5524',
-});
-
-export type WaveOptionKind = 'bool' | 'int' | 'float' | 'enum';
-export type WaveOptionGroupId =
-  'general' | 'detection' | 'pattern' | 'corner' | 'motion' | 'cooling' | 'floor' | 'debug';
-export type WaveOptionValue = boolean | number | string;
-
-export interface WaveOverhangOption {
-  readonly key: string;
-  readonly group: WaveOptionGroupId;
-  readonly kind: WaveOptionKind;
-  /** The patched engine's `set_default_value`, exactly. */
-  readonly engineDefault: WaveOptionValue;
-  readonly min?: number;
-  readonly max?: number;
-  /** Increment for arrow/stepper controls. */
-  readonly step: number;
-  readonly unit?: string;
-  /** Enumeration values in the order the engine declares them. */
-  readonly choices?: readonly string[];
-  /** Boolean options that must be on for this one to matter (besides the master switch). */
-  readonly requires?: readonly string[];
-  /** The engine accepts and stores the value but no code path reads it. */
-  readonly inert?: true;
-  /** Upstream marks it developer-only (`comDevelop`). */
-  readonly develop?: true;
-  /** The value at which the engine stops overriding and uses the normal setting. */
-  readonly passthrough?: number;
-}
-
-/**
- * Upstream page order (Tab.cpp), with engine defaults and bounds (PrintConfig.cpp).
- * One option per line so the table reads as one; `wasm/test_slice_wave_overhang.mjs`
- * parses the leading `key`/`group`/`kind`/`engineDefault` fields of each entry.
- */
-// prettier-ignore
-export const WAVE_OVERHANG_OPTIONS: readonly WaveOverhangOption[] = Object.freeze([
-  // General
-  { key: WAVE_MASTER_KEY, group: 'general', kind: 'bool', engineDefault: false, step: 1 },
-  { key: 'wave_overhangs_instead_of_bridges', group: 'general', kind: 'bool', engineDefault: false, step: 1 },
-  { key: 'support_remaining_areas_after_wave_overhangs', group: 'general', kind: 'bool', engineDefault: true, step: 1 },
-  // Detection
-  { key: 'wave_overhang_min_angle', group: 'detection', kind: 'float', engineDefault: 0, min: 0, max: 90, step: 1, unit: '°', inert: true },
-  { key: 'wave_overhang_min_length', group: 'detection', kind: 'float', engineDefault: 0, min: 0, max: 50, step: 0.5, unit: 'mm', passthrough: 0 },
-  { key: 'wave_overhang_max_iterations', group: 'detection', kind: 'int', engineDefault: 0, min: 0, max: 500, step: 10, passthrough: 0 },
-  // Pattern
-  { key: 'wave_overhang_pattern', group: 'pattern', kind: 'enum', engineDefault: 'smart', choices: ['monotonic', 'zigzag', 'smart'], step: 1 },
-  { key: 'wave_overhang_seam_mode', group: 'pattern', kind: 'enum', engineDefault: 'alternating', choices: ['alternating', 'aligned', 'random'], step: 1, inert: true },
-  { key: 'wave_overhang_outer_perimeters', group: 'pattern', kind: 'int', engineDefault: 1, min: 0, step: 1 },
-  { key: 'wave_overhang_line_spacing', group: 'pattern', kind: 'float', engineDefault: 0.35, min: 0.01, step: 0.01, unit: 'mm' },
-  { key: 'wave_overhang_spacing_mode', group: 'pattern', kind: 'enum', engineDefault: 'uniform', choices: ['uniform', 'progressive'], step: 1, inert: true },
-  { key: 'wave_overhang_perimeter_overlap', group: 'pattern', kind: 'float', engineDefault: 0.1, min: 0, step: 0.05, unit: 'mm' },
-  { key: 'wave_overhang_minimum_width', group: 'pattern', kind: 'float', engineDefault: 0.7, min: 0, step: 0.05, unit: 'mm' },
-  { key: 'wave_overhang_min_new_area', group: 'pattern', kind: 'float', engineDefault: 0.01, min: 0, max: 100, step: 0.005, unit: 'mm²', develop: true },
-  { key: 'wave_overhang_flow_mm3_per_mm', group: 'pattern', kind: 'float', engineDefault: 0.15, min: 0.02, max: 1.5, step: 0.01, unit: 'mm³/mm' },
-  // Corner reinforcement
-  { key: 'wave_overhang_corner_taper_enable', group: 'corner', kind: 'bool', engineDefault: false, step: 1 },
-  { key: 'wave_overhang_line_spacing_corner', group: 'corner', kind: 'float', engineDefault: 0, min: 0, max: 2, step: 0.01, unit: 'mm', requires: ['wave_overhang_corner_taper_enable'], passthrough: 0 },
-  { key: 'wave_overhang_corner_taper_distance', group: 'corner', kind: 'float', engineDefault: 0, min: 0, max: 20, step: 0.5, unit: 'mm', requires: ['wave_overhang_corner_taper_enable'], passthrough: 0 },
-  { key: 'wave_overhang_corner_angle_threshold', group: 'corner', kind: 'float', engineDefault: 90, min: 10, max: 180, step: 5, unit: '°', requires: ['wave_overhang_corner_taper_enable'] },
-  // Motion
-  { key: 'wave_overhang_print_speed', group: 'motion', kind: 'float', engineDefault: 2, min: 0.1, step: 0.5, unit: 'mm/s' },
-  { key: 'wave_overhang_perimeter_speed', group: 'motion', kind: 'float', engineDefault: 0, min: 0, max: 1000, step: 1, unit: 'mm/s', passthrough: 0 },
-  { key: 'wave_overhang_travel_speed', group: 'motion', kind: 'float', engineDefault: 40, min: 1, step: 5, unit: 'mm/s' },
-  { key: 'wave_overhang_end_retract_length', group: 'motion', kind: 'float', engineDefault: 0, min: 0, max: 10, step: 0.1, unit: 'mm', passthrough: 0 },
-  // Cooling
-  { key: 'wave_overhang_fan_speed', group: 'cooling', kind: 'int', engineDefault: 100, min: 0, max: 100, step: 5, unit: '%' },
-  { key: 'wave_overhang_aux_fan_speed', group: 'cooling', kind: 'int', engineDefault: -1, min: -1, max: 100, step: 5, unit: '%', passthrough: -1 },
-  { key: 'wave_overhang_nozzle_temp', group: 'cooling', kind: 'int', engineDefault: 0, min: 0, max: 350, step: 5, unit: '°C', passthrough: 0 },
-  { key: 'wave_overhang_min_wave_time', group: 'cooling', kind: 'float', engineDefault: 0, min: 0, max: 60, step: 0.5, unit: 's', passthrough: 0 },
-  { key: 'wave_overhang_min_layer_time', group: 'cooling', kind: 'float', engineDefault: 0, min: 0, max: 300, step: 1, unit: 's', passthrough: 0 },
-  // Floor layers
-  { key: 'wave_overhang_floor_layers', group: 'floor', kind: 'int', engineDefault: 2, min: 0, max: 20, step: 1 },
-  { key: 'wave_overhang_floor_use_hilbert', group: 'floor', kind: 'bool', engineDefault: false, step: 1 },
-  { key: 'wave_overhang_floor_hilbert_layers', group: 'floor', kind: 'int', engineDefault: 0, min: 0, max: 20, step: 1, requires: ['wave_overhang_floor_use_hilbert'], passthrough: 0 },
-  { key: 'wave_overhang_floor_hilbert_density', group: 'floor', kind: 'int', engineDefault: 100, min: 1, max: 100, step: 5, unit: '%', requires: ['wave_overhang_floor_use_hilbert'] },
-  { key: 'wave_overhang_floor_print_speed', group: 'floor', kind: 'float', engineDefault: 0, min: 0, max: 1000, step: 1, unit: 'mm/s', requires: ['wave_overhang_floor_use_hilbert'], passthrough: 0 },
-  { key: 'wave_overhang_floor_perimeter_speed', group: 'floor', kind: 'float', engineDefault: 0, min: 0, max: 1000, step: 1, unit: 'mm/s', passthrough: 0 },
-  { key: 'wave_overhang_floor_speed_ramp', group: 'floor', kind: 'int', engineDefault: 0, min: 0, max: 64, step: 1, passthrough: 0 },
-  { key: 'wave_overhang_floor_fan_speed', group: 'floor', kind: 'int', engineDefault: -1, min: -1, max: 100, step: 5, unit: '%', requires: ['wave_overhang_floor_use_hilbert'], passthrough: -1 },
-  { key: 'wave_overhang_floor_aux_fan_speed', group: 'floor', kind: 'int', engineDefault: -1, min: -1, max: 100, step: 5, unit: '%', requires: ['wave_overhang_floor_use_hilbert'], passthrough: -1 },
-  // Debug
-  { key: 'wave_overhang_debug_gcode', group: 'debug', kind: 'bool', engineDefault: true, step: 1 },
-] satisfies WaveOverhangOption[]);
-
-export const WAVE_OPTION_GROUPS: readonly WaveOptionGroupId[] = Object.freeze([
-  'general',
-  'detection',
-  'pattern',
-  'corner',
-  'motion',
-  'cooling',
-  'floor',
-  'debug',
-]);
-
-const OPTIONS_BY_KEY: ReadonlyMap<string, WaveOverhangOption> = new Map(
-  WAVE_OVERHANG_OPTIONS.map((option) => [option.key, option]),
-);
-
-export function waveOption(key: string): WaveOverhangOption | undefined {
-  return OPTIONS_BY_KEY.get(key);
-}
-
-/** Every key the wave-overhang feature owns, defined or not (retired generators, older ports). */
-export function isWaveOverhangKey(key: string): boolean {
-  return key.startsWith('wave_overhang') || key === 'support_remaining_areas_after_wave_overhangs';
-}
-
-// ---- values -----------------------------------------------------------------
-
-/**
- * Read a stored config value as the engine would.
- *
- * Canonical config carries what an import or a panel wrote: JSON booleans and
- * numbers, or the engine's own strings (`"1"`, `"0.35"`, `"smart"`). Anything
- * the engine would refuse comes back `undefined`, never coerced into a guess.
- */
-export function parseWaveValue(option: WaveOverhangOption, raw: unknown): WaveOptionValue | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  const scalar = Array.isArray(raw) ? (raw.length === 1 ? raw[0] : undefined) : raw;
-  if (scalar === undefined || scalar === null) return undefined;
-  switch (option.kind) {
-    case 'bool':
-      return parseWaveBool(scalar);
-    case 'int':
-    case 'float': {
-      const number = typeof scalar === 'number' ? scalar : typeof scalar === 'string' ? Number(scalar.trim()) : NaN;
-      if (typeof scalar === 'string' && scalar.trim() === '') return undefined;
-      if (!Number.isFinite(number)) return undefined;
-      if (option.kind === 'int' && !Number.isInteger(number)) return undefined;
-      return number;
-    }
-    case 'enum':
-      return typeof scalar === 'string' && option.choices?.includes(scalar) ? scalar : undefined;
-  }
-}
-
-/** The engine's wire form: `1`/`0`, a plain decimal, or the enum name. */
-export function serializeWaveValue(option: WaveOverhangOption, value: WaveOptionValue): string {
-  switch (option.kind) {
-    case 'bool':
-      return value === true ? '1' : '0';
-    case 'int':
-      return String(Math.trunc(Number(value)));
-    case 'float':
-      return String(Number(Number(value).toFixed(6)));
-    case 'enum':
-      return String(value);
-  }
-}
-
-/** Why the engine would refuse `value`, or `undefined` when it is acceptable. */
-export function waveValueProblem(option: WaveOverhangOption, value: WaveOptionValue): string | undefined {
-  if (option.kind === 'bool') {
-    return typeof value === 'boolean' ? undefined : t('settings.wave.problem.bool', 'Choose on or off.');
-  }
-  if (option.kind === 'enum') {
-    return typeof value === 'string' && option.choices?.includes(value)
-      ? undefined
-      : t('settings.wave.problem.choice', 'Choose one of the listed values.');
-  }
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return t('settings.wave.problem.number', 'Enter a number.');
-  }
-  if (option.kind === 'int' && !Number.isInteger(value)) {
-    return t('settings.wave.problem.integer', 'Enter a whole number.');
-  }
-  if (option.min !== undefined && value < option.min) {
-    return t('settings.wave.problem.min', 'The smallest value the engine accepts is {min}.', { min: option.min });
-  }
-  if (option.max !== undefined && value > option.max) {
-    return t('settings.wave.problem.max', 'The largest value the engine accepts is {max}.', { max: option.max });
-  }
-  return undefined;
-}
-
-// ---- resolution -------------------------------------------------------------
-
-export type WaveValueSource = 'override' | 'inherited' | 'default';
-
-export interface WaveSettingsSnapshot {
-  readonly inheritedConfig: Readonly<Record<string, unknown>>;
-  readonly overrides: Readonly<Record<string, unknown>>;
-}
-
-export interface WaveOptionState {
-  readonly option: WaveOverhangOption;
-  /** What the engine will use for this slice. */
-  readonly value: WaveOptionValue;
-  readonly source: WaveValueSource;
-  /** A stored value the engine would refuse; `value` is then the engine default. */
-  readonly rejected?: string;
-  /** False when the master switch or a parent option is off, so this one has no effect. */
-  readonly applies: boolean;
-}
-
-export interface WaveSettingsState {
-  readonly enabled: boolean;
-  /** Every defined option, in upstream page order. */
-  readonly options: readonly WaveOptionState[];
-  /** The project explicitly sets at least one wave key (defined or not). */
-  readonly hasOverrides: boolean;
-  /** Wave keys this engine does not define — retired generators and older ports. */
-  readonly unknownKeys: readonly string[];
-}
+export {
+  WAVE_MASTER_KEY,
+  WAVE_OPTION_GROUPS,
+  WAVE_OVERHANGS_UPSTREAM,
+  WAVE_OVERHANG_KEYS,
+  WAVE_OVERHANG_OPTIONS,
+  WAVE_PRINT_SPEED_GUIDANCE,
+  hasScopedWaveOverrides,
+  isWaveOverhangKey,
+  parseWaveValue,
+  projectUsesWaveOverhangs,
+  resolveWaveSettings,
+  serializeWaveValue,
+  steppedWaveValue,
+  waveCustomInitialValue,
+  waveFlowForNozzle,
+  waveGenerationBlockers,
+  waveMaterialAssessment,
+  waveMaterialAssessmentEntries,
+  waveNozzleDiameter,
+  waveNozzleDiametersForTools,
+  waveNozzleTempSafety,
+  waveOption,
+  waveValueProblemCode,
+  withWaveAuto,
+  withWaveBatchOverrides,
+  withWaveCornerTaperInit,
+  withWaveCustom,
+  withWaveTargetOrClear,
+  withoutUnknownWaveKeys,
+  withoutWaveOverrides,
+  withoutWaveValue,
+  type ActiveToolNozzle,
+  type WaveBatchError,
+  type WaveBatchResult,
+  type WaveDisclosureTier,
+  type WaveGenerationBlocker,
+  type WaveMaterialAssessment,
+  type WaveMaterialEntry,
+  type WaveNozzleTempSafety,
+  type WaveOptionGroupId,
+  type WaveOptionKind,
+  type WaveOptionState,
+  type WaveOptionValue,
+  type WaveOverhangOption,
+  type WaveProjectShape,
+  type WaveSettingsSnapshot,
+  type WaveSettingsState,
+  type WaveValueProblemCode,
+  type WaveValueSource,
+};
 
 function own(record: Readonly<Record<string, unknown>>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(record, key);
 }
 
-function resolveOne(option: WaveOverhangOption, snapshot: WaveSettingsSnapshot) {
-  for (const [source, record] of [
-    ['override', snapshot.overrides],
-    ['inherited', snapshot.inheritedConfig],
-  ] as const) {
-    if (!own(record, option.key)) continue;
-    const raw = record[option.key];
-    const value = parseWaveValue(option, raw);
-    if (value !== undefined) return { value, source };
-    return { value: option.engineDefault, source, rejected: typeof raw === 'string' ? raw : JSON.stringify(raw) };
+/** Localized reason why the engine would refuse `value`, or `undefined` when valid. */
+export function waveValueProblem(option: WaveOverhangOption, value: WaveOptionValue): string | undefined {
+  const problem = waveValueProblemCode(option, value);
+  if (!problem) return undefined;
+  switch (problem.code) {
+    case 'bool':
+      return t('settings.wave.problem.bool', 'Choose on or off.');
+    case 'choice':
+      return t('settings.wave.problem.choice', 'Choose one of the listed values.');
+    case 'number':
+      return t('settings.wave.problem.number', 'Enter a number.');
+    case 'integer':
+      return t('settings.wave.problem.integer', 'Enter a whole number.');
+    case 'min':
+      return t('settings.wave.problem.min', 'The smallest value the engine accepts is {min}.', { min: problem.min });
+    case 'max':
+      return t('settings.wave.problem.max', 'The largest value the engine accepts is {max}.', { max: problem.max });
   }
-  return { value: option.engineDefault, source: 'default' as const };
 }
-
-export function resolveWaveSettings(snapshot: WaveSettingsSnapshot): WaveSettingsState {
-  const resolved = new Map<string, ReturnType<typeof resolveOne>>();
-  for (const option of WAVE_OVERHANG_OPTIONS) resolved.set(option.key, resolveOne(option, snapshot));
-  const on = (key: string) => resolved.get(key)?.value === true;
-  const enabled = on(WAVE_MASTER_KEY);
-  const options = WAVE_OVERHANG_OPTIONS.map((option): WaveOptionState => {
-    const entry = resolved.get(option.key)!;
-    const applies = option.key === WAVE_MASTER_KEY || (enabled && (option.requires ?? []).every(on));
-    return { option, ...entry, applies };
-  });
-  const keys = new Set([...Object.keys(snapshot.inheritedConfig), ...Object.keys(snapshot.overrides)]);
-  const unknownKeys = [...keys].filter((key) => isWaveOverhangKey(key) && !OPTIONS_BY_KEY.has(key)).sort();
-  const hasOverrides = Object.keys(snapshot.overrides).some(isWaveOverhangKey);
-  return { enabled, options, hasOverrides, unknownKeys };
-}
-
-// ---- edits ------------------------------------------------------------------
 
 export class WaveValueError extends Error {
   override readonly name = 'WaveValueError';
 }
 
-/**
- * The next override map with one value set, or a {@link WaveValueError} naming why
- * the engine would refuse it. Out-of-range input is refused, never clamped: a
- * value the operator did not type must not reach the printer.
- */
 export function withWaveValue(
   overrides: Readonly<Record<string, unknown>>,
   key: string,
   value: WaveOptionValue,
 ): Record<string, unknown> {
-  const option = OPTIONS_BY_KEY.get(key);
+  const option = waveOption(key);
   if (!option) throw new WaveValueError(`Unknown wave-overhang option: ${key}`);
   const problem = waveValueProblem(option, value);
   if (problem) throw new WaveValueError(problem);
   return { ...overrides, [key]: serializeWaveValue(option, value) };
 }
 
-/** The next override map with one step applied, staying inside the engine's bounds. */
-export function steppedWaveValue(state: WaveOptionState, direction: 1 | -1): WaveOptionValue {
-  const { option, value } = state;
-  if (option.kind === 'bool') return !(value === true);
-  if (option.kind === 'enum') {
-    const choices = option.choices ?? [];
-    const index = Math.max(0, choices.indexOf(String(value)));
-    return choices[(index + direction + choices.length) % choices.length] ?? option.engineDefault;
-  }
-  const current = typeof value === 'number' ? value : Number(option.engineDefault);
-  let next = Number((current + direction * option.step).toFixed(6));
-  if (option.kind === 'int') next = Math.round(next);
-  if (option.min !== undefined) next = Math.max(option.min, next);
-  if (option.max !== undefined) next = Math.min(option.max, next);
-  return next;
-}
+// ---- what a panel says ------------------------------------------------------
 
-/** Drop every wave key the project sets, defined or retired, so the profile and engine defaults apply. */
-export function withoutWaveOverrides(overrides: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(overrides).filter(([key]) => !isWaveOverhangKey(key)));
-}
-
-/** Drop only wave keys this engine does not define. */
-export function withoutUnknownWaveKeys(overrides: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(overrides).filter(([key]) => !isWaveOverhangKey(key) || OPTIONS_BY_KEY.has(key)),
-  );
-}
-
-// ---- guidance ---------------------------------------------------------------
-
-/**
- * Upstream's starting point for wave flow at a given nozzle bore: the bead hangs
- * in air, so it scales with the bore's cross-section and not with layer height.
- * The engine's tooltip states it as `0.15 × (nozzle / 0.4)²` (0.15 is its
- * calibrated value for a 0.4 mm nozzle). Rounded to the step the field uses.
- */
-export function waveFlowForNozzle(nozzleDiameterMm: number): number {
-  const flow = 0.15 * (nozzleDiameterMm / 0.4) ** 2;
-  return Number(Math.min(1.5, Math.max(0.02, flow)).toFixed(2));
-}
-
-function firstNumber(raw: unknown): number | undefined {
-  const scalar = Array.isArray(raw) ? raw[0] : typeof raw === 'string' ? raw.split(/[;,]/)[0] : raw;
-  const value = typeof scalar === 'number' ? scalar : typeof scalar === 'string' ? Number(scalar.trim()) : NaN;
-  return Number.isFinite(value) && value > 0 ? value : undefined;
-}
-
-function strings(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.filter((entry): entry is string => typeof entry === 'string');
-  if (typeof raw === 'string')
-    return raw
-      .split(';')
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-  return [];
-}
-
-/** The first extruder's nozzle bore, when the effective config states one. */
-export function waveNozzleDiameter(config: Readonly<Record<string, unknown>>): number | undefined {
-  return firstNumber(config.nozzle_diameter);
-}
-
-/** What upstream's testing says about the project's filaments. */
-export interface WaveMaterialAssessment {
-  /** Families upstream reports as much more likely to delaminate or warp: PETG, ABS, PC. */
-  readonly poor: readonly string[];
-  /** Neither PLA nor a reported family; upstream has no results for them yet. */
-  readonly untested: readonly string[];
-}
-
-const POOR_WAVE_FAMILIES: ReadonlySet<string> = new Set(['PETG', 'ABS', 'PC']);
-
-/**
- * Sort the project's filament types by what upstream's testing found.
- *
- * Each ring has to cool rigid before the next one anchors to it. PLA under full
- * part cooling does; upstream reports PETG, ABS and PC much more likely to
- * delaminate or warp, and asks for results on anything else. A type is judged
- * by its family — the name before any `-CF`, `+` or similar suffix — so
- * `PETG-CF` is PETG and `PCTG` is not PC.
- */
-export function waveMaterialAssessment(config: Readonly<Record<string, unknown>>): WaveMaterialAssessment {
-  const poor = new Set<string>();
-  const untested = new Set<string>();
-  for (const type of strings(config.filament_type)) {
-    const family = type.toUpperCase().split(/[-+\s/]/)[0] ?? '';
-    if (family === 'PLA') continue;
-    (POOR_WAVE_FAMILIES.has(family) ? poor : untested).add(type);
-  }
-  return { poor: [...poor], untested: [...untested] };
-}
-
-export type WaveGenerationBlocker = 'detect-overhang-wall-off' | 'no-walls' | 'spiral-vase';
-
-function boolOf(raw: unknown, fallback: boolean): boolean {
-  const scalar = Array.isArray(raw) ? raw[0] : raw;
-  if (scalar === true || scalar === 1 || scalar === '1' || scalar === 'true') return true;
-  if (scalar === false || scalar === 0 || scalar === '0' || scalar === 'false') return false;
-  return fallback;
-}
-
-/**
- * Settings outside the wave page that stop the engine from generating waves at all.
- *
- * The engine only builds waves inside its extra-perimeters-over-overhangs pass,
- * which runs when overhang walls are detected, at least one wall is printed, and
- * spiral vase is off (`PerimeterGenerator::apply_extra_perimeters`). With any of
- * those off the master switch does nothing, and nothing else would say why.
- * Absent keys take the engine's defaults (detection on, two walls, no vase).
- */
-export function waveGenerationBlockers(config: Readonly<Record<string, unknown>>): readonly WaveGenerationBlocker[] {
-  const blockers: WaveGenerationBlocker[] = [];
-  if (!boolOf(config.detect_overhang_wall, true)) blockers.push('detect-overhang-wall-off');
-  const rawWalls = Array.isArray(config.wall_loops) ? config.wall_loops[0] : config.wall_loops;
-  const walls = typeof rawWalls === 'number' ? rawWalls : typeof rawWalls === 'string' ? Number(rawWalls) : NaN;
-  if (Number.isFinite(walls) && walls < 1) blockers.push('no-walls');
-  if (boolOf(config.spiral_mode, false)) blockers.push('spiral-vase');
-  return blockers;
-}
-
-/** Upstream's useful range for wave print speed, from its settings reference. */
-export const WAVE_PRINT_SPEED_GUIDANCE = Object.freeze({ usualMin: 1.5, usualMax: 2.5, defeatsAbove: 5 });
-
-// ---- what a panel says ----------------------------------------------------------
-
-/** One project's wave settings, as a panel reads them and writes them back. */
 export interface WaveOverhangsProjectSnapshot extends WaveSettingsSnapshot {
-  /** Inherited plus overrides: what the engine receives. */
   readonly effectiveConfig: Readonly<Record<string, unknown>>;
-  /** The canonical revision the override map was read at, echoed back on apply. */
   readonly guard?: { readonly sourceRevision: number; readonly sourceHash: string };
   readonly busy?: boolean;
 }
 
-/**
- * How a surface reads the project's wave settings and commits a change. One
- * implementation serves the flat card and the headset, so both write through
- * the same canonical project-settings command.
- */
 export interface WaveOverhangsPort {
   getState(): WaveOverhangsProjectSnapshot;
   subscribe?(listener: () => void): () => void;
-  /**
-   * Commit one complete next override map as a single canonical command. `basis`
-   * is the snapshot it was computed from, so a stale write is refused rather
-   * than applied over someone else's change.
-   */
   apply(next: Record<string, unknown>, basis: WaveOverhangsProjectSnapshot): void | Promise<void>;
   onError?(error: unknown): void;
 }
 
 export type WaveNoteTone = 'warn' | 'info';
 
-/** A line a row shows under its value; `fix` is a one-press change the line suggests. */
+export type WaveNoteFixId = 'use-nozzle-flow' | 'initialize-corner-taper';
+
 export interface WaveNote {
   readonly tone: WaveNoteTone;
   readonly text: string;
-  readonly fix?: { readonly id: 'use-nozzle-flow'; readonly label: string; readonly value: WaveOptionValue };
+  readonly fix?: { readonly id: WaveNoteFixId; readonly label: string; readonly value?: WaveOptionValue };
 }
 
 export type WaveNoticeKind =
-  'detect-overhang-wall' | 'no-walls' | 'spiral-vase' | 'material' | 'material-untested' | 'unknown-keys';
-export type WaveNoticeFix = 'enable-overhang-detection' | 'remove-unknown';
+  | 'detect-overhang-wall'
+  | 'no-walls'
+  | 'spiral-vase'
+  | 'material'
+  | 'material-untested'
+  | 'nozzle-flow-mismatch'
+  | 'mixed-nozzle-bores'
+  | 'multi-material-nozzle-temp'
+  | 'scoped-wave-overrides'
+  | 'unknown-keys';
 
-/** A card-level warning about something that stops waves working, with its fix where there is one. */
+export type WaveNoticeFix = 'enable-overhang-detection' | 'remove-unknown' | 'use-nozzle-flow';
+
 export interface WaveNotice {
   readonly kind: WaveNoticeKind;
   readonly text: string;
-  readonly fix?: { readonly id: WaveNoticeFix; readonly label: string };
+  readonly fix?: { readonly id: WaveNoticeFix; readonly label: string; readonly value?: WaveOptionValue };
 }
 
 export function waveSourceLabel(source: WaveValueSource): string {
@@ -488,14 +207,11 @@ function auxiliaryFanFitted(config: Readonly<Record<string, unknown>>): boolean 
   return boolOf(config.auxiliary_fan, false);
 }
 
-/**
- * Everything a row needs to say beyond its value, in the order an operator needs
- * it. Both panels draw these, so guidance cannot exist on one surface only.
- */
 export function waveOptionNotes(
   entry: WaveOptionState,
   state: WaveSettingsState,
   effectiveConfig: Readonly<Record<string, unknown>>,
+  activeToolheads?: readonly number[],
 ): readonly WaveNote[] {
   const { option, value } = entry;
   const notes: WaveNote[] = [];
@@ -523,6 +239,17 @@ export function waveOptionNotes(
   const number = typeof value === 'number' ? value : undefined;
   const valueOf = (key: string) => state.options.find((candidate) => candidate.option.key === key)?.value;
   switch (option.key) {
+    case 'support_remaining_areas_after_wave_overhangs':
+      if (value === true && !boolOf(effectiveConfig.enable_support, false)) {
+        notes.push({
+          tone: 'info',
+          text: t(
+            'settings.wave.note.supportsDisabled',
+            'Global supports are currently off, so no extra support structures will be generated unless you enable supports.',
+          ),
+        });
+      }
+      break;
     case 'wave_overhang_print_speed':
       if (number !== undefined && number > WAVE_PRINT_SPEED_GUIDANCE.defeatsAbove) {
         notes.push({
@@ -540,7 +267,7 @@ export function waveOptionNotes(
       }
       break;
     case 'wave_overhang_flow_mm3_per_mm': {
-      const nozzle = waveNozzleDiameter(effectiveConfig);
+      const nozzle = waveNozzleDiameter(effectiveConfig, activeToolheads);
       if (nozzle === undefined || number === undefined) break;
       const suggested = waveFlowForNozzle(nozzle);
       if (Math.abs(suggested - number) < 0.005) break;
@@ -582,6 +309,39 @@ export function waveOptionNotes(
             'settings.wave.note.cornerIncomplete',
             'Corner reinforcement stays off until Corner line spacing and Corner taper distance are both above 0.',
           ),
+          fix: {
+            id: 'initialize-corner-taper',
+            label: t('settings.wave.note.initCornerTaper', 'Set starter values'),
+          },
+        });
+      }
+      break;
+    }
+    case 'wave_overhang_nozzle_temp': {
+      if (number !== undefined && number > 0) {
+        const safety = waveNozzleTempSafety(effectiveConfig, activeToolheads);
+        if (number < safety.minSafeTemp) {
+          notes.push({
+            tone: 'warn',
+            text: t(
+              'settings.wave.note.nozzleTempTooLow',
+              '{temp} °C is below the safe minimum ({min} °C) for the active filament and risks cold extrusion or a jam.',
+              { temp: number, min: safety.minSafeTemp },
+            ),
+          });
+        }
+      }
+      break;
+    }
+    case 'wave_overhang_floor_use_hilbert': {
+      const floors = valueOf('wave_overhang_floor_layers');
+      if (floors === 0) {
+        notes.push({
+          tone: 'info',
+          text: t(
+            'settings.wave.note.hilbertDisabledFloorZero',
+            'Floor layers is 0, so no floor pattern prints above the wave.',
+          ),
         });
       }
       break;
@@ -594,6 +354,22 @@ export function waveOptionNotes(
           tone: 'info',
           text: t('settings.wave.note.cappedByFloors', 'Capped at Floor layers ({floors}).', { floors }),
         });
+      }
+      if (option.key === 'wave_overhang_floor_speed_ramp' && number !== undefined && number > 0) {
+        const hilbertEnabled = valueOf('wave_overhang_floor_use_hilbert') === true;
+        const floorPrintSpeed = valueOf('wave_overhang_floor_print_speed');
+        const floorPerimeterSpeed = valueOf('wave_overhang_floor_perimeter_speed');
+        const effectivePrintSpeed = hilbertEnabled && typeof floorPrintSpeed === 'number' ? floorPrintSpeed : 0;
+        const effectivePerimSpeed = typeof floorPerimeterSpeed === 'number' ? floorPerimeterSpeed : 0;
+        if (effectivePrintSpeed === 0 && effectivePerimSpeed === 0) {
+          notes.push({
+            tone: 'info',
+            text: t(
+              'settings.wave.note.nothingToRamp',
+              'No floor speed override is active, so there is nothing to ramp back.',
+            ),
+          });
+        }
       }
       break;
     }
@@ -624,13 +400,18 @@ export function waveOptionNotes(
   return notes;
 }
 
-/**
- * Card-level warnings: settings elsewhere that stop the engine generating waves,
- * a filament the technique fails with, and wave keys this engine does not define.
- * The first two only matter with waves on; the last is shown either way.
- */
 export function waveNotices(state: WaveSettingsState, snapshot: WaveOverhangsProjectSnapshot): readonly WaveNotice[] {
   const notices: WaveNotice[] = [];
+  const activeTools = snapshot.activeToolheads;
+  if (!state.enabled && snapshot.hasScopedWaveOverrides) {
+    notices.push({
+      kind: 'scoped-wave-overrides',
+      text: t(
+        'settings.wave.notice.scopedWaveOverrides',
+        'Wave overhangs are enabled at object, part, or height-range scope in this imported project while the project switch is off. Imported values are preserved when slicing.',
+      ),
+    });
+  }
   if (state.enabled) {
     for (const blocker of waveGenerationBlockers(snapshot.effectiveConfig)) {
       switch (blocker) {
@@ -664,26 +445,93 @@ export function waveNotices(state: WaveSettingsState, snapshot: WaveOverhangsPro
           break;
       }
     }
-    const materials = waveMaterialAssessment(snapshot.effectiveConfig);
+    const materials = waveMaterialAssessment(snapshot.effectiveConfig, activeTools);
+    const materialEntries = waveMaterialAssessmentEntries(snapshot.effectiveConfig, activeTools);
     if (materials.poor.length > 0) {
+      const tagged =
+        activeTools && activeTools.length > 0
+          ? materialEntries
+              .filter((e) => e.status === 'poor')
+              .map((e) => `Toolhead ${e.toolIndex + 1} (${e.material})`)
+              .join(', ')
+          : materials.poor.join(', ');
       notices.push({
         kind: 'material',
         text: t(
           'settings.wave.notice.materialPoor',
           'Upstream testing found {materials} much more likely to delaminate or warp with wave overhangs: each ring has to set rigid before the next one anchors to it. PLA with full part cooling works best.',
-          { materials: materials.poor.join(', ') },
+          { materials: tagged },
         ),
       });
     }
     if (materials.untested.length > 0) {
+      const tagged =
+        activeTools && activeTools.length > 0
+          ? materialEntries
+              .filter((e) => e.status === 'untested')
+              .map((e) => `Toolhead ${e.toolIndex + 1} (${e.material})`)
+              .join(', ')
+          : materials.untested.join(', ');
       notices.push({
         kind: 'material-untested',
         text: t(
           'settings.wave.notice.materialUntested',
           'Wave overhangs are proven with PLA; {materials} has no reported results yet.',
-          { materials: materials.untested.join(', ') },
+          { materials: tagged },
         ),
       });
+    }
+    // Card-level nozzle flow mismatch or mixed nozzle bores
+    const nozzles = waveNozzleDiametersForTools(snapshot.effectiveConfig, activeTools);
+    if (nozzles.length > 0) {
+      const firstBore = nozzles[0]!.nozzleDiameterMm;
+      const mixedBores = nozzles.some((n) => Math.abs(n.nozzleDiameterMm - firstBore) > 1e-4);
+      if (mixedBores) {
+        const detail = nozzles
+          .map((n) => `Toolhead ${n.toolIndex + 1}: ${n.nozzleDiameterMm} mm (${n.suggestedFlow} mm³/mm)`)
+          .join(', ');
+        notices.push({
+          kind: 'mixed-nozzle-bores',
+          text: t(
+            'settings.wave.notice.mixedNozzleBores',
+            'Active toolheads use different nozzle diameters ({detail}). Wave flow is a single global setting, so check overhang beads carefully.',
+            { detail },
+          ),
+        });
+      } else {
+        const currentFlow = state.options.find((o) => o.option.key === 'wave_overhang_flow_mm3_per_mm')?.value;
+        const suggested = waveFlowForNozzle(firstBore);
+        if (typeof currentFlow === 'number' && Math.abs(suggested - currentFlow) >= 0.005) {
+          notices.push({
+            kind: 'nozzle-flow-mismatch',
+            text: t(
+              'settings.wave.notice.nozzleFlowMismatch',
+              'Wave flow is {current} mm³/mm, but a {nozzle} mm nozzle normally starts at {flow} mm³/mm.',
+              { current: currentFlow, nozzle: firstBore, flow: suggested },
+            ),
+            fix: {
+              id: 'use-nozzle-flow',
+              label: t('settings.wave.note.flowUse', 'Use {flow}', { flow: suggested }),
+              value: suggested,
+            },
+          });
+        }
+      }
+    }
+    // Multi-material scalar nozzle temperature divergence warning
+    const customNozzleTemp = state.options.find((o) => o.option.key === 'wave_overhang_nozzle_temp')?.value;
+    if (typeof customNozzleTemp === 'number' && customNozzleTemp > 0) {
+      const safety = waveNozzleTempSafety(snapshot.effectiveConfig, activeTools);
+      if (safety.divergentMultiMaterial) {
+        notices.push({
+          kind: 'multi-material-nozzle-temp',
+          text: t(
+            'settings.wave.notice.multiMaterialNozzleTemp',
+            'Wave nozzle temperature ({temp} °C) applies to every wave-printing toolhead, but active toolheads use different filament temperature ranges. Use Auto / Normal to keep each toolhead at its own temperature.',
+            { temp: customNozzleTemp },
+          ),
+        });
+      }
     }
   }
   if (state.unknownKeys.length > 0) {
@@ -703,21 +551,17 @@ export function waveNotices(state: WaveSettingsState, snapshot: WaveOverhangsPro
   return notices;
 }
 
-/** The next override map a notice's fix asks for. */
 export function withWaveNoticeFix(
   overrides: Readonly<Record<string, unknown>>,
   fix: WaveNoticeFix,
+  inheritedConfig: Readonly<Record<string, unknown>> = {},
+  value?: WaveOptionValue,
 ): Record<string, unknown> {
-  return fix === 'enable-overhang-detection'
-    ? { ...overrides, detect_overhang_wall: '1' }
-    : withoutUnknownWaveKeys(overrides);
-}
-
-/** The next override map with one key no longer set by the project. */
-export function withoutWaveValue(overrides: Readonly<Record<string, unknown>>, key: string): Record<string, unknown> {
-  const next = { ...overrides };
-  delete next[key];
-  return next;
+  if (fix === 'enable-overhang-detection') return { ...overrides, detect_overhang_wall: '1' };
+  if (fix === 'use-nozzle-flow' && value !== undefined) {
+    return withWaveTargetOrClear(overrides, inheritedConfig, 'wave_overhang_flow_mm3_per_mm', value);
+  }
+  return withoutUnknownWaveKeys(overrides);
 }
 
 // ---- text -------------------------------------------------------------------
@@ -725,7 +569,6 @@ export function withoutWaveValue(overrides: Readonly<Record<string, unknown>>, k
 export interface WaveOptionText {
   readonly label: string;
   readonly tooltip: string;
-  /** What `passthrough` means for this option, shown when the value equals it. */
   readonly passthroughHint?: string;
 }
 
@@ -773,7 +616,6 @@ export function waveChoiceLabel(key: string, value: string): string {
   }
 }
 
-/** Upstream's labels; tooltips describe what the ported engine actually does. */
 export function waveOptionText(key: string): WaveOptionText {
   switch (key) {
     case 'wave_overhangs':
@@ -881,6 +723,7 @@ export function waveOptionText(key: string): WaveOptionText {
           'settings.wave.minimum_width.tooltip',
           'Split the wave region at necks narrower than this so fragile branches do not form. 0 disables splitting.',
         ),
+        passthroughHint: t('settings.wave.minimum_width.passthrough', '0 = no width split'),
       };
     case 'wave_overhang_min_new_area':
       return {
@@ -892,7 +735,7 @@ export function waveOptionText(key: string): WaveOptionText {
       };
     case 'wave_overhang_flow_mm3_per_mm':
       return {
-        label: t('settings.wave.flow.label', 'Wave flow'),
+        label: t('settings.wave.flow.label', 'Wave flow (plastic per mm of line)'),
         tooltip: t(
           'settings.wave.flow.tooltip',
           'Plastic per millimetre of wave line. The bead hangs in air, so layer height does not change it — only the nozzle bore does. 0.15 is calibrated for a 0.4 mm nozzle; scale by the square of the bore for others. Raise if lines look thin or broken, lower if they blob.',
@@ -903,7 +746,7 @@ export function waveOptionText(key: string): WaveOptionText {
         label: t('settings.wave.corner_enable.label', 'Enable corner-aware spacing taper'),
         tooltip: t(
           'settings.wave.corner_enable.tooltip',
-          'Pack extra rings near sharp convex corners, where short cantilevered lines have little to fuse with and curl as they cool. Needs a corner spacing smaller than Line spacing and a taper distance above 0.',
+          'Pack extra rings near sharp convex corners, where short cantilevered lines curl as they cool. Needs a corner spacing smaller than Line spacing and a taper distance above 0. Note: v0.4.0 keeps full Wave flow across tighter corner spacing, increasing local plastic volume.',
         ),
       };
     case 'wave_overhang_line_spacing_corner':
@@ -911,7 +754,7 @@ export function waveOptionText(key: string): WaveOptionText {
         label: t('settings.wave.corner_spacing.label', 'Corner line spacing'),
         tooltip: t(
           'settings.wave.corner_spacing.tooltip',
-          'Ring spacing inside the corner zone. Must be smaller than Line spacing for the taper to engage.',
+          'Ring spacing inside the corner zone. Must be smaller than Line spacing for the taper to engage. v0.4.0 keeps full Wave flow here, so very tight spacing adds plastic volume.',
         ),
         passthroughHint: t('settings.wave.corner_spacing.passthrough', '0 = taper off'),
       };
@@ -988,7 +831,7 @@ export function waveOptionText(key: string): WaveOptionText {
         label: t('settings.wave.nozzle_temp.label', 'Nozzle temperature'),
         tooltip: t(
           'settings.wave.nozzle_temp.tooltip',
-          'Hotend temperature for wave lines only, set at the start of each wave region and restored after. The lower end of the material’s range tends to reduce sagging and reheating.',
+          'Single global hotend temperature applied across all wave-printing toolheads and restored after each wave region. Stay above each active filament’s minimum extrusion temperature; use Auto / Normal on multi-material prints.',
         ),
         passthroughHint: t('settings.wave.nozzle_temp.passthrough', '0 = filament temperature'),
       };
@@ -997,7 +840,7 @@ export function waveOptionText(key: string): WaveOptionText {
         label: t('settings.wave.min_wave_time.label', 'Min wave time'),
         tooltip: t(
           'settings.wave.min_wave_time.tooltip',
-          'Pad each wave line that would finish faster than this with a dwell, so it solidifies before the next one.',
+          'Pad short wave lines with a G4 dwell so each line solidifies before the next. Note: v0.4.0 pauses mid-air at the wave tip (high values can ooze) and omits G4 dwells from preview ETA.',
         ),
         passthroughHint: t('settings.wave.min_wave_time.passthrough', '0 = no dwell'),
       };
@@ -1020,7 +863,7 @@ export function waveOptionText(key: string): WaveOptionText {
       };
     case 'wave_overhang_floor_use_hilbert':
       return {
-        label: t('settings.wave.floor_hilbert.label', 'Hilbert curve floor'),
+        label: t('settings.wave.floor_hilbert.label', 'Anti-warp floor pattern (Hilbert curve)'),
         tooltip: t(
           'settings.wave.floor_hilbert.tooltip',
           'Print the floor layers above the wave as a Hilbert curve. Fractal paths leave the least directional shrinkage, which reduces the warping that lifts long cantilevers as the layers above cool.',

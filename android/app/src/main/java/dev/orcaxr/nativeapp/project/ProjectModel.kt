@@ -290,16 +290,21 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             ) { update -> main.post { sceneListeners.toList().forEach { it(update) } } }
             sceneSync = sync
             subscription = workspace.subscribe {
-                main.post { show(workspace.view) }
+                val currentView = workspace.view
+                main.post { show(currentView) }
                 sync.request()
                 refreshToolbar()
-                refreshPrintSettings()
-                refreshAuxiliaries()
                 // The Prepare pickers follow the project's filaments through edits, undo and redo.
-                val slots = workspace.view.filamentSlots
-                if (slots != followed) {
+                val slots = currentView.filamentSlots
+                val slotsChanged = slots != followed
+                if (slotsChanged) {
                     followed = slots
                     worker.execute { profiles.follow(slots) }
+                }
+                val rev = currentView.revision
+                if (rev != lastRefreshedRevision || slotsChanged) {
+                    lastRefreshedRevision = rev
+                    refreshProjectSettingsAndAuxiliaries()
                 }
             }
             sync.request()
@@ -309,8 +314,39 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             main.post { show(workspace.view) }
             // The browser's new document starts from the remembered or default catalog profile.
             profiles.start(workspace)
-            refreshPrintSettings()
-            refreshAuxiliaries()
+            lastRefreshedRevision = workspace.view.revision
+            refreshProjectSettingsAndAuxiliaries()
+        }
+    }
+
+    @Volatile
+    private var lastRefreshedRevision: dev.orcaxr.core.ProjectRevision? = null
+    private val settingsRefreshQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Coalesced refresh of print settings, wave-overhang state, and auxiliaries using a single settings snapshot. */
+    private fun refreshProjectSettingsAndAuxiliaries() {
+        refreshAuxiliaries()
+        if (!settingsRefreshQueued.compareAndSet(false, true)) return
+        quietly {
+            settingsRefreshQueued.set(false)
+            val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+            val processState = ProcessSettings.resolve(snapshot)
+            val activeTools = resolveActivePlateToolheads(snapshot)
+            val preliminary = WaveOverhangs.resolve(snapshot, activeToolheads = activeTools, hasScopedWaveOverrides = false)
+            val hasScoped = if (!preliminary.enabled) {
+                runCatching { workspace.usesWaveOverhangs().await() }.getOrDefault(false)
+            } else {
+                false
+            }
+            val waveState = if (hasScoped) {
+                WaveOverhangs.resolve(snapshot, activeToolheads = activeTools, hasScopedWaveOverrides = true)
+            } else {
+                preliminary
+            }
+            main.post {
+                printSettings = processState
+                waveSettings = waveState
+            }
         }
     }
 
@@ -3401,17 +3437,148 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     var waveSettings by mutableStateOf<WaveSettingsState?>(null)
         private set
 
-    /** Re-resolves wave-overhang settings against current project overrides and profile config. */
+    /** Resolves 0-based active toolheads on the active plate for wave hardware safety checks. */
+    internal fun resolveActivePlateToolheads(snapshot: dev.orcaxr.core.ProjectSettingsOverrideSnapshot): List<Int> {
+        val activePlateId = workspace.view.activePlate?.id
+        val optionsById = workspace.view.filaments.options.associateBy { it.id }
+        val tools = linkedSetOf<Int>()
+        fun addFilament(id: String?) {
+            val opt = id?.let(optionsById::get) ?: return
+            if (!opt.mixed) {
+                opt.toolId?.takeIf { it >= 0 }?.let(tools::add)
+            } else {
+                for (comp in opt.recipe) {
+                    optionsById[comp.filamentId]?.toolId?.takeIf { it >= 0 }?.let(tools::add)
+                }
+            }
+        }
+        if (activePlateId != null) {
+            val scope = ProjectIntents.ModelColorScope.Plate(
+                ProjectIntents.PlateScope(activePlateId.map { it.code }),
+            )
+            val usage = runCatching { workspace.modelColorUsage(scope).await() }.getOrNull()
+            if (usage != null) {
+                for (entry in usage.entries) {
+                    when (val opt = entry.filamentId) {
+                        is ProjectIntents.OptionalId.Value -> {
+                            val fid = String(CharArray(opt.value.size) { opt.value[it].toChar() })
+                            addFilament(fid)
+                        }
+                        is ProjectIntents.OptionalId.Absent -> tools.add(0)
+                    }
+                }
+            }
+        }
+        val effectiveMap = dev.orcaxr.nativeapp.prepare.MiniJson.parseMap(snapshot.effectiveConfigJson)
+        val wallSlot = when (val raw = effectiveMap["wall_filament"]) {
+            is Number -> raw.toInt()
+            is String -> raw.trim().toIntOrNull()
+            else -> null
+        }
+        if (wallSlot != null && wallSlot >= 1) {
+            tools.add(wallSlot - 1)
+        }
+        return if (tools.isEmpty()) listOf(0) else tools.sorted()
+    }
+
+    /** Re-resolves wave-overhang settings against current project overrides, active plate toolheads, and profile config. */
     fun refreshWaveSettings() = quietly {
         val snapshot = workspace.projectSettingsOverrideSnapshot().await()
-        val state = WaveOverhangs.resolve(snapshot)
+        val activeTools = resolveActivePlateToolheads(snapshot)
+        val preliminary = WaveOverhangs.resolve(snapshot, activeToolheads = activeTools, hasScopedWaveOverrides = false)
+        val hasScoped = if (!preliminary.enabled) {
+            runCatching { workspace.usesWaveOverhangs().await() }.getOrDefault(false)
+        } else {
+            false
+        }
+        val state = if (hasScoped) {
+            WaveOverhangs.resolve(snapshot, activeToolheads = activeTools, hasScopedWaveOverrides = true)
+        } else {
+            preliminary
+        }
         main.post { waveSettings = state }
     }
 
+    /** Whether any region in the project slices with `wave_overhangs` enabled. */
+    override fun usesWaveOverhangs(): CompletableFuture<Boolean> =
+        started.thenCompose { it.usesWaveOverhangs() }
+
     /** Sets one wave-overhang setting as a canonical project settings override. */
     fun setWaveSetting(key: String, value: Any) = work {
+        val option = WaveOverhangs.OPTIONS_BY_KEY[key] ?: return@work
+        val problem = WaveOverhangs.valueProblem(option, value)
+        if (problem != null) {
+            val text = if (problem.formatArgs.isNotEmpty()) {
+                getApplication<Application>().getString(problem.messageRes, *problem.formatArgs.toTypedArray())
+            } else {
+                getApplication<Application>().getString(problem.messageRes)
+            }
+            main.post { message = text }
+            return@work
+        }
         val snapshot = workspace.projectSettingsOverrideSnapshot().await()
         val nextOverrides = WaveOverhangs.withValue(snapshot.overridesJson, key, value)
+        workspace.applyProjectSettingsOverrides(
+            inheritedConfigJson = snapshot.inheritedConfigJson,
+            overridesJson = nextOverrides,
+            sourceRevision = snapshot.sourceRevision,
+            sourceHash = snapshot.sourceHash,
+        ).await()
+        refreshWaveSettings()
+    }
+
+    /** Steps a numeric wave-overhang option safely using active filament/nozzle context. */
+    fun stepWaveSetting(key: String, direction: Int) = work {
+        val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+        val activeTools = resolveActivePlateToolheads(snapshot)
+        val resolved = WaveOverhangs.resolve(snapshot, activeToolheads = activeTools)
+        val entry = resolved.options.firstOrNull { it.option.key == key } ?: return@work
+        val effectiveMap = dev.orcaxr.nativeapp.prepare.MiniJson.parseMap(snapshot.effectiveConfigJson)
+        val stepped = WaveOverhangs.steppedValue(entry, direction, effectiveMap, activeTools)
+        if (stepped == entry.value) return@work
+        val nextOverrides = WaveOverhangs.withValue(snapshot.overridesJson, key, stepped)
+        workspace.applyProjectSettingsOverrides(
+            inheritedConfigJson = snapshot.inheritedConfigJson,
+            overridesJson = nextOverrides,
+            sourceRevision = snapshot.sourceRevision,
+            sourceHash = snapshot.sourceHash,
+        ).await()
+        refreshWaveSettings()
+    }
+
+    /** Switches a passthrough wave option to its `Auto / Normal` sentinel (clearing override if inherited matches). */
+    fun setWaveAuto(key: String) = work {
+        val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+        val nextOverrides = WaveOverhangs.withAuto(snapshot.overridesJson, snapshot.inheritedConfigJson, key)
+        workspace.applyProjectSettingsOverrides(
+            inheritedConfigJson = snapshot.inheritedConfigJson,
+            overridesJson = nextOverrides,
+            sourceRevision = snapshot.sourceRevision,
+            sourceHash = snapshot.sourceHash,
+        ).await()
+        refreshWaveSettings()
+    }
+
+    /** Switches a passthrough wave option to `Custom` using its safe starting value (never 5 °C for nozzle temp). */
+    fun setWaveCustom(key: String) = work {
+        val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+        val activeTools = resolveActivePlateToolheads(snapshot)
+        val nextOverrides = WaveOverhangs.withCustom(snapshot.overridesJson, snapshot.effectiveConfigJson, key, activeTools)
+        workspace.applyProjectSettingsOverrides(
+            inheritedConfigJson = snapshot.inheritedConfigJson,
+            overridesJson = nextOverrides,
+            sourceRevision = snapshot.sourceRevision,
+            sourceHash = snapshot.sourceHash,
+        ).await()
+        refreshWaveSettings()
+    }
+
+    /** Initializes corner-taper starter values (`corner_spacing = 0.5 * line_spacing`, `taper_distance = 3`). */
+    fun initWaveCornerTaper() = work {
+        val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+        val activeTools = resolveActivePlateToolheads(snapshot)
+        val resolved = WaveOverhangs.resolve(snapshot, activeToolheads = activeTools)
+        val nextOverrides = WaveOverhangs.withCornerTaperInit(snapshot.overridesJson, resolved)
         workspace.applyProjectSettingsOverrides(
             inheritedConfigJson = snapshot.inheritedConfigJson,
             overridesJson = nextOverrides,
@@ -3448,10 +3615,15 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
         main.post { message = words(R.string.wave_reset_applied) }
     }
 
-    /** Applies a quick fix suggested by a wave-overhang blocker notice. */
-    fun fixWaveNotice(fixId: String) = work {
+    /** Applies a quick fix suggested by a wave-overhang notice or row note. */
+    fun fixWaveNotice(fixId: String, fixValue: Any? = null) = work {
         val snapshot = workspace.projectSettingsOverrideSnapshot().await()
-        val nextOverrides = WaveOverhangs.withNoticeFix(snapshot.overridesJson, fixId)
+        val nextOverrides = WaveOverhangs.withNoticeFix(
+            overridesJson = snapshot.overridesJson,
+            fixId = fixId,
+            inheritedJson = snapshot.inheritedConfigJson,
+            fixValue = fixValue,
+        )
         workspace.applyProjectSettingsOverrides(
             inheritedConfigJson = snapshot.inheritedConfigJson,
             overridesJson = nextOverrides,
@@ -3459,6 +3631,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             sourceHash = snapshot.sourceHash,
         ).await()
         refreshWaveSettings()
+        refreshPrintSettings()
     }
 
     /** The project's essential print and process settings (Brim, Supports, Infill, Walls). */
@@ -3483,6 +3656,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             sourceHash = snapshot.sourceHash,
         ).await()
         refreshPrintSettings()
+        refreshWaveSettings()
     }
 
     /** Clears one print setting override, returning to inherited profile default. */
@@ -3496,6 +3670,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             sourceHash = snapshot.sourceHash,
         ).await()
         refreshPrintSettings()
+        refreshWaveSettings()
     }
 
     /** Resets all process setting overrides for the project. */
@@ -3509,6 +3684,7 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             sourceHash = snapshot.sourceHash,
         ).await()
         refreshPrintSettings()
+        refreshWaveSettings()
     }
 
     /** Renames an object or part (the Objects panel's Rename). */
@@ -3591,10 +3767,19 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             id == "fill_bed_with_instances" -> work { workspace.fillBed().await() }
             id == "add_calibration_cube" -> work { workspace.addPrimitive(PrimitiveShape.CUBE).await() }
             id == "add_calibration_tower" -> work { workspace.addPrimitive(PrimitiveShape.CYLINDER).await() }
+            id == "add_wave_calibration_coupon" -> addWaveCalibrationCoupon()
             id == "add_handy_model" -> documentRequest = "file_import_model"
             else -> return false
         }
         return true
+    }
+
+    /** Adds a parametric Wave Overhangs calibration coupon (`SCREENING` default or `CANTILEVER`) to the active plate. */
+    fun addWaveCalibrationCoupon(
+        preset: dev.orcaxr.nativeapp.prepare.generated.WaveCouponPreset = dev.orcaxr.nativeapp.prepare.generated.WaveCouponPreset.SCREENING,
+    ) = work {
+        val recipe = dev.orcaxr.nativeapp.prepare.generated.WaveCoupons.recipeJson(preset)
+        dev.orcaxr.nativeapp.mcp.tools.ModelingTools.commitRecipeToProject(this, recipe)
     }
 
     /**

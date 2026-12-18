@@ -833,6 +833,11 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_projectUsesWaveOverhangs, project_uses_wave_overhangs, jboolean,
+    handle: jlong,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_projectSettingsExplain, project_settings_explain, jstring,
     handle: jlong,
     request: JString<'local>,

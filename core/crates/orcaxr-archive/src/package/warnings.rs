@@ -118,22 +118,69 @@ pub(super) fn global<'a>(
                 if let Some(id) = &v.filament_id {
                     reference(id.as_utf16(), &mut refs, budget)?;
                 }
-                assignments(v.annotations.color.value(), &mut refs, budget, c)?;
+                if let Some(entries) = v.annotations.color.compact() {
+                    for entry in entries {
+                        check(c)?;
+                        budget.record()?;
+                        if let orcaxr_project::facets::PaintValue::Text(id) = &entry.value {
+                            reference(id.as_ref(), &mut refs, budget)?;
+                        }
+                    }
+                } else if let Some(raw) = v.annotations.color.raw() {
+                    assignments(raw, &mut refs, budget, c)?;
+                }
                 if let Some(channel) = v
                     .annotations
                     .refinement
                     .as_ref()
-                    .and_then(|r| field(r.value(), "color"))
+                    .and_then(|r| r.get("color"))
                 {
-                    if let Some(rows) = field(channel, "assignments") {
-                        assignments(rows, &mut refs, budget, c)?;
-                    }
-                    if let Some(Value::Array(splits)) = field(channel, "splits") {
-                        for split in splits {
-                            check(c)?;
-                            budget.record()?;
-                            if let Some(v) = field(split, "node") {
-                                node(v, &mut refs, budget, c)?;
+                    match channel {
+                        orcaxr_project::model::RefinementChannel::Compact(encoding) => {
+                            for split in encoding.splits() {
+                                check(c)?;
+                                budget.record()?;
+                                fn visit_node<'a>(
+                                    n: &'a orcaxr_project::facets::Node,
+                                    refs: &mut BTreeSet<&'a [u16]>,
+                                    budget: &mut Budget,
+                                    c: &mut impl FnMut() -> bool,
+                                ) -> Result<(), Error> {
+                                    check(c)?;
+                                    budget.record()?;
+                                    match n.kind() {
+                                        orcaxr_project::facets::NodeKind::Leaf(
+                                            orcaxr_project::facets::State::Assigned(
+                                                orcaxr_project::facets::PaintValue::Text(id),
+                                            ),
+                                        ) => reference(id.as_ref(), refs, budget),
+                                        orcaxr_project::facets::NodeKind::Leaf(_) => Ok(()),
+                                        orcaxr_project::facets::NodeKind::Split {
+                                            children,
+                                            ..
+                                        } => {
+                                            for child in children.iter() {
+                                                visit_node(child, refs, budget, c)?;
+                                            }
+                                            Ok(())
+                                        }
+                                    }
+                                }
+                                visit_node(&split.node, &mut refs, budget, c)?;
+                            }
+                        }
+                        orcaxr_project::model::RefinementChannel::Raw(channel) => {
+                            if let Some(rows) = field(channel.as_ref(), "assignments") {
+                                assignments(rows, &mut refs, budget, c)?;
+                            }
+                            if let Some(Value::Array(splits)) = field(channel.as_ref(), "splits") {
+                                for split in splits {
+                                    check(c)?;
+                                    budget.record()?;
+                                    if let Some(v) = field(split, "node") {
+                                        node(v, &mut refs, budget, c)?;
+                                    }
+                                }
                             }
                         }
                     }

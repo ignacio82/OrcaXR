@@ -118,6 +118,11 @@ impl GcodeSession {
     pub fn summary(&self) -> Result<String, JsValue> {
         self.inner.summary().map_err(gcode_error)
     }
+    /// Opt-in Wave Overhangs confirmation scan over the sealed source.
+    #[wasm_bindgen(js_name = waveScan)]
+    pub fn wave_scan(&self) -> Result<String, JsValue> {
+        self.inner.wave_scan().map_err(gcode_error)
+    }
     /// File → Export Toolpaths as OBJ… of the sealed source: the browser's
     /// `exportToolpathsToObj` file, whole (the browser holds it whole too).
     #[wasm_bindgen(js_name = toolpathObj)]

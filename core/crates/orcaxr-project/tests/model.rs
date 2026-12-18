@@ -496,3 +496,43 @@ fn borrowed_json_comparison_matches_independent_full_canonical_contents() {
         }
     }
 }
+
+#[test]
+fn compact_assignments_and_refinement_round_trip_and_preserve_unknown_fields() {
+    use orcaxr_project::model::{Assignments, FacetAnnotations, RefinementChannel};
+
+    let canonical_json = r#"{"brim":[],"color":[{"triangles":[0,2,5],"value":"fil-1"},{"triangles":[1],"value":"fil-2"}],"fuzzySkin":[],"refinement":{"color":{"splits":[{"node":{"children":[{"kind":"leaf","state":{"kind":"assigned","value":"fil-1"}},{"kind":"leaf","state":{"kind":"unpainted"}},{"kind":"leaf","state":{"kind":"assigned","value":"fil-2"}},{"kind":"leaf","state":{"kind":"unpainted"}}],"kind":"split","specialSide":0,"splitSides":3},"triangle":3}],"triangleCount":6,"version":2}},"seam":[],"support":[],"topologyRevision":0}"#;
+    let parsed = parse(canonical_json).unwrap();
+    let ann = FacetAnnotations::from_value(parsed.clone()).unwrap();
+    assert!(ann.color.compact().is_some());
+    assert!(matches!(
+        ann.refinement.as_ref().and_then(|r| r.get("color")),
+        Some(RefinementChannel::Compact(_))
+    ));
+    assert_eq!(canonical(&ann), canonical_json);
+    assert!(ann.matches_value(&parsed).unwrap());
+    assert_eq!(ann.to_value().unwrap(), parsed);
+
+    // Unknown fields on an assignment entry or malformed refinement stay lossless in Raw fallback.
+    let raw_json = r#"{"brim":[],"color":[{"extraField":1,"triangles":[0],"value":"fil-1"}],"fuzzySkin":[],"refinement":{"color":{"extra":true,"splits":[],"triangleCount":1,"version":2}},"seam":[],"support":[],"topologyRevision":0}"#;
+    let raw_parsed = parse(raw_json).unwrap();
+    let raw_ann = FacetAnnotations::from_value(raw_parsed.clone()).unwrap();
+    assert!(raw_ann.color.raw().is_some());
+    assert!(matches!(
+        raw_ann.refinement.as_ref().and_then(|r| r.get("color")),
+        Some(RefinementChannel::Raw(_))
+    ));
+    assert_eq!(canonical(&raw_ann), raw_json);
+    assert!(raw_ann.matches_value(&raw_parsed).unwrap());
+    assert_eq!(raw_ann.to_value().unwrap(), raw_parsed);
+
+    // Compact vs Raw equality holds when canonical content matches.
+    let compact_assign =
+        Assignments::<Text>::from_value(parse(r#"[{"triangles":[0,1],"value":"fil-1"}]"#).unwrap())
+            .unwrap();
+    let raw_assign = Assignments::<Text>::from_value(
+        parse(r#"[{"extra":1,"triangles":[0,1],"value":"fil-1"}]"#).unwrap(),
+    )
+    .unwrap();
+    assert_ne!(compact_assign, raw_assign);
+}

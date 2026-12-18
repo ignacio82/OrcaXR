@@ -1867,4 +1867,64 @@ await test('an imported SVG part declares its drawing and keeps it through save 
   assert.equal(reopened.state.plates[0].objects[0].volumes[0].embossSvg?.pathIn3mf, 'Metadata/drawing.svg');
 });
 
+await test('deduplicates identical leaf meshes across parent objects without colliding within one parent', async () => {
+  const snapshot = archiveFixture();
+  const baseObj = snapshot.state.plates[0].objects[0];
+  // Add a second identical volume inside object 0: must get its own distinct
+  // leaf object ID so `<part id>` entries inside `<object>` never collide.
+  const secondVol = structuredClone(baseObj.volumes[0]);
+  secondVol.id = entityId<'volume'>('import:volume:same-parent-copy');
+  secondVol.transform.translationMm = [10, 0, 0];
+  baseObj.volumes.push(secondVol);
+
+  // Add 19 more parent objects sharing the same mesh+paint (18 with the same
+  // filament slot, 1 with a different filament slot -> different `pindex`).
+  for (let i = 1; i <= 18; i++) {
+    const copy = structuredClone(baseObj);
+    copy.id = entityId<'object'>(`import:object:copy-${i}`);
+    copy.name = `Duck ${i}`;
+    copy.layerRanges = [];
+    copy.config = { wall_loops: i + 1 };
+    copy.volumes = [structuredClone(baseObj.volumes[0])];
+    copy.volumes[0].id = entityId<'volume'>(`import:volume:copy-${i}`);
+    copy.instances = [structuredClone(baseObj.instances[0])];
+    copy.instances[0].id = entityId<'instance'>(`import:instance:copy-${i}`);
+    copy.instances[0].transform.translationMm = [i * 5, 0, 0];
+    snapshot.state.plates[0].objects.push(copy);
+  }
+  const altSlotObj = structuredClone(baseObj);
+  altSlotObj.id = entityId<'object'>('import:object:alt-slot');
+  altSlotObj.name = 'Alt Slot';
+  altSlotObj.layerRanges = [];
+  altSlotObj.filamentId = snapshot.state.filaments.physical[1].id;
+  altSlotObj.volumes = [structuredClone(baseObj.volumes[0])];
+  altSlotObj.volumes[0].id = entityId<'volume'>('import:volume:alt-slot');
+  delete altSlotObj.volumes[0].filamentId;
+  altSlotObj.instances = [structuredClone(baseObj.instances[0])];
+  altSlotObj.instances[0].id = entityId<'instance'>('import:instance:alt-slot');
+  altSlotObj.instances[0].transform.translationMm = [100, 0, 0];
+  snapshot.state.plates[0].objects.push(altSlotObj);
+
+  snapshot.sourceHash = projectFingerprint(snapshot.state);
+  const serializer = new Bbs3mfProjectSerializer();
+  const saved = await serializer.serialize(snapshot);
+  const files = readSafeZip(saved.bytes);
+  const coreXml = text(files.get(CORE_MODEL_PATH)!);
+  const meshCount = (coreXml.match(/<mesh>/g) ?? []).length;
+  // 2 leaves for object 0's two volumes + 1 leaf for altSlotObj (different pindex) = 3 meshes total,
+  // NOT 21! The 18 matching parent objects all reuse object 0's first leaf.
+  assert.equal(meshCount, 3, `expected 3 emitted <mesh> elements, got ${meshCount}`);
+
+  // Foreign round-trip (without OrcaXR canonical envelope) preserves all 20
+  // objects, per-object names/configs, distinct parts inside object 0, and paint.
+  const reopened = await serializer.deserialize(withoutEnvelope(saved.bytes));
+  assert.equal(reopened.state.plates[0].objects.length, 20);
+  assert.equal(reopened.state.plates[0].objects[0].volumes.length, 2);
+  assert.equal(reopened.state.plates[0].objects[1].name, 'Duck 1');
+  assert.equal(reopened.state.plates[0].objects[1].config.wall_loops, 2);
+  assert.equal(reopened.state.plates[0].objects[18].name, 'Duck 18');
+  assert.equal(reopened.state.plates[0].objects[18].config.wall_loops, 19);
+  assert.equal(reopened.state.plates[0].objects[19].name, 'Alt Slot');
+});
+
 console.log(`\nBBS-compatible 3MF serializer: ${passed} tests passed.`);

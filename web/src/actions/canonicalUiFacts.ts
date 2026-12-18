@@ -7,7 +7,14 @@ import type { UiStateShape } from './UiState';
 export type CanonicalUiFacts = Readonly<
   Pick<
     UiStateShape,
-    'modelCount' | 'plateCount' | 'hasSelection' | 'hasInstanceSelection' | 'canUndo' | 'canRedo' | 'dirty'
+    | 'modelCount'
+    | 'plateCount'
+    | 'hasSelection'
+    | 'hasModelSelection'
+    | 'hasInstanceSelection'
+    | 'canUndo'
+    | 'canRedo'
+    | 'dirty'
   >
 >;
 
@@ -26,6 +33,7 @@ export function canonicalUiFacts(
     modelCount: active ? active.objects.reduce((count, object) => count + object.instances.length, 0) : 0,
     plateCount: state.plates.length,
     hasSelection: selection.refs.length > 0,
+    hasModelSelection: selection.refs.some((ref) => ref.kind === 'object' || ref.kind === 'instance'),
     hasInstanceSelection: selection.primary?.kind === 'instance',
     canUndo: history.undoCount > 0,
     canRedo: history.redoCount > 0,

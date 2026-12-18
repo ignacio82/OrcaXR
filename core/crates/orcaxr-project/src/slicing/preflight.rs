@@ -1128,21 +1128,28 @@ fn collect_used_filaments(plate: &ProjectPlate) -> Ordered<Vec<u16>> {
             {
                 used.add(id.as_utf16().to_vec());
             }
-            if let Value::Array(assignments) = volume.annotations.color.value() {
-                for assignment in assignments {
-                    if let Some(Value::String(value)) = field(assignment, "value") {
-                        used.add(value.clone());
+            volume.annotations.color.for_each_text_value(|_, value, _| {
+                used.add(value.to_vec());
+            });
+            if let Some(refinement) = &volume.annotations.refinement
+                && let Some(color) = refinement.get("color")
+            {
+                match color {
+                    crate::model::RefinementChannel::Compact(encoding) => {
+                        encoding.visit_assigned_values(|value| {
+                            if let crate::facets::PaintValue::Text(v) = value {
+                                used.add(v.to_vec());
+                            }
+                        });
+                    }
+                    crate::model::RefinementChannel::Raw(raw) => {
+                        visit_assigned_values(raw, |value| {
+                            if let Value::String(value) = value {
+                                used.add(value.clone());
+                            }
+                        });
                     }
                 }
-            }
-            if let Some(refinement) = &volume.annotations.refinement
-                && let Some(color) = field(refinement.value(), "color")
-            {
-                visit_assigned_values(color, |value| {
-                    if let Value::String(value) = value {
-                        used.add(value.clone());
-                    }
-                });
             }
         }
         for range in object.layer_ranges.iter() {

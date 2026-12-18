@@ -20,6 +20,7 @@ pub mod utf8;
 pub mod view_layout;
 mod view_packet;
 mod view_request;
+pub mod wave_scan;
 
 pub use cancellation::Cancellation;
 pub use model::*;

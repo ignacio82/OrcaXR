@@ -2911,6 +2911,7 @@
       "values": [
         "hasModel",
         "hasSelection",
+        "hasModelSelection",
         "hasInstanceSelection",
         "hasClipboard",
         "hasGcode",
@@ -2969,6 +2970,7 @@
         "modelCount": "Counter",
         "plateCount": "Counter",
         "hasSelection": "Flag",
+        "hasModelSelection": "Flag",
         "hasInstanceSelection": "Flag",
         "canUndo": "Flag",
         "canRedo": "Flag",

@@ -40,6 +40,7 @@ import dev.orcaxr.core.SliceScope
 import dev.orcaxr.core.SliceSidecars
 import dev.orcaxr.core.SliceStatus
 import dev.orcaxr.core.SliceStatusTally
+import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.engine.LocalEngineClient
 import dev.orcaxr.nativeapp.engine.LocalEngineDevice
 import dev.orcaxr.nativeapp.engine.LocalEngineState
@@ -82,6 +83,8 @@ interface PlateSource {
         CompletableFuture.completedFuture(Unit)
     val printabilityHeatmapEnabled: Boolean get() = false
     fun setPrintabilityHeatmap(enabled: Boolean) {}
+    /** Whether any region in the project slices with `wave_overhangs` enabled. */
+    fun usesWaveOverhangs(): CompletableFuture<Boolean> = CompletableFuture.completedFuture(false)
 }
 
 /** The active plate's preflight, as the browser's panel shows it, and the state it describes. */
@@ -674,11 +677,13 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private class AttestedRoute(val route: SliceRoute, val engine: ProjectIntents.ExternalSlicerEngine)
+
     private fun start(scope: SliceScope, endpoint: String) {
         var generation = 0L
         var held = ""
         // The route is attested once for the job, as the browser resolves its route before the coordinator runs.
-        var route: SliceRoute? = null
+        var route: AttestedRoute? = null
         launch(scope, {
             // The route is captured once; a different one is refused, never re-decided mid-job.
             if (!connection.enabled || connection.endpoint != endpoint) {
@@ -689,7 +694,9 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
                 true
             }
         }) { project, plateId, plateName, staged, jobId ->
-            run(project, endpoint, generation, held, plateId, plateName, staged, jobId, route).also { route = it.route }
+            run(project, endpoint, generation, held, plateId, plateName, staged, jobId, route).also {
+                if (route == null) route = it.attestedRoute
+            }
         }
     }
 
@@ -885,6 +892,7 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
         val endpoint: String,
         val sidecar: String,
         val route: SliceRoute,
+        val attestedRoute: AttestedRoute? = null,
         val publish: (File, ProjectRevision?) -> File?,
     )
 
@@ -980,11 +988,15 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
         plateName: String,
         staged: File,
         jobId: String,
-        attested: SliceRoute?,
+        attested: AttestedRoute?,
     ): PlateOutput {
         val bearer = held.ifEmpty { null }
-        val route = attested ?: attestRoute(endpoint, bearer, generation)
+        val resolved = attested ?: attestRoute(endpoint, bearer, generation)
+        val route = resolved.route
         checkpoint(generation, endpoint)
+        if (!ExternalSlicerPolicy.supports(resolved.engine, "wave-overhangs") && project.usesWaveOverhangs().get()) {
+            throw Refusal(getApplication<Application>().getString(R.string.wave_external_unsupported))
+        }
 
         val preflight = preflighted(project, plateId)
         checkpoint(generation, endpoint)
@@ -1025,7 +1037,7 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
             val sidecar = sidecar(
                 jobId, plateId, archive.revision, archive.profiles, route, SliceOutputs.sha256(archiveFile), hashed.hex(), figures.bytes, summary, warnings,
             )
-            return PlateOutput(plateId, plateName, figures, warnings, archive.revision, endpoint, sidecar, route) { destination, current ->
+            return PlateOutput(plateId, plateName, figures, warnings, archive.revision, endpoint, sidecar, route, resolved) { destination, current ->
                 if (current != archive.revision) {
                     staged.delete()
                     null
@@ -1045,7 +1057,7 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
      * The route attested now — a remembered proof is informational only — and
      * named from the engine it attested (`CanonicalSlicerClientRoute`).
      */
-    private fun attestRoute(endpoint: String, bearer: String?, generation: Long): SliceRoute {
+    private fun attestRoute(endpoint: String, bearer: String?, generation: Long): AttestedRoute {
         val answer = try {
             client.attest(endpoint, bearer).get(PROBE_TIMEOUT_S, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
@@ -1057,7 +1069,10 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
         return when (answer) {
             is ProjectIntents.ExternalSlicerAttestation.Unattested -> throw Refusal(PrepareWords.unattested(text(answer.value)))
             is ProjectIntents.ExternalSlicerAttestation.Attested ->
-                SliceSidecars.externalRoute(endpoint, SliceEngine(text(answer.value.commit), text(answer.value.artifactHash)))
+                AttestedRoute(
+                    SliceSidecars.externalRoute(endpoint, SliceEngine(text(answer.value.commit), text(answer.value.artifactHash))),
+                    answer.value.engine,
+                )
         }
     }
 

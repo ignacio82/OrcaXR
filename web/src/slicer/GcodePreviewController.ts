@@ -86,6 +86,7 @@ export interface GcodePreviewSessionPort {
   readonly layerBounds: readonly [number, number];
   readonly windowState?: GcodePreviewWindowState;
   readonly summary?: import('./GcodeArtifactSummary').GcodeArtifactSummary;
+  readonly waveScan?: import('./waveGcodeScan').WaveScanReport;
   getView(): GcodePreviewViewState;
   updateView(patch: GcodePreviewViewPatch): GcodePreviewViewState | Promise<GcodePreviewViewState>;
   project(request?: Partial<GcodePreviewRequest>): GcodePreviewProjection;

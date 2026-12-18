@@ -3,11 +3,11 @@
   "sources": {
     "tools/cross-platform/bbs-settings-vectors.mjs": "1a71eed2a9c95274ecad2c8e71a22b82846b10b6320a1b3e3ff0b20f1fee0f28",
     "web/src/project/__tests__/fixtures.ts": "ed0ced7a9c80be9e872988f5d2352176d814d59eae9ee94263f2fc8984a143ba",
-    "testdata/cross-platform/bbs-model-vectors.json": "8ce18fd1e60d4ed00322bf0bc788ad4f28649a0c65f8c553fab1de4f1bd7263c",
+    "testdata/cross-platform/bbs-model-vectors.json": "b0530ce0b23a5de15b90cd9c9f48ea24d0656158994c5c9055505d56c1e0ad0e",
     "web/src/project/domain/model.ts": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
     "web/src/project/domain/validation.ts": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449",
-    "web/src/project/serialization/bbsCore.ts": "a52a5e5a1dcbacc0c138e27a310526179396dee1238cc02b415d30d2576271ee",
+    "web/src/project/serialization/bbsCore.ts": "9c69eedd0ed5698e111c03d4389f8c584ff03daa4b6447b14f418a530c35a684",
     "web/src/project/filaments/fullSpectrumRecipe.ts": "06c4fa635204752450e01cba25c7f710abb1a37559f79e04ff441c5c9d519364",
     "web/src/project/serialization/bbsNumbers.ts": "21673b9e047996636e248c8b5907b42c641a3c1f668299ef2e06d59d0e0f5111",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4"

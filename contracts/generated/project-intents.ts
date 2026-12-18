@@ -2907,6 +2907,7 @@ const shapes = {
     "values": [
       "hasModel",
       "hasSelection",
+      "hasModelSelection",
       "hasInstanceSelection",
       "hasClipboard",
       "hasGcode",
@@ -2965,6 +2966,7 @@ const shapes = {
       "modelCount": "Counter",
       "plateCount": "Counter",
       "hasSelection": "Flag",
+      "hasModelSelection": "Flag",
       "hasInstanceSelection": "Flag",
       "canUndo": "Flag",
       "canRedo": "Flag",
@@ -8479,13 +8481,13 @@ export interface ProjectCapabilityActionsWire {readonly ids: ProjectActionIdsWir
 export type ProjectCapabilityQueryWire = {readonly page:ProjectSettingsTargetPageRequestWire} | {readonly context:ProjectCapabilityContextPageWire} | {readonly actions:ProjectCapabilityActionsWire};
 export interface ProjectCapabilityRequestWire {readonly surface: ProjectActionSurfaceWire;readonly host: ProjectCapabilityHostStateWire;readonly query: ProjectCapabilityQueryWire;}
 export type ProjectCapabilityReasonCodeWire = "unknownAction" | "notOffered" | "xrUnsupported" | "notApplicable" | "capability" | "unavailable" | "startupFailed" | "startupLoading" | "prerequisite" | "notAvailable";
-export type ProjectActionPrerequisiteWire = "hasModel" | "hasSelection" | "hasInstanceSelection" | "hasClipboard" | "hasGcode" | "previewAvailable" | "hasTwoModels" | "hasMultiplePlates" | "notSlicing" | "preflightClear" | "projectionHealthy" | "printerPrinting" | "printerPaused" | "printerJobActive" | "printerConnected";
+export type ProjectActionPrerequisiteWire = "hasModel" | "hasSelection" | "hasModelSelection" | "hasInstanceSelection" | "hasClipboard" | "hasGcode" | "previewAvailable" | "hasTwoModels" | "hasMultiplePlates" | "notSlicing" | "preflightClear" | "projectionHealthy" | "printerPrinting" | "printerPaused" | "printerJobActive" | "printerConnected";
 export type ProjectOptionalActionPrerequisiteWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectActionPrerequisiteWire};
 export interface ProjectCapabilityReasonWire {readonly code: ProjectCapabilityReasonCodeWire;readonly prerequisite: ProjectOptionalActionPrerequisiteWire;readonly text: ProjectEditTextWire;}
 export type ProjectActionAvailabilityWire = {readonly enabled:ProjectEmptyWire} | {readonly disabled:ProjectCapabilityReasonWire} | {readonly hidden:ProjectCapabilityReasonWire};
 export interface ProjectActionCapabilityWire {readonly id: ProjectEditTextWire;readonly label: ProjectEditTextWire;readonly availability: ProjectActionAvailabilityWire;}
 export type ProjectActionCapabilityListWire = readonly ProjectActionCapabilityWire[];
-export interface ProjectWorkspaceFactsWire {readonly modelCount: ProjectCounterWire;readonly plateCount: ProjectCounterWire;readonly hasSelection: ProjectFlagWire;readonly hasInstanceSelection: ProjectFlagWire;readonly canUndo: ProjectFlagWire;readonly canRedo: ProjectFlagWire;readonly dirty: ProjectFlagWire;}
+export interface ProjectWorkspaceFactsWire {readonly modelCount: ProjectCounterWire;readonly plateCount: ProjectCounterWire;readonly hasSelection: ProjectFlagWire;readonly hasModelSelection: ProjectFlagWire;readonly hasInstanceSelection: ProjectFlagWire;readonly canUndo: ProjectFlagWire;readonly canRedo: ProjectFlagWire;readonly dirty: ProjectFlagWire;}
 export interface ProjectCapabilityPageWire {readonly sourceRevision: ProjectCounterWire;readonly historyRevision: ProjectCounterWire;readonly facts: ProjectWorkspaceFactsWire;readonly total: ProjectCounterWire;readonly actions: ProjectActionCapabilityListWire;}
 export interface ProjectRenderCursorWire {readonly revision: ProjectCounterWire;readonly semanticHash: ProjectFingerprintWire;}
 export type ProjectOptionalRenderCursorWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectRenderCursorWire};

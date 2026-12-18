@@ -88,6 +88,18 @@ class GcodeSession(private val sourceUnits: Int, options: String = "{}") : AutoC
             throw error
         }
     }
+    /** Opt-in Wave Overhangs confirmation scan over the sealed source. Checks
+     * the trailing 64 KiB CONFIG_BLOCK first in O(1). */
+    fun waveScan(): WaveScanReport = work { current ->
+        val encoded = NativeGcode.waveScan(current)
+        try {
+            val value = GcodeJson.objectValue(encoded) { active(current) }
+            WaveScanReport.fromJson(value)
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
+    }
     /** Lines containing [query] case-insensitively (ECMAScript trim and
      * toLowerCase), in order, at most [limit]. */
     fun search(query: String, limit: Int = GcodeLayout.MAX_SEARCH_RESULTS): GcodeTextSearch = work { current ->

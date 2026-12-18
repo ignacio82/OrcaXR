@@ -6,9 +6,9 @@
 //! space, then a little-endian uint32 index into the summary's states.
 use super::Channel;
 use super::region::{self, Assignment, Mesh, RegionError, RegionState, Request, Tool};
-use super::region_exchange::{assignments, channel_of, state_wire};
+use super::region_exchange::{channel_of, state_wire};
 use crate::{assets::AssetRepository, mesh::decode_indexed, store::ProjectSnapshot};
-use orcaxr_contracts::{canonical::Value, project_intent_types as wire};
+use orcaxr_contracts::project_intent_types as wire;
 
 /// The most facets one packet holds.
 pub const MAX_PAGE: u64 = 16384;
@@ -64,7 +64,7 @@ impl Overlay {
         mesh: Mesh<'_>,
         channel: Channel,
         regions: &[Region],
-        refinement: Option<&Value>,
+        refinement: Option<&crate::model::RefinementChannel>,
     ) -> Result<Self, Refusal> {
         let mut overlay = Self {
             guard,
@@ -107,8 +107,10 @@ impl Overlay {
             clipping_plane: None,
             transform: None,
             highlight_by_angle_degrees: None,
-            refinement: Some(refinement),
-            refined_roots: None,
+            refinement: refinement.raw().map(|v| v.as_ref()),
+            refined_roots: refinement
+                .compact()
+                .map(|e| region::Roots::Encoding(e.as_ref())),
         })
         .map_err(|_: RegionError| Refusal::InvalidAnnotations)?;
         for leaf in &materialized.leaves {
@@ -202,26 +204,25 @@ pub fn capture(
         .collect();
     let channel = channel_of(&request.channel);
     let annotations = &volume.annotations;
-    let regions: Vec<Region> = assignments(match channel {
-        Channel::Color => annotations.color.value(),
-        Channel::Support => annotations.support.value(),
-        Channel::Seam => annotations.seam.value(),
-        Channel::FuzzySkin => annotations.fuzzy_skin.value(),
-        Channel::Brim => annotations.brim.value(),
-    })
+    let regions: Vec<Region> = match channel {
+        Channel::Color => super::region_exchange::assignments_from_model(&annotations.color),
+        Channel::Support => super::region_exchange::assignments_from_model(&annotations.support),
+        Channel::Seam => super::region_exchange::assignments_from_model(&annotations.seam),
+        Channel::FuzzySkin => {
+            super::region_exchange::assignments_from_model(&annotations.fuzzy_skin)
+        }
+        Channel::Brim => super::region_exchange::assignments_from_model(&annotations.brim),
+    }
     .into_iter()
     .map(|assignment| Region {
         triangles: assignment.triangles,
         state: RegionState::Assigned(assignment.value),
     })
     .collect();
-    let channel_key = channel.name().encode_utf16().collect::<Vec<_>>();
-    let refinement = annotations.refinement.as_ref().and_then(|refinement| {
-        let Value::Object(channels) = refinement.value() else {
-            return None;
-        };
-        channels.get(&channel_key)
-    });
+    let refinement = annotations
+        .refinement
+        .as_ref()
+        .and_then(|refinement| refinement.get(channel.name()));
     Overlay::draw(
         wire::FacetGuard {
             revision: snapshot.revision(),

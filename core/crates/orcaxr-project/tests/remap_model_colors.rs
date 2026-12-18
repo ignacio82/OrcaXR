@@ -311,24 +311,26 @@ fn streaming_remap_color_values_matches_facet_channel_and_avoids_unchanged_refin
     use orcaxr_project::facets::{
         Channel, EncodingUpdate, FacetChannel, PaintValue, ValidationOptions, remap_color_values,
     };
+    use orcaxr_project::model::Encode;
     let session = open_session();
     let snap = session.snapshot();
     let vol = &snap.state().plates[0].objects[0].volumes[0];
-    let assignments = vol.annotations.color.value();
+    let assignments = vol.annotations.color.to_value().expect("color value");
     let refinement = vol
         .annotations
         .refinement
         .as_ref()
         .expect("refinement")
-        .value();
-    let Value::Object(ref_fields) = refinement else {
+        .to_value()
+        .expect("refinement value");
+    let Value::Object(ref_fields) = &refinement else {
         panic!("expected refinement object");
     };
     let encoding = ref_fields.get(&u("color"));
     let options = ValidationOptions::new(4.0, "");
 
     // 1. Remapping an ID not present in refinement leaves encoding Unchanged (zero copy).
-    let res_unchanged = remap_color_values(assignments, encoding, &options, &mut |id| {
+    let res_unchanged = remap_color_values(&assignments, encoding, &options, &mut |id| {
         (id == u("import:filament:1")).then(|| u("import:filament:3"))
     })
     .expect("unchanged");
@@ -348,7 +350,7 @@ fn streaming_remap_color_values_matches_facet_channel_and_avoids_unchanged_refin
             None
         }
     };
-    let expected = FacetChannel::decode(Channel::Color, assignments, encoding, &options)
+    let expected = FacetChannel::decode(Channel::Color, &assignments, encoding, &options)
         .expect("decode")
         .remap(
             |v| match v {
@@ -359,7 +361,7 @@ fn streaming_remap_color_values_matches_facet_channel_and_avoids_unchanged_refin
         )
         .expect("remap")
         .to_value();
-    let actual = remap_color_values(assignments, encoding, &options, &mut |id| swap(id))
+    let actual = remap_color_values(&assignments, encoding, &options, &mut |id| swap(id))
         .expect("streaming swap");
     let Value::Object(exp_obj) = expected else {
         panic!("expected object");

@@ -103,6 +103,8 @@
   "ui.selectionFilamentBar.default": "Alapértelmezett",
   "ui.selectionFilamentBar.selectedScopes": "kiválasztva",
   "ui.slicePreflightPanel.show": "Megjelenítés",
+  "ui.waveOverhangs.advanced": "Haladó",
+  "ui.waveOverhangs.modeCustom": "Egyéni",
   "ui.waveOverhangs.reset": "Visszaállítás",
   "ui.workspaceViews.device": "Nyomtató",
   "ui.workspaceViews.prepare": "Előkészítés",
@@ -121,6 +123,8 @@
   "ui.xrToolRail.group.more": "Több",
   "ui.xrToolRail.group.paint": "Festés",
   "ui.xrToolRail.group.plate": "Tálca",
+  "ui.xrWaveOverhangs.advanced": "Haladó",
+  "ui.xrWaveOverhangs.modeCustom": "Egyéni",
   "ui.xrWaveOverhangs.reset": "Visszaállítás",
   "workspace.orcaWorkspace.defaultFilament": "Alapértelmezett",
   "workspace.orcaWorkspace.selectedScopes": "kiválasztva"

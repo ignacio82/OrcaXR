@@ -4984,8 +4984,10 @@ function setupDomUI(
 
   surfaces.bind(workspace, 'onSelectionChanged', () => {
     const summary = workspace.getCanonicalSummary();
+    const selectionRefs = workspace.getObjectsTreeSnapshot().selection.refs;
     uiState.update({
-      hasSelection: workspace.getObjectsTreeSnapshot().selection.refs.length > 0,
+      hasSelection: selectionRefs.length > 0,
+      hasModelSelection: selectionRefs.some((ref) => ref.kind === 'object' || ref.kind === 'instance'),
       simplifyPreviewing: workspace.getSimplifySnapshot().previewing,
       calibrationSessionOpen: workspace.calibrationSessionOpen,
       hasInstanceSelection: summary.primaryInstanceId !== undefined,

@@ -10,10 +10,14 @@ pub mod region;
 pub mod region_exchange;
 pub mod stroke;
 mod validation;
-pub use validation::{Issue, ValidationOptions, validate_refinement};
+pub use validation::{
+    Issue, ValidationOptions, validate_refinement, validate_refinement_encoding,
+    validate_refinement_with_lookup,
+};
 
-use orcaxr_contracts::canonical::Value;
+use orcaxr_contracts::canonical::{Value, write_string};
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, Write};
 use std::sync::Arc;
 
 pub const ENCODING_VERSION: u32 = 2;
@@ -107,7 +111,21 @@ impl PaintValue {
             _ => None,
         }
     }
-    fn canonical_key(&self) -> Vec<u16> {
+    pub fn write_json(&self, mut out: &mut dyn Write) -> io::Result<()> {
+        match self {
+            Self::Text(v) => write_string(v, &mut out),
+            Self::Bool(true) => out.write_all(b"true"),
+            Self::Bool(false) => out.write_all(b"false"),
+        }
+    }
+    pub fn matches_value(&self, value: &Value) -> bool {
+        match (self, value) {
+            (Self::Text(a), Value::String(b)) => a.as_ref() == b.as_slice(),
+            (Self::Bool(a), Value::Bool(b)) => a == b,
+            _ => false,
+        }
+    }
+    pub(crate) fn canonical_key(&self) -> Vec<u16> {
         let mut bytes = Vec::new();
         self.to_value()
             .write_canonical(&mut bytes)
@@ -158,7 +176,7 @@ pub enum NodeKind {
     Split {
         split_sides: u8,
         special_side: u8,
-        children: Vec<Node>,
+        children: Box<[Node]>,
     },
 }
 /// Private construction keeps every tree acyclic and at most 64 split levels.
@@ -166,7 +184,7 @@ pub enum NodeKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Node {
     kind: NodeKind,
-    depth: usize,
+    depth: u8,
 }
 impl Node {
     pub fn leaf(state: State) -> Self {
@@ -187,7 +205,12 @@ impl Node {
         {
             return Err(FacetError::InvalidTopology);
         }
-        let depth = 1 + children.iter().map(|v| v.depth).max().unwrap_or(0);
+        let depth = 1usize
+            + children
+                .iter()
+                .map(|v| usize::from(v.depth))
+                .max()
+                .unwrap_or(0);
         if depth > MAX_DEPTH {
             return Err(FacetError::DepthLimit);
         }
@@ -195,13 +218,140 @@ impl Node {
             kind: NodeKind::Split {
                 split_sides,
                 special_side,
-                children,
+                children: children.into_boxed_slice(),
             },
-            depth,
+            depth: depth as u8,
         })
     }
     pub fn kind(&self) -> &NodeKind {
         &self.kind
+    }
+    pub fn write_json(&self, out: &mut dyn Write) -> io::Result<()> {
+        match &self.kind {
+            NodeKind::Leaf(State::Unpainted) => {
+                out.write_all(br#"{"kind":"leaf","state":{"kind":"unpainted"}}"#)
+            }
+            NodeKind::Leaf(State::Assigned(value)) => {
+                out.write_all(br#"{"kind":"leaf","state":{"kind":"assigned","value":"#)?;
+                value.write_json(out)?;
+                out.write_all(b"}}")
+            }
+            NodeKind::Split {
+                split_sides,
+                special_side,
+                children,
+            } => {
+                out.write_all(br#"{"children":["#)?;
+                for (i, child) in children.iter().enumerate() {
+                    if i > 0 {
+                        out.write_all(b",")?;
+                    }
+                    child.write_json(out)?;
+                }
+                write!(
+                    out,
+                    r#"],"kind":"split","specialSide":{special_side},"splitSides":{split_sides}}}"#
+                )
+            }
+        }
+    }
+    pub fn matches_value(&self, value: &Value) -> bool {
+        let Value::Object(fields) = value else {
+            return false;
+        };
+        match &self.kind {
+            NodeKind::Leaf(state) => {
+                if fields.len() != 2 || !is_text(field(value, "kind"), "leaf") {
+                    return false;
+                }
+                let Some(Value::Object(state_fields)) = field(value, "state") else {
+                    return false;
+                };
+                match state {
+                    State::Unpainted => {
+                        state_fields.len() == 1
+                            && is_text(field(field(value, "state").unwrap(), "kind"), "unpainted")
+                    }
+                    State::Assigned(v) => {
+                        state_fields.len() == 2
+                            && is_text(field(field(value, "state").unwrap(), "kind"), "assigned")
+                            && field(field(value, "state").unwrap(), "value")
+                                .is_some_and(|raw| v.matches_value(raw))
+                    }
+                }
+            }
+            NodeKind::Split {
+                split_sides,
+                special_side,
+                children,
+            } => {
+                if fields.len() != 4
+                    || !is_text(field(value, "kind"), "split")
+                    || number(field(value, "splitSides")) != Some(f64::from(*split_sides))
+                    || number(field(value, "specialSide")) != Some(f64::from(*special_side))
+                {
+                    return false;
+                }
+                let Some(raw_children) = array(field(value, "children")) else {
+                    return false;
+                };
+                raw_children.len() == children.len()
+                    && children
+                        .iter()
+                        .zip(raw_children)
+                        .all(|(c, raw)| c.matches_value(raw))
+            }
+        }
+    }
+    pub fn visit_assigned_values(&self, visitor: &mut impl FnMut(&PaintValue)) {
+        match &self.kind {
+            NodeKind::Leaf(State::Assigned(value)) => visitor(value),
+            NodeKind::Leaf(State::Unpainted) => {}
+            NodeKind::Split { children, .. } => {
+                for child in children.iter() {
+                    child.visit_assigned_values(visitor);
+                }
+            }
+        }
+    }
+    pub fn has_matching_text(&self, predicate: &impl Fn(&[u16]) -> bool) -> bool {
+        match &self.kind {
+            NodeKind::Leaf(State::Assigned(PaintValue::Text(v))) => predicate(v),
+            NodeKind::Leaf(_) => false,
+            NodeKind::Split { children, .. } => {
+                children.iter().any(|c| c.has_matching_text(predicate))
+            }
+        }
+    }
+    pub(crate) fn remap_text(&self, map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>) -> Self {
+        match &self.kind {
+            NodeKind::Leaf(State::Unpainted) => Self::leaf(State::Unpainted),
+            NodeKind::Leaf(State::Assigned(PaintValue::Text(raw_id))) => {
+                let mapped = match map(raw_id) {
+                    Some(next) => PaintValue::text(next),
+                    None => PaintValue::Text(Arc::clone(raw_id)),
+                };
+                Self::leaf(State::Assigned(mapped))
+            }
+            NodeKind::Leaf(State::Assigned(other)) => Self::leaf(State::Assigned(other.clone())),
+            NodeKind::Split {
+                split_sides,
+                special_side,
+                children,
+            } => {
+                let mapped_children: Vec<Self> =
+                    children.iter().map(|c| c.remap_text(map)).collect();
+                if let NodeKind::Leaf(first) = &mapped_children[0].kind
+                    && mapped_children
+                        .iter()
+                        .all(|c| matches!(&c.kind, NodeKind::Leaf(state) if state == first))
+                {
+                    return Self::leaf(first.clone());
+                }
+                Self::split(*split_sides, *special_side, mapped_children)
+                    .expect("remapping preserves topology")
+            }
+        }
     }
     pub fn to_value(&self) -> Value {
         match &self.kind {
@@ -354,6 +504,12 @@ pub struct Encoding {
     splits: Vec<Split>,
 }
 impl Encoding {
+    pub fn from_splits(triangle_count: Triangle, splits: Vec<Split>) -> Self {
+        Self {
+            triangle_count,
+            splits,
+        }
+    }
     pub fn triangle_count(&self) -> Triangle {
         self.triangle_count
     }
@@ -365,6 +521,116 @@ impl Encoding {
             .binary_search_by_key(&triangle, |v| v.triangle)
             .ok()
             .map(|i| &self.splits[i].node)
+    }
+    pub fn write_json(&self, out: &mut dyn Write) -> io::Result<()> {
+        out.write_all(br#"{"splits":["#)?;
+        for (i, split) in self.splits.iter().enumerate() {
+            if i > 0 {
+                out.write_all(b",")?;
+            }
+            out.write_all(br#"{"node":"#)?;
+            split.node.write_json(out)?;
+            out.write_all(br#","triangle":"#)?;
+            write_triangle_number(split.triangle.0, out)?;
+            out.write_all(b"}")?;
+        }
+        out.write_all(br#"],"triangleCount":"#)?;
+        write_triangle_number(self.triangle_count.0, out)?;
+        write!(out, r#","version":{ENCODING_VERSION}}}"#)
+    }
+    pub fn matches_value(&self, value: &Value) -> bool {
+        let Value::Object(fields) = value else {
+            return false;
+        };
+        if fields.len() != 3
+            || number(field(value, "version")) != Some(f64::from(ENCODING_VERSION))
+            || number(field(value, "triangleCount")) != Some(self.triangle_count.0)
+        {
+            return false;
+        }
+        let Some(raw_splits) = array(field(value, "splits")) else {
+            return false;
+        };
+        if raw_splits.len() != self.splits.len() {
+            return false;
+        }
+        self.splits.iter().zip(raw_splits).all(|(split, raw)| {
+            matches!(raw, Value::Object(sf) if sf.len() == 2)
+                && number(field(raw, "triangle")) == Some(split.triangle.0)
+                && field(raw, "node").is_some_and(|n| split.node.matches_value(n))
+        })
+    }
+    /// Decodes a strictly canonical encoding JSON value into a compact `Encoding`.
+    /// Returns `None` if the value has any unknown fields, wrong version, empty splits,
+    /// unsorted/out-of-range split triangles, leaf root, or invalid node topology, so
+    /// the caller can preserve the raw `Value` verbatim for exact diagnostics/round-trip.
+    pub fn try_from_strict_value(value: &Value) -> Option<Self> {
+        let Value::Object(fields) = value else {
+            return None;
+        };
+        if fields.len() != 3 {
+            return None;
+        }
+        if number(field(value, "version")) != Some(f64::from(ENCODING_VERSION)) {
+            return None;
+        }
+        let tc_raw = number(field(value, "triangleCount"))?;
+        let triangle_count = Triangle::new(tc_raw).ok()?;
+        let raw_splits = array(field(value, "splits"))?;
+        if raw_splits.is_empty() {
+            return None;
+        }
+        let mut splits = Vec::with_capacity(raw_splits.len());
+        let mut previous = -1.0f64;
+        for entry in raw_splits {
+            let Value::Object(sf) = entry else {
+                return None;
+            };
+            if sf.len() != 2 {
+                return None;
+            }
+            let tri_raw = number(field(entry, "triangle"))?;
+            let triangle = Triangle::new(tri_raw).ok()?;
+            if tri_raw >= tc_raw || tri_raw <= previous {
+                return None;
+            }
+            previous = tri_raw;
+            let node = Node::from_value(field(entry, "node")?)?;
+            if !matches!(node.kind(), NodeKind::Split { .. }) {
+                return None;
+            }
+            splits.push(Split { triangle, node });
+        }
+        Some(Self {
+            triangle_count,
+            splits,
+        })
+    }
+    pub fn visit_assigned_values(&self, mut visitor: impl FnMut(&PaintValue)) {
+        for split in &self.splits {
+            split.node.visit_assigned_values(&mut visitor);
+        }
+    }
+    pub fn has_matching_text(&self, predicate: &impl Fn(&[u16]) -> bool) -> bool {
+        self.splits
+            .iter()
+            .any(|split| split.node.has_matching_text(predicate))
+    }
+    pub fn is_collapsible(&self) -> bool {
+        fn collapsible_node(node: &Node) -> bool {
+            let NodeKind::Split { children, .. } = &node.kind else {
+                return false;
+            };
+            if let NodeKind::Leaf(first) = &children[0].kind
+                && children
+                    .iter()
+                    .all(|v| matches!(&v.kind, NodeKind::Leaf(state) if state == first))
+            {
+                return true;
+            }
+            children.iter().any(collapsible_node)
+        }
+        self.splits.iter().any(|s| collapsible_node(&s.node))
     }
     pub fn to_value(&self) -> Value {
         object([
@@ -784,6 +1050,197 @@ pub struct RemapColorResult {
     pub encoding: EncodingUpdate,
 }
 
+/// Outcome for `annotations.refinement["color"]` during compact colour remap.
+pub enum CompactEncodingUpdate {
+    /// No split leaf matched the remap; caller may keep the existing `Arc` untouched.
+    Unchanged,
+    /// All splits collapsed into whole-facet assignments; caller should remove `"color"`.
+    Cleared,
+    /// At least one split changed and one or more splits remain.
+    Replaced(crate::model::RefinementChannel),
+}
+
+pub struct RemapColorCompactResult {
+    pub assignments: crate::model::Assignments<crate::model::Text>,
+    pub encoding: CompactEncodingUpdate,
+}
+
+/// Zero-`Value`, zero-`BTreeMap` colour-channel remap operating directly on
+/// compact `Assignments<Text>` and `RefinementChannel`. Falls back to
+/// `remap_color_values` only for raw/non-canonical inputs.
+pub fn remap_color_channel(
+    assignments: &crate::model::Assignments<crate::model::Text>,
+    encoding: Option<&crate::model::RefinementChannel>,
+    options: &ValidationOptions<'_>,
+    map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>,
+) -> Result<RemapColorCompactResult, FacetError> {
+    if assignments.raw().is_some() || encoding.is_some_and(|e| e.raw().is_some()) {
+        use crate::model::{Decode, Encode};
+        let raw_assignments = assignments
+            .to_value()
+            .map_err(|_| FacetError::InvalidValue)?;
+        let raw_encoding = encoding.map(crate::model::RefinementChannel::to_value);
+        let res = remap_color_values(&raw_assignments, raw_encoding.as_ref(), options, map)?;
+        let next_assignments = crate::model::Assignments::from_value(res.assignments)
+            .map_err(|_| FacetError::InvalidValue)?;
+        let next_encoding = match res.encoding {
+            EncodingUpdate::Unchanged => CompactEncodingUpdate::Unchanged,
+            EncodingUpdate::Cleared => CompactEncodingUpdate::Cleared,
+            EncodingUpdate::Replaced(val) => {
+                let channel = match Encoding::try_from_strict_value(&val) {
+                    Some(enc) => crate::model::RefinementChannel::Compact(Arc::new(enc)),
+                    None => crate::model::RefinementChannel::Raw(Arc::new(val)),
+                };
+                CompactEncodingUpdate::Replaced(channel)
+            }
+        };
+        return Ok(RemapColorCompactResult {
+            assignments: next_assignments,
+            encoding: next_encoding,
+        });
+    }
+
+    let opts = ValidationOptions {
+        require_split: true,
+        ..*options
+    };
+    let entries = assignments.compact().unwrap_or(&[]);
+    let mut seen = BTreeSet::new();
+    for entry in entries {
+        match &entry.value {
+            PaintValue::Text(id) => {
+                if opts
+                    .filament_ids
+                    .is_some_and(|ids| !ids.contains(id.as_ref()))
+                {
+                    return Err(FacetError::InvalidValue);
+                }
+            }
+            _ => return Err(FacetError::InvalidValue),
+        }
+        for t in entry.triangles.iter_f64() {
+            if Triangle::new(t).is_err() || t >= opts.triangle_count {
+                return Err(FacetError::InvalidValue);
+            }
+            let key = if t == 0.0 { 0 } else { t.to_bits() };
+            if !seen.insert(key) {
+                return Err(FacetError::InvalidValue);
+            }
+        }
+    }
+    if let Some(crate::model::RefinementChannel::Compact(enc)) = encoding {
+        let issues =
+            validate_refinement_encoding(Channel::Color, enc, |key| seen.contains(&key), &opts);
+        if !issues.is_empty() {
+            return Err(FacetError::InvalidValue);
+        }
+    }
+    let triangle_count = Triangle::new(opts.triangle_count)?;
+
+    let mut groups: BTreeMap<PaintValue, (Vec<Triangle>, bool)> = BTreeMap::new();
+    for entry in entries {
+        let PaintValue::Text(raw_id) = &entry.value else {
+            return Err(FacetError::InvalidValue);
+        };
+        let mapped = match map(raw_id) {
+            Some(next) => PaintValue::text(next),
+            None => PaintValue::Text(Arc::clone(raw_id)),
+        };
+        match groups.entry(mapped) {
+            std::collections::btree_map::Entry::Vacant(vacant) => {
+                let mut vec = Vec::with_capacity(entry.triangles.len());
+                for t in entry.triangles.iter_f64() {
+                    vec.push(Triangle::new(t).unwrap());
+                }
+                vacant.insert((vec, false));
+            }
+            std::collections::btree_map::Entry::Occupied(mut occupied) => {
+                let (vec, needs_sort) = occupied.get_mut();
+                vec.reserve(entry.triangles.len());
+                for t in entry.triangles.iter_f64() {
+                    vec.push(Triangle::new(t).unwrap());
+                }
+                *needs_sort = true;
+            }
+        }
+    }
+
+    let encoding_update = match encoding {
+        None => CompactEncodingUpdate::Unchanged,
+        Some(crate::model::RefinementChannel::Compact(enc)) => {
+            let mut any_leaf_matches = false;
+            for split in enc.splits() {
+                if node_compact_has_match(&split.node, map) {
+                    any_leaf_matches = true;
+                    break;
+                }
+            }
+            if !any_leaf_matches {
+                CompactEncodingUpdate::Unchanged
+            } else {
+                let mut new_splits = Vec::with_capacity(enc.splits().len());
+                for split in enc.splits() {
+                    let remapped = split.node.remap_text(map);
+                    match remapped.kind() {
+                        NodeKind::Leaf(State::Assigned(val)) => {
+                            let (vec, needs_sort) = groups
+                                .entry(val.clone())
+                                .or_insert_with(|| (Vec::new(), false));
+                            vec.push(split.triangle);
+                            *needs_sort = true;
+                        }
+                        NodeKind::Leaf(State::Unpainted) => {}
+                        NodeKind::Split { .. } => {
+                            new_splits.push(Split {
+                                triangle: split.triangle,
+                                node: remapped,
+                            });
+                        }
+                    }
+                }
+                if new_splits.is_empty() {
+                    CompactEncodingUpdate::Cleared
+                } else {
+                    CompactEncodingUpdate::Replaced(crate::model::RefinementChannel::Compact(
+                        Arc::new(Encoding::from_splits(triangle_count, new_splits)),
+                    ))
+                }
+            }
+        }
+        Some(crate::model::RefinementChannel::Raw(_)) => unreachable!(),
+    };
+
+    let mut finalized: Vec<Assignment> = groups
+        .into_iter()
+        .filter_map(|(value, (mut triangles, needs_sort))| {
+            if triangles.is_empty() {
+                return None;
+            }
+            if needs_sort {
+                triangles.sort();
+                triangles.dedup();
+            }
+            Some(Assignment { value, triangles })
+        })
+        .collect();
+    finalized.sort_by_cached_key(|assignment| assignment.value.canonical_key());
+
+    Ok(RemapColorCompactResult {
+        assignments: crate::model::Assignments::from_facet_assignments(&finalized),
+        encoding: encoding_update,
+    })
+}
+
+fn node_compact_has_match(node: &Node, map: &mut dyn FnMut(&[u16]) -> Option<Vec<u16>>) -> bool {
+    match node.kind() {
+        NodeKind::Leaf(State::Assigned(PaintValue::Text(raw_id))) => map(raw_id).is_some(),
+        NodeKind::Leaf(_) => false,
+        NodeKind::Split { children, .. } => children
+            .iter()
+            .any(|child| node_compact_has_match(child, map)),
+    }
+}
+
 /// Single-pass, zero-clone colour-channel remap operating directly on borrowed
 /// canonical `Value`s. Bit-for-bit equivalent to `FacetChannel::decode` +
 /// `FacetChannel::remap` + `to_value`, without cloning `annotations.refinement`,
@@ -1132,6 +1589,15 @@ fn array(value: Option<&Value>) -> Option<&[Value]> {
         Some(v)
     } else {
         None
+    }
+}
+pub(crate) fn write_triangle_number(value: f64, mut out: &mut dyn Write) -> io::Result<()> {
+    if value == 0.0 {
+        out.write_all(b"0")
+    } else if value > 0.0 && value <= f64::from(u32::MAX) && value.fract() == 0.0 {
+        write!(out, "{}", value as u32)
+    } else {
+        Value::Number(value).write_canonical(&mut out)
     }
 }
 fn text_eq(value: &[u16], text: &str) -> bool {

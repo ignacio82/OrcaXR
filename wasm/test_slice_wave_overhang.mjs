@@ -276,26 +276,24 @@ await check("exactly two solid floor layers above the wave strip, then sparse in
   assert.equal(shelfSolid(four, 9.2), 0, "and stops after it");
 });
 
-await check("the engine's defaults are exactly the web settings table's, key for key", () => {
-  const source = readFileSync(join(here, "../web/src/settings/waveOverhangs.ts"), "utf8");
+await check("the engine's defaults are exactly the machine contract's, key for key", () => {
+  const contract = JSON.parse(readFileSync(join(here, "../contracts/wave-overhangs.json"), "utf8"));
   const table = new Map(
-    [...source.matchAll(/\{\s*key: (?:'([a-z0-9_]+)'|WAVE_MASTER_KEY),\s*group: '[a-z]+',\s*kind: '([a-z]+)',\s*engineDefault: ([^,]+),/g)].map(
-      ([, key, kind, value]) => [key ?? "wave_overhangs", { kind, value: value.trim() }],
-    ),
+    contract.options.map((entry) => [entry.key, { kind: entry.kind, value: entry.engineDefault }]),
   );
   const config = configBlock(on);
   const engineKeys = Object.keys(config).filter(
     (key) => key.startsWith("wave_overhang") || key === "support_remaining_areas_after_wave_overhangs",
   );
-  assert.equal(table.size, 38, "the web table must describe all 38 options");
+  assert.equal(table.size, 38, "contracts/wave-overhangs.json must describe all 38 options");
   assert.deepEqual([...table.keys()].sort(), engineKeys.sort());
   for (const [key, { kind, value }] of table) {
     const engine = config[key];
     const expected =
-      kind === "bool" ? (value === "true" ? "1" : "0") : kind === "enum" ? value.replace(/'/g, "") : String(Number(value));
+      kind === "bool" ? (value === true ? "1" : "0") : kind === "enum" ? String(value) : String(Number(value));
     const actual = kind === "int" || kind === "float" ? String(Number(engine)) : engine;
     if (key === "wave_overhangs") assert.equal(config[key], "1");
-    else assert.equal(actual, expected, `${key}: engine ${engine}, table ${value}`);
+    else assert.equal(actual, expected, `${key}: engine ${engine}, contract ${value}`);
   }
 });
 

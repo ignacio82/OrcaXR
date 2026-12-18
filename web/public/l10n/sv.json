@@ -105,6 +105,8 @@
   "ui.selectionFilamentBar.selectedScopes": "vald",
   "ui.semanticObjectEditor.heightRanges": "Höjd intervall",
   "ui.slicePreflightPanel.show": "Visa",
+  "ui.waveOverhangs.advanced": "Avancerat",
+  "ui.waveOverhangs.modeCustom": "Custom",
   "ui.waveOverhangs.reset": "Återställ",
   "ui.workspaceViews.device": "Enhet",
   "ui.workspaceViews.prepare": "Förbered",
@@ -123,6 +125,8 @@
   "ui.xrToolRail.group.more": "Mer",
   "ui.xrToolRail.group.paint": "Färglägga",
   "ui.xrToolRail.group.plate": "Platta",
+  "ui.xrWaveOverhangs.advanced": "Avancerat",
+  "ui.xrWaveOverhangs.modeCustom": "Custom",
   "ui.xrWaveOverhangs.reset": "Återställ",
   "workspace.orcaWorkspace.defaultFilament": "Standard",
   "workspace.orcaWorkspace.selectedScopes": "vald"

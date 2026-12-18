@@ -287,7 +287,47 @@ function scannedBuildObjectIds(files: ReadonlyMap<string, Uint8Array>): Array<nu
 interface VolumeMapping {
   volume: ProjectVolume;
   numericId: number;
+  emitLeaf: boolean;
   mesh?: DecodedIndexedMesh;
+}
+
+interface SharedLeafCandidate {
+  numericId: number;
+  volume: ProjectVolume;
+}
+
+function sameOptionalJson(a: JsonValue | undefined, b: JsonValue | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return canonicalStringify(a) === canonicalStringify(b);
+}
+
+function sharedLeafMatches(
+  candidate: ProjectVolume,
+  volume: ProjectVolume,
+  annotationsCache: WeakMap<FacetAnnotations, string>,
+): boolean {
+  const candObj = candidate.extensionData?.[CORE_OBJECT_ATTRIBUTES_KEY];
+  const volObj = volume.extensionData?.[CORE_OBJECT_ATTRIBUTES_KEY];
+  if (!sameOptionalJson(candObj, volObj)) return false;
+  const candFacets = candidate.extensionData?.[CORE_FACET_ATTRIBUTES_KEY];
+  const volFacets = volume.extensionData?.[CORE_FACET_ATTRIBUTES_KEY];
+  if (!sameOptionalJson(candFacets, volFacets)) return false;
+  if (candFacets !== undefined && candidate.source.triangleCount !== volume.source.triangleCount) {
+    return false;
+  }
+  if (candidate.annotations === volume.annotations) return true;
+  let candJson = annotationsCache.get(candidate.annotations);
+  if (candJson === undefined) {
+    candJson = canonicalStringify(candidate.annotations);
+    annotationsCache.set(candidate.annotations, candJson);
+  }
+  let volJson = annotationsCache.get(volume.annotations);
+  if (volJson === undefined) {
+    volJson = canonicalStringify(volume.annotations);
+    annotationsCache.set(volume.annotations, volJson);
+  }
+  return candJson === volJson;
 }
 
 interface ObjectMapping {
@@ -359,32 +399,86 @@ export function buildBbsCore(state: ProjectState, assets: ReadonlyMap<string, As
       }
     }
   }
+  const filamentSlots = new Map<FilamentId, number>();
+  const materialRows: Array<{ name: string; color: string }> = [];
+  for (const filament of state.filaments.physical) {
+    filamentSlots.set(filament.id, materialRows.length + 1);
+    materialRows.push({ name: filament.name, color: normalizeColor(filament.color) });
+  }
+  for (const filament of state.filaments.mixed.filter((candidate) => candidate.enabled)) {
+    filamentSlots.set(filament.id, materialRows.length + 1);
+    materialRows.push({ name: filament.name, color: normalizeColor(filament.displayColor) });
+  }
+
   const mappings: ObjectMapping[] = [];
   let nextNumericId = 1;
   let ordinal = 0;
   const orderedPlates = [...state.plates].sort((left, right) => left.order - right.order);
   const plateOrigins = canonicalPlateOrigins(state, orderedPlates);
+  const decodedMeshes = new Map<
+    string,
+    { ok: true; mesh: DecodedIndexedMesh } | { ok: false; missing: boolean; message?: string }
+  >();
+  // Deduplicate identical leaf mesh+paint `<object>`s across DIFFERENT parent
+  // objects (each parent tracks `usedInParent` so two volumes inside the SAME
+  // parent never collide on `<part id>` in `Metadata/model_settings.config`).
+  const sharedLeaves = new Map<string, SharedLeafCandidate[]>();
+  const annotationsCache = new WeakMap<FacetAnnotations, string>();
   for (const [plateIndex, plate] of orderedPlates.entries()) {
     for (const object of plate.objects) {
       ordinal += 1;
+      const usedInParent = new Set<number>();
       const volumes: VolumeMapping[] = object.volumes.map((volume) => {
-        const numericId = nextNumericId++;
-        const payload = assets.get(volume.source.assetId);
-        let mesh: DecodedIndexedMesh | undefined;
-        if (!payload) {
-          warnings.push(`Volume ${volume.id} has no source asset; omitted from standard 3MF core`);
-        } else {
-          try {
-            mesh = decodeIndexedMeshAsset(payload);
-          } catch (error) {
-            warnings.push(
-              `Volume ${volume.id} could not be projected into standard 3MF: ${
-                error instanceof Error ? error.message : String(error)
-              }`,
-            );
+        const assetId = volume.source.assetId;
+        let cached = decodedMeshes.get(assetId);
+        if (!cached) {
+          const payload = assets.get(assetId);
+          if (!payload) {
+            cached = { ok: false, missing: true };
+          } else {
+            try {
+              cached = { ok: true, mesh: decodeIndexedMeshAsset(payload) };
+            } catch (error) {
+              cached = {
+                ok: false,
+                missing: false,
+                message: error instanceof Error ? error.message : String(error),
+              };
+            }
           }
+          decodedMeshes.set(assetId, cached);
         }
-        return { volume, numericId, mesh };
+        if (!cached.ok) {
+          const numericId = nextNumericId++;
+          if (cached.missing) {
+            warnings.push(`Volume ${volume.id} has no source asset; omitted from standard 3MF core`);
+          } else {
+            warnings.push(`Volume ${volume.id} could not be projected into standard 3MF: ${cached.message}`);
+          }
+          return { volume, numericId, emitLeaf: false, mesh: undefined };
+        }
+        const resolvedSlot = volume.filamentId
+          ? filamentSlots.get(volume.filamentId)
+          : object.filamentId
+            ? filamentSlots.get(object.filamentId)
+            : undefined;
+        const bucketKey = `${assetId.length}:${assetId}:${volume.name.length}:${volume.name}:${resolvedSlot ?? ''}`;
+        const bucket = sharedLeaves.get(bucketKey);
+        const reused = bucket?.find(
+          (cand) => !usedInParent.has(cand.numericId) && sharedLeafMatches(cand.volume, volume, annotationsCache),
+        );
+        if (reused) {
+          usedInParent.add(reused.numericId);
+          return { volume, numericId: reused.numericId, emitLeaf: false, mesh: cached.mesh };
+        }
+        const numericId = nextNumericId++;
+        usedInParent.add(numericId);
+        if (bucket) {
+          bucket.push({ numericId, volume });
+        } else {
+          sharedLeaves.set(bucketKey, [{ numericId, volume }]);
+        }
+        return { volume, numericId, emitLeaf: true, mesh: cached.mesh };
       });
       mappings.push({
         object,
@@ -395,17 +489,6 @@ export function buildBbsCore(state: ProjectState, assets: ReadonlyMap<string, As
         volumes,
       });
     }
-  }
-
-  const filamentSlots = new Map<FilamentId, number>();
-  const materialRows: Array<{ name: string; color: string }> = [];
-  for (const filament of state.filaments.physical) {
-    filamentSlots.set(filament.id, materialRows.length + 1);
-    materialRows.push({ name: filament.name, color: normalizeColor(filament.color) });
-  }
-  for (const filament of state.filaments.mixed.filter((candidate) => candidate.enabled)) {
-    filamentSlots.set(filament.id, materialRows.length + 1);
-    materialRows.push({ name: filament.name, color: normalizeColor(filament.displayColor) });
   }
   if (materialRows.length > MAX_BBS_COLOR_STATE) {
     warnings.push(
@@ -545,7 +628,7 @@ function buildCoreModel(
   }
   for (const mapping of mappings) {
     for (const entry of mapping.volumes) {
-      if (!entry.mesh) continue;
+      if (!entry.emitLeaf || !entry.mesh) continue;
       const slot = entry.volume.filamentId
         ? filamentSlots.get(entry.volume.filamentId)
         : mapping.object.filamentId

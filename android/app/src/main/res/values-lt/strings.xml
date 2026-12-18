@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Monotoniškas</string>
     <string name="wave_choice_aligned">Sulygiuota</string>
     <string name="wave_choice_random">Atsitiktinė</string>
+    <string name="wave_advanced">Plačiau</string>
+    <string name="wave_mode_custom">Pasirinktinis</string>
     <string name="project_view_menu">Vaizdas</string>
     <string name="view_show_navigator">Rodyti 3D navigatorių</string>
     <string name="project_help_menu">Pagalba</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Patikrinti ar nėra atnaujinimų</string>
     <string name="help_setup_wizard">Nustatymų vedlys</string>
     <string name="presets_export_bundle">Eksportuoti parametrų rinkinį</string>
+    <string name="presets_tab_custom">Pasirinktinis</string>
     <string name="calib_send_printer_btn">Siųsti į spausdintuvą</string>
     <string name="calib_history_delete_btn">Ištrinti</string>
     <string name="smart_paint_cancel">Atšaukti</string>

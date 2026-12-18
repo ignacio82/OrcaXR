@@ -305,6 +305,7 @@ impl BootPhase {
 pub enum Prerequisite {
     HasModel,
     HasSelection,
+    HasModelSelection,
     HasInstanceSelection,
     HasClipboard,
     HasGcode,
@@ -320,9 +321,10 @@ pub enum Prerequisite {
     PrinterConnected,
 }
 impl Prerequisite {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::HasModel,
         Self::HasSelection,
+        Self::HasModelSelection,
         Self::HasInstanceSelection,
         Self::HasClipboard,
         Self::HasGcode,
@@ -342,6 +344,7 @@ impl Prerequisite {
         match self {
             Self::HasModel => "has-model",
             Self::HasSelection => "has-selection",
+            Self::HasModelSelection => "has-model-selection",
             Self::HasInstanceSelection => "has-instance-selection",
             Self::HasClipboard => "has-clipboard",
             Self::HasGcode => "has-gcode",
@@ -367,6 +370,7 @@ impl Prerequisite {
         match self {
             Self::HasModel => s.model_count > 0,
             Self::HasSelection => s.has_selection,
+            Self::HasModelSelection => s.has_model_selection,
             Self::HasInstanceSelection => s.has_instance_selection,
             Self::HasClipboard => s.has_clipboard,
             Self::HasGcode => s.gcode_ready,
@@ -390,6 +394,7 @@ impl Prerequisite {
         match self {
             Self::HasModel => "Load or create a model first.",
             Self::HasSelection => "Select a model first.",
+            Self::HasModelSelection => "Select a model first.",
             Self::HasInstanceSelection => "Select a model instance for this action.",
             Self::HasClipboard => "Copy or cut a model first.",
             Self::HasGcode => "Slice successfully first.",
@@ -437,30 +442,33 @@ fn rule_8(s: &UiState) -> bool {
     s.has_clipboard
 }
 fn rule_9(s: &UiState) -> bool {
-    s.has_selection
+    s.has_model_selection
 }
 fn rule_10(s: &UiState) -> bool {
-    s.model_count > 0 && s.mode == Mode::Prepare
+    s.has_selection
 }
 fn rule_11(s: &UiState) -> bool {
-    s.simplify_previewing
+    s.model_count > 0 && s.mode == Mode::Prepare
 }
 fn rule_12(s: &UiState) -> bool {
-    s.model_count >= 2
+    s.simplify_previewing
 }
 fn rule_13(s: &UiState) -> bool {
-    s.plate_count > 1
+    s.model_count >= 2
 }
 fn rule_14(s: &UiState) -> bool {
-    s.model_count > 1
+    s.plate_count > 1
 }
 fn rule_15(s: &UiState) -> bool {
-    s.is_slicing
+    s.model_count > 1
 }
 fn rule_16(s: &UiState) -> bool {
-    s.mode == Mode::Preview || s.model_count > 0
+    s.is_slicing
 }
 fn rule_17(s: &UiState) -> bool {
+    s.mode == Mode::Preview || s.model_count > 0
+}
+fn rule_18(s: &UiState) -> bool {
     s.calibration_session_open
 }
 
@@ -1031,9 +1039,9 @@ pub static ACTIONS: &[Action] = &[
         reason: Some(
             "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P2.2.",
         ),
-        prerequisites: &[Prerequisite::HasInstanceSelection],
+        prerequisites: &[Prerequisite::HasModelSelection],
         xr_unsupported_reason: None,
-        enabled: Some(rule_7),
+        enabled: Some(rule_9),
         visible: None,
     },
     Action {
@@ -1089,7 +1097,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasSelection],
         xr_unsupported_reason: None,
-        enabled: Some(rule_9),
+        enabled: Some(rule_10),
         visible: None,
     },
     Action {
@@ -1207,7 +1215,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_10),
+        enabled: Some(rule_11),
         visible: None,
     },
     Action {
@@ -1910,9 +1918,9 @@ pub static ACTIONS: &[Action] = &[
         reason: Some(
             "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P2.2.",
         ),
-        prerequisites: &[Prerequisite::HasInstanceSelection],
+        prerequisites: &[Prerequisite::HasModelSelection],
         xr_unsupported_reason: None,
-        enabled: Some(rule_7),
+        enabled: Some(rule_9),
         visible: None,
     },
     Action {
@@ -2108,6 +2116,21 @@ pub static ACTIONS: &[Action] = &[
         visible: None,
     },
     Action {
+        id: "add_wave_calibration_coupon",
+        label: "Wave overhang test coupon",
+        group: Group::Scene,
+        surfaces: &[Surface::CommandPalette, Surface::DomMenu, Surface::XrMenu],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P8.3.",
+        ),
+        prerequisites: &[],
+        xr_unsupported_reason: None,
+        enabled: None,
+        visible: None,
+    },
+    Action {
         id: "repair_model",
         label: "Repair mesh",
         group: Group::Scene,
@@ -2124,7 +2147,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasInstanceSelection],
         xr_unsupported_reason: None,
-        enabled: Some(rule_9),
+        enabled: Some(rule_10),
         visible: None,
     },
     Action {
@@ -2146,7 +2169,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasInstanceSelection],
         xr_unsupported_reason: None,
-        enabled: Some(rule_9),
+        enabled: Some(rule_10),
         visible: None,
     },
     Action {
@@ -2166,7 +2189,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_9),
+        enabled: Some(rule_10),
         visible: None,
     },
     Action {
@@ -2186,7 +2209,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_11),
+        enabled: Some(rule_12),
         visible: None,
     },
     Action {
@@ -2206,7 +2229,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_11),
+        enabled: Some(rule_12),
         visible: None,
     },
     Action {
@@ -2226,7 +2249,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasTwoModels],
         xr_unsupported_reason: None,
-        enabled: Some(rule_12),
+        enabled: Some(rule_13),
         visible: None,
     },
     Action {
@@ -2289,7 +2312,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasMultiplePlates],
         xr_unsupported_reason: None,
-        enabled: Some(rule_13),
+        enabled: Some(rule_14),
         visible: None,
     },
     Action {
@@ -2366,7 +2389,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasTwoModels],
         xr_unsupported_reason: None,
-        enabled: Some(rule_12),
+        enabled: Some(rule_13),
         visible: None,
     },
     Action {
@@ -2674,7 +2697,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasTwoModels],
         xr_unsupported_reason: None,
-        enabled: Some(rule_12),
+        enabled: Some(rule_13),
         visible: None,
     },
     Action {
@@ -3086,7 +3109,7 @@ pub static ACTIONS: &[Action] = &[
         xr_unsupported_reason: Some(
             "Assembly alignment is driven from the DOM inspector; no in-headset alignment surface exists yet.",
         ),
-        enabled: Some(rule_14),
+        enabled: Some(rule_15),
         visible: None,
     },
     Action {
@@ -3106,7 +3129,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_14),
+        enabled: Some(rule_15),
         visible: None,
     },
     Action {
@@ -3385,7 +3408,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_15),
+        enabled: Some(rule_16),
         visible: None,
     },
     Action {
@@ -3404,7 +3427,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::PreviewAvailable],
         xr_unsupported_reason: None,
-        enabled: Some(rule_16),
+        enabled: Some(rule_17),
         visible: None,
     },
     Action {
@@ -3931,7 +3954,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_17),
+        enabled: Some(rule_18),
         visible: None,
     },
     Action {
@@ -3951,7 +3974,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_17),
+        enabled: Some(rule_18),
         visible: None,
     },
     Action {

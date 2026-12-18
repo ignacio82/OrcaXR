@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Monotònic</string>
     <string name="wave_choice_aligned">Alineat</string>
     <string name="wave_choice_random">Aleatori</string>
+    <string name="wave_advanced">Avançat</string>
+    <string name="wave_mode_custom">Personalitzat</string>
     <string name="project_view_menu">Vista</string>
     <string name="view_show_navigator">Mostrar el navegador 3D</string>
     <string name="project_help_menu">Ajuda</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Comprovar si hi ha actualitzacions</string>
     <string name="help_setup_wizard">Assistent per a la instal·lació</string>
     <string name="presets_export_bundle">Exportar el Paquet de Perfil</string>
+    <string name="presets_tab_custom">Personalitzat</string>
     <string name="calib_send_printer_btn">Enviar a la impressora</string>
     <string name="calib_history_delete_btn">Esborrar</string>
     <string name="smart_paint_cancel">Cancel·lar</string>

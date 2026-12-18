@@ -79,6 +79,9 @@ impl Authoring<'_> {
         }
         for object in &self.objects {
             for volume in &object.volumes {
+                if !volume.emit_leaf {
+                    continue;
+                }
                 let Some(mesh) = &volume.mesh else {
                     continue;
                 };
@@ -262,6 +265,41 @@ impl Authoring<'_> {
             Content::Text(v) => w.attribute(v)?,
             Content::Paint(_, paint::Root::Leaf(n)) => {
                 w.codec_bytes(facets::encode_leaf(n).as_bytes())?
+            }
+            Content::Paint(channel, paint::Root::Node(root)) => {
+                struct Sink<'a, 'b, W, C> {
+                    writer: &'a mut xml::Writer<'b, W, C>,
+                    error: Option<xml::Error>,
+                }
+                impl<W: Write, C: FnMut() -> bool> Write for Sink<'_, '_, W, C> {
+                    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+                        match self.writer.codec_bytes(b) {
+                            Ok(()) => Ok(b.len()),
+                            Err(e) => {
+                                self.error = Some(e);
+                                Err(io::ErrorKind::Other.into())
+                            }
+                        }
+                    }
+                    fn flush(&mut self) -> io::Result<()> {
+                        Ok(())
+                    }
+                }
+                let mut sink = Sink {
+                    writer: w,
+                    error: None,
+                };
+                let result = facets::write(
+                    facets::Tree::Computed(root),
+                    |v| paint::state(channel, v, &self.slots),
+                    &mut sink,
+                    self.limits.output_bytes,
+                    || false,
+                );
+                if let Some(e) = sink.error {
+                    return Err(Error::Xml(e));
+                }
+                result?;
             }
             Content::Paint(channel, paint::Root::Tree(root)) => {
                 // Facet bytes are trusted ASCII from the codec, never imported

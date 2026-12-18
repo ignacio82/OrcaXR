@@ -20,6 +20,7 @@ import dev.orcaxr.core.GcodeSession
 import dev.orcaxr.core.GcodeViewLayout
 import dev.orcaxr.core.GcodeViewPacket
 import dev.orcaxr.core.ProjectRevision
+import dev.orcaxr.core.WaveScanReport
 import dev.orcaxr.nativeapp.prepare.PrepareWords
 import dev.orcaxr.renderer.GcodeIndexEntry
 import dev.orcaxr.renderer.GcodeMoveFilter
@@ -76,6 +77,8 @@ data class PreviewState(
     val summary: GcodeArtifactText? = null,
     /** Numeric totals decoded by the shared core (`estimatedSeconds`, `totalCost`); none when empty. */
     val summaryFigures: GcodeArtifactSummary? = null,
+    /** Opt-in Wave Overhangs confirmation scan report from `GcodeSession.waveScan()`. */
+    val waveScan: WaveScanReport? = null,
     /** The browser's notices: the bounded-window notice first, then the shared views' limitations. */
     val limitations: List<String> = emptyList(),
     /** Whether only a bounded window is loaded, and whether earlier or later windows exist. */
@@ -122,6 +125,7 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
     private var layerCount = 0
     private var summary: GcodeArtifactText? = null
     private var summaryFigures: GcodeArtifactSummary? = null
+    private var waveScan: WaveScanReport? = null
     private var name: String? = null
     private var generation = 0L
     /** The shown slice's project state, the latest one the project reported, and whether a slice was withdrawn. */
@@ -179,42 +183,99 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The document's bytes, refused past [MAX_BYTES] while reading. A declared
-     * size only sizes the buffer (one copy when it is right); the stream decides.
+     * Streams the document in UTF-8 chunks bounded by [MAX_BYTES] without
+     * retaining the full file in JVM heap. Each chunk ends on a UTF-8 sequence
+     * boundary (carrying at most 3 incomplete trailing bytes into the next
+     * chunk) and preserves mid-file U+FEFF while stripping only a leading BOM.
      */
-    private fun read(open: () -> InputStream, declared: Long?): ByteArray {
+    private fun forEachDecodedChunk(
+        open: () -> InputStream,
+        declared: Long?,
+        onChunk: (CharArray) -> Unit,
+    ) {
         if (declared != null && declared > MAX_BYTES) error("too_large")
-        return open().use { stream ->
-            var bytes = ByteArray(declared?.toInt() ?: READ_CHUNK)
-            var size = 0
+        val buffer = ByteArray(READ_CHUNK)
+        var carried = 0
+        var totalBytes = 0L
+        var firstChunk = true
+        open().use { stream ->
             while (true) {
-                if (size == bytes.size) {
-                    val next = stream.read()
-                    if (next < 0) break
-                    if (size >= MAX_BYTES) error("too_large")
-                    bytes = bytes.copyOf(minOf(MAX_BYTES, maxOf(bytes.size * 2L, READ_CHUNK.toLong())).toInt())
-                    bytes[size++] = next.toByte()
+                val readCount = stream.read(buffer, carried, buffer.size - carried)
+                if (readCount < 0) {
+                    if (carried > 0) {
+                        val slice = buffer.copyOf(carried)
+                        emitDecoded(slice, firstChunk, onChunk)
+                    }
+                    break
                 }
-                val count = stream.read(bytes, size, bytes.size - size)
-                if (count < 0) break
-                size += count
+                if (readCount == 0) continue
+                totalBytes += readCount
+                if (totalBytes > MAX_BYTES) error("too_large")
+                val available = carried + readCount
+                val split = utf8ChunkBoundary(buffer, available)
+                if (split > 0) {
+                    val slice = buffer.copyOf(split)
+                    emitDecoded(slice, firstChunk, onChunk)
+                    firstChunk = false
+                }
+                carried = available - split
+                if (carried > 0) {
+                    System.arraycopy(buffer, split, buffer, 0, carried)
+                }
             }
-            if (size == bytes.size) bytes else bytes.copyOf(size)
         }
+    }
+
+    private fun emitDecoded(slice: ByteArray, firstChunk: Boolean, onChunk: (CharArray) -> Unit) {
+        // `GcodeSession.decodeUtf8` strips a leading UTF-8 BOM (EF BB BF). Preserve
+        // any U+FEFF sequence(s) that happen to land at the start of a subsequent chunk.
+        if (!firstChunk) {
+            var offset = 0
+            while (offset + 3 <= slice.size &&
+                slice[offset] == 0xEF.toByte() &&
+                slice[offset + 1] == 0xBB.toByte() &&
+                slice[offset + 2] == 0xBF.toByte()
+            ) {
+                onChunk(charArrayOf('\uFEFF'))
+                offset += 3
+            }
+            if (offset > 0) {
+                if (offset < slice.size) {
+                    val tail = GcodeSession.decodeUtf8(slice.copyOfRange(offset, slice.size))
+                    if (tail.isNotEmpty()) onChunk(tail)
+                }
+                return
+            }
+        }
+        val decoded = GcodeSession.decodeUtf8(slice)
+        if (decoded.isNotEmpty()) onChunk(decoded)
     }
 
     /** A session holding the document's text, decoded as the browser decodes it; the text itself is not kept. */
     private fun feed(open: () -> InputStream, name: String, declared: Long?): GcodeSession {
-        val units = GcodeSession.decodeUtf8(read(open, declared))
-        if (units.all(Char::isWhitespace)) throw Refusal("$name is empty.")
-        val opened = GcodeSession(units.size)
+        var totalUnits = 0L
+        var hasNonWhitespace = false
+        forEachDecodedChunk(open, declared) { chunk ->
+            totalUnits += chunk.size
+            if (totalUnits > GcodeSession.MAX_DECODE_BYTES) error("source_length")
+            if (!hasNonWhitespace && chunk.any { !it.isWhitespace() }) hasNonWhitespace = true
+        }
+        if (!hasNonWhitespace || totalUnits == 0L) throw Refusal("$name is empty.")
+        val opened = GcodeSession(totalUnits.toInt())
         try {
             var at = 0
-            while (at < units.size) {
-                val count = minOf(GcodeLayout.MAX_CHUNK_UNITS, units.size - at)
-                opened.append(at, units.copyOfRange(at, at + count))
-                at += count
+            forEachDecodedChunk(open, declared) { chunk ->
+                var offset = 0
+                while (offset < chunk.size) {
+                    val count = minOf(GcodeLayout.MAX_CHUNK_UNITS, chunk.size - offset)
+                    val part = if (offset == 0 && count == chunk.size) chunk else chunk.copyOfRange(offset, offset + count)
+                    check(at + count <= totalUnits) { "document_unavailable" }
+                    opened.append(at, part)
+                    at += count
+                    offset += count
+                }
             }
+            check(at.toLong() == totalUnits) { "document_unavailable" }
         } catch (failure: Throwable) {
             opened.close()
             throw failure
@@ -326,6 +387,11 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
         val decoded = statement(opened)
         summary = decoded?.text
         summaryFigures = decoded?.summary
+        waveScan = try {
+            opened.waveScan().takeIf { it.active }
+        } catch (_: Throwable) {
+            null
+        }
         if (index.whole) {
             // A whole print's slider spans its model's layers, as the browser reads them.
             val whole = opened.whole()
@@ -416,7 +482,7 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
             source = name, mode = view.mode, layerBounds = shown.layerBounds, layerRange = view.layerRange,
             singleLayer = view.singleLayer, layerLabel = selection?.getString("accessibleLabel"),
             bottomZMm = selection?.getDouble("firstZMm"), topZMm = selection?.getDouble("lastZMm"), moves = view.moves,
-            legend = legend, ticks = ticks, range = numeric, unsupportedReason = unsupportedReason, layerCount = layerCount, summary = summary, summaryFigures = summaryFigures,
+            legend = legend, ticks = ticks, range = numeric, unsupportedReason = unsupportedReason, layerCount = layerCount, summary = summary, summaryFigures = summaryFigures, waveScan = waveScan,
             limitations = limitations, windowed = shown.window != null, hasPrevious = shown.hasPrevious,
             hasNext = shown.hasNext, toolpath = toolpath, generation = generation, slice = currency.origin,
             withdrawn = currency.withdrawn,
@@ -503,11 +569,34 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         /**
-         * The largest G-code file this device previews: the whole text is held
-         * while the shared core indexes it (the core itself accepts 256 MB).
+         * The largest G-code file this device previews, matching the shared
+         * core's 256 MiB decode ceiling (streamed in 64 KiB chunks so the full
+         * text is never retained in JVM heap).
          */
-        const val MAX_BYTES = 64L * 1024 * 1024
+        const val MAX_BYTES = GcodeSession.MAX_DECODE_BYTES.toLong()
         private const val READ_CHUNK = 64 * 1024
+
+        /**
+         * Returns the largest prefix length `<= available` that does not split
+         * an incomplete 2-, 3-, or 4-byte UTF-8 sequence at the end of [buffer].
+         */
+        internal fun utf8ChunkBoundary(buffer: ByteArray, available: Int): Int {
+            if (available <= 0) return 0
+            var pos = available - 1
+            val minPos = maxOf(0, available - 3)
+            while (pos > minPos && (buffer[pos].toInt() and 0xC0) == 0x80) {
+                pos--
+            }
+            val lead = buffer[pos].toInt() and 0xFF
+            val expectedLen = when {
+                (lead and 0x80) == 0 -> 1
+                (lead and 0xE0) == 0xC0 -> 2
+                (lead and 0xF0) == 0xE0 -> 3
+                (lead and 0xF8) == 0xF0 -> 4
+                else -> return available
+            }
+            return if (available - pos >= expectedLen) available else pos
+        }
         private const val MAX_INDEX_ENTRIES = 1_000_000
         private const val MAX_LEGEND_SHOWN = 64
         private const val MAX_TICKS_SHOWN = 500

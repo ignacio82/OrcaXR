@@ -46,6 +46,40 @@ pub fn validate_refinement(
     assignments: &Value,
     options: &ValidationOptions<'_>,
 ) -> Vec<Issue> {
+    let mut assigned = BTreeSet::new();
+    if let Value::Object(_) = candidate
+        && let Some(splits) = array(field(candidate, "splits"))
+    {
+        let split_triangles: BTreeSet<_> = splits
+            .iter()
+            .filter_map(|v| number(field(v, "triangle")))
+            .map(number_key)
+            .collect();
+        if !split_triangles.is_empty() {
+            for assignment in array(Some(assignments)).unwrap_or_default() {
+                for triangle in array(field(assignment, "triangles")).unwrap_or_default() {
+                    if let Some(number) = number(Some(triangle)) {
+                        let key = number_key(number);
+                        if split_triangles.contains(&key) {
+                            assigned.insert(key);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    validate_refinement_with_lookup(channel, candidate, |key| assigned.contains(&key), options)
+}
+
+/// Same as `validate_refinement`, taking a pre-built lookup for whole-facet
+/// assignment triangles (so callers with compact `Assignments` never need to
+/// materialize a `Value` tree).
+pub fn validate_refinement_with_lookup(
+    channel: Channel,
+    candidate: &Value,
+    assigned_has: impl Fn(u64) -> bool,
+    options: &ValidationOptions<'_>,
+) -> Vec<Issue> {
     let path = options.path;
     let mut issues = Vec::new();
     macro_rules! add {
@@ -91,25 +125,6 @@ pub fn validate_refinement(
         return issues;
     };
     let budget = node_budget(options.triangle_count);
-    // Index only subdivided facets, not the usually much larger assignment set.
-    let split_triangles: BTreeSet<_> = splits
-        .iter()
-        .filter_map(|v| number(field(v, "triangle")))
-        .map(number_key)
-        .collect();
-    let mut assigned = BTreeSet::new();
-    if !split_triangles.is_empty() {
-        for assignment in array(Some(assignments)).unwrap_or_default() {
-            for triangle in array(field(assignment, "triangles")).unwrap_or_default() {
-                if let Some(number) = number(Some(triangle)) {
-                    let key = number_key(number);
-                    if split_triangles.contains(&key) {
-                        assigned.insert(key);
-                    }
-                }
-            }
-        }
-    }
     let mut previous = -1.0;
     for (index, entry) in splits.iter().enumerate() {
         if !exact(entry, &["triangle", "node"]) {
@@ -217,10 +232,7 @@ pub fn validate_refinement(
                 "Refined split nodes contain an unknown field"
             );
         }
-        if depth == 0
-            && triangle < options.triangle_count
-            && assigned.contains(&number_key(triangle))
-        {
+        if depth == 0 && triangle < options.triangle_count && assigned_has(number_key(triangle)) {
             add!(
                 "inconsistent-facet-refinement-state",
                 &node_path,
@@ -272,6 +284,197 @@ pub fn validate_refinement(
             .iter()
             .any(|v| collapsible(field(v, "node").unwrap()))
     {
+        add!(
+            "noncanonical-facet-refinement",
+            path,
+            "Homogeneous refined children must be collapsed recursively"
+        );
+    }
+    issues
+}
+
+/// Validates a compact `Encoding` without allocating `Value` trees or per-node path
+/// strings on the valid fast path. Produces the exact same issues (code, path, message,
+/// order) as `validate_refinement` on `encoding.to_value()`.
+pub fn validate_refinement_encoding(
+    channel: Channel,
+    encoding: &Encoding,
+    assigned_has: impl Fn(u64) -> bool,
+    options: &ValidationOptions<'_>,
+) -> Vec<Issue> {
+    let path = options.path;
+    let mut issues = Vec::new();
+    macro_rules! add {
+        ($code:expr, $path:expr, $message:expr) => {
+            issues.push(Issue::new($code, $path, $message))
+        };
+    }
+    if encoding.triangle_count().number() != options.triangle_count {
+        add!(
+            "invalid-facet-refinement-triangle-count",
+            format!("{path}.triangleCount"),
+            "Facet refinement must declare the source mesh triangle count"
+        );
+    }
+    let splits = encoding.splits();
+    let budget = node_budget(options.triangle_count);
+    let mut previous = -1.0;
+    for (index, entry) in splits.iter().enumerate() {
+        let triangle = entry.triangle.number();
+        if triangle >= options.triangle_count {
+            add!(
+                "invalid-facet-refinement-split-triangle",
+                format!("{path}.splits[{index}].triangle"),
+                "A refinement split must name a source facet of this mesh"
+            );
+            continue;
+        }
+        if triangle <= previous {
+            add!(
+                "invalid-facet-refinement-split-order",
+                format!("{path}.splits[{index}].triangle"),
+                "Refinement splits must be ordered by ascending source facet without repeats"
+            );
+        }
+        previous = triangle;
+    }
+
+    // Iterative DFS matching `validate_refinement`'s exact order, with lazy path formatting
+    // (zero String allocations when every node is valid).
+    fn walk_split(
+        node: &Node,
+        split_index: usize,
+        triangle: f64,
+        depth: usize,
+        child_path: &mut Vec<usize>,
+        channel: Channel,
+        options: &ValidationOptions<'_>,
+        assigned_has: &impl Fn(u64) -> bool,
+        budget: f64,
+        count: &mut usize,
+        has_split: &mut bool,
+        issues: &mut Vec<Issue>,
+    ) -> bool {
+        *count += 1;
+        if *count as f64 > budget {
+            issues.push(Issue::new(
+                "facet-refinement-limit-exceeded",
+                options.path,
+                format!(
+                    "Facet refinement may contain at most {} nodes",
+                    js_number(budget)
+                ),
+            ));
+            return false;
+        }
+        let format_path = |child_path: &[usize]| -> String {
+            use std::fmt::Write;
+            let mut s = format!("{}.splits[{split_index}].node", options.path);
+            for &idx in child_path {
+                let _ = write!(s, ".children[{idx}]");
+            }
+            s
+        };
+        match node.kind() {
+            NodeKind::Leaf(state) => {
+                let valid = match state {
+                    State::Unpainted => true,
+                    State::Assigned(v) => channel.accepts(v, options.filament_ids),
+                };
+                if !valid {
+                    issues.push(Issue::new(
+                        "invalid-facet-refinement-state",
+                        format!("{}.state", format_path(child_path)),
+                        format!(
+                            "Refined leaf state is invalid for the {} channel",
+                            channel.name()
+                        ),
+                    ));
+                }
+                if depth == 0 {
+                    issues.push(Issue::new(
+                        "invalid-facet-refinement-split",
+                        format_path(child_path),
+                        "A stored refinement entry must subdivide its source facet",
+                    ));
+                }
+                true
+            }
+            NodeKind::Split { children, .. } => {
+                *has_split = true;
+                if depth == 0
+                    && triangle < options.triangle_count
+                    && assigned_has(number_key(triangle))
+                {
+                    issues.push(Issue::new(
+                        "inconsistent-facet-refinement-state",
+                        format_path(child_path),
+                        "A subdivided source facet cannot also have a whole-facet sparse assignment",
+                    ));
+                }
+                if depth >= MAX_DEPTH {
+                    issues.push(Issue::new(
+                        "facet-refinement-limit-exceeded",
+                        format_path(child_path),
+                        "Facet refinement may contain at most 64 split levels",
+                    ));
+                    return true;
+                }
+                for (i, child) in children.iter().enumerate() {
+                    child_path.push(i);
+                    let keep_going = walk_split(
+                        child,
+                        split_index,
+                        triangle,
+                        depth + 1,
+                        child_path,
+                        channel,
+                        options,
+                        assigned_has,
+                        budget,
+                        count,
+                        has_split,
+                        issues,
+                    );
+                    child_path.pop();
+                    if !keep_going {
+                        return false;
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    let mut count = 0usize;
+    let mut has_split = false;
+    let mut child_path = Vec::with_capacity(MAX_DEPTH);
+    for (i, entry) in splits.iter().enumerate() {
+        if !walk_split(
+            &entry.node,
+            i,
+            entry.triangle.number(),
+            0,
+            &mut child_path,
+            channel,
+            options,
+            &assigned_has,
+            budget,
+            &mut count,
+            &mut has_split,
+            &mut issues,
+        ) {
+            break;
+        }
+    }
+    if !has_split && options.require_split {
+        add!(
+            "redundant-facet-refinement",
+            path,
+            "Persisted facet refinement must contain at least one subdivided source facet"
+        );
+    }
+    if issues.is_empty() && encoding.is_collapsible() {
         add!(
             "noncanonical-facet-refinement",
             path,

@@ -213,6 +213,7 @@ fn value_as_line_width_mm(value: &Value, nozzle_diameter_mm: f64) -> Option<f64>
 struct EffectivePlateSettings {
     support_enabled: bool,
     brim_enabled: bool,
+    wave_overhangs_enabled: bool,
     support_threshold_deg: f64,
     layer_height_mm: f64,
     initial_layer_height_mm: f64,
@@ -242,6 +243,7 @@ fn resolve_plate_settings(state: &ProjectState, plate: &ProjectPlate) -> Effecti
     let key_init_layer = units("initial_layer_print_height");
     let key_first_layer = units("first_layer_height");
     let key_enable_support = units("enable_support");
+    let key_wave_overhangs = units("wave_overhangs");
     let key_support_angle = units("support_threshold_angle");
     let key_brim_type = units("brim_type");
     let key_nozzle = units("nozzle_diameter");
@@ -293,6 +295,9 @@ fn resolve_plate_settings(state: &ProjectState, plate: &ProjectPlate) -> Effecti
     let plate_support = config_lookup(view, state, plate, None, &key_enable_support)
         .and_then(value_as_bool)
         .unwrap_or(false);
+    let plate_wave_overhangs = config_lookup(view, state, plate, None, &key_wave_overhangs)
+        .and_then(value_as_bool)
+        .unwrap_or(false);
 
     let is_explicit_brim = |val: Option<String>| {
         matches!(
@@ -338,6 +343,7 @@ fn resolve_plate_settings(state: &ProjectState, plate: &ProjectPlate) -> Effecti
     EffectivePlateSettings {
         support_enabled: any_obj_support,
         brim_enabled: any_obj_brim,
+        wave_overhangs_enabled: plate_wave_overhangs,
         support_threshold_deg,
         layer_height_mm,
         initial_layer_height_mm,
@@ -1659,7 +1665,18 @@ pub fn audit_wire(
     let overhang_total = eval.overhang_over_bed_area_mm2 + eval.overhang_over_model_area_mm2;
     let mut remediations = Vec::new();
 
+    let plate_wave_pla_compatible = plate_settings.wave_overhangs_enabled
+        && eval.floating_part_count == 0
+        && eval.object_stats.iter().all(|(plate_obj_idx, _)| {
+            let obj = &plate.objects[*plate_obj_idx];
+            match object_primary_filament(state, obj) {
+                Some(fil) => filament_family(fil) == MaterialFamily::Pla,
+                None => true,
+            }
+        });
+
     if !plate_settings.support_enabled
+        && !plate_wave_pla_compatible
         && (eval.severe_overhang_percent >= 1.0
             || eval.overhang_percent >= 5.0
             || eval.max_bridge_span_mm >= LONG_BRIDGE_SPAN_MM
@@ -1793,6 +1810,12 @@ pub fn audit_wire(
             };
             let model_fam = filament_family(model_fil);
             if model_fam == MaterialFamily::Other {
+                continue;
+            }
+            if plate_settings.wave_overhangs_enabled
+                && eval.floating_part_count == 0
+                && model_fam == MaterialFamily::Pla
+            {
                 continue;
             }
             let mut candidates: Vec<&PhysicalFilament> = enabled_filaments

@@ -975,6 +975,8 @@ class ProjectSnapshot internal constructor(handle: Long) : ProjectHandle(handle)
             NativeProject.projectSettingsSnapshot(it, ProjectIntents.encodeSettingsTargetRequest(request)),
         )
     }
+    /** Whether any region in this snapshot slices with `wave_overhangs` enabled (zero-allocation native walk). */
+    fun usesWaveOverhangs(): Boolean = read { NativeProject.projectUsesWaveOverhangs(it) }
     /** Why one key has its value at a node, and what it shadowed. */
     fun settingsExplain(request: ProjectIntents.SettingsExplainRequest): ProjectIntents.SettingsExplainResult = read {
         ProjectIntents.decodeSettingsExplainResult(

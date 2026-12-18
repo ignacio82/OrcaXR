@@ -139,39 +139,39 @@ object ProcessSettings {
             }
         }
 
-        fun boolVal(key: String, default: Boolean): Boolean {
-            val raw = effective[key] ?: overrides[key] ?: inherited[key]
-            return when (raw) {
-                null -> default
-                is Boolean -> raw
-                0, "0", "false" -> false
-                1, "1", "true" -> true
-                is List<*> -> boolVal(raw.firstOrNull()?.toString().orEmpty(), default)
-                else -> default
-            }
+        fun parseBool(raw: Any?, default: Boolean): Boolean = when (raw) {
+            null -> default
+            is Boolean -> raw
+            0, 0L, 0.0, "0", "false" -> false
+            1, 1L, 1.0, "1", "true" -> true
+            is List<*> -> parseBool(raw.firstOrNull(), default)
+            else -> default
         }
 
-        fun doubleVal(key: String, default: Double): Double {
-            val raw = effective[key] ?: overrides[key] ?: inherited[key]
-            return when (raw) {
-                null -> default
-                is Number -> raw.toDouble()
-                is String -> raw.trim().toDoubleOrNull() ?: default
-                is List<*> -> (raw.firstOrNull() as? Number)?.toDouble() ?: default
-                else -> default
-            }
+        fun boolVal(key: String, default: Boolean): Boolean =
+            parseBool(effective[key] ?: overrides[key] ?: inherited[key], default)
+
+        fun parseDouble(raw: Any?, default: Double): Double = when (raw) {
+            null -> default
+            is Number -> raw.toDouble()
+            is String -> raw.trim().toDoubleOrNull() ?: default
+            is List<*> -> parseDouble(raw.firstOrNull(), default)
+            else -> default
         }
 
-        fun intVal(key: String, default: Int): Int {
-            val raw = effective[key] ?: overrides[key] ?: inherited[key]
-            return when (raw) {
-                null -> default
-                is Number -> raw.toInt()
-                is String -> raw.trim().toIntOrNull() ?: default
-                is List<*> -> (raw.firstOrNull() as? Number)?.toInt() ?: default
-                else -> default
-            }
+        fun doubleVal(key: String, default: Double): Double =
+            parseDouble(effective[key] ?: overrides[key] ?: inherited[key], default)
+
+        fun parseInt(raw: Any?, default: Int): Int = when (raw) {
+            null -> default
+            is Number -> raw.toInt()
+            is String -> raw.trim().toIntOrNull() ?: default
+            is List<*> -> parseInt(raw.firstOrNull(), default)
+            else -> default
         }
+
+        fun intVal(key: String, default: Int): Int =
+            parseInt(effective[key] ?: overrides[key] ?: inherited[key], default)
 
         val brimType = stringVal(KEY_BRIM_TYPE, BRIM_TYPE_AUTO)
         val brimWidthMm = doubleVal(KEY_BRIM_WIDTH, DEFAULT_BRIM_WIDTH_MM)
@@ -234,10 +234,13 @@ object ProcessSettings {
     }
 
     /**
-     * Removes all process settings from the overrides JSON text.
+     * Removes process settings from the overrides JSON text. When [includeWave]
+     * is true (the default), wave-overhang overrides are cleared alongside them.
      */
-    fun withoutOverrides(overridesJson: String): String {
-        val map = MiniJson.parseMap(overridesJson).filterKeys { it !in PROCESS_SETTING_KEYS }
+    fun withoutOverrides(overridesJson: String, includeWave: Boolean = true): String {
+        val map = MiniJson.parseMap(overridesJson).filterKeys { key ->
+            key !in PROCESS_SETTING_KEYS && (!includeWave || !WaveOverhangs.isWaveOverhangKey(key))
+        }
         return MiniJson.serializeMap(map)
     }
 }

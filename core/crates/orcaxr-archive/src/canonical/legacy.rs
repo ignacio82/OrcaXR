@@ -240,22 +240,36 @@ pub(super) fn remove_false(
                 }
                 if found.get(next).is_some_and(|(o, _)| *o == ordinal) {
                     let annotations = Arc::make_mut(&mut Arc::make_mut(volume).annotations);
-                    let Value::Array(entries) = annotations.fuzzy_skin.value() else {
+                    if let Some(entries) = annotations.fuzzy_skin.compact() {
+                        let mut kept = Vec::new();
+                        for (index, entry) in entries.iter().enumerate() {
+                            if cancelled() {
+                                return Err(Failure::Cancelled);
+                            }
+                            if found.get(next) == Some(&(ordinal, index)) {
+                                next += 1;
+                            } else {
+                                kept.push(entry.clone());
+                            }
+                        }
+                        annotations.fuzzy_skin = Assignments::from_compact(kept);
+                    } else if let Some(Value::Array(entries)) = annotations.fuzzy_skin.raw() {
+                        let mut kept = Vec::new();
+                        for (index, entry) in entries.iter().enumerate() {
+                            if cancelled() {
+                                return Err(Failure::Cancelled);
+                            }
+                            if found.get(next) == Some(&(ordinal, index)) {
+                                next += 1;
+                            } else {
+                                kept.push(entry.clone());
+                            }
+                        }
+                        annotations.fuzzy_skin = Assignments::from_value(Value::Array(kept))
+                            .map_err(|_| Failure::Migration)?;
+                    } else {
                         unreachable!();
-                    };
-                    let mut kept = Vec::new();
-                    for (index, entry) in entries.iter().enumerate() {
-                        if cancelled() {
-                            return Err(Failure::Cancelled);
-                        }
-                        if found.get(next) == Some(&(ordinal, index)) {
-                            next += 1;
-                        } else {
-                            kept.push(entry.clone());
-                        }
                     }
-                    annotations.fuzzy_skin = Assignments::from_value(Value::Array(kept))
-                        .map_err(|_| Failure::Migration)?;
                 }
                 ordinal += 1;
             }

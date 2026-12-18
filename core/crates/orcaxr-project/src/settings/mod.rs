@@ -14,6 +14,7 @@ mod project;
 pub mod projection_exchange;
 pub mod scoped;
 pub mod session;
+pub mod wave_overhangs;
 use crate::model::{ConfigMap, Encode, Text};
 pub use generated::{SCOPE_ORDER, SOURCE_COMMIT, SOURCE_DIGEST, SOURCE_FILES};
 use orcaxr_contracts::canonical::{Value, write_string};

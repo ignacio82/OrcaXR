@@ -4313,12 +4313,12 @@ object ProjectIntents {
     private fun writeCapabilityReasonCode(w: ProjectIntentWriter, v: CapabilityReasonCode) {
         w.literal(when(v) {CapabilityReasonCode.UnknownAction -> "unknownAction";CapabilityReasonCode.NotOffered -> "notOffered";CapabilityReasonCode.XrUnsupported -> "xrUnsupported";CapabilityReasonCode.NotApplicable -> "notApplicable";CapabilityReasonCode.Capability -> "capability";CapabilityReasonCode.Unavailable -> "unavailable";CapabilityReasonCode.StartupFailed -> "startupFailed";CapabilityReasonCode.StartupLoading -> "startupLoading";CapabilityReasonCode.Prerequisite -> "prerequisite";CapabilityReasonCode.NotAvailable -> "notAvailable";})
     }
-    enum class ActionPrerequisite {HasModel,HasSelection,HasInstanceSelection,HasClipboard,HasGcode,PreviewAvailable,HasTwoModels,HasMultiplePlates,NotSlicing,PreflightClear,ProjectionHealthy,PrinterPrinting,PrinterPaused,PrinterJobActive,PrinterConnected}
+    enum class ActionPrerequisite {HasModel,HasSelection,HasModelSelection,HasInstanceSelection,HasClipboard,HasGcode,PreviewAvailable,HasTwoModels,HasMultiplePlates,NotSlicing,PreflightClear,ProjectionHealthy,PrinterPrinting,PrinterPaused,PrinterJobActive,PrinterConnected}
     private fun readActionPrerequisite(v: Any): ActionPrerequisite {
-        return when(v) {"hasModel" -> ActionPrerequisite.HasModel;"hasSelection" -> ActionPrerequisite.HasSelection;"hasInstanceSelection" -> ActionPrerequisite.HasInstanceSelection;"hasClipboard" -> ActionPrerequisite.HasClipboard;"hasGcode" -> ActionPrerequisite.HasGcode;"previewAvailable" -> ActionPrerequisite.PreviewAvailable;"hasTwoModels" -> ActionPrerequisite.HasTwoModels;"hasMultiplePlates" -> ActionPrerequisite.HasMultiplePlates;"notSlicing" -> ActionPrerequisite.NotSlicing;"preflightClear" -> ActionPrerequisite.PreflightClear;"projectionHealthy" -> ActionPrerequisite.ProjectionHealthy;"printerPrinting" -> ActionPrerequisite.PrinterPrinting;"printerPaused" -> ActionPrerequisite.PrinterPaused;"printerJobActive" -> ActionPrerequisite.PrinterJobActive;"printerConnected" -> ActionPrerequisite.PrinterConnected; else -> throw InvalidProjectIntent()}
+        return when(v) {"hasModel" -> ActionPrerequisite.HasModel;"hasSelection" -> ActionPrerequisite.HasSelection;"hasModelSelection" -> ActionPrerequisite.HasModelSelection;"hasInstanceSelection" -> ActionPrerequisite.HasInstanceSelection;"hasClipboard" -> ActionPrerequisite.HasClipboard;"hasGcode" -> ActionPrerequisite.HasGcode;"previewAvailable" -> ActionPrerequisite.PreviewAvailable;"hasTwoModels" -> ActionPrerequisite.HasTwoModels;"hasMultiplePlates" -> ActionPrerequisite.HasMultiplePlates;"notSlicing" -> ActionPrerequisite.NotSlicing;"preflightClear" -> ActionPrerequisite.PreflightClear;"projectionHealthy" -> ActionPrerequisite.ProjectionHealthy;"printerPrinting" -> ActionPrerequisite.PrinterPrinting;"printerPaused" -> ActionPrerequisite.PrinterPaused;"printerJobActive" -> ActionPrerequisite.PrinterJobActive;"printerConnected" -> ActionPrerequisite.PrinterConnected; else -> throw InvalidProjectIntent()}
     }
     private fun writeActionPrerequisite(w: ProjectIntentWriter, v: ActionPrerequisite) {
-        w.literal(when(v) {ActionPrerequisite.HasModel -> "hasModel";ActionPrerequisite.HasSelection -> "hasSelection";ActionPrerequisite.HasInstanceSelection -> "hasInstanceSelection";ActionPrerequisite.HasClipboard -> "hasClipboard";ActionPrerequisite.HasGcode -> "hasGcode";ActionPrerequisite.PreviewAvailable -> "previewAvailable";ActionPrerequisite.HasTwoModels -> "hasTwoModels";ActionPrerequisite.HasMultiplePlates -> "hasMultiplePlates";ActionPrerequisite.NotSlicing -> "notSlicing";ActionPrerequisite.PreflightClear -> "preflightClear";ActionPrerequisite.ProjectionHealthy -> "projectionHealthy";ActionPrerequisite.PrinterPrinting -> "printerPrinting";ActionPrerequisite.PrinterPaused -> "printerPaused";ActionPrerequisite.PrinterJobActive -> "printerJobActive";ActionPrerequisite.PrinterConnected -> "printerConnected";})
+        w.literal(when(v) {ActionPrerequisite.HasModel -> "hasModel";ActionPrerequisite.HasSelection -> "hasSelection";ActionPrerequisite.HasModelSelection -> "hasModelSelection";ActionPrerequisite.HasInstanceSelection -> "hasInstanceSelection";ActionPrerequisite.HasClipboard -> "hasClipboard";ActionPrerequisite.HasGcode -> "hasGcode";ActionPrerequisite.PreviewAvailable -> "previewAvailable";ActionPrerequisite.HasTwoModels -> "hasTwoModels";ActionPrerequisite.HasMultiplePlates -> "hasMultiplePlates";ActionPrerequisite.NotSlicing -> "notSlicing";ActionPrerequisite.PreflightClear -> "preflightClear";ActionPrerequisite.ProjectionHealthy -> "projectionHealthy";ActionPrerequisite.PrinterPrinting -> "printerPrinting";ActionPrerequisite.PrinterPaused -> "printerPaused";ActionPrerequisite.PrinterJobActive -> "printerJobActive";ActionPrerequisite.PrinterConnected -> "printerConnected";})
     }
     sealed interface OptionalActionPrerequisite {
         data class Absent(val value: ProjectIntents.Empty) : OptionalActionPrerequisite
@@ -4390,16 +4390,17 @@ object ProjectIntents {
     private fun writeActionCapabilityList(w: ProjectIntentWriter, v: List<ActionCapability>) {
         w.array(v, 0, 64) { writeActionCapability(w, it) }
     }
-    data class WorkspaceFacts(val modelCount: Long, val plateCount: Long, val hasSelection: Boolean, val hasInstanceSelection: Boolean, val canUndo: Boolean, val canRedo: Boolean, val dirty: Boolean)
+    data class WorkspaceFacts(val modelCount: Long, val plateCount: Long, val hasSelection: Boolean, val hasModelSelection: Boolean, val hasInstanceSelection: Boolean, val canUndo: Boolean, val canRedo: Boolean, val dirty: Boolean)
     private fun readWorkspaceFacts(v: Any): WorkspaceFacts {
-        val obj = ProjectIntentJson.fields(v, setOf("modelCount", "plateCount", "hasSelection", "hasInstanceSelection", "canUndo", "canRedo", "dirty"), false)
-        return WorkspaceFacts(readCounter(obj.get("modelCount")), readCounter(obj.get("plateCount")), readFlag(obj.get("hasSelection")), readFlag(obj.get("hasInstanceSelection")), readFlag(obj.get("canUndo")), readFlag(obj.get("canRedo")), readFlag(obj.get("dirty")))
+        val obj = ProjectIntentJson.fields(v, setOf("modelCount", "plateCount", "hasSelection", "hasModelSelection", "hasInstanceSelection", "canUndo", "canRedo", "dirty"), false)
+        return WorkspaceFacts(readCounter(obj.get("modelCount")), readCounter(obj.get("plateCount")), readFlag(obj.get("hasSelection")), readFlag(obj.get("hasModelSelection")), readFlag(obj.get("hasInstanceSelection")), readFlag(obj.get("canUndo")), readFlag(obj.get("canRedo")), readFlag(obj.get("dirty")))
     }
     private fun writeWorkspaceFacts(w: ProjectIntentWriter, v: WorkspaceFacts) {
         w.obj {
             w.field("modelCount") { writeCounter(w, v.modelCount) }
             w.field("plateCount") { writeCounter(w, v.plateCount) }
             w.field("hasSelection") { writeFlag(w, v.hasSelection) }
+            w.field("hasModelSelection") { writeFlag(w, v.hasModelSelection) }
             w.field("hasInstanceSelection") { writeFlag(w, v.hasInstanceSelection) }
             w.field("canUndo") { writeFlag(w, v.canUndo) }
             w.field("canRedo") { writeFlag(w, v.canRedo) }

@@ -166,6 +166,14 @@ impl Session {
         )?;
         String::from_utf8(value).map_err(|_| SessionError::InvalidState)
     }
+    /// Opt-in Wave Overhangs confirmation scan over the sealed source.
+    /// Checks the 64 KiB `CONFIG_BLOCK` trailer first in O(1).
+    pub fn wave_scan(&self) -> Result<String, SessionError> {
+        let index = self.index()?;
+        let report = crate::wave_scan::scan_wave_overhangs(&index.source, &self.cancellation)?;
+        let value = packet::json_with_cancellation(&report, Some(&self.cancellation))?;
+        String::from_utf8(value).map_err(|_| SessionError::InvalidState)
+    }
     pub fn info(&self) -> Result<String, SessionError> {
         let index = self.index()?;
         #[derive(Serialize)]

@@ -118,7 +118,9 @@ object WorkspaceTools {
                 "plates" to platesList,
                 "selection" to mapOf(
                     "total" to selection.total,
+                    "objects" to selection.objects.toList(),
                     "instances" to selection.instances.toList(),
+                    "has_model" to selection.hasModel,
                     "has_instance" to selection.hasInstance,
                 ),
                 "filaments" to filamentsList,

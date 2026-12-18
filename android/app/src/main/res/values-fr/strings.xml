@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Monotone</string>
     <string name="wave_choice_aligned">Alignée</string>
     <string name="wave_choice_random">Aléatoire</string>
+    <string name="wave_advanced">Avancé</string>
+    <string name="wave_mode_custom">Personnalisé</string>
     <string name="project_view_menu">Affichage</string>
     <string name="view_show_navigator">Afficher le navigateur 3D</string>
     <string name="project_help_menu">Aide</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Vérifier la mise à jour</string>
     <string name="help_setup_wizard">Assistant de configuration</string>
     <string name="presets_export_bundle">Exporter l’ensemble des préréglages</string>
+    <string name="presets_tab_custom">Personnalisé</string>
     <string name="calib_send_printer_btn">Envoyer à l\'imprimante</string>
     <string name="calib_history_delete_btn">Supprimer</string>
     <string name="smart_paint_cancel">Annuler</string>

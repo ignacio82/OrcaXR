@@ -104,6 +104,7 @@ import type { SliceThumbnailPort } from '../slicer/CanonicalSlicerClientRoute';
 import { PlateThumbnailRenderer, plateThumbnailMeshes } from './PlateThumbnailRenderer';
 import { rotateVector } from '../project/objects/transformOperations';
 import { summarizeGcodeArtifact, type GcodeArtifactSummary } from '../slicer/GcodeArtifactSummary';
+import { scanWaveOverhangGcodeTs, type WaveScanReport } from '../slicer/waveGcodeScan';
 import { describeSliceStatus, sliceStatusFigures } from '../slicer/SliceStatus';
 import { GCODE_PREVIEW_MODES } from '../slicer/GcodePreviewModel';
 import {
@@ -869,6 +870,7 @@ export class OrcaWorkspace extends xb.Script {
   private previewLoading = false;
   private previewRequest = 0;
   private previewSummary: GcodeArtifactSummary | null = null;
+  private previewWaveScan: WaveScanReport | null = null;
   private previewOn = false;
   private previewUnsupportedReason: string | null = null;
   /** Fires when the preview session, view, or projection changes. */
@@ -5680,6 +5682,60 @@ export class OrcaWorkspace extends xb.Script {
     this.setStatus(`Added ${kind}.`);
   }
 
+  private couponCadClient: {
+    evalDraft(draftId: string, recipeJson: string): Promise<unknown>;
+    extractDraftBodies(draftId: string): Promise<{
+      readonly bodies: readonly { readonly positions: Float32Array; readonly indices: Uint32Array }[];
+    }>;
+    dispose(): void;
+  } | null = null;
+
+  /**
+   * Evaluate and add a parametric Wave Overhangs calibration coupon (`screening`
+   * default or `cantilever`) through the lazy `core-cad` worker (`CadWorkerClient`).
+   */
+  public async addWaveCalibrationCoupon(preset: 'screening' | 'cantilever' = 'screening'): Promise<void> {
+    const [{ WAVE_COUPON_RECIPES }, cadMod, modelingMod] = await Promise.all([
+      import('../cad/generated/waveCoupons'),
+      import('../cad/CadWorkerClient'),
+      import('../mcp/ModelingTools'),
+    ]);
+    const queryGuard =
+      typeof window !== 'undefined'
+        ? modelingMod.isParametricDisabledByQuery(window.location.search)
+        : { disabled: false };
+    if (queryGuard.disabled) {
+      this.setStatus(
+        queryGuard.reason ?? t('workspace.waveCoupon.parametricDisabled', 'Parametric CAD authoring is disabled.'),
+      );
+      return;
+    }
+    const recipeJson = WAVE_COUPON_RECIPES[preset] ?? WAVE_COUPON_RECIPES.screening;
+    const client = (this.couponCadClient ??= new cadMod.CadWorkerClient());
+    const draftId = `wave-coupon-${preset}-${Date.now()}`;
+    await client.evalDraft(draftId, recipeJson);
+    const { bodies } = await client.extractDraftBodies(draftId);
+    const body = bodies[0];
+    if (!body || body.positions.length === 0 || body.indices.length === 0) {
+      this.setStatus(
+        t('workspace.waveCoupon.generateFailed', 'Failed to generate wave overhang test coupon geometry.'),
+      );
+      return;
+    }
+    const indexed = new THREE.BufferGeometry();
+    indexed.setAttribute('position', new THREE.BufferAttribute(body.positions, 3));
+    indexed.setIndex(new THREE.BufferAttribute(body.indices, 1));
+    indexed.computeVertexNormals();
+    const geometry = indexed.toNonIndexed();
+    indexed.dispose();
+    const displayName =
+      preset === 'cantilever'
+        ? 'Wave Overhangs Cantilever Coupon (2 Notches)'
+        : 'Wave Overhangs Screening Coupon (1 Notch)';
+    await this.loadModelFromGeometry(geometry, displayName);
+    this.setStatus(t('workspace.waveCoupon.added', 'Added {name}.', { name: displayName }));
+  }
+
   /** Drop a calibration test model (temperature/overhang tower or XYZ cube). */
   public async addCalibration(
     kind:
@@ -6546,6 +6602,14 @@ export class OrcaWorkspace extends xb.Script {
     return this.canonicalProject.getProjectSettingsOverrideSnapshot();
   }
 
+  /** Active-plate wave context (active toolheads and scoped wave override presence). */
+  public getWavePlateContext(): {
+    readonly activeToolheads: readonly number[];
+    readonly hasScopedWaveOverrides: boolean;
+  } {
+    return this.canonicalProject.getWavePlateContext();
+  }
+
   /**
    * One revision/hash-guarded settings history boundary through the guarded
    * asynchronous session route; resolves once the session acknowledged the
@@ -6679,6 +6743,7 @@ export class OrcaWorkspace extends xb.Script {
       }
       this.previewSession = session;
       this.previewSummary = session.summary ?? summarizeGcodeArtifact(gcode);
+      this.previewWaveScan = session.waveScan ?? scanWaveOverhangGcodeTs(gcode);
       this.previewLoading = false;
       return this.renderPreviewProjection();
     } catch (error) {
@@ -6753,6 +6818,7 @@ export class OrcaWorkspace extends xb.Script {
     this.previewSurface?.setVisible(false);
     this.previewSession = null;
     this.previewSummary = null;
+    this.previewWaveScan = null;
     this.previewOn = false;
     this.previewUnsupportedReason = null;
     for (const m of this.models) m.viewer.visible = true;
@@ -6786,6 +6852,7 @@ export class OrcaWorkspace extends xb.Script {
     }[];
     /** Totals the engine wrote into this artifact; absent when it stated none. */
     readonly summary?: GcodeArtifactSummary;
+    readonly waveScan?: WaveScanReport;
   } {
     const session = this.previewSession;
     const base = { modes: GCODE_PREVIEW_MODES, moveFilters: GCODE_PREVIEW_MOVE_FILTERS, loading: this.previewLoading };
@@ -6848,6 +6915,7 @@ export class OrcaWorkspace extends xb.Script {
           }
         : {}),
       ...(this.previewSummary && !this.previewSummary.empty ? { summary: this.previewSummary } : {}),
+      ...(this.previewWaveScan?.active ? { waveScan: this.previewWaveScan } : {}),
       // Report each event at the height its layer prints at. The record's own Z
       // is wherever the toolhead happened to be when the marker was emitted —
       // usually the previous layer, since the Z move follows the layer change.
@@ -7715,6 +7783,7 @@ export class OrcaWorkspace extends xb.Script {
     // panel is redrawn here to show the value the project still holds.
     const refused = (error: unknown) => {
       port.onError?.(error);
+      this.xrShell?.state.setWaveError(error instanceof Error ? error.message : String(error));
       this.redrawXrWaveOverhangs();
     };
     const committed = () => {
@@ -8883,7 +8952,11 @@ export class OrcaWorkspace extends xb.Script {
   public async deleteSelectedModel(): Promise<void> {
     const deleted = await this.canonicalProject.deleteSelectedInstance();
     if (!deleted) return;
-    this.setStatus(deleted.scope === 'object' ? 'Model deleted.' : 'Model instance deleted.');
+    if (deleted.count && deleted.count > 1) {
+      this.setStatus(`${deleted.count} models deleted.`);
+    } else {
+      this.setStatus(deleted.scope === 'object' ? 'Model deleted.' : 'Model instance deleted.');
+    }
   }
 
   /** Delete every model on the ACTIVE plate (Orca's Edit → Delete all). */

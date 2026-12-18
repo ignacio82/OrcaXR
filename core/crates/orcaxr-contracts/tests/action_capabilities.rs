@@ -39,6 +39,7 @@ fn ui_state(state: &Value) -> UiState {
         model_count: count(state, "modelCount"),
         plate_count: count(state, "plateCount"),
         has_selection: flag(state, "hasSelection"),
+        has_model_selection: flag(state, "hasModelSelection"),
         simplify_previewing: flag(state, "simplifyPreviewing"),
         calibration_session_open: flag(state, "calibrationSessionOpen"),
         has_instance_selection: flag(state, "hasInstanceSelection"),

@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared cross-platform Wave Overhangs evaluation, hardware-safety, sentinel stepping, multi-toolhead, and fail-closed batch vectors replayed in TypeScript (node:test) and Kotlin (JUnit).",
+  "nozzleTempSafety": [
+    {
+      "name": "PLA default safe floor and custom initial",
+      "effectiveConfig": {
+        "nozzle_temperature": ["215"],
+        "nozzle_temperature_range_low": ["190"],
+        "nozzle_temperature_range_high": ["230"]
+      },
+      "activeToolheads": [0],
+      "expectedMinSafeTemp": 190,
+      "expectedCustomInitial": 200,
+      "expectedDivergent": false
+    },
+    {
+      "name": "PETG raises safe floor above hardcoded 150C",
+      "effectiveConfig": {
+        "nozzle_temperature": ["245"],
+        "nozzle_temperature_range_low": ["225"],
+        "nozzle_temperature_range_high": ["260"]
+      },
+      "activeToolheads": [0],
+      "expectedMinSafeTemp": 225,
+      "expectedCustomInitial": 230,
+      "expectedDivergent": false
+    },
+    {
+      "name": "U1 multi-material PLA + PETG flags divergent temperature ranges and uses highest active low floor",
+      "effectiveConfig": {
+        "nozzle_temperature": ["210", "245"],
+        "nozzle_temperature_range_low": ["190", "225"],
+        "nozzle_temperature_range_high": ["220", "260"]
+      },
+      "activeToolheads": [0, 1],
+      "expectedMinSafeTemp": 225,
+      "expectedCustomInitial": 225,
+      "expectedDivergent": true
+    },
+    {
+      "name": "U1 idle PETG on Toolhead 2 does not taint pure-PLA Toolhead 1 print",
+      "effectiveConfig": {
+        "nozzle_temperature": ["210", "245"],
+        "nozzle_temperature_range_low": ["190", "225"],
+        "nozzle_temperature_range_high": ["220", "260"]
+      },
+      "activeToolheads": [0],
+      "expectedMinSafeTemp": 190,
+      "expectedCustomInitial": 195,
+      "expectedDivergent": false
+    },
+    {
+      "name": "Fallback when profile omits temperatures",
+      "effectiveConfig": {},
+      "activeToolheads": [0],
+      "expectedMinSafeTemp": 150,
+      "expectedCustomInitial": 195,
+      "expectedDivergent": false
+    }
+  ],
+  "sentinelStepping": [
+    {
+      "name": "Nozzle temp step-up from 0 jumps to safe custom temp (never 5C)",
+      "key": "wave_overhang_nozzle_temp",
+      "current": 0,
+      "direction": 1,
+      "effectiveConfig": {
+        "nozzle_temperature": ["215"],
+        "nozzle_temperature_range_low": ["190"]
+      },
+      "activeToolheads": [0],
+      "expected": 200
+    },
+    {
+      "name": "Aux fan step-up from -1 snaps to 0 (not 4)",
+      "key": "wave_overhang_aux_fan_speed",
+      "current": -1,
+      "direction": 1,
+      "effectiveConfig": {},
+      "activeToolheads": [0],
+      "expected": 0
+    },
+    {
+      "name": "Aux fan step-down from 0 returns to -1 Auto",
+      "key": "wave_overhang_aux_fan_speed",
+      "current": 0,
+      "direction": -1,
+      "effectiveConfig": {},
+      "activeToolheads": [0],
+      "expected": -1
+    },
+    {
+      "name": "Floor fan step-up from 0 moves by step 5",
+      "key": "wave_overhang_floor_fan_speed",
+      "current": 0,
+      "direction": 1,
+      "effectiveConfig": {},
+      "activeToolheads": [0],
+      "expected": 5
+    }
+  ],
+  "autoClearPreservesInherited": [
+    {
+      "name": "SetAuto clears override when inherited matches passthrough 0",
+      "key": "wave_overhang_perimeter_speed",
+      "inheritedConfig": {},
+      "overrides": { "wave_overhang_perimeter_speed": "25" },
+      "expectedHasKey": false,
+      "expectedValue": null
+    },
+    {
+      "name": "SetAuto writes explicit 0 when inherited profile set 30",
+      "key": "wave_overhang_perimeter_speed",
+      "inheritedConfig": { "wave_overhang_perimeter_speed": "30" },
+      "overrides": { "wave_overhang_perimeter_speed": "25" },
+      "expectedHasKey": true,
+      "expectedValue": "0"
+    },
+    {
+      "name": "TargetOrClear clears wave_overhang_flow_mm3_per_mm when inherited default matches 0.15",
+      "key": "wave_overhang_flow_mm3_per_mm",
+      "targetValue": 0.15,
+      "inheritedConfig": {},
+      "overrides": { "wave_overhang_flow_mm3_per_mm": "0.34" },
+      "expectedHasKey": false,
+      "expectedValue": null
+    },
+    {
+      "name": "TargetOrClear writes explicit 0.15 when inherited profile set 0.34",
+      "key": "wave_overhang_flow_mm3_per_mm",
+      "targetValue": 0.15,
+      "inheritedConfig": { "wave_overhang_flow_mm3_per_mm": "0.34" },
+      "overrides": { "wave_overhang_flow_mm3_per_mm": "0.5" },
+      "expectedHasKey": true,
+      "expectedValue": "0.15"
+    }
+  ],
+  "multiToolhead": [
+    {
+      "name": "U1 pure PLA on Toolhead 1 ignores idle PETG on Toolhead 2",
+      "effectiveConfig": {
+        "nozzle_diameter": ["0.4", "0.6"],
+        "filament_type": ["PLA", "PETG"]
+      },
+      "activeToolheads": [0],
+      "expectedSharedNozzle": 0.4,
+      "expectedPoorMaterials": [],
+      "expectedUntestedMaterials": []
+    },
+    {
+      "name": "U1 active Toolhead 2 (0.6mm PETG) resolves 0.6mm bore and flags PETG",
+      "effectiveConfig": {
+        "nozzle_diameter": ["0.4", "0.6"],
+        "filament_type": ["PLA", "PETG"]
+      },
+      "activeToolheads": [1],
+      "expectedSharedNozzle": 0.6,
+      "expectedPoorMaterials": ["PETG"],
+      "expectedUntestedMaterials": []
+    },
+    {
+      "name": "Single-nozzle AMS/MMU clamps nozzle_diameter[0] for Toolhead 2",
+      "effectiveConfig": {
+        "nozzle_diameter": ["0.4"],
+        "filament_type": ["PLA", "PLA-Silk"]
+      },
+      "activeToolheads": [1],
+      "expectedSharedNozzle": 0.4,
+      "expectedPoorMaterials": [],
+      "expectedUntestedMaterials": []
+    },
+    {
+      "name": "Mixed active nozzle bores (0.4 + 0.6) returns null shared nozzle",
+      "effectiveConfig": {
+        "nozzle_diameter": ["0.4", "0.6"],
+        "filament_type": ["PLA", "PLA"]
+      },
+      "activeToolheads": [0, 1],
+      "expectedSharedNozzle": null,
+      "expectedPoorMaterials": [],
+      "expectedUntestedMaterials": []
+    }
+  ],
+  "batchValidation": [
+    {
+      "name": "Out-of-range fan fails atomically without committing valid sibling key",
+      "overrides": {},
+      "aliases": { "wave_overhangs": true },
+      "waveOverrides": { "wave_overhang_fan_speed": 150 },
+      "resetWaveOverhangs": false,
+      "expectedOk": false,
+      "expectedErrorKeys": ["wave_overhang_fan_speed"],
+      "expectedErrorCodes": ["max"]
+    },
+    {
+      "name": "Duplicate key in alias and wave_overrides fails closed with conflict",
+      "overrides": {},
+      "aliases": { "wave_overhang_print_speed": 2.5 },
+      "waveOverrides": { "wave_overhang_print_speed": 3.0 },
+      "resetWaveOverhangs": false,
+      "expectedOk": false,
+      "expectedErrorKeys": ["wave_overhang_print_speed"],
+      "expectedErrorCodes": ["conflict"]
+    },
+    {
+      "name": "Valid inert key commits and emits inert warning",
+      "overrides": {},
+      "aliases": {},
+      "waveOverrides": { "wave_overhang_min_angle": 60 },
+      "resetWaveOverhangs": false,
+      "expectedOk": true,
+      "expectedInertWarnings": ["wave_overhang_min_angle"],
+      "expectedOverrides": { "wave_overhang_min_angle": "60" }
+    },
+    {
+      "name": "resetWaveOverhangs clears prior wave keys before applying new overrides",
+      "overrides": { "wall_loops": "3", "wave_overhang_print_speed": "4", "wave_overhang_end_retract_length": "0.8" },
+      "aliases": {},
+      "waveOverrides": { "wave_overhangs": true },
+      "resetWaveOverhangs": true,
+      "expectedOk": true,
+      "expectedInertWarnings": [],
+      "expectedOverrides": { "wall_loops": "3", "wave_overhangs": "1" }
+    }
+  ]
+}

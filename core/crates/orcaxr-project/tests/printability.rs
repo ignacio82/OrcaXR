@@ -1165,3 +1165,166 @@ fn audit_candidate_meshes_reports_node_thin_wall_and_bed_overflow() {
     assert!(!big_report.fits_build_volume);
     assert!(big_report.warnings.iter().any(|w| w.contains("exceed")));
 }
+
+#[test]
+fn wave_overhangs_suppresses_support_remediations_for_pla_but_keeps_them_for_petg() {
+    let (pos, idx) = bridge_mesh();
+    let tris = idx.len() / 3;
+
+    let build_u1 = |wave_on: bool, model_material: &str| {
+        let mut assets = AssetRepository::new();
+        let (desc_json, payload) =
+            encode_mesh("import:asset:wave_bridge", pos.clone(), idx.clone());
+        assets
+            .put(&parse(&desc_json.to_string()).unwrap(), &payload)
+            .unwrap();
+        let state_json = json!({
+            "schemaVersion": 1,
+            "id": "324e21ba-312f-42c8-a131-6cd33a2da2a3",
+            "name": "Wave Printability Test",
+            "createdAt": "2026-07-17T00:00:00.000Z",
+            "updatedAt": "2026-07-17T00:00:00.000Z",
+            "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
+            "config": {
+                "layer_height": 0.16,
+                "enable_support": "0",
+                "wave_overhangs": if wave_on { "1" } else { "0" }
+            },
+            "customGcode": [],
+            "extensionBlobs": [],
+            "thumbnails": [],
+            "sourceAssets": [desc_json],
+            "printer": { "profileId": "snapmaker-u1", "toolCount": 2 },
+            "filaments": {
+                "physical": [
+                    {
+                        "id": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                        "name": format!("Head 1 {model_material}"),
+                        "material": model_material,
+                        "color": "#ff0000",
+                        "toolId": 0,
+                        "enabled": true,
+                        "config": {}
+                    },
+                    {
+                        "id": "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                        "name": if model_material == "PLA" { "Head 2 PETG" } else { "Head 2 PLA" },
+                        "material": if model_material == "PLA" { "PETG" } else { "PLA" },
+                        "color": "#00ff00",
+                        "toolId": 1,
+                        "enabled": true,
+                        "config": {}
+                    }
+                ],
+                "mixed": []
+            },
+            "plates": [{
+                "id": "078bfd75-9aa9-410f-816e-690593e4a91f",
+                "name": "Plate 1",
+                "order": 0,
+                "printable": true,
+                "config": {},
+                "objects": [{
+                    "id": "60c4270b-c049-442a-8313-7564f4cad7ce",
+                    "name": "Bridge",
+                    "filamentId": "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                    "config": {},
+                    "instances": [{
+                        "id": "11111111-1111-4111-8111-000000000001",
+                        "printable": true,
+                        "transform": {
+                            "translationMm": [30, 30, 0],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        }
+                    }],
+                    "layerRanges": [],
+                    "volumes": [{
+                        "id": "22222222-2222-4222-8222-000000000001",
+                        "name": "Body",
+                        "role": "model",
+                        "config": {},
+                        "transform": {
+                            "translationMm": [0, 0, 0],
+                            "rotation": [0, 0, 0, 1],
+                            "scale": [1, 1, 1]
+                        },
+                        "source": {
+                            "assetId": "import:asset:wave_bridge",
+                            "triangleCount": tris,
+                            "topologyRevision": 0
+                        },
+                        "annotations": {
+                            "topologyRevision": 0,
+                            "color": [],
+                            "support": [],
+                            "seam": [],
+                            "fuzzySkin": [],
+                            "brim": []
+                        }
+                    }]
+                }]
+            }]
+        });
+        let state = ProjectState::from_value(parse(&state_json.to_string()).unwrap()).unwrap();
+        let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
+        ProjectSession::new(
+            project,
+            SelectionStore::default(),
+            assets,
+            utc(),
+            HistoryOptions {
+                max_entries: 16,
+                max_estimated_bytes: 8 * 1024 * 1024,
+            },
+            NONCE,
+        )
+        .unwrap()
+    };
+
+    // Wave OFF + PLA -> emits EnableSupports & ConfigureSupportInterface
+    let off_pla = audit(&build_u1(false, "PLA"));
+    assert!(
+        off_pla
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::EnableSupports)
+    );
+    assert!(
+        off_pla
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface)
+    );
+
+    // Wave ON + PLA -> suppresses both support remediations so ready_to_slice is true
+    let on_pla = audit(&build_u1(true, "PLA"));
+    assert!(
+        !on_pla
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::EnableSupports)
+    );
+    assert!(
+        !on_pla
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface)
+    );
+    assert!(on_pla.ready_to_slice);
+
+    // Wave ON + PETG -> keeps support remediations for non-PLA
+    let on_petg = audit(&build_u1(true, "PETG"));
+    assert!(
+        on_petg
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::EnableSupports)
+    );
+    assert!(
+        on_petg
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface)
+    );
+}

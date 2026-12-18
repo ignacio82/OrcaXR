@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">單調</string>
     <string name="wave_choice_aligned">對齊</string>
     <string name="wave_choice_random">隨機</string>
+    <string name="wave_advanced">進階</string>
+    <string name="wave_mode_custom">自訂</string>
     <string name="project_view_menu">視角</string>
     <string name="view_show_navigator">顯示 3D 導覽器</string>
     <string name="project_help_menu">幫助</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">檢查新版本</string>
     <string name="help_setup_wizard">設定精靈</string>
     <string name="presets_export_bundle">匯出設定檔組</string>
+    <string name="presets_tab_custom">自訂</string>
     <string name="calib_junction_deviation">轉折偏移值</string>
     <string name="calib_input_shaping_frequency">輸入震動抑制頻率</string>
     <string name="calib_send_printer_btn">傳送到列印設備</string>

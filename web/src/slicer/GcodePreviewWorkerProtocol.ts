@@ -1,4 +1,5 @@
 import type { GcodeArtifactSummary } from './GcodeArtifactSummary';
+import type { WaveScanReport } from './waveGcodeScan';
 import type { GcodeInspectionState } from './GcodeInspectionModel';
 import type { GcodePreviewProjection } from './GcodePreviewModel';
 import type {
@@ -32,6 +33,7 @@ export interface PreviewWorkerSnapshot {
   readonly window?: GcodePreviewWindowState;
   readonly notice?: string;
   readonly summary?: GcodeArtifactSummary;
+  readonly waveScan?: WaveScanReport;
   readonly projection: GcodePreviewProjection;
   readonly inspection: GcodeInspectionState;
 }

@@ -10,7 +10,7 @@ use super::region::{
 };
 use super::{Channel, PaintValue, validation::Issue};
 use crate::{assets::AssetRepository, mesh::decode_indexed, store::ProjectSnapshot};
-use orcaxr_contracts::{canonical::Value, project_intent_types as wire};
+use orcaxr_contracts::project_intent_types as wire;
 
 /// The most ranges, and the most Gap Fill replacements, one page holds.
 pub const MAX_PAGE: u64 = 4096;
@@ -74,13 +74,13 @@ pub fn reply(
         .collect();
     let channel = channel_of(&request.channel);
     let annotations = &volume.annotations;
-    let assignments = assignments(match channel {
-        Channel::Color => annotations.color.value(),
-        Channel::Support => annotations.support.value(),
-        Channel::Seam => annotations.seam.value(),
-        Channel::FuzzySkin => annotations.fuzzy_skin.value(),
-        Channel::Brim => annotations.brim.value(),
-    });
+    let assignments = match channel {
+        Channel::Color => assignments_from_model(&annotations.color),
+        Channel::Support => assignments_from_model(&annotations.support),
+        Channel::Seam => assignments_from_model(&annotations.seam),
+        Channel::FuzzySkin => assignments_from_model(&annotations.fuzzy_skin),
+        Channel::Brim => assignments_from_model(&annotations.brim),
+    };
     let topology = volume.source.topology_revision.get();
     let triangle_count = volume.source.triangle_count.get();
     let selection = region::select(&Request {
@@ -155,32 +155,15 @@ pub(super) fn channel_of(name: &wire::FacetChannelName) -> Channel {
 }
 
 /// Canonical `[{ value, triangles }]` as the selector reads it.
-pub(super) fn assignments(value: &Value) -> Vec<Assignment> {
-    let Value::Array(entries) = value else {
-        return Vec::new();
-    };
-    entries
-        .iter()
-        .filter_map(|entry| {
-            let Value::Object(fields) = entry else {
-                return None;
-            };
-            let value = fields
-                .get(&units("value"))
-                .and_then(PaintValue::from_value)?;
-            let triangles = match fields.get(&units("triangles")) {
-                Some(Value::Array(list)) => list
-                    .iter()
-                    .filter_map(|t| match t {
-                        Value::Number(n) => Some(*n),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            Some(Assignment { value, triangles })
-        })
-        .collect()
+pub(super) fn assignments_from_model<T>(entries: &crate::model::Assignments<T>) -> Vec<Assignment> {
+    let mut out = Vec::with_capacity(entries.len());
+    entries.for_each_triangle_entry(|_, pv, tris| {
+        out.push(Assignment {
+            value: pv.clone(),
+            triangles: tris.collect(),
+        });
+    });
+    out
 }
 
 /// A wire tool as the selector takes it.

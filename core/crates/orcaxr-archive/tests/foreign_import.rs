@@ -360,3 +360,102 @@ fn foreign_import_observes_cancellation_and_publishes_nothing() {
         );
     }
 }
+
+#[test]
+fn foreign_import_shares_compact_facet_annotations_across_reused_leaf_meshes() {
+    use orcaxr_archive::write::{self, Compression, Limits, Member};
+    use orcaxr_project::model::RefinementChannel;
+    use std::sync::Arc;
+
+    let root_model = r#"<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p">
+  <resources>
+    <object id="2" type="model"><components><component p:path="/3D/Objects/part.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/></components></object>
+    <object id="3" type="model"><components><component p:path="/3D/Objects/part.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/></components></object>
+  </resources>
+  <build>
+    <item objectid="2" transform="1 0 0 0 1 0 0 0 1 20 20 0" printable="1"/>
+    <item objectid="3" transform="1 0 0 0 1 0 0 0 1 60 20 0" printable="1"/>
+  </build>
+</model>"#;
+    let leaf_model = r#"<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <resources>
+    <object id="1" type="model">
+      <mesh>
+        <vertices>
+          <vertex x="0" y="0" z="0"/>
+          <vertex x="10" y="0" z="0"/>
+          <vertex x="0" y="10" z="0"/>
+          <vertex x="0" y="0" z="10"/>
+        </vertices>
+        <triangles>
+          <triangle v1="0" v2="2" v3="1" paint_color="4"/>
+          <triangle v1="0" v2="1" v3="3" paint_color="1C09"/>
+          <triangle v1="1" v2="2" v3="3"/>
+          <triangle v1="2" v2="0" v3="3"/>
+        </triangles>
+      </mesh>
+    </object>
+  </resources>
+  <build/>
+</model>"#;
+    let rels = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+</Relationships>"#;
+    let content_types = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+</Types>"#;
+
+    let project_settings = br##"{"filament_colour":["#FFFFFF","#FF0000","#00FF00","#0000FF"]}"##;
+    let entries: [(&str, &[u8]); 5] = [
+        ("[Content_Types].xml", content_types.as_bytes()),
+        ("_rels/.rels", rels.as_bytes()),
+        ("3D/3dmodel.model", root_model.as_bytes()),
+        ("3D/Objects/part.model", leaf_model.as_bytes()),
+        ("Metadata/project_settings.config", project_settings),
+    ];
+    let members: Vec<Member<'_>> = entries
+        .iter()
+        .map(|(path, _)| Member {
+            path,
+            compression: Compression::Stored,
+        })
+        .collect();
+    let mut out = Cursor::new(Vec::new());
+    write::archive(
+        &mut out,
+        &members,
+        Limits::default(),
+        |index, sink| sink.write_all(entries[index].1),
+        || false,
+    )
+    .unwrap();
+    let archive = Archive::open(Cursor::new(out.into_inner()), ZipLimits::default(), || {
+        false
+    })
+    .unwrap();
+    let completed = foreign::import(
+        archive,
+        support::foreign_limits(),
+        &mut support::utc(),
+        || false,
+    )
+    .unwrap();
+    let objects = &completed.project().state().plates[0].objects;
+    assert_eq!(objects.len(), 2);
+    let a0 = &objects[0].volumes[0].annotations;
+    let a1 = &objects[1].volumes[0].annotations;
+    assert!(
+        Arc::ptr_eq(a0, a1),
+        "reused leaf meshes must share Arc<FacetAnnotations>"
+    );
+    assert!(a0.color.compact().is_some());
+    assert!(matches!(
+        a0.refinement.as_ref().and_then(|r| r.get("color")),
+        Some(RefinementChannel::Compact(_))
+    ));
+}

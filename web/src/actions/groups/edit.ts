@@ -86,7 +86,7 @@ export const editActions: Action[] = [
     menuSection: 'edit',
     hint: 'Remove the selected model',
     shortcuts: ['Delete'],
-    isEnabled: (s) => s.hasInstanceSelection,
+    isEnabled: (s) => s.hasModelSelection,
     run: (ctx) => ctx.deleteSelected(),
   },
   {

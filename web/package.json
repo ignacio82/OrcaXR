@@ -26,7 +26,7 @@
     "l10n:sweep": "node scripts/string-sweep.mjs",
     "l10n:sweep:write": "node scripts/string-sweep.mjs --write",
     "settings:scopes": "node ../tools/settings-schema/generate-scopes.mjs",
-    "settings:verify": "npm run profiles:verify && node ../tools/settings-schema/generate.mjs --check && node ../tools/settings-schema/generate-scopes.mjs --check && node ../tools/settings-schema/self-test.mjs",
+    "settings:verify": "npm run profiles:verify && node ../tools/settings-schema/generate.mjs --check && node ../tools/settings-schema/generate-scopes.mjs --check && node ../tools/settings-schema/self-test.mjs && node ../tools/cross-platform/generate-wave-overhangs.mjs --check",
     "security:check": "node scripts/security-contract.mjs",
     "offline:check": "node scripts/offline-contract.mjs",
     "architecture:check": "node tools/check-import-boundaries.mjs",

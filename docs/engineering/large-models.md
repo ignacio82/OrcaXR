@@ -366,6 +366,29 @@ floors, not ceilings.
   These are host allocation observations, not actual mesh import or Android
   latency/memory qualification. Full BBS import, paint commands and application
   gesture integration remain open.
+- **Compact `FacetAnnotations` storage prevents Scudo OOM on multi-color 3MFs.**
+  `orcaxr-project`'s `Assignments<T>` stores canonical triangle lists as `Vec<u32>`
+  (4 bytes/facet vs 32 bytes/facet in `Value::Number`), and `RefinementMap` stores
+  valid canonical channel encodings as `Arc<Encoding>` (`Box<[Node]>`, `u8` depth,
+  ~32 bytes/node vs ~1.6 KiB/leaf in `BTreeMap<Vec<u16>, Value>`), falling back to
+  verbatim `Value` only for unknown-field or malformed payloads. Foreign BBS import
+  (`orcaxr-archive`) builds compact `Arc<FacetAnnotations>` directly and shares one
+  `Arc` across objects referencing the same leaf mesh, dropping `structure` before
+  admission. On real multi-color 3MFs, resident memory drops from 1.67 GiB to 38 MiB
+  for a 20-copy 386k-facet painted plate and from 1.06 GiB to 311 MiB for a single
+  40 MiB 2M-facet painted model, preventing Android Scudo size-class OOM (`SIGABRT`)
+  during Open, paint strokes, and filament color remap.
+- **Cross-parent shared leaf-mesh deduplication keeps multi-copy 3MF exports bounded.**
+  When projecting `3D/3dmodel.model` (in both Rust `orcaxr-archive::bbs::model` and
+  TypeScript `bbsCore.ts`), volumes in *different* parent objects that share identical
+  source asset, volume name, resolved material slot (`pid`/`pindex`), core object/facet
+  extension attributes, and `FacetAnnotations` emit a single `<object id="..."><mesh>`
+  and reference it via `<component objectid="..."/>` (while tracking used leaf IDs per
+  parent so volumes inside the same parent never collide on `<part id>` in
+  `Metadata/model_settings.config`). Reused leaves skip duplicate geometry/paint budget
+  charges and replay per-volume warnings, shrinking a 20-copy 386k-facet painted plate
+  from >728 MiB XML (which previously failed with `Model(Xml(OutputLimit))` /
+  `resource_limit` before slicing or saving) down to 35.3 MiB XML (~22.9 MiB `.3mf`).
 
 - **`fnv1a64` runs over hundreds of megabytes on import and save.** It is written
   with 16-bit limbs and `Math.imul` so a round costs no floating-point division;
@@ -812,3 +835,4 @@ floors, not ceilings.
 
 - **All-in-one container architecture, web UI serving, and same-origin trust.** The Dockerfile builds a unified all-in-one image combining the web front-end (`/app/public`), native CLI engine (`/app/orca/bin/snapmaker-orca`), versioned WASM engine (`/app/wasm-artifacts/current`), and Tailscale binaries. Build-time coherence asserts that `web/src/slicer/pinnedEngineProvenance.ts` commit and patch digests match `/app/orca/engine-provenance.json`. Static assets and SPA routes are served with exact `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, and `Permissions-Policy` matching `web/vite.config.ts`. In `ORCAXR_TRUST=same-origin` mode, same-origin browser requests (`isSameOriginRequest`) are trusted on loopback and Tailscale Serve HTTPS boundaries without manual token entry, while non-browser API clients authenticate with an explicitly provisioned token (loopback-only same-origin setups can generate `~/.orcaxr/server-token`) (0600 permissions). `SlicerClient` probes the serving origin on startup via `autoDiscoverExternalSlicer`, connects only upon valid engine attestation, and preserves explicit user endpoints.
 - **Parametric CAD memory, worker lifecycle & bundle ceilings (`orcaxr-cad` / `core-cad` WASM).** Parametric CAD evaluation is strictly isolated from `projectSession.worker.ts` and `ProjectActor`: browser runs `cadEval.worker.ts` on the lazy 4th `core-cad` WASM (`< 4 MiB` ceiling, excluded from Workbox/COI precache so normal browser load pays zero extra bytes), retaining up to 4 lightweight JSON recipes (`<= 64 KiB` each) on the host while tearing down the worker after `60 s` idle and hard-terminating runaway evaluations at `10 s`. Android runs `CadEngineBridge` on a single-flight executor with a 4-draft / 32 MiB LRU mesh cache, `10 s` cooperative `CancelToken`, and `500,000`-triangle / `256`-pattern / `256`-node / `64 KiB`-recipe hard evaluator budgets; all draft caches purge on project open/new/reset/close.
+- **Wave Overhangs G-code confirmation scan (`orcaxr_gcode::Session::wave_scan`):** Non-wave G-code files exit in O(1) after inspecting only the final `64 KiB` trailer for `; wave_overhangs = 1`, paying zero full-file scan latency on large multi-hundred-megabyte G-code artifacts. Wave-enabled files stream once with cooperative `Cancellation` and zero extra allocation beyond the small report struct; `waveOverhangsEvaluator.ts` stays text-free so the main web bundle remains under `size:check`.

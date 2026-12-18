@@ -350,7 +350,8 @@ import {
   type ThreePrinterSpaceMapping,
   type ThreeProjectProjectionStatus,
 } from '../project/surfaces/ThreeProjectSurface';
-import { projectUsesWaveOverhangs } from '../settings/waveOverhangsProject';
+import { visitFacetRefinementAssignedValues } from '../project/domain/facetRefinement';
+import { hasScopedWaveOverrides, projectUsesWaveOverhangs } from '../settings/waveOverhangsProject';
 
 const STAGING_ASSET_ID = entityId<'asset'>('import:orcaxr:canonical-workspace-staging');
 
@@ -511,11 +512,13 @@ export type CanonicalInstanceDeletionSummary =
       readonly scope: 'instance';
       readonly instanceId: InstanceId;
       readonly objectId: ObjectId;
+      readonly count?: number;
     }
   | {
       readonly scope: 'object';
       readonly instanceId: InstanceId;
       readonly objectId: ObjectId;
+      readonly count?: number;
     };
 
 export interface CanonicalInstanceDuplicationSummary extends CanonicalInstanceSummary {
@@ -2564,6 +2567,82 @@ export class CanonicalWorkspaceController {
     return projectUsesWaveOverhangs(this.session.project.getSnapshot().state);
   }
 
+  /**
+   * Active-plate wave context: 0-based physical toolhead indices used by
+   * printable objects on the active plate (plus `wall_filament` overrides and
+   * constituent physical heads of mixed filaments), and whether non-project
+   * scopes turn wave overhangs on while the project switch is off.
+   */
+  getWavePlateContext(): { readonly activeToolheads: readonly number[]; readonly hasScopedWaveOverrides: boolean } {
+    this.assertActive();
+    const state = this.session.project.getSnapshot().state;
+    const plate = state.plates.find((candidate) => candidate.id === state.activePlateId);
+    const tools = new Set<number>();
+    const physicalById = new Map<string, number>();
+    for (const filament of state.filaments.physical) {
+      physicalById.set(filament.id, filament.toolId);
+    }
+    const mixedById = new Map<string, number[]>();
+    for (const mixed of state.filaments.mixed) {
+      const ids: number[] = [];
+      for (const component of mixed.components) {
+        const toolId = physicalById.get(component.filamentId);
+        if (toolId !== undefined) ids.push(toolId);
+      }
+      if (ids.length > 0) mixedById.set(mixed.id, ids);
+    }
+    const addFilament = (id: string | undefined) => {
+      if (!id) return;
+      const phys = physicalById.get(id);
+      if (phys !== undefined) {
+        tools.add(phys);
+        return;
+      }
+      const constituents = mixedById.get(id);
+      if (constituents) {
+        for (const tId of constituents) tools.add(tId);
+      }
+    };
+    const addWallFilament = (cfg: ConfigMap | undefined) => {
+      if (!cfg || !Object.hasOwn(cfg, 'wall_filament')) return;
+      const raw = cfg.wall_filament;
+      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : NaN;
+      if (Number.isInteger(n) && n >= 1) tools.add(n - 1);
+    };
+    addWallFilament(state.config);
+    if (plate) {
+      addWallFilament(plate.config);
+      for (const obj of plate.objects) {
+        if (!obj.instances.some((inst) => inst.printable)) continue;
+        addFilament(obj.filamentId);
+        addWallFilament(obj.config);
+        for (const vol of obj.volumes) {
+          if (vol.role === 'model') {
+            const eff = vol.filamentId ?? obj.filamentId;
+            if (eff) addFilament(eff);
+            else tools.add(0);
+            for (const assignment of vol.annotations.color) addFilament(assignment.value);
+            if (vol.annotations.refinement?.color) {
+              visitFacetRefinementAssignedValues(vol.annotations.refinement.color, (id) => addFilament(id));
+            }
+          } else if (vol.role === 'parameter-modifier') {
+            addFilament(vol.filamentId);
+          }
+          addWallFilament(vol.config);
+        }
+        for (const range of obj.layerRanges) {
+          addFilament(range.filamentId);
+          addWallFilament(range.config);
+        }
+      }
+    }
+    const activeToolheads = tools.size > 0 ? [...tools].sort((a, b) => a - b) : [0];
+    return {
+      activeToolheads,
+      hasScopedWaveOverrides: hasScopedWaveOverrides(state),
+    };
+  }
+
   /** Return a caller-safe snapshot without exposing the canonical ProjectState. */
   getSlicingConfiguration(): CanonicalSlicingConfiguration {
     this.assertActive();
@@ -2884,11 +2963,115 @@ export class CanonicalWorkspaceController {
     return instanceIds.every((instanceId) => findInstance(state, instanceId)?.instance.printable !== false);
   }
 
-  /** Delete the primary selected instance; ambiguous/non-instance selection is a no-op. */
+  /**
+   * Delete every selected object and instance (upgrading to `deleteObject`
+   * whenever all instances of an object are selected). Single deletions emit
+   * one intent; multi-selections commit as an atomic undoable transaction.
+   * Non-model selections (e.g. only a plate) are a no-op.
+   */
   async deleteSelectedInstance(): Promise<CanonicalInstanceDeletionSummary | undefined> {
     this.assertActive();
-    const primary = this.session.selection.getSnapshot().primary;
-    return primary?.kind === 'instance' ? this.deleteInstance(primary.id) : undefined;
+    const selection = this.session.selection.getSnapshot();
+    const state = this.session.project.getSnapshot().state;
+
+    const selectedObjectIds: ObjectId[] = [];
+    const selectedObjectSet = new Set<ObjectId>();
+    const selectedInstanceIds: InstanceId[] = [];
+    const selectedInstanceSet = new Set<InstanceId>();
+
+    for (const ref of selection.refs) {
+      if (ref.kind === 'object' && !selectedObjectSet.has(ref.id)) {
+        selectedObjectSet.add(ref.id);
+        selectedObjectIds.push(ref.id);
+      } else if (ref.kind === 'instance' && !selectedInstanceSet.has(ref.id)) {
+        selectedInstanceSet.add(ref.id);
+        selectedInstanceIds.push(ref.id);
+      }
+    }
+
+    if (selectedObjectIds.length === 0 && selectedInstanceIds.length === 0) return undefined;
+
+    // Fast path: single selected instance preserves exact single-deletion behavior.
+    if (selectedObjectIds.length === 0 && selectedInstanceIds.length === 1) {
+      return this.deleteInstance(selectedInstanceIds[0]!);
+    }
+
+    const text = createIntentTextEncoder();
+    const commands: Array<{ deleteObject: { objectId: number[] } } | { deleteInstance: { instanceId: number[] } }> = [];
+    const deletedObjectIds = new Set<ObjectId>();
+    let firstObjectId: ObjectId | undefined;
+    let firstInstanceId: InstanceId | undefined;
+    let deletedAnyObject = false;
+
+    for (const objectId of selectedObjectIds) {
+      const found = findObject(state, objectId);
+      if (!found || deletedObjectIds.has(objectId)) continue;
+      deletedObjectIds.add(objectId);
+      deletedAnyObject = true;
+      firstObjectId ??= objectId;
+      firstInstanceId ??= found.object.instances[0]?.id;
+      commands.push({ deleteObject: { objectId: text(objectId) } });
+    }
+
+    const instancesByObject = new Map<ObjectId, { total: number; ids: InstanceId[] }>();
+    for (const instanceId of selectedInstanceIds) {
+      const found = findInstance(state, instanceId);
+      if (!found) continue;
+      const objectId = found.object.id;
+      if (deletedObjectIds.has(objectId)) continue;
+      let group = instancesByObject.get(objectId);
+      if (!group) {
+        group = { total: found.object.instances.length, ids: [] };
+        instancesByObject.set(objectId, group);
+      }
+      group.ids.push(instanceId);
+    }
+
+    for (const [objectId, group] of instancesByObject) {
+      if (group.ids.length >= group.total) {
+        if (!deletedObjectIds.has(objectId)) {
+          deletedObjectIds.add(objectId);
+          deletedAnyObject = true;
+          firstObjectId ??= objectId;
+          firstInstanceId ??= group.ids[0];
+          commands.push({ deleteObject: { objectId: text(objectId) } });
+        }
+      } else {
+        for (const instanceId of group.ids) {
+          firstObjectId ??= objectId;
+          firstInstanceId ??= instanceId;
+          commands.push({ deleteInstance: { instanceId: text(instanceId) } });
+        }
+      }
+    }
+
+    if (commands.length === 0 || !firstObjectId || !firstInstanceId) return undefined;
+
+    let guard = this.asyncSession.captureGuard();
+    const scope = deletedAnyObject ? 'object' : 'instance';
+    if (commands.length === 1) {
+      await this.sessionTransport.executeIntent(
+        { version: PROJECT_INTENT_VERSION, command: commands[0]! },
+        { guard },
+      );
+      return Object.freeze({ scope, instanceId: firstInstanceId, objectId: firstObjectId }) as CanonicalInstanceDeletionSummary;
+    }
+
+    const label = text('Delete selected models');
+    for (let i = 0; i < commands.length; i += 64) {
+      const chunk = commands.slice(i, i + 64);
+      const receipt = await this.sessionTransport.transactionIntents(
+        { version: PROJECT_INTENT_VERSION, label, commands: chunk },
+        { guard },
+      );
+      guard = receipt.guard;
+    }
+    return Object.freeze({
+      scope,
+      instanceId: firstInstanceId,
+      objectId: firstObjectId,
+      count: commands.length,
+    }) as CanonicalInstanceDeletionSummary;
   }
 
   /** Delete every model on the active plate (or specified plate) in one atomic reversible command. */

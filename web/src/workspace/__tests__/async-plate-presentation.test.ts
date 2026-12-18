@@ -59,7 +59,7 @@ async function setup() {
   const registry = buildRegistry();
   const workspace = new OrcaWorkspace(registry);
   const ui = new UiState();
-  ui.update({ hasSelection: true, hasInstanceSelection: true, modelCount: 2 });
+  ui.update({ hasSelection: true, hasModelSelection: true, hasInstanceSelection: true, modelCount: 2 });
   workspace.actionContext = new ActionContext(workspace, ui, registry);
   const controller = (workspace as unknown as { canonicalProject: CanonicalWorkspaceController }).canonicalProject;
   const first = controller.getSummary().activePlateId;

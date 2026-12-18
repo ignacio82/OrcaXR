@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Monotonic</string>
     <string name="wave_choice_aligned">Hizalı</string>
     <string name="wave_choice_random">Rastgele</string>
+    <string name="wave_advanced">Gelişmiş</string>
+    <string name="wave_mode_custom">Özel</string>
     <string name="project_view_menu">Görünüm</string>
     <string name="view_show_navigator">3D Gezgini Göster</string>
     <string name="project_help_menu">Yardım</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Güncellemeleri kontrol et</string>
     <string name="help_setup_wizard">Kurulum sihirbazı</string>
     <string name="presets_export_bundle">Ön Ayar Paketini Dışa Aktar</string>
+    <string name="presets_tab_custom">Özel</string>
     <string name="calib_junction_deviation">Köşe sapması</string>
     <string name="calib_input_shaping_frequency">Input shaping Frekansı</string>
     <string name="calib_send_printer_btn">Yazıcıya gönder</string>

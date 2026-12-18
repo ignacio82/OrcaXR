@@ -853,7 +853,7 @@
     <string name="wave_opt_perimeter_overlap">Perimeter overlap</string>
     <string name="wave_opt_minimum_width">Minimum wave width</string>
     <string name="wave_opt_min_new_area">Min new area</string>
-    <string name="wave_opt_flow">Wave flow</string>
+    <string name="wave_opt_flow">Wave flow (plastic per mm of line)</string>
     <string name="wave_opt_corner_enable">Enable corner-aware spacing taper</string>
     <string name="wave_opt_corner_spacing">Corner line spacing</string>
     <string name="wave_opt_corner_distance">Corner taper distance</string>
@@ -868,7 +868,7 @@
     <string name="wave_opt_min_wave_time">Min wave time</string>
     <string name="wave_opt_min_layer_time">Min layer time</string>
     <string name="wave_opt_floor_layers">Floor layers</string>
-    <string name="wave_opt_floor_hilbert">Hilbert curve floor</string>
+    <string name="wave_opt_floor_hilbert">Anti-warp floor pattern (Hilbert curve)</string>
     <string name="wave_opt_floor_hilbert_layers">Hilbert floor layer count</string>
     <string name="wave_opt_floor_hilbert_density">Hilbert floor density</string>
     <string name="wave_opt_floor_print_speed">Hilbert floor print speed</string>
@@ -894,6 +894,106 @@
     <string name="wave_problem_integer">Enter a whole number.</string>
     <string name="wave_problem_number">Enter a number.</string>
     <string name="wave_reset_applied">Wave overhangs reset.</string>
+    <string name="wave_note_rejected">The stored value “%1$s” is not one the engine accepts, so it uses its default instead.</string>
+    <string name="wave_note_inert">Has no effect in this engine; kept so profiles that set it still load.</string>
+    <string name="wave_note_develop">Developer setting.</string>
+    <string name="wave_note_speed_too_fast">Above about %1$s mm/s the rings have no time to set before the next one anchors; %2$s–%3$s mm/s is the useful range.</string>
+    <string name="wave_note_flow_for_nozzle">For this %1$s mm nozzle, start at %2$s mm³/mm.</string>
+    <string name="wave_note_flow_use">Use %1$s</string>
+    <string name="wave_note_corner_spacing_too_wide">Must be smaller than Line spacing (%1$s mm) to take effect.</string>
+    <string name="wave_note_corner_incomplete">Corner reinforcement stays off until Corner line spacing and Corner taper distance are both above 0.</string>
+    <string name="wave_note_capped_by_floors">Capped at Floor layers (%1$s).</string>
+    <string name="wave_note_floor_zero">No solid layers: the layer above the wave goes straight to sparse infill.</string>
+    <string name="wave_note_no_aux_fan">This printer has no auxiliary fan enabled, so this setting has no effect.</string>
+    <string name="wave_pass_minimum_width">0 = no width split</string>
+    <string name="wave_note_supports_disabled">Global supports are currently off, so no extra support structures will be generated unless you enable supports.</string>
+    <string name="wave_note_init_corner_taper">Set starter values</string>
+    <string name="wave_note_nozzle_temp_too_low">%1$s °C is below the safe minimum (%2$s °C) for the active filament and risks cold extrusion or a jam.</string>
+    <string name="wave_note_hilbert_disabled_floor_zero">Floor layers is 0, so no floor pattern prints above the wave.</string>
+    <string name="wave_note_nothing_to_ramp">No floor speed override is active, so there is nothing to ramp back.</string>
+    <string name="wave_notice_scoped_wave_overrides">Wave overhangs are enabled at object, part, or height-range scope in this imported project while the project switch is off. Imported values are preserved when slicing.</string>
+    <string name="wave_notice_nozzle_flow_mismatch">Wave flow is %1$s mm³/mm, but a %2$s mm nozzle normally starts at %3$s mm³/mm.</string>
+    <string name="wave_notice_mixed_nozzle_bores">Active toolheads use different nozzle diameters (%1$s). Wave flow is a single global setting, so check overhang beads carefully.</string>
+    <string name="wave_notice_multi_material_nozzle_temp">Wave nozzle temperature (%1$s °C) applies to every wave-printing toolhead, but active toolheads use different filament temperature ranges. Use Auto / Normal to keep each toolhead at its own temperature.</string>
+    <string name="preview_wave_markers_disabled">Wave overhangs were enabled, but Debug g-code is off so wave paths cannot be verified in preview.</string>
+    <string name="preview_wave_zero_waves">0 wave paths generated. Common causes: Use wave overhangs instead of bridges is off on a flat span, Min length filtered them out, or the overhang angle is shallow.</string>
+    <string name="preview_wave_detected">%1$s wave paths across %2$s layers (%3$s)</string>
+    <string name="preview_wave_jump_layer">Jump to first wave layer</string>
+    <string name="preview_wave_speed_mode">View in Speed mode</string>
+    <string name="wave_notice_material_poor">Upstream testing found %1$s much more likely to delaminate or warp with wave overhangs: each ring has to set rigid before the next one anchors to it. PLA with full part cooling works best.</string>
+    <string name="wave_notice_material_untested">Wave overhangs are proven with PLA; %1$s has no reported results yet.</string>
+    <plurals name="wave_notice_unknown_keys">
+        <item quantity="one">%1$s setting from another wave-overhang version have no effect in this engine: %2$s.</item>
+        <item quantity="other">%1$s settings from another wave-overhang version have no effect in this engine: %2$s.</item>
+    </plurals>
+    <string name="wave_problem_min">The smallest value the engine accepts is %1$s.</string>
+    <string name="wave_problem_max">The largest value the engine accepts is %1$s.</string>
+    <string name="wave_about_detection">Which walls count as overhangs is decided by Detect overhang walls and Overhang reverse threshold; there is no angle setting.</string>
+    <string name="wave_about_credits">Engine port of OrcaSlicer-WaveOverhangs %1$s. Algorithm: Janis A. Andersons; arc-overhang and PrusaSlicer integration: Steven McCulloch; OrcaSlicer port: Dennis Klappe.</string>
+    <string name="wave_external_unsupported">slice failed: wave overhangs are on, but the external slicer runs the native Snapmaker Orca CLI, which has no wave-overhang support and would print those overhangs as if they were off. Disable the external slicer to slice in the browser engine, or turn wave overhangs off.</string>
+    <string name="wave_tip_wave_overhangs">Print overhangs as rings that ripple out from the supported edge, each one anchored sideways to the ring before it, so steep and even horizontal overhangs need no support.</string>
+    <string name="wave_tip_instead_of_bridges">Off: simple flat spans stay ordinary bridges and only concave or holed overhangs get waves. On: every overhang gets waves, and any bridge left in the region (bottom or internal) prints as solid infill instead.</string>
+    <string name="wave_tip_support_remaining">When supports are on, generate them only where the waves did not reach. Support enforcers still apply. Off: the support generator ignores wave coverage.</string>
+    <string name="wave_tip_min_angle">Not used by the engine. Which walls become wave candidates is decided by Detect overhang walls and Overhang reverse threshold; there is no angle setting. Kept for profile compatibility.</string>
+    <string name="wave_tip_min_length">Skip overhangs whose outline is shorter than this, so tiny notches and curved corners print normally. 2–5 mm is a common choice.</string>
+    <string name="wave_tip_max_iterations">Safety cap on wavefronts per overhang region. The generator stops by itself when it cannot grow further; this bounds print time on very large overhangs.</string>
+    <string name="wave_tip_pattern">Smart starts each line from its better-supported end (best default). Monotonic prints every line separately in one direction: steadiest flow, most travel. Zigzag joins lines into a meander: least travel, but some lines start on the unsupported side.</string>
+    <string name="wave_tip_seam_mode">Not used by the engine: only the retired second generator read it. Ring direction comes from Pattern. Kept for profile compatibility.</string>
+    <string name="wave_tip_outer_perimeters">Outer walls kept around the overhang; everything inside them becomes wave. Capped at the walls the layer actually prints. 1 is usually enough; 0 is pure wave from the model edge in.</string>
+    <string name="wave_tip_line_spacing">Distance between neighbouring wave rings. Tighter (0.28–0.30) is denser and stronger but slower; wider (0.40–0.50) is faster with visible gaps.</string>
+    <string name="wave_tip_spacing_mode">Not used by the engine: rings are always evenly spaced by Line spacing. Kept for profile compatibility.</string>
+    <string name="wave_tip_perimeter_overlap">Lets the outermost ring reach toward the kept walls. Raise toward 0.2–0.3 if a gap shows between the last ring and the wall; too high prints rings into the wall.</string>
+    <string name="wave_tip_minimum_width">Split the wave region at necks narrower than this so fragile branches do not form. 0 disables splitting.</string>
+    <string name="wave_tip_min_new_area">Stop propagating when a new wavefront adds less area than this. Lower keeps waving into tight regions; higher stops earlier. Developer setting.</string>
+    <string name="wave_tip_flow">Plastic per millimetre of wave line. The bead hangs in air, so layer height does not change it — only the nozzle bore does. 0.15 is calibrated for a 0.4 mm nozzle; scale by the square of the bore for others. Raise if lines look thin or broken, lower if they blob.</string>
+    <string name="wave_tip_corner_enable">Pack extra rings near sharp convex corners, where short cantilevered lines curl as they cool. Needs a corner spacing smaller than Line spacing and a taper distance above 0. Note: v0.4.0 keeps full Wave flow across tighter corner spacing, increasing local plastic volume.</string>
+    <string name="wave_tip_corner_spacing">Ring spacing inside the corner zone. Must be smaller than Line spacing for the taper to engage. v0.4.0 keeps full Wave flow here, so very tight spacing adds plastic volume.</string>
+    <string name="wave_tip_corner_distance">Radius around each detected corner that gets the denser spacing. Larger reinforces more at the cost of print time.</string>
+    <string name="wave_tip_corner_angle">A contour vertex counts as a corner when its interior angle is below this. Smaller catches only very sharp corners.</string>
+    <string name="wave_tip_print_speed">Speed of the wave lines. Slow is the point: each ring needs time to cool rigid before the next anchors to it. 1.5–2.5 mm/s is the useful range; above about 5 mm/s defeats the technique.</string>
+    <string name="wave_tip_perimeter_speed">Wall speed on layers that carry wave lines. Walls there anchor onto the cantilevered rings, and full wall speed can pull them loose.</string>
+    <string name="wave_tip_travel_speed">Travel speed between wave lines, including the move into each line.</string>
+    <string name="wave_tip_end_retract">Retract this much at the end of every wave line. Lines end in mid-air, and the short hops between them rarely trigger normal retraction, so pressure dribbles a blob. 0.4–0.8 mm is a good start; above 1.5 mm risks under-extrusion on the next line.</string>
+    <string name="wave_tip_fan_speed" formatted="false">Part-cooling fan forced while wave lines print. Rings benefit hugely from fast cooling; keep 100 % for PLA.</string>
+    <string name="wave_tip_aux_fan_speed">Auxiliary (side or chamber) fan forced while wave lines print, for sideways airflow without raising the printhead fan. Needs the printer’s auxiliary fan.</string>
+    <string name="wave_tip_nozzle_temp">Single global hotend temperature applied across all wave-printing toolheads and restored after each wave region. Stay above each active filament’s minimum extrusion temperature; use Auto / Normal on multi-material prints.</string>
+    <string name="wave_tip_min_wave_time">Pad short wave lines with a G4 dwell so each line solidifies before the next. Note: v0.4.0 pauses mid-air at the wave tip (high values can ooze) and omits G4 dwells from preview ETA.</string>
+    <string name="wave_tip_min_layer_time">Pad a wave layer whose wave lines took less than this with a dwell, so the wave bed sets before solid infill lands on it. Targets warping.</string>
+    <string name="wave_tip_floor_layers">Exactly this many solid layers above each wave strip — it replaces bottom shell layers there instead of adding to them. 0 goes straight to sparse infill; 3 or more gives a stiffer cap.</string>
+    <string name="wave_tip_floor_hilbert">Print the floor layers above the wave as a Hilbert curve. Fractal paths leave the least directional shrinkage, which reduces the warping that lifts long cantilevers as the layers above cool.</string>
+    <string name="wave_tip_floor_hilbert_layers">Use the Hilbert curve on only the lowest floor layers, which warp most; the rest keep the normal solid pattern.</string>
+    <string name="wave_tip_floor_hilbert_density" formatted="false">Density of the Hilbert floor. 100 % matches the research; lower is faster and lighter but backs the wave less. Experimental.</string>
+    <string name="wave_tip_floor_print_speed">Speed of the Hilbert floor lines. Slower lets each line shed heat before its neighbour lands, reducing the stress that drives warping.</string>
+    <string name="wave_tip_floor_perimeter_speed">Wall speed on the floor layers above the wave. Fast walls landing on the fragile wave shadow make it warp.</string>
+    <string name="wave_tip_floor_speed_ramp">Ramp the floor speed overrides back to normal over this many layers instead of snapping at one boundary, spreading the curl across the ramp. Ends at the top floor layer.</string>
+    <string name="wave_tip_floor_fan_speed">Part-cooling fan on the Hilbert floor. Less fan keeps the layer warm longer so stress relaxes before it sets — counter-intuitive, but what the research found.</string>
+    <string name="wave_tip_floor_aux_fan_speed">Auxiliary fan on the Hilbert floor; pair with a low printhead fan to keep the layer warm near the nozzle while moving chamber air. Needs the printer’s auxiliary fan.</string>
+    <string name="wave_tip_debug_gcode">Mark wave lines with ; WAVE_OVERHANG_START/END comments and record the active settings after the header block. Comments only; no effect on the print.</string>
+    <string name="wave_pass_min_length">0 = wave every overhang</string>
+    <string name="wave_pass_max_iterations">0 = unlimited</string>
+    <string name="wave_pass_corner_spacing">0 = taper off</string>
+    <string name="wave_pass_corner_distance">0 = taper off</string>
+    <string name="wave_pass_perimeter_speed">0 = normal wall speed</string>
+    <string name="wave_pass_end_retract">0 = normal retraction rules</string>
+    <string name="wave_pass_aux_fan_speed">−1 = normal aux fan</string>
+    <string name="wave_pass_nozzle_temp">0 = filament temperature</string>
+    <string name="wave_pass_min_wave_time">0 = no dwell</string>
+    <string name="wave_pass_min_layer_time">0 = no dwell</string>
+    <string name="wave_pass_floor_hilbert_layers">0 = every floor layer</string>
+    <string name="wave_pass_floor_print_speed">0 = normal solid infill speed</string>
+    <string name="wave_pass_floor_perimeter_speed">0 = normal wall speed</string>
+    <string name="wave_pass_floor_speed_ramp">0 = no ramp</string>
+    <string name="wave_pass_floor_fan_speed">−1 = normal fan</string>
+    <string name="wave_pass_floor_aux_fan_speed">−1 = normal aux fan</string>
+    <string name="wave_summary_off">Off</string>
+    <string name="wave_summary_on">On</string>
+    <string name="wave_summary_on_overrides">On · %1$d overrides</string>
+    <string name="wave_option_help">Details for %1$s</string>
+    <string name="wave_advanced">Advanced</string>
+    <string name="wave_advanced_modified">%1$s modified</string>
+    <string name="wave_compat">Compatibility (inactive)</string>
+    <string name="wave_mode_auto">Auto / Normal</string>
+    <string name="wave_mode_custom">Custom</string>
     <!-- The View menu (web/src/actions/groups/view.ts) and its display toggles. -->
     <string name="project_view_menu">View</string>
     <string name="view_show_wireframe">Show Wireframe</string>
@@ -931,6 +1031,8 @@
     <!-- Calibration and handy models (web/src/actions/groups/scene.ts). -->
     <string name="add_calibration_cube">Calibration cube</string>
     <string name="action_hint_add_calibration_cube">Add a 20 mm XYZ calibration cube</string>
+    <string name="add_wave_calibration_coupon">Wave overhang test coupon</string>
+    <string name="action_hint_add_wave_calibration_coupon">Add a parametric wave-overhang test coupon (cantilever, 90° corner, and bridge)</string>
     <string name="add_calibration_tower">Calibration tower</string>
     <string name="action_hint_add_calibration_tower">Add a temperature / overhang test tower</string>
     <string name="add_handy_model">Add from library</string>

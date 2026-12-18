@@ -1644,4 +1644,59 @@ await test('acknowledges asynchronous history and refuses stale or disposed acti
   await assert.rejects(disposed, /session is closed/);
 });
 
+await test('deletes multiple selected objects and instances atomically with undo/redo', async () => {
+  const controller = createController();
+  const geometry = new THREE.BoxGeometry(10, 10, 10);
+  const first = controller.importBufferGeometry(geometry, { name: 'One' });
+  const second = controller.importBufferGeometry(geometry, {
+    name: 'Two',
+    transform: { ...identityTransform(), translationMm: [25, 0, 0] as const },
+  });
+  const third = controller.importBufferGeometry(geometry, {
+    name: 'Three',
+    transform: { ...identityTransform(), translationMm: [50, 0, 0] as const },
+  });
+  geometry.dispose();
+  assert.equal(controller.getSummary().objectCount, 3);
+
+  // Select two objects in the Objects tree (object refs, not instance refs).
+  controller.setObjectsTreeSelection(
+    [
+      { kind: 'object', id: first.objectId },
+      { kind: 'object', id: second.objectId },
+    ],
+    { kind: 'object', id: second.objectId },
+  );
+  assert.equal(controller.getUiFacts().hasModelSelection, true);
+  assert.equal(controller.getUiFacts().hasInstanceSelection, false);
+
+  const deleted = await controller.deleteSelectedInstance();
+  assert.ok(deleted);
+  assert.equal(deleted.scope, 'object');
+  assert.equal(deleted.count, 2);
+  assert.equal(controller.getSummary().objectCount, 1);
+
+  // Single undo restores both deleted objects atomically.
+  assert.equal(controller.undo(), true);
+  assert.equal(controller.getSummary().objectCount, 3);
+  assert.equal(controller.redo(), true);
+  assert.equal(controller.getSummary().objectCount, 1);
+
+  // Plate-only selection does not enable model deletion and is a no-op.
+  const plateId = controller.getSummary().activePlateId;
+  controller.setObjectsTreeSelection([{ kind: 'plate', id: plateId }], { kind: 'plate', id: plateId });
+  assert.equal(controller.getUiFacts().hasSelection, true);
+  assert.equal(controller.getUiFacts().hasModelSelection, false);
+  assert.equal(await controller.deleteSelectedInstance(), undefined);
+  assert.equal(controller.getSummary().objectCount, 1);
+  // Deleting the single remaining object by object ref succeeds.
+  controller.setObjectsTreeSelection([{ kind: 'object', id: third.objectId }], { kind: 'object', id: third.objectId });
+  const deletedSingle = await controller.deleteSelectedInstance();
+  assert.ok(deletedSingle);
+  assert.equal(deletedSingle.scope, 'object');
+  assert.equal(controller.getSummary().objectCount, 0);
+
+  controller.dispose();
+});
+
 console.log(`\n${passed} canonical workspace controller tests passed.`);

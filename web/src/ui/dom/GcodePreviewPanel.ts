@@ -1,4 +1,5 @@
 import { describeArtifactSummary, type GcodeArtifactSummary } from '../../slicer/GcodeArtifactSummary';
+import type { WaveScanReport } from '../../slicer/waveGcodeScan';
 import {
   computeEnergyCostEstimate,
   ENERGY_WATTAGE_PRESETS,
@@ -57,6 +58,8 @@ export interface GcodePreviewPanelState {
   }[];
   /** Totals the engine wrote into the artifact, when it wrote any. */
   readonly summary?: GcodeArtifactSummary;
+  /** Opt-in Wave Overhangs confirmation scan report, when waves were enabled. */
+  readonly waveScan?: WaveScanReport;
 }
 
 /** One event kind the operator can author at the layer currently shown. */
@@ -96,6 +99,7 @@ export class GcodePreviewPanel {
   private unsubscribePreferences?: () => void;
   private state?: GcodePreviewPanelState;
   private energyEditorOpen = false;
+  private dismissedWaveSource?: string;
 
   constructor(
     private readonly container: HTMLElement,
@@ -173,6 +177,11 @@ export class GcodePreviewPanel {
     // removes the session and therefore still hides these controls.
     if (!state.view || !state.layerBounds) return;
 
+    const sourceKey = `${state.source?.kind ?? ''}:${state.source?.name ?? ''}`;
+    if (state.waveScan?.active && this.dismissedWaveSource !== sourceKey) {
+      root.append(this.renderWaveBanner(state.waveScan, sourceKey));
+    }
+
     root.append(this.renderModes(state));
     root.append(this.renderLayerControls(state));
     root.append(this.renderMoveFilters(state));
@@ -204,6 +213,85 @@ export class GcodePreviewPanel {
       note.textContent = limitation;
       root.append(note);
     }
+  }
+
+  private renderWaveBanner(report: WaveScanReport, sourceKey: string): HTMLElement {
+    const document = this.container.ownerDocument;
+    const banner = document.createElement('div');
+    banner.dataset.waveConfirmationBanner = 'true';
+    banner.setAttribute('role', 'status');
+    const isWarn = !report.debugMarkersDisabled && report.waveBlockCount === 0;
+    banner.style.cssText =
+      'display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:6px;' +
+      `border:1px solid ${isWarn ? 'var(--oxr-color-warn)' : 'var(--oxr-color-stroke)'};` +
+      'background:var(--oxr-color-bg-sunken);font-size:12px;';
+
+    const topRow = document.createElement('div');
+    topRow.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:8px;';
+    const msg = document.createElement('span');
+    if (report.debugMarkersDisabled) {
+      msg.textContent = t(
+        'ui.preview.waveBanner.markersDisabled',
+        'Wave overhangs were enabled, but Debug g-code is off so wave paths cannot be verified in preview.',
+      );
+    } else if (report.waveBlockCount === 0) {
+      msg.textContent = t(
+        'ui.preview.waveBanner.zeroWaves',
+        '0 wave paths generated. Common causes: Use wave overhangs instead of bridges is off on a flat span, Min length filtered them out, or the overhang angle is shallow.',
+      );
+    } else {
+      const zRange =
+        report.minWaveZMm !== null && report.maxWaveZMm !== null
+          ? Math.abs(report.minWaveZMm - report.maxWaveZMm) < 0.005
+            ? `Z ${report.minWaveZMm.toFixed(2)} mm`
+            : `Z ${report.minWaveZMm.toFixed(2)}–${report.maxWaveZMm.toFixed(2)} mm`
+          : `L${report.firstWaveLayer ?? 1}–${report.lastWaveLayer ?? 1}`;
+      msg.textContent = t('ui.preview.waveBanner.detected', '{blocks} wave paths across {layers} layers ({zRange})', {
+        blocks: report.waveBlockCount,
+        layers: report.waveLayerCount,
+        zRange,
+      });
+    }
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = '×';
+    dismiss.setAttribute('aria-label', t('ui.preview.waveBanner.dismiss', 'Dismiss'));
+    dismiss.style.cssText =
+      'border:0;background:transparent;color:inherit;cursor:pointer;padding:0 4px;font-size:14px;';
+    dismiss.addEventListener('click', () => {
+      this.dismissedWaveSource = sourceKey;
+      this.render();
+    });
+    topRow.append(msg, dismiss);
+    banner.append(topRow);
+
+    if (!report.debugMarkersDisabled && report.waveBlockCount > 0) {
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+      if (report.firstWaveLayer !== null) {
+        const jumpBtn = document.createElement('button');
+        jumpBtn.type = 'button';
+        jumpBtn.dataset.waveJumpLayer = String(report.firstWaveLayer);
+        jumpBtn.textContent = t('ui.preview.waveBanner.jumpLayer', 'Jump to first wave layer');
+        jumpBtn.style.cssText = 'padding:4px 8px;border-radius:4px;cursor:pointer;';
+        jumpBtn.addEventListener('click', () => {
+          const targetLayer = report.firstWaveLayer!;
+          void this.run(() => this.adapter.onUpdateView({ layerRange: [targetLayer, targetLayer], singleLayer: true }));
+        });
+        actions.append(jumpBtn);
+      }
+      const speedBtn = document.createElement('button');
+      speedBtn.type = 'button';
+      speedBtn.dataset.waveSpeedMode = 'true';
+      speedBtn.textContent = t('ui.preview.waveBanner.speedMode', 'View in Speed mode');
+      speedBtn.style.cssText = 'padding:4px 8px;border-radius:4px;cursor:pointer;';
+      speedBtn.addEventListener('click', () => {
+        void this.run(() => this.adapter.onUpdateView({ mode: 'Feedrate' }));
+      });
+      actions.append(speedBtn);
+      banner.append(actions);
+    }
+    return banner;
   }
 
   private renderModes(state: GcodePreviewPanelState): HTMLElement {

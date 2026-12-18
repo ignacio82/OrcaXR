@@ -19,7 +19,7 @@ class FakeToolHost implements McpToolHost {
 const host = new FakeToolHost();
 const registry = buildRegistry();
 const ui = new UiState();
-ui.update({ modelCount: 1, hasSelection: true, hasInstanceSelection: true });
+ui.update({ modelCount: 1, hasSelection: true, hasModelSelection: true, hasInstanceSelection: true });
 
 const applied: ToolName[] = [];
 const reports: string[] = [];

@@ -36,6 +36,8 @@ export interface UiStateShape {
   plateCount: number;
   /** Whether any canonical Objects entity is currently selected. */
   hasSelection: boolean;
+  /** Whether at least one deletable model (object or instance) is selected. */
+  hasModelSelection: boolean;
   /** A simplify preview is on screen and not yet applied or cancelled. */
   simplifyPreviewing?: boolean;
   /** A calibration owns the editor and the operator's project is held aside. */
@@ -88,6 +90,7 @@ export const INITIAL_UI_STATE: Readonly<UiStateShape> = Object.freeze({
   modelCount: 0,
   plateCount: 1,
   hasSelection: false,
+  hasModelSelection: false,
   simplifyPreviewing: false,
   calibrationSessionOpen: false,
   hasInstanceSelection: false,

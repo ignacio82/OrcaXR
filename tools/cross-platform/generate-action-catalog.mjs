@@ -76,6 +76,7 @@ const FIELDS = {
   modelCount: { rust: "model_count", kind: "count" },
   plateCount: { rust: "plate_count", kind: "count" },
   hasSelection: { rust: "has_selection", kind: "flag" },
+  hasModelSelection: { rust: "has_model_selection", kind: "flag" },
   simplifyPreviewing: { rust: "simplify_previewing", kind: "optional-flag" },
   calibrationSessionOpen: {
     rust: "calibration_session_open",

@@ -71,7 +71,7 @@ const APP_ACTIONS = [
   "fill_bed_with_instances", "mirror_x", "mirror_y", "mirror_z", "reset_rotation",
   "reset_scale", "center_on_plate", "toggle_printable", "scale_to_fit_volume", "drop_to_bed",
   "delete_models", "add_handy_model", "add_primitive_cube", "add_primitive_cylinder", "add_primitive_sphere",
-  "add_primitive_cone", "add_primitive_disc", "add_primitive_torus", "add_calibration_tower", "add_calibration_cube",
+  "add_primitive_cone", "add_primitive_disc", "add_primitive_torus", "add_calibration_tower", "add_calibration_cube", "add_wave_calibration_coupon",
   "repair_model", "simplify_model", "simplify_preview", "simplify_apply", "simplify_cancel",
   "mesh_boolean_union", "add_plate", "activate_plate", "delete_plate", "rename_plate",
   "reorder_plates", "set_plate_printable", "mesh_boolean_subtract", "paint_select_filament_1", "paint_select_filament_2",

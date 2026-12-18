@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Monotonisch</string>
     <string name="wave_choice_aligned">Ausgerichtet</string>
     <string name="wave_choice_random">Zufall</string>
+    <string name="wave_advanced">Erweiterte Einstellungen</string>
+    <string name="wave_mode_custom">Benutzerdefiniert</string>
     <string name="project_view_menu">Ansicht</string>
     <string name="view_show_navigator">3D-Navigator anzeigen</string>
     <string name="project_help_menu">Hilfe</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Nach Updates suchen</string>
     <string name="help_setup_wizard">Einrichtungsassistent</string>
     <string name="presets_export_bundle">Preset-Bundle exportieren</string>
+    <string name="presets_tab_custom">Benutzerdefiniert</string>
     <string name="calib_junction_deviation">Junction-Deviation</string>
     <string name="calib_input_shaping_frequency">Input Shaping Frequenz</string>
     <string name="calib_send_printer_btn">Zum Drucker senden</string>

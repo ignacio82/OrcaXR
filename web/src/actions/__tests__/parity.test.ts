@@ -137,6 +137,7 @@ const FULL_STATE = {
   modelCount: 3,
   plateCount: 2,
   hasSelection: true,
+  hasModelSelection: true,
   hasInstanceSelection: true,
   hasClipboard: true,
   isSlicing: false,
@@ -391,6 +392,7 @@ test('prerequisite evaluator gives actionable disabled reasons', () => {
     ...FULL_STATE,
     modelCount: 0,
     hasSelection: false,
+    hasModelSelection: false,
     hasInstanceSelection: false,
     gcodeReady: false,
   };

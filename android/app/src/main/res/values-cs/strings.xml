@@ -86,6 +86,8 @@
     <string name="wave_choice_monotonic">Monotónní</string>
     <string name="wave_choice_aligned">Zarovnaný</string>
     <string name="wave_choice_random">Náhodný</string>
+    <string name="wave_advanced">Pokročilé</string>
+    <string name="wave_mode_custom">Vlastní</string>
     <string name="project_view_menu">Zobrazení</string>
     <string name="project_help_menu">Nápověda</string>
     <string name="help_shortcuts">Klávesové zkratky</string>
@@ -94,6 +96,7 @@
     <string name="help_tip_of_day">Ukázat Tip Dne</string>
     <string name="help_check_updates">Zkontrolovat aktualizace</string>
     <string name="help_setup_wizard">Průvodce nastavením</string>
+    <string name="presets_tab_custom">Vlastní</string>
     <string name="calib_send_printer_btn">Odeslat do tiskárny</string>
     <string name="calib_history_delete_btn">Smazat</string>
     <string name="smart_paint_cancel">Zrušit</string>

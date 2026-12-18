@@ -96,6 +96,7 @@ object OrcaActionGlyphs {
         "add_primitive_torus" to OrcaActionGlyph(R.drawable.ic_symbol_database),
         "add_calibration_tower" to OrcaActionGlyph(R.drawable.ic_symbol_thermostat),
         "add_calibration_cube" to OrcaActionGlyph(R.drawable.ic_symbol_thermostat),
+        "add_wave_calibration_coupon" to OrcaActionGlyph(R.drawable.ic_symbol_thermostat),
         "repair_model" to OrcaActionGlyph(R.drawable.ic_symbol_healing),
         "simplify_model" to OrcaActionGlyph(R.drawable.ic_symbol_compress),
         "simplify_preview" to OrcaActionGlyph(R.drawable.ic_symbol_compress),

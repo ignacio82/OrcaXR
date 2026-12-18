@@ -10,7 +10,6 @@ use crate::{
     canonical::ImportWarning,
     opc, package,
 };
-use orcaxr_contracts::canonical::Value;
 use orcaxr_project::model::ProjectState;
 use std::collections::BTreeSet;
 
@@ -178,9 +177,7 @@ pub fn package_warnings(state: &ProjectState, warnings: &[package::Warning<'_>])
                         .get(*object)
                         .and_then(|o| o.volumes.get(*volume))
                         .and_then(|v| v.annotations.refinement.as_ref())
-                        .is_some_and(|r| {
-                            matches!(r.value(), Value::Object(fields) if fields.contains_key(&units("brim")))
-                        });
+                        .is_some_and(|r| r.get("brim").is_some());
                     message(
                         "Volume {} uses{} brim facet annotations; BBS has no standard brim-paint attribute, so they remain lossless only in the OrcaXR extension",
                         &[

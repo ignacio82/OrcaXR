@@ -1162,6 +1162,16 @@ pub(super) fn project_settings_snapshot(
         },
     )
 }
+pub(super) fn project_uses_wave_overhangs(
+    _env: &mut JNIEnv<'_>,
+    handle: jlong,
+) -> Result<jboolean> {
+    with_project(handle, |p| {
+        Ok(u8::from(
+            orcaxr_project::settings::wave_overhangs::project_uses_wave_overhangs(p.state()),
+        ))
+    })
+}
 pub(super) fn project_settings_explain(
     env: &mut JNIEnv<'_>,
     handle: jlong,

@@ -63,3 +63,16 @@ export function projectUsesWaveOverhangs(project: WaveProjectShape): boolean {
   }
   return false;
 }
+
+/**
+ * Whether an imported project enables `wave_overhangs` at a narrower scope
+ * (plate, object, part/modifier, or height range) while project-level
+ * `wave_overhangs` is off.
+ */
+export function hasScopedWaveOverrides(project: WaveProjectShape): boolean {
+  const onProject = Object.prototype.hasOwnProperty.call(project.config, WAVE_MASTER_KEY)
+    ? (parseWaveBool(project.config[WAVE_MASTER_KEY]) ?? false)
+    : false;
+  if (onProject) return false;
+  return projectUsesWaveOverhangs(project);
+}

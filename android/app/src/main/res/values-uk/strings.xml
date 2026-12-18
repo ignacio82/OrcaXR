@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">Монотонний</string>
     <string name="wave_choice_aligned">Вирівняне</string>
     <string name="wave_choice_random">Випадкове</string>
+    <string name="wave_advanced">Розширені</string>
+    <string name="wave_mode_custom">Стандартний</string>
     <string name="project_view_menu">Вид</string>
     <string name="view_show_navigator">Показати 3D-навігатор</string>
     <string name="project_help_menu">Допомога</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">Перевірити оновлення</string>
     <string name="help_setup_wizard">Майстер налаштувань</string>
     <string name="presets_export_bundle">Експорт пакету профілів</string>
+    <string name="presets_tab_custom">Стандартний</string>
     <string name="calib_send_printer_btn">Надіслати на принтер</string>
     <string name="calib_history_delete_btn">Delete</string>
     <string name="smart_paint_cancel">Скасувати</string>

@@ -106,6 +106,7 @@ export type ContextTarget = 'object' | 'plate';
 export type PrerequisiteId =
   | 'has-model'
   | 'has-selection'
+  | 'has-model-selection'
   | 'has-instance-selection'
   | 'has-clipboard'
   | 'has-gcode'
@@ -174,6 +175,8 @@ export interface ActionInvocation {
     readonly enabled?: boolean;
     readonly plateId?: PlateId;
   };
+  /** Optional wave-overhang calibration coupon preset (`screening` default). */
+  readonly waveCouponPreset?: 'screening' | 'cantilever';
   /** Complete raw engine-wire settings maps guarded by their canonical source. */
   projectSettingsApply?: {
     readonly inheritedConfig: Readonly<ConfigMap>;
@@ -566,8 +569,6 @@ const INSTANCE_SELECTION_PREREQUISITES = new Set([
   'edit_cut',
   'edit_copy',
   'edit_duplicate',
-  'edit_delete_selected',
-  'delete_models',
   'repair_model',
   'simplify_model',
   'drop_to_bed',
@@ -590,6 +591,7 @@ const INSTANCE_SELECTION_PREREQUISITES = new Set([
   'tool_smart_paint',
   'tool_smart_paint_image',
 ]);
+const MODEL_SELECTION_PREREQUISITES = new Set(['edit_delete_selected', 'delete_models']);
 const SELECTION_PREREQUISITES = new Set(['edit_deselect_all']);
 const MODEL_PREREQUISITES = new Set([
   'edit_delete_all',
@@ -610,6 +612,7 @@ const TWO_MODEL_PREREQUISITES = new Set(['mesh_boolean_union', 'mesh_boolean_sub
 function prerequisitesFor(action: ActionDefinition): PrerequisiteId[] {
   const prerequisites: PrerequisiteId[] = [];
   if (INSTANCE_SELECTION_PREREQUISITES.has(action.id)) prerequisites.push('has-instance-selection');
+  else if (MODEL_SELECTION_PREREQUISITES.has(action.id)) prerequisites.push('has-model-selection');
   else if (SELECTION_PREREQUISITES.has(action.id)) prerequisites.push('has-selection');
   if (MODEL_PREREQUISITES.has(action.id)) prerequisites.push('has-model');
   if (GCODE_PREREQUISITES.has(action.id)) prerequisites.push('has-gcode');
@@ -710,6 +713,7 @@ const PREREQUISITES: Readonly<
 > = {
   'has-model': { met: (state) => state.modelCount > 0, reason: 'Load or create a model first.' },
   'has-selection': { met: (state) => state.hasSelection, reason: 'Select a model first.' },
+  'has-model-selection': { met: (state) => state.hasModelSelection, reason: 'Select a model first.' },
   'has-instance-selection': {
     met: (state) => state.hasInstanceSelection,
     reason: 'Select a model instance for this action.',

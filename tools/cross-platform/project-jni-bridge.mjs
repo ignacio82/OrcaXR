@@ -865,6 +865,9 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     settings_snapshot(request) {
       return call("projectSettingsSnapshot", this.handle, request);
     }
+    uses_wave_overhangs() {
+      return call("projectUsesWaveOverhangs", this.handle);
+    }
     settings_explain(request) {
       return call("projectSettingsExplain", this.handle, request);
     }

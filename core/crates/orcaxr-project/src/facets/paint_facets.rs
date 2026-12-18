@@ -19,7 +19,7 @@
 use super::overlay::{Refusal, Region};
 use super::palette::project_palette;
 use super::region::{self, Assignment, Mesh, RegionError, RegionState, Request, Tool};
-use super::region_exchange::{assignments, channel_of};
+use super::region_exchange::channel_of;
 use super::{Channel, PaintValue};
 use crate::model::{Decode, Filaments};
 use crate::{assets::AssetRepository, mesh::decode_indexed, store::ProjectSnapshot};
@@ -132,7 +132,7 @@ impl PaintFacets {
         guard: wire::FacetGuard,
         channel: Channel,
         regions: &[Region],
-        refined: Option<(&Value, Mesh<'_>)>,
+        refined: Option<(&crate::model::RefinementChannel, Mesh<'_>)>,
         colors: &ColorMap,
     ) -> Result<Self, Refusal> {
         let triangle_count = guard.triangle_count as usize;
@@ -211,8 +211,10 @@ impl PaintFacets {
                     clipping_plane: None,
                     transform: None,
                     highlight_by_angle_degrees: None,
-                    refinement: Some(refinement),
-                    refined_roots: None,
+                    refinement: refinement.raw().map(|v| v.as_ref()),
+                    refined_roots: refinement
+                        .compact()
+                        .map(|e| region::Roots::Encoding(e.as_ref())),
                 })
                 .map_err(|_: RegionError| Refusal::InvalidAnnotations)?;
                 for leaf in &materialized.leaves {
@@ -379,26 +381,25 @@ pub fn capture(
         .ok_or(Refusal::UnknownVolume)?;
     let channel = channel_of(&request.channel);
     let annotations = &volume.annotations;
-    let regions: Vec<Region> = assignments(match channel {
-        Channel::Color => annotations.color.value(),
-        Channel::Support => annotations.support.value(),
-        Channel::Seam => annotations.seam.value(),
-        Channel::FuzzySkin => annotations.fuzzy_skin.value(),
-        Channel::Brim => annotations.brim.value(),
-    })
+    let regions: Vec<Region> = match channel {
+        Channel::Color => super::region_exchange::assignments_from_model(&annotations.color),
+        Channel::Support => super::region_exchange::assignments_from_model(&annotations.support),
+        Channel::Seam => super::region_exchange::assignments_from_model(&annotations.seam),
+        Channel::FuzzySkin => {
+            super::region_exchange::assignments_from_model(&annotations.fuzzy_skin)
+        }
+        Channel::Brim => super::region_exchange::assignments_from_model(&annotations.brim),
+    }
     .into_iter()
     .map(|assignment| Region {
         triangles: assignment.triangles,
         state: RegionState::Assigned(assignment.value),
     })
     .collect();
-    let channel_key = units(channel.name());
-    let refinement = annotations.refinement.as_ref().and_then(|refinement| {
-        let Value::Object(channels) = refinement.value() else {
-            return None;
-        };
-        channels.get(&channel_key)
-    });
+    let refinement = annotations
+        .refinement
+        .as_ref()
+        .and_then(|refinement| refinement.get(channel.name()));
     let guard = wire::FacetGuard {
         revision: snapshot.revision(),
         hash: snapshot.hash().encode_utf16().collect(),
@@ -695,7 +696,10 @@ mod tests {
             guard.clone(),
             Channel::Color,
             &regions,
-            Some((&refinement, mesh)),
+            Some((
+                &crate::model::RefinementChannel::Raw(std::sync::Arc::new(refinement.clone())),
+                mesh,
+            )),
             &colors,
         )
         .expect("streamed paint facets");

@@ -244,21 +244,28 @@ fn collect_object_filament_ids(object: &ProjectObject, out: &mut BTreeSet<Vec<u1
         if let Some(id) = &volume.filament_id {
             out.insert(id.as_utf16().to_vec());
         }
-        if let Value::Array(assignments) = volume.annotations.color.value() {
-            for assignment in assignments {
-                if let Some(Value::String(value)) = field(assignment, "value") {
-                    out.insert(value.clone());
+        volume.annotations.color.for_each_text_value(|_, value, _| {
+            out.insert(value.to_vec());
+        });
+        if let Some(refinement) = &volume.annotations.refinement
+            && let Some(color) = refinement.get("color")
+        {
+            match color {
+                crate::model::RefinementChannel::Compact(encoding) => {
+                    encoding.visit_assigned_values(|value| {
+                        if let crate::facets::PaintValue::Text(v) = value {
+                            out.insert(v.to_vec());
+                        }
+                    });
+                }
+                crate::model::RefinementChannel::Raw(raw) => {
+                    visit_assigned_values(raw, |value| {
+                        if let Value::String(value) = value {
+                            out.insert(value.clone());
+                        }
+                    });
                 }
             }
-        }
-        if let Some(refinement) = &volume.annotations.refinement
-            && let Some(color) = field(refinement.value(), "color")
-        {
-            visit_assigned_values(color, |value| {
-                if let Value::String(value) = value {
-                    out.insert(value.clone());
-                }
-            });
         }
     }
     for range in object.layer_ranges.iter() {
@@ -304,21 +311,28 @@ pub fn find_single_extruder_sparse_remap(
                 } else {
                     has_unassigned_model_volume = true;
                 }
-                if let Value::Array(assignments) = volume.annotations.color.value() {
-                    for assignment in assignments {
-                        if let Some(Value::String(value)) = field(assignment, "value") {
-                            used.insert(value.clone());
+                volume.annotations.color.for_each_text_value(|_, value, _| {
+                    used.insert(value.to_vec());
+                });
+                if let Some(refinement) = &volume.annotations.refinement
+                    && let Some(color) = refinement.get("color")
+                {
+                    match color {
+                        crate::model::RefinementChannel::Compact(encoding) => {
+                            encoding.visit_assigned_values(|value| {
+                                if let crate::facets::PaintValue::Text(v) = value {
+                                    used.insert(v.to_vec());
+                                }
+                            });
+                        }
+                        crate::model::RefinementChannel::Raw(raw) => {
+                            visit_assigned_values(raw, |value| {
+                                if let Value::String(value) = value {
+                                    used.insert(value.clone());
+                                }
+                            });
                         }
                     }
-                }
-                if let Some(refinement) = &volume.annotations.refinement
-                    && let Some(color) = field(refinement.value(), "color")
-                {
-                    visit_assigned_values(color, |value| {
-                        if let Value::String(value) = value {
-                            used.insert(value.clone());
-                        }
-                    });
                 }
             } else if volume.role == VolumeRole::ParameterModifier
                 && let Some(id) = &volume.filament_id

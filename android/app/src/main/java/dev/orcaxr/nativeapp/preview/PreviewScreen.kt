@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -212,6 +213,98 @@ fun PreviewViewport(
             }
         }
         overlay?.invoke(this)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WaveConfirmationBanner(
+    report: dev.orcaxr.core.WaveScanReport,
+    enabled: Boolean,
+    onJumpToLayer: (Int) -> Unit,
+    onViewSpeedMode: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isWarn = !report.debugMarkersDisabled && report.waveBlockCount == 0L
+    val borderColor = if (isWarn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+    val containerColor = if (isWarn) {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val message = when {
+        report.debugMarkersDisabled -> stringResource(R.string.preview_wave_markers_disabled)
+        report.waveBlockCount == 0L -> stringResource(R.string.preview_wave_zero_waves)
+        else -> {
+            val minZ = report.minWaveZMm
+            val maxZ = report.maxWaveZMm
+            val zRange = if (minZ != null && maxZ != null) {
+                if (abs(minZ - maxZ) < 0.005) {
+                    String.format(Locale.US, "Z %.2f mm", minZ)
+                } else {
+                    String.format(Locale.US, "Z %.2f–%.2f mm", minZ, maxZ)
+                }
+            } else {
+                "L${report.firstWaveLayer ?: 1}–${report.lastWaveLayer ?: 1}"
+            }
+            stringResource(
+                R.string.preview_wave_detected,
+                report.waveBlockCount.toString(),
+                report.waveLayerCount.toString(),
+                zRange,
+            )
+        }
+    }
+    androidx.compose.material3.OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(containerColor = containerColor),
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onDismiss,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(stringResource(R.string.device_dismiss), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (!report.debugMarkersDisabled && report.waveBlockCount > 0L) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    report.firstWaveLayer?.let { firstLayer ->
+                        OutlinedButton(
+                            onClick = { onJumpToLayer(firstLayer) },
+                            enabled = enabled,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.preview_wave_jump_layer),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onViewSpeedMode,
+                        enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.preview_wave_speed_mode),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -725,6 +818,17 @@ fun PreviewScreen(
                         TextButton(onClick = model::dismissMessage) { Text(stringResource(R.string.device_dismiss)) }
                     }
                 }
+            }
+            val waveScan = state.waveScan
+            var dismissedWaveGen by remember { mutableStateOf(-1L) }
+            if (waveScan != null && waveScan.active && dismissedWaveGen != state.generation) {
+                WaveConfirmationBanner(
+                    report = waveScan,
+                    enabled = !state.loading,
+                    onJumpToLayer = { layer -> model.jumpToLayer(layer) },
+                    onViewSpeedMode = { model.setMode("Feedrate") },
+                    onDismiss = { dismissedWaveGen = state.generation },
+                )
             }
             val bounds = state.layerBounds ?: return@Column
             if (!useTwoColumnControls) {

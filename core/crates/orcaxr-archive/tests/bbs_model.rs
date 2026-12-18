@@ -371,3 +371,47 @@ fn complete_model_output_handles_short_interrupted_failed_and_cancelled_hosts() 
     );
     assert!(out.is_empty());
 }
+
+#[test]
+fn shared_leaf_meshes_deduplicate_across_parent_objects_and_stay_within_budget() {
+    let c = corpus();
+    let (base, assets) = input(row(&c, "basic"));
+    let mut state = base.state().clone();
+    let mut plates: Vec<_> = state.plates.iter().cloned().collect();
+    let mut plate = (*plates[0]).clone();
+    let template = plate.objects[0].clone();
+    let mut objects: Vec<_> = plate.objects.iter().cloned().collect();
+    for i in 1..20usize {
+        let mut obj = (*template).clone();
+        obj.id =
+            orcaxr_project::ids::ObjectId::try_from_str(&format!("import:object:dup-{i}")).unwrap();
+        obj.name = orcaxr_project::model::Text::from_utf8(&format!("Copy {i}"));
+        obj.layer_ranges = Vec::new().into();
+        let mut vol = (*obj.volumes[0]).clone();
+        vol.id =
+            orcaxr_project::ids::VolumeId::try_from_str(&format!("import:volume:dup-{i}")).unwrap();
+        obj.volumes = vec![std::sync::Arc::new(vol)].into();
+        let mut inst = (*obj.instances[0]).clone();
+        inst.id =
+            orcaxr_project::ids::InstanceId::try_from_str(&format!("import:instance:dup-{i}"))
+                .unwrap();
+        obj.instances = vec![std::sync::Arc::new(inst)].into();
+        objects.push(std::sync::Arc::new(obj));
+    }
+    plate.objects = objects.into();
+    plates[0] = std::sync::Arc::new(plate);
+    state.plates = plates.into();
+    let data = orcaxr_project::model::ProjectData::new(state).unwrap();
+    let mut timestamps = |_: &[u16]| Ok::<_, ()>(true);
+    let project = ValidatedProject::new(data, &mut timestamps).unwrap();
+    // Tight vertex/triangle budget that fits 1 emitted leaf mesh but would fail if emitted 20x.
+    let mut tight = limits();
+    tight.vertices = 3;
+    tight.triangles = 1;
+    let model = Authoring::new(&project, assets, tight, || false).unwrap();
+    let mut out = Vec::new();
+    model.write(&mut out, || false).unwrap();
+    let xml = String::from_utf8(out).unwrap();
+    assert_eq!(xml.matches("<mesh>").count(), 1);
+    assert_eq!(xml.matches("<component objectid=\"1\"").count(), 20);
+}

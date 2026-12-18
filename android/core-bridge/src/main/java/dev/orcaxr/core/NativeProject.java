@@ -211,6 +211,7 @@ final class NativeProject {
     static native String settingsRules(String rules);
     static native String projectSettingsTargets(long handle, String request);
     static native String projectSettingsSnapshot(long handle, String request);
+    static native boolean projectUsesWaveOverhangs(long handle);
     static native String projectSettingsExplain(long handle, String request);
     static native long projectSettingsEditor(long handle, String request, PresetCollator collator, SearchFolding folder);
     static native String editorIntent(long handle);

@@ -3,7 +3,7 @@ pub(super) const OBJECT: &str = "https://orcaxr.martinez.fyi/3mf/project/1/core-
 pub(super) const COMPONENT: &str =
     "https://orcaxr.martinez.fyi/3mf/project/1/core-component-attributes";
 pub(super) const BUILD: &str = "https://orcaxr.martinez.fyi/3mf/project/1/core-build-attributes";
-const FACET: &str = "https://orcaxr.martinez.fyi/3mf/project/1/core-facet-attributes";
+pub(super) const FACET: &str = "https://orcaxr.martinez.fyi/3mf/project/1/core-facet-attributes";
 #[derive(Clone, Copy)]
 pub(super) struct Attribute<'a> {
     pub namespace: &'a [u16],

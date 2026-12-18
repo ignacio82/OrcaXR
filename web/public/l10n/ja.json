@@ -97,6 +97,8 @@
   "ui.projectSummaryPanel.yes": "はい",
   "ui.selectionFilamentBar.default": "デフォルト",
   "ui.slicePreflightPanel.show": "表示",
+  "ui.waveOverhangs.advanced": "高度な設定",
+  "ui.waveOverhangs.modeCustom": "カスタム",
   "ui.waveOverhangs.reset": "リセット",
   "ui.workspaceViews.device": "デバイス",
   "ui.workspaceViews.prepare": "準備",
@@ -115,6 +117,8 @@
   "ui.xrToolRail.group.more": "詳細",
   "ui.xrToolRail.group.paint": "ペイント",
   "ui.xrToolRail.group.plate": "プレート",
+  "ui.xrWaveOverhangs.advanced": "高度な設定",
+  "ui.xrWaveOverhangs.modeCustom": "カスタム",
   "ui.xrWaveOverhangs.reset": "リセット",
   "workspace.orcaWorkspace.defaultFilament": "デフォルト"
 }

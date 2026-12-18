@@ -80,22 +80,13 @@ pub fn prepare(
 pub(crate) fn collect_painted_triangles(annotations: &FacetAnnotations) -> HashSet<u64> {
     let mut out = HashSet::new();
     fn add_from<T>(assign: &Assignments<T>, set: &mut HashSet<u64>) {
-        if let Value::Array(entries) = assign.value() {
-            for entry in entries {
-                if let Value::Object(fields) = entry
-                    && let Some(Value::Array(tris)) =
-                        fields.get(&"triangles".encode_utf16().collect::<Vec<_>>())
-                {
-                    for tri in tris {
-                        if let Value::Number(n) = tri
-                            && *n >= 0.0
-                        {
-                            set.insert(*n as u64);
-                        }
-                    }
+        assign.for_each_triangle_entry(|_, _, tris| {
+            for n in tris {
+                if n >= 0.0 {
+                    set.insert(n as u64);
                 }
             }
-        }
+        });
     }
     add_from(&annotations.color, &mut out);
     add_from(&annotations.support, &mut out);

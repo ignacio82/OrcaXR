@@ -195,7 +195,7 @@ class ProjectEditingTest {
         assertEquals(
             listOf(
                 "add_primitive_cube", "add_primitive_cylinder", "add_primitive_sphere", "add_primitive_cone", "add_primitive_disc",
-                "add_primitive_torus", "add_calibration_cube", "add_calibration_tower", "add_handy_model",
+                "add_primitive_torus", "add_calibration_cube", "add_calibration_tower", "add_wave_calibration_coupon", "add_handy_model",
                 "add_modifier", "add_support_enforcer", "add_support_blocker", "set_negative_part", "add_magnet",
             ),
             ProjectEditing.ADD_MENU,

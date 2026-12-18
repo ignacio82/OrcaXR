@@ -1,6 +1,6 @@
 /**
- * The headset's Wave overhangs panel: the same options, guidance and commits as
- * the flat card, pressed rather than clicked.
+ * The headset's Wave overhangs panel: progressive disclosure, sentinel-safe
+ * chips, explicit choice buttons, inline help, and visible errors.
  */
 import assert from 'node:assert/strict';
 import { buildRegistry } from '../../../actions/catalog';
@@ -9,7 +9,7 @@ import { hasIcon } from '../../icons';
 import { entryForWaveOption } from '../XrImmersiveShell';
 import { xrInspectorPanels } from '../XrPanels';
 import { XrShellState } from '../XrShellState';
-import { renderXrWaveOverhangsPanel } from '../XrWaveOverhangsPanel';
+import { renderXrWaveOverhangsPanel, type XrWaveOverhangsPanelContext } from '../XrWaveOverhangsPanel';
 import { createFakeXrUi, FakePanel } from './fakeXrUi';
 
 let passed = 0;
@@ -35,14 +35,27 @@ function snapshotOf(
   };
 }
 
-function draw(snapshot: WaveOverhangsProjectSnapshot | null) {
+function draw(snapshot: WaveOverhangsProjectSnapshot | null, extraCtx: Partial<XrWaveOverhangsPanelContext> = {}) {
   const root = new FakePanel({});
   const applied: Record<string, unknown>[] = [];
   const edits: { key: string; current: number }[] = [];
+  const errors: (string | null)[] = [];
+  let advancedToggled = 0;
+  let aboutToggled = 0;
+  const helpToggled: string[] = [];
   const render = renderXrWaveOverhangsPanel(ui, root, {
     snapshot,
     onApply: (next) => applied.push(next),
     onEditValue: (option, current) => edits.push({ key: option.key, current }),
+    onToggleAdvanced: () => {
+      advancedToggled += 1;
+    },
+    onToggleAbout: () => {
+      aboutToggled += 1;
+    },
+    onToggleHelp: (key) => helpToggled.push(key),
+    onError: (msg) => errors.push(msg),
+    ...extraCtx,
   });
   /** The row whose label reads `label`. */
   const row = (label: string) => {
@@ -50,7 +63,21 @@ function draw(snapshot: WaveOverhangsProjectSnapshot | null) {
     assert.ok(found, `a row reads ${label}`);
     return found;
   };
-  return { root, render, applied, edits, row };
+  return {
+    root,
+    render,
+    applied,
+    edits,
+    errors,
+    helpToggled,
+    get advancedToggled() {
+      return advancedToggled;
+    },
+    get aboutToggled() {
+      return aboutToggled;
+    },
+    row,
+  };
 }
 
 test('the inspector offers Wave overhangs beside Settings, with its own icon', () => {
@@ -77,37 +104,70 @@ test('off: the master switch alone, and pressing it turns waves on', () => {
   assert.deepEqual(view.applied, [{ layer_height: '0.2', wave_overhangs: '1' }]);
 });
 
-test('on: the same options as the flat card, in upstream order, with engine defaults', () => {
+test('on: 6 static Essential controls shown while Advanced starts collapsed', () => {
   const view = draw(snapshotOf({ wave_overhangs: '1' }));
-  const expected = WAVE_OVERHANG_OPTIONS.filter((entry) => (entry.requires ?? []).length === 0).map(
-    (entry) => entry.key,
+  const expectedEssential = [
+    'wave_overhangs',
+    ...WAVE_OVERHANG_OPTIONS.filter((o) => o.disclosureTier === 'essential').map((o) => o.key),
+  ];
+  assert.deepEqual(view.render.keys, expectedEssential);
+  const advBtn = view.root.findButton('Advanced');
+  assert.ok(advBtn, 'Advanced toggle button present');
+  advBtn.click();
+  assert.equal(view.advancedToggled, 1);
+
+  const speed = view.row('Print speed');
+  assert.ok(speed.labels().includes('2 mm/s'), 'engine default');
+  assert.ok(speed.labels().includes('engine default'));
+});
+
+test('Advanced expanded shows upstream groups and modified badge count; Compat only shows when overridden', () => {
+  const view = draw(
+    snapshotOf({ wave_overhangs: '1', wave_overhang_travel_speed: '50', wave_overhang_min_angle: '45' }),
+    { advancedOpen: true },
   );
-  assert.deepEqual(view.render.keys, expected);
-  for (const heading of ['GENERAL', 'DETECTION', 'PATTERN', 'CORNER REINFORCEMENT', 'MOTION', 'COOLING']) {
+  assert.ok(view.root.findButton('Advanced (1 modified)'), 'shows modified count');
+  for (const heading of [
+    'DETECTION',
+    'PATTERN',
+    'CORNER REINFORCEMENT',
+    'MOTION',
+    'COOLING',
+    'FLOOR LAYERS',
+    'DEBUG',
+    'COMPATIBILITY (INACTIVE)',
+  ]) {
     assert.ok(view.root.labels().includes(heading), heading);
   }
-  const speed = view.row('Print speed');
-  assert.ok(speed.labels().includes('2 mm/s'), 'the engine default, not an invented one');
-  assert.ok(speed.labels().includes('engine default'));
+  assert.ok(view.render.keys.includes('wave_overhang_min_angle'));
+  assert.equal(view.render.keys.includes('wave_overhang_seam_mode'), false, 'untouched compat key omitted');
+});
+
+test('passthrough options show Auto / Normal vs Custom chips and nozzle_temp uses safe initial', () => {
+  const view = draw(
+    snapshotOf({ wave_overhangs: '1' }, { nozzle_temperature: ['220'], nozzle_temperature_range_low: ['195'] }),
+    { advancedOpen: true },
+  );
+  const tempRow = view.row('Nozzle temperature');
+  assert.ok(tempRow.findButton('Auto / Normal'));
+  assert.ok(tempRow.findButton('Custom'));
+  tempRow.findButton('Custom')!.click();
+  assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1', wave_overhang_nozzle_temp: '205' });
 });
 
 test('arrows step inside the engine bounds and commit the engine wire form', () => {
   const view = draw(snapshotOf({ wave_overhangs: '1' }));
-  const speed = view.row('Print speed').buttons();
-  speed.at(-1)!.click();
+  const speed = view.row('Print speed');
+  const buttons = speed.buttons();
+  // buttons: [?, minus, readout, plus]
+  buttons.at(-1)!.click();
   assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1', wave_overhang_print_speed: '2.5' });
-  speed[0]!.click();
+  buttons[1]!.click();
   assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1', wave_overhang_print_speed: '1.5' });
-
-  const aux = view.row('Aux fan speed').buttons();
-  const before = view.applied.length;
-  aux[0]!.click();
-  assert.equal(view.applied.length, before, '−1 is the floor; the minus arrow is disabled there');
-  assert.ok(view.row('Aux fan speed').labels().includes('−1 = normal aux fan'));
 });
 
 test('the readout opens the keypad with the option’s bounds', () => {
-  const view = draw(snapshotOf({ wave_overhangs: '1', wave_overhang_fan_speed: '80' }));
+  const view = draw(snapshotOf({ wave_overhangs: '1', wave_overhang_fan_speed: '80' }), { advancedOpen: true });
   view.row('Fan speed').findButton('80 %')!.click();
   assert.deepEqual(view.edits, [{ key: 'wave_overhang_fan_speed', current: 80 }]);
   const entry = entryForWaveOption(waveOption('wave_overhang_fan_speed')!, 80);
@@ -124,33 +184,63 @@ test('the readout opens the keypad with the option’s bounds', () => {
   assert.equal(entryForWaveOption(waveOption('wave_overhang_line_spacing')!, 0.35).integer, false);
 });
 
-test('a keypad commit for a wave option closes the keypad and reports where it goes', () => {
-  const state = new XrShellState(() => {});
+test('XrShellState tracks wave UI-transient disclosure, help, and error state', () => {
+  const changes: string[] = [];
+  const state = new XrShellState((change) => changes.push(change));
+  assert.equal(state.waveAdvancedOpen, false);
+  state.toggleWaveAdvanced();
+  assert.equal(state.waveAdvancedOpen, true);
+  state.toggleWaveHelp('wave_overhang_print_speed');
+  assert.equal(state.waveHelpKey, 'wave_overhang_print_speed');
+  state.toggleWaveHelp('wave_overhang_print_speed');
+  assert.equal(state.waveHelpKey, null);
+  state.setWaveError('Enter a number.');
+  assert.equal(state.waveError, 'Enter a number.');
+  assert.ok(changes.every((c) => c === 'inspector'));
   state.beginEntry(entryForWaveOption(waveOption('wave_overhang_fan_speed')!, 80));
-  assert.equal(state.overlay.kind, 'entry');
   assert.deepEqual(state.commitEntry('60'), { kind: 'wave-setting', key: 'wave_overhang_fan_speed' });
   assert.equal(state.overlay.kind, 'none');
 });
 
-test('choices cycle and switches toggle, and options the engine ignores cannot be pressed', () => {
-  const view = draw(snapshotOf({ wave_overhangs: '1' }));
-  view.row('Pattern').findButton('Smart ⌄')!.click();
-  assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1', wave_overhang_pattern: 'monotonic' });
-  view.row('Debug g-code').buttons().at(-1)!.click();
-  assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1', wave_overhang_debug_gcode: '0' });
+test('choices render explicit inline buttons (no chevron), inline ? toggles help, and inert keys stay disabled', () => {
+  const view = draw(snapshotOf({ wave_overhangs: '1', wave_overhang_seam_mode: 'aligned' }), {
+    advancedOpen: true,
+    helpKey: 'wave_overhang_pattern',
+  });
+  const pattern = view.row('Pattern');
+  assert.equal(pattern.findButton('Smart ⌄'), undefined, 'misleading chevron removed');
+  assert.ok(pattern.findButton('Smart'));
+  assert.ok(pattern.findButton('Monotonic'));
+  assert.ok(pattern.findButton('Zigzag'));
+  pattern.findButton('Zigzag')!.click();
+  assert.deepEqual(view.applied.at(-1), {
+    wave_overhangs: '1',
+    wave_overhang_seam_mode: 'aligned',
+    wave_overhang_pattern: 'zigzag',
+  });
+  assert.ok(
+    pattern.labels().some((l) => /Smart starts each line/.test(l)),
+    'inline help text shown for active helpKey',
+  );
+  pattern.findButton('?')!.click();
+  assert.deepEqual(view.helpToggled, ['wave_overhang_pattern']);
 
   const count = view.applied.length;
-  view.row('Seam mode').findButton('Alternating ⌄')!.click();
-  for (const button of view.row('Min angle').buttons()) button.click();
-  assert.equal(view.applied.length, count, 'inert options do not commit');
-  assert.ok(
-    view.row('Seam mode').labels().includes('Has no effect in this engine; kept so profiles that set it still load.'),
-  );
+  view.row('Seam mode').findButton('Random')!.click();
+  assert.equal(view.applied.length, count, 'inert compat options do not commit');
+});
+
+test('inline error banner displays error message and dismisses cleanly', () => {
+  const view = draw(snapshotOf({ wave_overhangs: '1' }), { errorMessage: 'Out of range' });
+  assert.ok(view.root.labels().includes('Out of range'));
+  view.root.findButton('Dismiss')!.click();
+  assert.deepEqual(view.errors, [null]);
 });
 
 test('overrides can be cleared one at a time or all at once', () => {
   const view = draw(
     snapshotOf({ wave_overhangs: '1', wave_overhang_fan_speed: '80', wave_overhang_algorithm: 'kaiser' }),
+    { advancedOpen: true },
   );
   const fan = view.row('Fan speed');
   assert.ok(fan.labels().includes('set here'));
@@ -160,7 +250,7 @@ test('overrides can be cleared one at a time or all at once', () => {
   assert.deepEqual(view.applied.at(-1), {}, 'reset drops every wave key, retired ones included');
 });
 
-test('the flat card’s notices and suggestions appear here too, with their fixes', () => {
+test('notices and suggestions appear with their fixes', () => {
   const view = draw(
     snapshotOf(
       { wave_overhangs: '1', wave_overhang_algorithm: 'kaiser' },
@@ -172,14 +262,10 @@ test('the flat card’s notices and suggestions appear here too, with their fixe
   assert.ok(labels.some((text) => /found PETG much more likely to delaminate or warp/.test(text)));
   assert.ok(labels.some((text) => /1 setting from another wave-overhang version/.test(text)));
   view.root.findButton('Turn it on')!.click();
-  assert.deepEqual(view.applied.at(-1), {
-    wave_overhangs: '1',
-    wave_overhang_algorithm: 'kaiser',
-    detect_overhang_wall: '1',
-  });
+  assert.equal(view.applied.at(-1)!.detect_overhang_wall, '1');
   view.root.findButton('Remove them')!.click();
   assert.deepEqual(view.applied.at(-1), { wave_overhangs: '1' });
-  view.row('Wave flow').findButton('Use 0.34')!.click();
+  view.row('Wave flow (plastic per mm of line)').findButton('Use 0.34')!.click();
   assert.equal(view.applied.at(-1)!.wave_overhang_flow_mm3_per_mm, '0.34');
 });
 

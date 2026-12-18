@@ -33,13 +33,12 @@ pub(super) fn noun(role: VolumeRole) -> &'static str {
 /// `facetAnnotationsHaveAssignments`.
 fn painted(volume: &ProjectVolume) -> bool {
     let a = &volume.annotations;
-    let nonempty = |v: &Value| matches!(v, Value::Array(items) if !items.is_empty());
-    nonempty(a.color.value())
-        || nonempty(a.support.value())
-        || nonempty(a.seam.value())
-        || nonempty(a.fuzzy_skin.value())
-        || nonempty(a.brim.value())
-        || matches!(a.refinement.as_ref().map(JsonObject::value), Some(Value::Object(f)) if !f.is_empty())
+    !a.color.is_empty()
+        || !a.support.is_empty()
+        || !a.seam.is_empty()
+        || !a.fuzzy_skin.is_empty()
+        || !a.brim.is_empty()
+        || a.refinement.as_ref().is_some_and(|r| !r.is_empty())
 }
 
 /// Why a conversion is refused (`VolumeRoleConversionBlockCode`).

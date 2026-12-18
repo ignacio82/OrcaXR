@@ -30,6 +30,7 @@ const baseState: UiStateShape = {
   modelCount: 0,
   plateCount: 1,
   hasSelection: false,
+  hasModelSelection: false,
   hasInstanceSelection: false,
   hasClipboard: false,
   isSlicing: false,
@@ -152,7 +153,26 @@ test('Download, canonical delete, and guarded Split to Objects use prerequisites
     ActionRegistry.enabled(reg.get('edit_delete_selected')!, {
       ...baseState,
       hasSelection: true,
+      hasModelSelection: true,
       hasInstanceSelection: true,
+    }),
+    true,
+  );
+  assert.strictEqual(
+    ActionRegistry.enabled(reg.get('edit_delete_selected')!, {
+      ...baseState,
+      hasSelection: true,
+      hasModelSelection: true,
+      hasInstanceSelection: false,
+    }),
+    true,
+  );
+  assert.strictEqual(
+    ActionRegistry.enabled(reg.get('delete_models')!, {
+      ...baseState,
+      hasSelection: true,
+      hasModelSelection: true,
+      hasInstanceSelection: false,
     }),
     true,
   );
@@ -323,17 +343,24 @@ test('Split to Objects and Split to Parts route only through the shared asynchro
   assert.ok(result2 instanceof Promise);
 });
 
-test('typed Objects selection does not enable instance-only legacy actions', () => {
+test('typed Objects selection enables model deletion while keeping instance-only actions gated', () => {
   const reg = buildRegistry();
-  const objectOnly = { ...baseState, modelCount: 1, hasSelection: true };
-  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_deselect_all')!, objectOnly), true);
-  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_delete_selected')!, objectOnly), false);
-  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_duplicate')!, objectOnly), false);
-  assert.strictEqual(ActionRegistry.enabled(reg.get('tool_move')!, objectOnly), false);
+  const nonModel = { ...baseState, modelCount: 1, hasSelection: true };
+  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_deselect_all')!, nonModel), true);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_delete_selected')!, nonModel), false);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('delete_models')!, nonModel), false);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_duplicate')!, nonModel), false);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('tool_move')!, nonModel), false);
   assert.strictEqual(
-    ActionRegistry.disabledReason(reg.get('tool_move')!, objectOnly),
+    ActionRegistry.disabledReason(reg.get('tool_move')!, nonModel),
     'Select a model instance for this action.',
   );
+
+  const objectOnly = { ...nonModel, hasModelSelection: true };
+  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_delete_selected')!, objectOnly), true);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('delete_models')!, objectOnly), true);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('edit_duplicate')!, objectOnly), false);
+  assert.strictEqual(ActionRegistry.enabled(reg.get('tool_move')!, objectOnly), false);
 
   const instance = { ...objectOnly, hasInstanceSelection: true };
   assert.strictEqual(ActionRegistry.enabled(reg.get('edit_delete_selected')!, instance), true);

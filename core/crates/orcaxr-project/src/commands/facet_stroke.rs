@@ -9,7 +9,6 @@ use crate::facets::{
     stroke::{
         StrokeOperation, TriangleRange, apply_stroke, normalize_assignments, normalize_ranges,
     },
-    validate_refinement,
 };
 use std::collections::BTreeSet;
 
@@ -50,23 +49,95 @@ fn invalid<E>(issues: usize) -> CommandError<E> {
 fn channel_name(channel: Channel) -> &'static str {
     channel.name()
 }
-type Fields = std::collections::BTreeMap<Vec<u16>, Value>;
-static EMPTY: Value = Value::Array(Vec::new());
-/// The annotations as the browser's JSON: the stroke and its validation work on
-/// these values, and only a valid result is decoded into the typed model.
-fn fields_of(annotations: &FacetAnnotations) -> Fields {
-    match annotations.to_value() {
-        Ok(Value::Object(fields)) => fields,
-        _ => Fields::new(),
+fn number_key(v: f64) -> u64 {
+    if v == 0.0 {
+        0
+    } else if v.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        v.to_bits()
     }
 }
-fn channel_of(fields: &Fields, channel: Channel) -> &Value {
-    fields.get(&u(channel.name())).unwrap_or(&EMPTY)
+fn set_channel_assignments(
+    annotations: &mut FacetAnnotations,
+    channel: Channel,
+    entries: &[crate::facets::Assignment],
+) {
+    match channel {
+        Channel::Color => annotations.color = Assignments::from_facet_assignments(entries),
+        Channel::Support => annotations.support = Assignments::from_facet_assignments(entries),
+        Channel::Seam => annotations.seam = Assignments::from_facet_assignments(entries),
+        Channel::FuzzySkin => annotations.fuzzy_skin = Assignments::from_facet_assignments(entries),
+        Channel::Brim => annotations.brim = Assignments::from_facet_assignments(entries),
+    }
 }
-fn refinement_of(fields: &Fields) -> Option<&Fields> {
-    match fields.get(&u("refinement")) {
-        Some(Value::Object(refinement)) => Some(refinement),
-        _ => None,
+fn decode_channel_assignments<T>(entries: &Assignments<T>) -> Vec<crate::facets::Assignment> {
+    let mut out = Vec::with_capacity(entries.len());
+    entries.for_each_triangle_entry(|_, pv, tris| {
+        let triangles = tris
+            .filter_map(|t| crate::facets::Triangle::new(t).ok())
+            .collect();
+        out.push(crate::facets::Assignment {
+            value: pv.clone(),
+            triangles,
+        });
+    });
+    out
+}
+fn count_channel_issues<T>(
+    channel: Channel,
+    entries: &Assignments<T>,
+    count: f64,
+    filaments: &BTreeSet<Vec<u16>>,
+) -> (usize, BTreeSet<u64>) {
+    let mut issues = 0;
+    let mut seen = BTreeSet::new();
+    entries.for_each_triangle_entry(|_, pv, tris| {
+        if !valid_value(channel, pv, filaments) {
+            issues += 1;
+        }
+        for t in tris {
+            if t.fract() != 0.0 || t < 0.0 || t >= count {
+                issues += 1;
+                continue;
+            }
+            if !seen.insert(number_key(t)) {
+                issues += 1;
+            }
+        }
+    });
+    (issues, seen)
+}
+fn refinement_issues_for(
+    channel: Channel,
+    candidate: &RefinementChannel,
+    seen: &BTreeSet<u64>,
+    count: f64,
+    filaments: &BTreeSet<Vec<u16>>,
+    require_split: bool,
+) -> usize {
+    let path = format!("refinement.{}", channel.name());
+    let options = ValidationOptions {
+        triangle_count: count,
+        filament_ids: Some(filaments),
+        path: &path,
+        require_split,
+    };
+    match candidate {
+        RefinementChannel::Compact(enc) => crate::facets::validate_refinement_encoding(
+            channel,
+            enc,
+            |k| seen.contains(&k),
+            &options,
+        )
+        .len(),
+        RefinementChannel::Raw(raw) => crate::facets::validate_refinement_with_lookup(
+            channel,
+            raw,
+            |k| seen.contains(&k),
+            &options,
+        )
+        .len(),
     }
 }
 /// `validChannelValue`.
@@ -170,47 +241,33 @@ impl FacetStroke {
             || volume.annotations.topology_revision.get() != self.guard.topology
     }
     /// `validateFacetAnnotations`: the number of issues the browser reports.
-    fn issues(&self, annotations: &Fields, filaments: &BTreeSet<Vec<u16>>) -> usize {
+    fn issues(&self, annotations: &FacetAnnotations, filaments: &BTreeSet<Vec<u16>>) -> usize {
         let count = self.guard.triangles;
         let mut issues = 0;
-        if annotations.get(&u("topologyRevision")) != Some(&Value::Number(self.guard.topology)) {
+        if annotations.topology_revision.get() != self.guard.topology {
             issues += 1;
         }
-        for channel in Channel::ALL {
-            let Value::Array(assignments) = channel_of(annotations, channel) else {
-                continue;
-            };
-            let mut seen = BTreeSet::new();
-            for assignment in assignments {
-                let Value::Object(fields) = assignment else {
-                    continue;
-                };
-                let value = fields.get(&u("value")).and_then(PaintValue::from_value);
-                if !value.is_some_and(|v| valid_value(channel, &v, filaments)) {
-                    issues += 1;
-                }
-                if let Some(Value::Array(triangles)) = fields.get(&u("triangles")) {
-                    for triangle in triangles {
-                        let Value::Number(t) = triangle else {
-                            issues += 1;
-                            continue;
-                        };
-                        if t.fract() != 0.0 || *t < 0.0 || *t >= count {
-                            issues += 1;
-                            continue;
-                        }
-                        if !seen.insert(*t as u64) {
-                            issues += 1;
-                        }
-                    }
-                }
-            }
-        }
-        if let Some(refinement) = refinement_of(annotations) {
-            if refinement.is_empty() {
+        let (c_i, c_seen) =
+            count_channel_issues(Channel::Color, &annotations.color, count, filaments);
+        let (s_i, s_seen) =
+            count_channel_issues(Channel::Support, &annotations.support, count, filaments);
+        let (se_i, se_seen) =
+            count_channel_issues(Channel::Seam, &annotations.seam, count, filaments);
+        let (f_i, f_seen) = count_channel_issues(
+            Channel::FuzzySkin,
+            &annotations.fuzzy_skin,
+            count,
+            filaments,
+        );
+        let (b_i, b_seen) =
+            count_channel_issues(Channel::Brim, &annotations.brim, count, filaments);
+        issues += c_i + s_i + se_i + f_i + b_i;
+        if let Some(refinement) = &annotations.refinement {
+            let channels = refinement.channels();
+            if channels.is_empty() {
                 issues += 1;
             }
-            issues += refinement
+            issues += channels
                 .keys()
                 .filter(|k| {
                     !Channel::ALL
@@ -218,18 +275,16 @@ impl FacetStroke {
                         .any(|c| k.iter().copied().eq(c.name().encode_utf16()))
                 })
                 .count();
-            for channel in Channel::ALL {
-                if let Some(candidate) = refinement.get(&u(channel.name())) {
-                    let path = format!("refinement.{}", channel.name());
-                    let mut options = ValidationOptions::new(count, &path);
-                    options.filament_ids = Some(filaments);
-                    issues += crate::facets::validate_refinement(
-                        channel,
-                        candidate,
-                        channel_of(annotations, channel),
-                        &options,
-                    )
-                    .len();
+            for (channel, seen) in [
+                (Channel::Color, &c_seen),
+                (Channel::Support, &s_seen),
+                (Channel::Seam, &se_seen),
+                (Channel::FuzzySkin, &f_seen),
+                (Channel::Brim, &b_seen),
+            ] {
+                if let Some(candidate) = refinement.get(channel.name()) {
+                    issues +=
+                        refinement_issues_for(channel, candidate, seen, count, filaments, true);
                 }
             }
         }
@@ -261,28 +316,46 @@ impl FacetStroke {
             )
             .collect();
         let before = volume.annotations.clone();
-        let before_fields = fields_of(&before);
-        let issues = self.issues(&before_fields, &filaments);
+        let issues = self.issues(&before, &filaments);
         if issues > 0 {
             return Err(invalid(issues));
         }
         let count = self.guard.triangles;
-        let stored = refinement_of(&before_fields)
-            .and_then(|r| r.get(&u(self.channel.name())))
-            .cloned();
-        let decoded = FacetChannel::decode(
-            self.channel,
-            channel_of(&before_fields, self.channel),
-            stored.as_ref(),
-            &ValidationOptions::new(count, ""),
-        )
-        .map_err(|issues| invalid(issues.len()))?;
-        let normalized = normalize_assignments(decoded.assignments()).map_err(|_| invalid(1))?;
-        let value_of = |assignments: &[crate::facets::Assignment]| {
-            Value::Array(assignments.iter().map(|a| a.to_value()).collect())
+        let current_assignments = match self.channel {
+            Channel::Color => decode_channel_assignments(&before.color),
+            Channel::Support => decode_channel_assignments(&before.support),
+            Channel::Seam => decode_channel_assignments(&before.seam),
+            Channel::FuzzySkin => decode_channel_assignments(&before.fuzzy_skin),
+            Channel::Brim => decode_channel_assignments(&before.brim),
         };
-        let mut after = before_fields.clone();
-        let name = u(self.channel.name());
+        let normalized = normalize_assignments(&current_assignments).map_err(|_| invalid(1))?;
+        let stored_ref = before
+            .refinement
+            .as_ref()
+            .and_then(|r| r.get(self.channel.name()));
+        let encoding_opt: Option<std::borrow::Cow<'_, crate::facets::Encoding>> = match stored_ref {
+            None => None,
+            Some(RefinementChannel::Compact(enc)) => Some(std::borrow::Cow::Borrowed(enc.as_ref())),
+            Some(RefinementChannel::Raw(raw)) => {
+                let raw_assign = match self.channel {
+                    Channel::Color => before.color.to_value(),
+                    Channel::Support => before.support.to_value(),
+                    Channel::Seam => before.seam.to_value(),
+                    Channel::FuzzySkin => before.fuzzy_skin.to_value(),
+                    Channel::Brim => before.brim.to_value(),
+                }
+                .map_err(|_| CommandError::Encoding)?;
+                let decoded = FacetChannel::decode(
+                    self.channel,
+                    &raw_assign,
+                    Some(raw.as_ref()),
+                    &ValidationOptions::new(count, ""),
+                )
+                .map_err(|issues| invalid(issues.len()))?;
+                decoded.encoding().cloned().map(std::borrow::Cow::Owned)
+            }
+        };
+        let mut after = (*before).clone();
         let ranges = |ranges: &[TriangleRange]| normalize_ranges(ranges, count).map_err(invalid);
         let stroked = |normalized: &[crate::facets::Assignment]| -> Result<Vec<crate::facets::Assignment>, CommandError<E>> {
             match &self.operation {
@@ -293,9 +366,9 @@ impl FacetStroke {
                 }
             }
         };
-        match (decoded.encoding(), &self.operation) {
+        match (encoding_opt.as_deref(), &self.operation) {
             (Some(_), StrokeOperation::Reset) => {
-                after.insert(name, Value::Array(Vec::new()));
+                set_channel_assignments(&mut after, self.channel, &[]);
                 set_refinement(&mut after, self.channel, None);
             }
             (Some(encoding), StrokeOperation::Erase(r) | StrokeOperation::Paint(r, _)) => {
@@ -305,8 +378,9 @@ impl FacetStroke {
                         .iter()
                         .any(|c| t.number() >= c.start && t.number() < c.end_exclusive)
                 });
-                after.insert(name, value_of(&stroked(&normalized)?));
-                let next = (!next.splits().is_empty()).then(|| next.to_value());
+                set_channel_assignments(&mut after, self.channel, &stroked(&normalized)?);
+                let next =
+                    (!next.splits().is_empty()).then(|| RefinementChannel::Compact(Arc::new(next)));
                 set_refinement(&mut after, self.channel, next);
             }
             (None, _) => {
@@ -314,18 +388,16 @@ impl FacetStroke {
                 if next == normalized {
                     return Ok(Prepared::Noop);
                 }
-                after.insert(name, value_of(&next));
+                set_channel_assignments(&mut after, self.channel, &next);
             }
         }
-        if before_fields == after {
+        if *before == after {
             return Ok(Prepared::Noop);
         }
         let issues = self.issues(&after, &filaments);
         if issues > 0 {
             return Err(invalid(issues));
         }
-        let after = FacetAnnotations::from_value(Value::Object(after))
-            .map_err(|_| CommandError::Encoding)?;
         Ok(Prepared::Stroke(before, Arc::new(after)))
     }
     pub(super) fn is_noop<P: TimestampPolicy>(
@@ -488,8 +560,7 @@ impl FacetRefinement {
             )
             .collect();
         let before = volume.annotations.clone();
-        let before_fields = fields_of(&before);
-        let issues = stroke.issues(&before_fields, &filaments);
+        let issues = stroke.issues(&before, &filaments);
         if issues > 0 {
             return Err(refuse(invalid(issues)));
         }
@@ -497,13 +568,16 @@ impl FacetRefinement {
             return Err(refuse(invalid(1)));
         }
         let (assignments, encoding) = crate::facets::collapse_roots(self.roots);
-        let assignments = Value::Array(assignments.iter().map(|a| a.to_value()).collect());
         if let Some(encoding) = &encoding {
+            let assigned_keys: BTreeSet<u64> = assignments
+                .iter()
+                .flat_map(|a| a.triangles.iter().map(|t| number_key(t.number())))
+                .collect();
             let path = format!("refinement.{}", channel_name(self.channel));
-            let issues = validate_refinement(
+            let issues = crate::facets::validate_refinement_encoding(
                 self.channel,
-                &encoding.to_value(),
-                &assignments,
+                encoding,
+                |k| assigned_keys.contains(&k),
                 &ValidationOptions {
                     triangle_count: stroke.guard.triangles,
                     filament_ids: Some(&filaments),
@@ -515,32 +589,38 @@ impl FacetRefinement {
                 return Err(refuse(invalid(issues.len())));
             }
         }
-        let mut after = before_fields.clone();
-        after.insert(u(self.channel.name()), assignments);
+        let mut after = (*before).clone();
+        set_channel_assignments(&mut after, self.channel, &assignments);
         set_refinement(
             &mut after,
             self.channel,
             encoding
                 .filter(|e| !e.splits().is_empty())
-                .map(|e| e.to_value()),
+                .map(|e| RefinementChannel::Compact(Arc::new(e))),
         );
         let issues = stroke.issues(&after, &filaments);
         if issues > 0 {
             return Err(refuse(invalid(issues)));
         }
-        if before_fields == after {
+        if *before == after {
             return Ok(None);
         }
-        let after = FacetAnnotations::from_value(Value::Object(after))
-            .map_err(|_| PreparationError::InvalidIntent)?;
         stroke.prepared = Some((before, Arc::new(after)));
         Ok(Some((stroke, label)))
     }
 }
 
 /// `setRefinementChannel`: an emptied refinement map is removed.
-fn set_refinement(annotations: &mut Fields, channel: Channel, encoding: Option<Value>) {
-    let mut refinement = refinement_of(annotations).cloned().unwrap_or_default();
+fn set_refinement(
+    annotations: &mut FacetAnnotations,
+    channel: Channel,
+    encoding: Option<RefinementChannel>,
+) {
+    let mut refinement = annotations
+        .refinement
+        .as_ref()
+        .map(|r| r.channels().clone())
+        .unwrap_or_default();
     match encoding {
         Some(encoding) => {
             refinement.insert(u(channel.name()), encoding);
@@ -549,9 +629,9 @@ fn set_refinement(annotations: &mut Fields, channel: Channel, encoding: Option<V
             refinement.remove(&u(channel.name()));
         }
     }
-    if refinement.is_empty() {
-        annotations.remove(&u("refinement"));
+    annotations.refinement = if refinement.is_empty() {
+        None
     } else {
-        annotations.insert(u("refinement"), Value::Object(refinement));
-    }
+        Some(RefinementMap::from_channels(refinement))
+    };
 }

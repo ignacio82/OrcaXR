@@ -42,6 +42,7 @@ pub struct Facts {
     pub model_count: u64,
     pub plate_count: u64,
     pub has_selection: bool,
+    pub has_model_selection: bool,
     pub has_instance_selection: bool,
     pub can_undo: bool,
     pub can_redo: bool,
@@ -69,6 +70,10 @@ pub fn facts(
         model_count,
         plate_count: state.plates.len() as u64,
         has_selection: !selection.refs().is_empty(),
+        has_model_selection: selection
+            .refs()
+            .iter()
+            .any(|r| matches!(r, SelectionRef::Object(_) | SelectionRef::Instance(_))),
         has_instance_selection: matches!(selection.primary(), Some(SelectionRef::Instance(_))),
         can_undo: history.undo_count > 0,
         can_redo: history.redo_count > 0,
@@ -156,6 +161,7 @@ fn wire_prerequisite(p: Prerequisite) -> wire::ActionPrerequisite {
     match p {
         Prerequisite::HasModel => W::HasModel,
         Prerequisite::HasSelection => W::HasSelection,
+        Prerequisite::HasModelSelection => W::HasModelSelection,
         Prerequisite::HasInstanceSelection => W::HasInstanceSelection,
         Prerequisite::HasClipboard => W::HasClipboard,
         Prerequisite::HasGcode => W::HasGcode,
@@ -195,6 +201,7 @@ pub fn ui_state(facts: &Facts, host: &wire::CapabilityHostState) -> UiState {
         model_count: facts.model_count,
         plate_count: facts.plate_count,
         has_selection: facts.has_selection,
+        has_model_selection: facts.has_model_selection,
         simplify_previewing: host.simplify_previewing,
         calibration_session_open: host.calibration_session_open,
         has_instance_selection: facts.has_instance_selection,
@@ -317,6 +324,7 @@ pub fn page(
             model_count: facts.model_count,
             plate_count: facts.plate_count,
             has_selection: facts.has_selection,
+            has_model_selection: facts.has_model_selection,
             has_instance_selection: facts.has_instance_selection,
             can_undo: facts.can_undo,
             can_redo: facts.can_redo,

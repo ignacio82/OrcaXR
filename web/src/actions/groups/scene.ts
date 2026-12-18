@@ -239,7 +239,7 @@ export const sceneActions: Action[] = [
     group: 'scene',
     disclosure: 'toolbar',
     hint: 'Remove the selected model',
-    isEnabled: (s) => s.hasInstanceSelection,
+    isEnabled: (s) => s.hasModelSelection,
     run: (ctx) => ctx.deleteSelected(),
   },
 
@@ -348,6 +348,16 @@ export const sceneActions: Action[] = [
     menuSection: 'add',
     hint: 'Add a 20 mm XYZ calibration cube',
     run: (ctx) => ctx.addCalibration('cube'),
+  },
+  {
+    id: 'add_wave_calibration_coupon',
+    label: 'Wave overhang test coupon',
+    icon: 'calibration',
+    group: 'scene',
+    disclosure: 'menu',
+    menuSection: 'add',
+    hint: 'Add a parametric wave-overhang test coupon (cantilever, 90° corner, and bridge)',
+    run: (ctx, invocation) => ctx.addWaveCalibrationCoupon(invocation.waveCouponPreset ?? 'screening'),
   },
   {
     id: 'repair_model',

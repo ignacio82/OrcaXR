@@ -66,6 +66,7 @@ const state = (name, patch) =>
 state("one-model", {
   modelCount: 1,
   hasSelection: true,
+  hasModelSelection: true,
   hasInstanceSelection: true,
   dirty: true,
   canUndo: true,
@@ -74,6 +75,7 @@ state("two-models", {
   modelCount: 2,
   plateCount: 2,
   hasSelection: true,
+  hasModelSelection: true,
   canUndo: true,
   canRedo: true,
 });
@@ -90,6 +92,7 @@ state("clipboard", { hasClipboard: true });
 state("simplify", {
   modelCount: 1,
   hasSelection: true,
+  hasModelSelection: true,
   hasInstanceSelection: true,
   simplifyPreviewing: true,
 });
@@ -116,6 +119,7 @@ state("optional-flags-absent", {
 const busy = {
   modelCount: 2,
   hasSelection: true,
+  hasModelSelection: true,
   hasInstanceSelection: true,
   gcodeReady: true,
   canUndo: true,
@@ -156,6 +160,7 @@ for (let i = 0; i < 64; i += 1)
     modelCount: pick([0, 1, 2, 3, 17]),
     plateCount: pick([1, 1, 2, 5]),
     hasSelection: flag(),
+    hasModelSelection: flag(),
     simplifyPreviewing: pick([true, false, undefined]),
     calibrationSessionOpen: pick([true, false, undefined]),
     hasInstanceSelection: flag(),

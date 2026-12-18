@@ -4,15 +4,15 @@
     "tools/cross-platform/package-inputs.mjs": "642de6bc28a7e7cf32dfbd5150f44a9ed643a4aaa6827b7da06713dd8af700a9",
     "web/src/project/serialization/Bbs3mfProjectSerializer.ts": "b56884973e5900f00614e9b47a4f964d997a3b4d67834a2c7958d426e1ecd56c",
     "web/src/project/serialization/CanonicalEnvelope.ts": "8b0faf1d438e1b460dbdb56c783658ff737d2a1ab425e512113813048a217ee4",
-    "web/src/project/serialization/bbsCore.ts": "a52a5e5a1dcbacc0c138e27a310526179396dee1238cc02b415d30d2576271ee",
+    "web/src/project/serialization/bbsCore.ts": "9c69eedd0ed5698e111c03d4389f8c584ff03daa4b6447b14f418a530c35a684",
     "web/src/project/serialization/bbsNumbers.ts": "21673b9e047996636e248c8b5907b42c641a3c1f668299ef2e06d59d0e0f5111",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
     "web/src/project/serialization/opcPackage.ts": "7f39787564713dff268e9ff78b5ce2c0726cfb990500866dc7328ef6b7e15677",
     "web/src/project/serialization/deterministicZip.ts": "795c5d7ff767ebb8e2097d9181adc7b66fea988d1fe3540f16618934f82b188e",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "testdata/cross-platform/bbs-model-vectors.json": "8ce18fd1e60d4ed00322bf0bc788ad4f28649a0c65f8c553fab1de4f1bd7263c",
-    "testdata/cross-platform/bbs-metadata-vectors.json": "39e561411e210053f1762dfa2783186ff76c418162de371a420a9f29b3f2c244",
-    "testdata/cross-platform/bbs-settings-vectors.json": "d68c9a1d61fe33d42b816a4f9d208424c265d1e4068f40fe1439311074fe878f",
+    "testdata/cross-platform/bbs-model-vectors.json": "b0530ce0b23a5de15b90cd9c9f48ea24d0656158994c5c9055505d56c1e0ad0e",
+    "testdata/cross-platform/bbs-metadata-vectors.json": "05e29f0b2627ebf01fffe4567dacfdb2cb97879e654a0d791eb0f08779d9942d",
+    "testdata/cross-platform/bbs-settings-vectors.json": "c910f9aa20046c6918f15cf35a524255425b65255d8fb943f695106f7206558b",
     "testdata/cross-platform/package-input-vectors.json": "56f409f43131c7450ddd7a1499be537447a88f7882b57e87241c2c9f457c94e0"
   },
   "cases": [
@@ -4188,8 +4188,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -4204,7 +4204,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -4442,8 +4442,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -4458,7 +4458,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -4696,8 +4696,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -4712,7 +4712,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -4950,8 +4950,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "1e09cbd7abf798b5843eb0158904419421b8ba01821a3543bab8a0b1ff486873"
+          "bytes": 1785,
+          "sha256": "3e11348a1277aaabab7913ce2c6231c14a1815939f9cd0e7da17d0db8abdd93c"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -4966,7 +4966,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -5558,8 +5558,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -5574,7 +5574,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -5812,8 +5812,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -5828,7 +5828,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -6066,8 +6066,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -6082,7 +6082,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -6320,8 +6320,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2782,
-          "sha256": "7cadb5eadba10febe810045db8297273c07ca45fc1f5436fd0b6782ccb979c48"
+          "bytes": 2090,
+          "sha256": "649fb97e1e09d994470e2b9c4a78ed01ed0a07ad8d3a4056ec55e7dcb34dab51"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -6336,7 +6336,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -6928,8 +6928,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -6944,7 +6944,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -7182,8 +7182,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -7198,7 +7198,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -7436,8 +7436,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -7452,7 +7452,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -7690,8 +7690,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3434,
-          "sha256": "12e45203a87b47268ab1ee07d3dcb41e3e38b959aa7a717de4509f6f9f09dc97"
+          "bytes": 2396,
+          "sha256": "6ce56a529e8b0c0edb3becc3095dfefd14292e0216f7a32febf1997639dcf372"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -7706,7 +7706,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -8298,8 +8298,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -8313,8 +8313,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -8552,8 +8552,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -8567,8 +8567,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -8806,8 +8806,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -8821,8 +8821,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -9060,8 +9060,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4094,
-          "sha256": "9a54a2b3c52125c1843196cc827e4a89770a51e1ea61e54968d185de266f8e2a"
+          "bytes": 2702,
+          "sha256": "93df82017a88f4ddd644a51905ed711887769851324a3e2e15788a9c8c14a5f5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -9075,8 +9075,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -9668,8 +9668,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -9683,8 +9683,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -9922,8 +9922,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -9937,8 +9937,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -10176,8 +10176,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -10191,8 +10191,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -10430,8 +10430,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6744,
-          "sha256": "4cb16f04473c3e5e73cdc7313780e0e6210142f5855802babf850e1f327e4e0b"
+          "bytes": 3952,
+          "sha256": "9bd9d9793480eb21d2062a05db64a6ebe56c00d36b90a310c27e482ec866a17d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -10445,8 +10445,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -11038,8 +11038,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -11053,8 +11053,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -11292,8 +11292,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -11307,8 +11307,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -11546,8 +11546,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -11561,8 +11561,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -11800,8 +11800,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7401,
-          "sha256": "810c48c46edd3ac6cfd45761e9632e1356f66bfe89be004bab80a19270149f7a"
+          "bytes": 4260,
+          "sha256": "9cb78776cf9ca1ba799215892eac87e8ded7d055b3f2ca502df2178f459b94fc"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -11815,8 +11815,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -53193,8 +53193,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -53209,7 +53209,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -53447,8 +53447,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -53463,7 +53463,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -53701,8 +53701,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -53717,7 +53717,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -53955,8 +53955,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "1e09cbd7abf798b5843eb0158904419421b8ba01821a3543bab8a0b1ff486873"
+          "bytes": 1785,
+          "sha256": "3e11348a1277aaabab7913ce2c6231c14a1815939f9cd0e7da17d0db8abdd93c"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -53971,7 +53971,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -54209,8 +54209,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -54225,7 +54225,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -54463,8 +54463,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -54479,7 +54479,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -54717,8 +54717,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -54733,7 +54733,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -54971,8 +54971,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2782,
-          "sha256": "7cadb5eadba10febe810045db8297273c07ca45fc1f5436fd0b6782ccb979c48"
+          "bytes": 2090,
+          "sha256": "649fb97e1e09d994470e2b9c4a78ed01ed0a07ad8d3a4056ec55e7dcb34dab51"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -54987,7 +54987,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -55225,8 +55225,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -55241,7 +55241,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -55479,8 +55479,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -55495,7 +55495,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -55733,8 +55733,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -55749,7 +55749,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -55987,8 +55987,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3434,
-          "sha256": "12e45203a87b47268ab1ee07d3dcb41e3e38b959aa7a717de4509f6f9f09dc97"
+          "bytes": 2396,
+          "sha256": "6ce56a529e8b0c0edb3becc3095dfefd14292e0216f7a32febf1997639dcf372"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -56003,7 +56003,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -56241,8 +56241,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -56256,8 +56256,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -56495,8 +56495,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -56510,8 +56510,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -56749,8 +56749,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -56764,8 +56764,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -57003,8 +57003,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4094,
-          "sha256": "9a54a2b3c52125c1843196cc827e4a89770a51e1ea61e54968d185de266f8e2a"
+          "bytes": 2702,
+          "sha256": "93df82017a88f4ddd644a51905ed711887769851324a3e2e15788a9c8c14a5f5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -57018,8 +57018,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -57257,8 +57257,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -57272,8 +57272,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -57511,8 +57511,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -57526,8 +57526,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -57765,8 +57765,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -57780,8 +57780,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -58019,8 +58019,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6744,
-          "sha256": "4cb16f04473c3e5e73cdc7313780e0e6210142f5855802babf850e1f327e4e0b"
+          "bytes": 3952,
+          "sha256": "9bd9d9793480eb21d2062a05db64a6ebe56c00d36b90a310c27e482ec866a17d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -58034,8 +58034,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -58273,8 +58273,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -58288,8 +58288,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -58527,8 +58527,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -58542,8 +58542,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -58781,8 +58781,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -58796,8 +58796,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -59035,8 +59035,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7401,
-          "sha256": "810c48c46edd3ac6cfd45761e9632e1356f66bfe89be004bab80a19270149f7a"
+          "bytes": 4260,
+          "sha256": "9cb78776cf9ca1ba799215892eac87e8ded7d055b3f2ca502df2178f459b94fc"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -59050,8 +59050,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -114211,8 +114211,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -114227,7 +114227,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -114465,8 +114465,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -114481,7 +114481,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -114719,8 +114719,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "9617bdc530341c3e947c233bb4df6d6864214a2ff60a5d0d2b27c922ae8db8e0"
+          "bytes": 1785,
+          "sha256": "010bfb48872132262f30faaccf1140c8e8ade5e02beb58f34d5aaefb44078ff5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -114735,7 +114735,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -114973,8 +114973,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2131,
-          "sha256": "1e09cbd7abf798b5843eb0158904419421b8ba01821a3543bab8a0b1ff486873"
+          "bytes": 1785,
+          "sha256": "3e11348a1277aaabab7913ce2c6231c14a1815939f9cd0e7da17d0db8abdd93c"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -114989,7 +114989,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 1881,
-          "sha256": "648e8564ba6976c4ee80e07ccb150537c95f247541172ca393d29e8f4f1f5219"
+          "sha256": "a1943d33db49265fd8972b10f2fb390e5ad793166f27acfe001e71a8f1cfa60c"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -115227,8 +115227,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -115243,7 +115243,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -115481,8 +115481,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -115497,7 +115497,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -115735,8 +115735,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2783,
-          "sha256": "31c1ba054ceb4054debe4be0510b6b546f60ac8b6bf3a442398a62e1f0239a47"
+          "bytes": 2091,
+          "sha256": "a6b913bde2e1d791a04b58b6b218ae3ddb5092b10031bcff200f2906dbaf2b49"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -115751,7 +115751,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -115989,8 +115989,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 2782,
-          "sha256": "7cadb5eadba10febe810045db8297273c07ca45fc1f5436fd0b6782ccb979c48"
+          "bytes": 2090,
+          "sha256": "649fb97e1e09d994470e2b9c4a78ed01ed0a07ad8d3a4056ec55e7dcb34dab51"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -116005,7 +116005,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 2786,
-          "sha256": "5e71b44c2963ace03f0ca8c31d28091596d98a64579985a5f43e34c002c43a32"
+          "sha256": "11b24dbd418b978258111018d97f3a1cb12f9578002a0a79594e8fbd5eb6f43d"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -116243,8 +116243,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -116259,7 +116259,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -116497,8 +116497,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -116513,7 +116513,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -116751,8 +116751,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3436,
-          "sha256": "0f13714a5abc1a7ea58328e3d2a65b00b2665e91c54ee482aa5ae4226fce4e72"
+          "bytes": 2398,
+          "sha256": "49c4ae9d089d96811b95dc9a578f2151deee4c7d75f1e71d7fb2f20d13bd4b98"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -116767,7 +116767,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -117005,8 +117005,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 3434,
-          "sha256": "12e45203a87b47268ab1ee07d3dcb41e3e38b959aa7a717de4509f6f9f09dc97"
+          "bytes": 2396,
+          "sha256": "6ce56a529e8b0c0edb3becc3095dfefd14292e0216f7a32febf1997639dcf372"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -117021,7 +117021,7 @@
         {
           "path": "Metadata/model_settings.config",
           "bytes": 3691,
-          "sha256": "f68c10b17630f115a89ef661f09919d63b36a0f4d03c7f2763b02bd10ecadaa6"
+          "sha256": "10a21fbaab1fbfc28343f86468caf368977e404e1b28912fb2de4e829fdcd2d3"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -117259,8 +117259,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -117274,8 +117274,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -117513,8 +117513,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -117528,8 +117528,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -117767,8 +117767,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4095,
-          "sha256": "a5dc7a986f77851f5a0491b878c015fe50c9abcc484991107e14ddd78d34347d"
+          "bytes": 2703,
+          "sha256": "aa49867985bb66710b14baf77a30329aefb5758ce13fa33cd1dc3c56fa96950e"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -117782,8 +117782,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -118021,8 +118021,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 4094,
-          "sha256": "9a54a2b3c52125c1843196cc827e4a89770a51e1ea61e54968d185de266f8e2a"
+          "bytes": 2702,
+          "sha256": "93df82017a88f4ddd644a51905ed711887769851324a3e2e15788a9c8c14a5f5"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -118036,8 +118036,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 4598,
-          "sha256": "6a4237ae404f6fe18678edc075bad82d64d8e5accecae6f35882532abff05ff5"
+          "bytes": 4596,
+          "sha256": "82f452ee4ed5097146fb2e12e39d9604a687a0fe1a99f8912db080c1b041738e"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -118275,8 +118275,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -118290,8 +118290,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -118529,8 +118529,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -118544,8 +118544,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -118783,8 +118783,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6726,
-          "sha256": "b10505c666aaf2d3b647692510e1ea83ed3b6325b8649d5db996cf4c5e3e94af"
+          "bytes": 3934,
+          "sha256": "9b79c281197dc7ff4f490bb6fe8b8be8dfa4fae77a3d5dfd6ebb3c84f0858b1d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -118798,8 +118798,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -119037,8 +119037,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 6744,
-          "sha256": "4cb16f04473c3e5e73cdc7313780e0e6210142f5855802babf850e1f327e4e0b"
+          "bytes": 3952,
+          "sha256": "9bd9d9793480eb21d2062a05db64a6ebe56c00d36b90a310c27e482ec866a17d"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -119052,8 +119052,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 8230,
-          "sha256": "fe9cd9a64ff30d151f36fffca3825bac5f6b45a9c94bb8a0796827cf52891314"
+          "bytes": 8218,
+          "sha256": "6e135f0ea882349c4c4552471bed2eb063a94efeda7850a6e013bc3020361876"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -119291,8 +119291,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -119306,8 +119306,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -119545,8 +119545,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -119560,8 +119560,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -119799,8 +119799,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7382,
-          "sha256": "0583eb7d90d1ecf12f31f93e97a5872e11b1304dc02d4870acf36171505d6d98"
+          "bytes": 4241,
+          "sha256": "8aae9b1f3c02ef267b1d6818d3c8e94e7434af9dee2e214a59676e29ae75a67f"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -119814,8 +119814,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",
@@ -120053,8 +120053,8 @@
       "members": [
         {
           "path": "3D/3dmodel.model",
-          "bytes": 7401,
-          "sha256": "810c48c46edd3ac6cfd45761e9632e1356f66bfe89be004bab80a19270149f7a"
+          "bytes": 4260,
+          "sha256": "9cb78776cf9ca1ba799215892eac87e8ded7d055b3f2ca502df2178f459b94fc"
         },
         {
           "path": "3D/_rels/3dmodel.model.rels",
@@ -120068,8 +120068,8 @@
         },
         {
           "path": "Metadata/model_settings.config",
-          "bytes": 9140,
-          "sha256": "54a5c90cc9426cc7ef23b0ec1a896d5bb17321bd62a3435978a99ed2dcfb48a2"
+          "bytes": 9127,
+          "sha256": "f24792268cb1a6fe641841cb4b348d97d5891eacd2dbc37eb4cdf8d46c5da6ad"
         },
         {
           "path": "Metadata/orcaxr/assets/0001-fnv1a64-7ab76be23e8693f5-48579fa3e9c6c272.bin",

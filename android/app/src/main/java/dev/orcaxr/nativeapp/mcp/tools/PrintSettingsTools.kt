@@ -1,11 +1,16 @@
 package dev.orcaxr.nativeapp.mcp.tools
 
 import dev.orcaxr.core.ProjectIntents
+import dev.orcaxr.core.ProjectSettingsOverrideSnapshot
 import dev.orcaxr.nativeapp.mcp.McpContext
 import dev.orcaxr.nativeapp.mcp.McpJson
 import dev.orcaxr.nativeapp.mcp.McpToolRegistry
 import dev.orcaxr.nativeapp.mcp.McpToolResult
+import dev.orcaxr.nativeapp.prepare.MiniJson
 import dev.orcaxr.nativeapp.prepare.ProcessSettings
+import dev.orcaxr.nativeapp.prepare.WaveDisclosureTier
+import dev.orcaxr.nativeapp.prepare.WaveOverhangs
+import dev.orcaxr.nativeapp.prepare.WaveValueSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -15,11 +20,222 @@ import kotlinx.coroutines.withContext
  * Accessible by AI agents via MCP and the on-device voice assistant.
  */
 object PrintSettingsTools {
+    private val WAVE_ALIAS_KEYS = listOf(
+        WaveOverhangs.MASTER_KEY,
+        "wave_overhang_pattern",
+        "wave_overhang_print_speed",
+        "wave_overhang_flow_mm3_per_mm",
+        "wave_overhang_floor_layers",
+        "wave_overhang_floor_use_hilbert",
+    )
+
     private fun utf16(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+
+    internal fun buildGetPrintSettingsPayload(
+        snapshot: ProjectSettingsOverrideSnapshot,
+        activeToolheads: List<Int>? = null,
+        hasScopedWaveOverrides: Boolean = false,
+    ): Map<String, Any?> {
+        val settings = ProcessSettings.resolve(snapshot)
+        val wave = WaveOverhangs.resolve(
+            snapshot = snapshot,
+            activeToolheads = activeToolheads,
+            hasScopedWaveOverrides = hasScopedWaveOverrides,
+        )
+        fun waveVal(key: String): Any? = wave.options.firstOrNull { it.option.key == key }?.value
+        val activeWaveOverrides = linkedMapOf<String, Any?>()
+        val essentialWave = linkedMapOf<String, Any?>()
+        for (opt in wave.options) {
+            if (opt.source == WaveValueSource.OVERRIDE) {
+                activeWaveOverrides[opt.option.key] = opt.value
+            }
+            if (opt.option.disclosureTier == WaveDisclosureTier.ESSENTIAL) {
+                essentialWave[opt.option.key] = opt.value
+            }
+        }
+        return mapOf(
+            "brim_type" to settings.brimType,
+            "is_brim_disabled" to settings.isBrimDisabled,
+            "brim_width_mm" to settings.brimWidthMm,
+            "brim_object_gap_mm" to settings.brimObjectGapMm,
+            "enable_support" to settings.enableSupport,
+            "support_type" to settings.supportType,
+            "support_style" to settings.supportStyle,
+            "support_on_build_plate_only" to settings.supportOnBuildPlateOnly,
+            "support_threshold_angle" to settings.supportThresholdAngle,
+            "support_top_z_distance_mm" to settings.supportTopZDistanceMm,
+            "layer_height_mm" to settings.layerHeightMm,
+            "sparse_infill_density" to settings.sparseInfillDensity,
+            "wall_loops" to settings.wallLoops,
+            "wave_overhangs" to wave.enabled,
+            "wave_overhang_pattern" to waveVal("wave_overhang_pattern"),
+            "wave_overhang_print_speed" to waveVal("wave_overhang_print_speed"),
+            "wave_overhang_flow_mm3_per_mm" to waveVal("wave_overhang_flow_mm3_per_mm"),
+            "wave_overhang_floor_layers" to waveVal("wave_overhang_floor_layers"),
+            "wave_overhang_floor_use_hilbert" to waveVal("wave_overhang_floor_use_hilbert"),
+            "wave_overhang_notices" to wave.notices.map { it.id },
+            "wave_overhangs_detail" to mapOf(
+                "enabled" to wave.enabled,
+                "active_overrides" to activeWaveOverrides,
+                "essential" to essentialWave,
+                "notices" to wave.notices.map { it.id },
+                "inert_overrides" to wave.compatOverrideKeys,
+                "advanced_override_count" to wave.advancedOverrideCount,
+            ),
+            "has_overrides" to settings.hasOverrides,
+            "total_overrides_count" to settings.totalOverridesCount,
+        )
+    }
+
+    internal data class UpdatePlan(
+        val ok: Boolean,
+        val nextOverridesJson: String? = null,
+        val appliedChanges: List<String> = emptyList(),
+        val inertWarnings: List<String> = emptyList(),
+        val errorMessage: String? = null,
+    )
+
+    internal fun planPrintSettingsUpdate(
+        currentOverridesJson: String,
+        args: Map<String, Any?>,
+    ): UpdatePlan {
+        var nextOverrides = currentOverridesJson
+        val appliedChanges = mutableListOf<String>()
+
+        if (args["reset_overrides"] == true) {
+            val includeWave = args["reset_wave_overhangs"] != false
+            nextOverrides = ProcessSettings.withoutOverrides(nextOverrides, includeWave = includeWave)
+            appliedChanges.add(
+                if (includeWave) "Reset all process and wave-overhang overrides to profile defaults"
+                else "Reset process overrides to profile defaults (kept wave-overhang overrides)",
+            )
+        }
+
+        (args["brim_type"] as? String)?.let { type ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_BRIM_TYPE, type)
+            appliedChanges.add("brim_type = $type")
+        }
+
+        (args["brim_width_mm"] as? Number)?.let { width ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_BRIM_WIDTH, width)
+            appliedChanges.add("brim_width = ${width}mm")
+        }
+
+        (args["enable_support"] as? Boolean)?.let { enable ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_ENABLE_SUPPORT, if (enable) "1" else "0")
+            appliedChanges.add("enable_support = $enable")
+        }
+
+        (args["support_type"] as? String)?.let { type ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_TYPE, type)
+            appliedChanges.add("support_type = $type")
+        }
+
+        (args["support_style"] as? String)?.let { style ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_STYLE, style)
+            appliedChanges.add("support_style = $style")
+        }
+
+        (args["support_on_build_plate_only"] as? Boolean)?.let { onPlate ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_ON_BUILD_PLATE_ONLY, if (onPlate) "1" else "0")
+            appliedChanges.add("support_on_build_plate_only = $onPlate")
+        }
+
+        (args["support_threshold_angle"] as? Number)?.let { angle ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_THRESHOLD_ANGLE, angle)
+            appliedChanges.add("support_threshold_angle = ${angle}°")
+        }
+
+        (args["sparse_infill_density"] as? String)?.let { infill ->
+            val formatted = if (infill.endsWith("%")) infill else "$infill%"
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SPARSE_INFILL_DENSITY, formatted)
+            appliedChanges.add("sparse_infill_density = $formatted")
+        }
+
+        (args["wall_loops"] as? Number)?.let { walls ->
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_WALL_LOOPS, walls.toInt())
+            appliedChanges.add("wall_loops = ${walls.toInt()}")
+        }
+
+        (args["layer_height_mm"] as? Number)?.let { layerHeight ->
+            val clamped = layerHeight.toDouble().coerceIn(0.04, 1.2)
+            nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_LAYER_HEIGHT, clamped)
+            appliedChanges.add("layer_height = $clamped mm")
+        }
+
+        // Atomic fail-closed wave-overhang batch validation (aliases + wave_overrides + reset_wave_overhangs)
+        val rawWaveOverrides = args["wave_overrides"]
+        val waveOverridesMap: Map<String, Any?> = when (rawWaveOverrides) {
+            null -> emptyMap()
+            is Map<*, *> -> {
+                val out = linkedMapOf<String, Any?>()
+                for ((k, v) in rawWaveOverrides) {
+                    if (k !is String) {
+                        return UpdatePlan(ok = false, errorMessage = "wave_overrides keys must be strings.")
+                    }
+                    out[k] = v
+                }
+                out
+            }
+            else -> return UpdatePlan(ok = false, errorMessage = "wave_overrides must be an object mapping wave option keys to values (or null to clear).")
+        }
+
+        val waveAliases = linkedMapOf<String, Any?>()
+        for (aliasKey in WAVE_ALIAS_KEYS) {
+            if (args.containsKey(aliasKey) && args[aliasKey] != null) {
+                waveAliases[aliasKey] = args[aliasKey]
+            }
+        }
+        val resetWave = args["reset_wave_overhangs"] == true
+        var inertWarnings: List<String> = emptyList()
+
+        if (waveAliases.isNotEmpty() || waveOverridesMap.isNotEmpty() || resetWave) {
+            val batch = WaveOverhangs.withBatchOverrides(
+                overrides = MiniJson.parseMap(nextOverrides),
+                aliases = waveAliases,
+                waveOverrides = waveOverridesMap,
+                resetWaveOverhangs = resetWave,
+            )
+            if (!batch.ok) {
+                val detail = batch.errors.map { err ->
+                    buildMap<String, Any?> {
+                        put("key", err.key)
+                        put("code", err.code)
+                        if (err.min != null) put("min", err.min)
+                        if (err.max != null) put("max", err.max)
+                        if (err.choices != null) put("choices", err.choices)
+                    }
+                }
+                return UpdatePlan(
+                    ok = false,
+                    errorMessage = "Invalid wave-overhang settings (no changes applied): ${McpJson.stringify(mapOf("errors" to detail))}",
+                )
+            }
+            nextOverrides = MiniJson.serializeMap(batch.overrides!!)
+            inertWarnings = batch.inertWarnings
+            if (resetWave) appliedChanges.add("Reset wave-overhang overrides to defaults")
+            for ((k, v) in waveAliases) appliedChanges.add("$k = $v")
+            for ((k, v) in waveOverridesMap) {
+                if (v == null) appliedChanges.add("$k = <cleared>")
+                else appliedChanges.add("$k = $v")
+            }
+        }
+
+        if (appliedChanges.isEmpty()) {
+            return UpdatePlan(ok = false, errorMessage = "No valid settings updates were provided.")
+        }
+        return UpdatePlan(
+            ok = true,
+            nextOverridesJson = nextOverrides,
+            appliedChanges = appliedChanges,
+            inertWarnings = inertWarnings,
+        )
+    }
+
     fun register(registry: McpToolRegistry, context: McpContext) {
         registry.registerTool(
             name = "get_print_settings",
-            description = "Get the current 3D print process settings including brim (bed adhesion), supports, infill, and wall loops.",
+            description = "Get the current 3D print process settings including brim (bed adhesion), supports, infill, wall loops, and wave overhangs.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to emptyMap<String, Any>(),
@@ -36,23 +252,17 @@ object PrintSettingsTools {
                 return@registerTool McpToolResult.error("Failed to read settings snapshot: ${t.message}")
             }
 
-            val settings = ProcessSettings.resolve(snapshot)
-            val settingsMap = mapOf(
-                "brim_type" to settings.brimType,
-                "is_brim_disabled" to settings.isBrimDisabled,
-                "brim_width_mm" to settings.brimWidthMm,
-                "brim_object_gap_mm" to settings.brimObjectGapMm,
-                "enable_support" to settings.enableSupport,
-                "support_type" to settings.supportType,
-                "support_style" to settings.supportStyle,
-                "support_on_build_plate_only" to settings.supportOnBuildPlateOnly,
-                "support_threshold_angle" to settings.supportThresholdAngle,
-                "support_top_z_distance_mm" to settings.supportTopZDistanceMm,
-                "layer_height_mm" to settings.layerHeightMm,
-                "sparse_infill_density" to settings.sparseInfillDensity,
-                "wall_loops" to settings.wallLoops,
-                "has_overrides" to settings.hasOverrides,
-                "total_overrides_count" to settings.totalOverridesCount,
+            val activeTools = runCatching { project.resolveActivePlateToolheads(snapshot) }.getOrNull()
+            val preliminary = WaveOverhangs.resolve(snapshot, activeToolheads = activeTools, hasScopedWaveOverrides = false)
+            val hasScoped = if (!preliminary.enabled) {
+                runCatching { workspace.usesWaveOverhangs().get() }.getOrDefault(false)
+            } else {
+                false
+            }
+            val settingsMap = buildGetPrintSettingsPayload(
+                snapshot = snapshot,
+                activeToolheads = activeTools,
+                hasScopedWaveOverrides = hasScoped,
             )
 
             McpToolResult.text(McpJson.stringify(settingsMap, indent = 2))
@@ -60,7 +270,7 @@ object PrintSettingsTools {
 
         registry.registerTool(
             name = "update_print_settings",
-            description = "Update 3D print process settings such as disabling or configuring brim, toggling supports (tree/normal), infill, or walls.",
+            description = "Update 3D print process settings such as disabling or configuring brim, toggling supports (tree/normal), infill, walls, or any wave-overhang setting.",
             inputSchema = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
@@ -107,9 +317,43 @@ object PrintSettingsTools {
                         "type" to "integer",
                         "description" to "Number of wall perimeters/loops (e.g. 2).",
                     ),
+                    "wave_overhangs" to mapOf(
+                        "type" to "boolean",
+                        "description" to "Enable or disable experimental wave overhangs for support-free steep/horizontal overhangs.",
+                    ),
+                    "wave_overhang_pattern" to mapOf(
+                        "type" to "string",
+                        "description" to "Wave overhang ring pattern: 'smart', 'monotonic', or 'zigzag'.",
+                        "enum" to listOf("smart", "monotonic", "zigzag"),
+                    ),
+                    "wave_overhang_print_speed" to mapOf(
+                        "type" to "number",
+                        "description" to "Wave overhang print speed in mm/s (1.5-2.5 recommended, min 0.1).",
+                    ),
+                    "wave_overhang_flow_mm3_per_mm" to mapOf(
+                        "type" to "number",
+                        "description" to "Wave overhang flow in mm3/mm (0.15 default for 0.4mm nozzle, range 0.02-1.5).",
+                    ),
+                    "wave_overhang_floor_layers" to mapOf(
+                        "type" to "integer",
+                        "description" to "Number of solid floor layers above wave overhangs (0-20).",
+                    ),
+                    "wave_overhang_floor_use_hilbert" to mapOf(
+                        "type" to "boolean",
+                        "description" to "Use Hilbert curve infill for floor layers above wave overhangs to reduce warping.",
+                    ),
+                    "wave_overrides" to mapOf(
+                        "type" to "object",
+                        "description" to "Map of any of the 38 wave-overhang keys to values (or null to clear an individual key). Validated atomically fail-closed against contracts/wave-overhangs.json.",
+                        "additionalProperties" to true,
+                    ),
+                    "reset_wave_overhangs" to mapOf(
+                        "type" to "boolean",
+                        "description" to "If true, clears all wave-overhang overrides back to defaults. Set false alongside reset_overrides=true to keep wave overrides.",
+                    ),
                     "reset_overrides" to mapOf(
                         "type" to "boolean",
-                        "description" to "If true, resets all process overrides back to the active preset defaults.",
+                        "description" to "If true, resets all process (and wave-overhang unless reset_wave_overhangs=false) overrides back to profile defaults.",
                     ),
                 ),
                 "additionalProperties" to false,
@@ -125,83 +369,33 @@ object PrintSettingsTools {
                 return@registerTool McpToolResult.error("Failed to read settings snapshot: ${t.message}")
             }
 
-            var nextOverrides = snapshot.overridesJson
-            val appliedChanges = mutableListOf<String>()
-
-            if (args["reset_overrides"] == true) {
-                nextOverrides = ProcessSettings.withoutOverrides(nextOverrides)
-                appliedChanges.add("Reset all process overrides to profile defaults")
-            }
-
-            (args["brim_type"] as? String)?.let { type ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_BRIM_TYPE, type)
-                appliedChanges.add("brim_type = $type")
-            }
-
-            (args["brim_width_mm"] as? Number)?.let { width ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_BRIM_WIDTH, width)
-                appliedChanges.add("brim_width = ${width}mm")
-            }
-
-            (args["enable_support"] as? Boolean)?.let { enable ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_ENABLE_SUPPORT, if (enable) "1" else "0")
-                appliedChanges.add("enable_support = $enable")
-            }
-
-            (args["support_type"] as? String)?.let { type ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_TYPE, type)
-                appliedChanges.add("support_type = $type")
-            }
-
-            (args["support_style"] as? String)?.let { style ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_STYLE, style)
-                appliedChanges.add("support_style = $style")
-            }
-
-            (args["support_on_build_plate_only"] as? Boolean)?.let { onPlate ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_ON_BUILD_PLATE_ONLY, if (onPlate) "1" else "0")
-                appliedChanges.add("support_on_build_plate_only = $onPlate")
-            }
-
-            (args["support_threshold_angle"] as? Number)?.let { angle ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SUPPORT_THRESHOLD_ANGLE, angle)
-                appliedChanges.add("support_threshold_angle = ${angle}°")
-            }
-
-            (args["sparse_infill_density"] as? String)?.let { infill ->
-                val formatted = if (infill.endsWith("%")) infill else "$infill%"
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_SPARSE_INFILL_DENSITY, formatted)
-                appliedChanges.add("sparse_infill_density = $formatted")
-            }
-
-            (args["wall_loops"] as? Number)?.let { walls ->
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_WALL_LOOPS, walls.toInt())
-                appliedChanges.add("wall_loops = ${walls.toInt()}")
-            }
-
-            (args["layer_height_mm"] as? Number)?.let { layerHeight ->
-                val clamped = layerHeight.toDouble().coerceIn(0.04, 1.2)
-                nextOverrides = ProcessSettings.withValue(nextOverrides, ProcessSettings.KEY_LAYER_HEIGHT, clamped)
-                appliedChanges.add("layer_height = $clamped mm")
-            }
-
-            if (appliedChanges.isEmpty()) {
-                return@registerTool McpToolResult.error("No valid settings updates were provided.")
+            val plan = planPrintSettingsUpdate(snapshot.overridesJson, args)
+            if (!plan.ok || plan.nextOverridesJson == null) {
+                return@registerTool McpToolResult.error(plan.errorMessage ?: "Invalid print settings update.")
             }
 
             try {
                 workspace.applyProjectSettingsOverrides(
                     inheritedConfigJson = snapshot.inheritedConfigJson,
-                    overridesJson = nextOverrides,
+                    overridesJson = plan.nextOverridesJson,
                     sourceRevision = snapshot.sourceRevision,
                     sourceHash = snapshot.sourceHash,
                 ).get()
                 project.refreshPrintSettings()
+                project.refreshWaveSettings()
             } catch (t: Throwable) {
                 return@registerTool McpToolResult.error("Failed to commit settings update: ${t.message}")
             }
 
-            McpToolResult.text("Successfully updated print process settings:\n" + appliedChanges.joinToString("\n• ", prefix = "• "))
+            val response = buildString {
+                append("Successfully updated print process settings:\n")
+                append(plan.appliedChanges.joinToString("\n• ", prefix = "• "))
+                if (plan.inertWarnings.isNotEmpty()) {
+                    append("\n\nInert compatibility warnings (ignored by engine): ")
+                    append(plan.inertWarnings.joinToString(", "))
+                }
+            }
+            McpToolResult.text(response)
         }
 
         registry.registerTool(

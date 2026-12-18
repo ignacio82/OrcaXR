@@ -459,7 +459,7 @@ pub(super) fn record_value(fields: BTreeMap<Cow<'_, [u16]>, &dyn Encode>) -> io:
             .collect::<Result<_, _>>()?,
     ))
 }
-fn check_finite(value: &Value) -> Result<(), ShapeError> {
+pub(super) fn check_finite(value: &Value) -> Result<(), ShapeError> {
     enum Children<'a> {
         Array(std::slice::Iter<'a, Value>),
         Object(std::collections::btree_map::Values<'a, Vec<u16>, Value>),

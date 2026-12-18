@@ -78,6 +78,8 @@
     <string name="wave_choice_monotonic">単調</string>
     <string name="wave_choice_aligned">整列</string>
     <string name="wave_choice_random">ランダム</string>
+    <string name="wave_advanced">高度な設定</string>
+    <string name="wave_mode_custom">カスタム</string>
     <string name="project_view_menu">表示</string>
     <string name="project_help_menu">ヘルプ</string>
     <string name="help_shortcuts">ショートカット</string>
@@ -86,6 +88,7 @@
     <string name="help_check_updates">更新を確認</string>
     <string name="help_setup_wizard">セットアップ ウィザード</string>
     <string name="presets_export_bundle">プリセットバンドルをエクスポート</string>
+    <string name="presets_tab_custom">カスタム</string>
     <string name="calib_send_printer_btn">プリンタへ送信</string>
     <string name="calib_history_delete_btn">削除</string>
     <string name="smart_paint_cancel">取消し</string>

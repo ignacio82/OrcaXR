@@ -669,47 +669,55 @@ fn dependent_paths<E>(state: &ProjectState, id: &[u16]) -> Result<Vec<Vec<u16>>,
                 if is(&volume.filament_id) {
                     paths.push(u(&format!("{volume_path}.filamentId")));
                 }
-                if let Value::Array(assignments) = volume.annotations.color.value() {
-                    for (i, assignment) in assignments.iter().enumerate() {
-                        if let Value::Object(a) = assignment
-                            && matches!(a.get(&u("value")), Some(Value::String(v)) if v == id)
-                        {
-                            paths.push(u(&format!("{volume_path}.annotations.color[{i}].value")));
-                        }
+                volume.annotations.color.for_each_text_value(|i, v, _| {
+                    if v == id {
+                        paths.push(u(&format!("{volume_path}.annotations.color[{i}].value")));
                     }
-                }
-                let encoding = match volume
+                });
+                if let Some(color_ref) = volume
                     .annotations
                     .refinement
                     .as_ref()
-                    .map(JsonObject::value)
+                    .and_then(|r| r.get("color"))
                 {
-                    Some(Value::Object(r)) => r.get(&u("color")),
-                    _ => None,
-                };
-                if let Some(encoding) = encoding {
-                    let triangle_count = match encoding {
-                        Value::Object(e) => match e.get(&u("triangleCount")) {
-                            Some(Value::Number(n)) => *n,
-                            _ => volume.source.triangle_count.get(),
-                        },
-                        _ => volume.source.triangle_count.get(),
-                    };
-                    let channel = FacetChannel::decode(
-                        Channel::Color,
-                        volume.annotations.color.value(),
-                        Some(encoding),
-                        &ValidationOptions::new(triangle_count, ""),
-                    )
-                    .map_err(|_| CommandError::domain("Facet paint cannot be scanned"))?;
-                    if let Some(encoding) = channel.encoding() {
-                        encoding.visit_assigned(|value, path| {
-                            if matches!(value, crate::facets::PaintValue::Text(v) if v.as_ref() == id) {
-                                paths.push(u(&format!(
-                                    "{volume_path}.annotations.refinement.color.{path}"
-                                )));
+                    match color_ref {
+                        crate::model::RefinementChannel::Compact(encoding) => {
+                            encoding.visit_assigned(|value, path| {
+                                if matches!(value, crate::facets::PaintValue::Text(v) if v.as_ref() == id) {
+                                    paths.push(u(&format!(
+                                        "{volume_path}.annotations.refinement.color.{path}"
+                                    )));
+                                }
+                            });
+                        }
+                        crate::model::RefinementChannel::Raw(encoding) => {
+                            let triangle_count = match encoding.as_ref() {
+                                Value::Object(e) => match e.get(&u("triangleCount")) {
+                                    Some(Value::Number(n)) => *n,
+                                    _ => volume.source.triangle_count.get(),
+                                },
+                                _ => volume.source.triangle_count.get(),
+                            };
+                            let color_val = volume.annotations.color.to_value().map_err(|_| {
+                                CommandError::domain("Facet paint cannot be scanned")
+                            })?;
+                            let channel = FacetChannel::decode(
+                                Channel::Color,
+                                &color_val,
+                                Some(encoding.as_ref()),
+                                &ValidationOptions::new(triangle_count, ""),
+                            )
+                            .map_err(|_| CommandError::domain("Facet paint cannot be scanned"))?;
+                            if let Some(encoding) = channel.encoding() {
+                                encoding.visit_assigned(|value, path| {
+                                    if matches!(value, crate::facets::PaintValue::Text(v) if v.as_ref() == id) {
+                                        paths.push(u(&format!(
+                                            "{volume_path}.annotations.refinement.color.{path}"
+                                        )));
+                                    }
+                                });
                             }
-                        });
+                        }
                     }
                 }
             }

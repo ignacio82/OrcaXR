@@ -22,6 +22,7 @@ fn facts_value<P: TimestampPolicy>(session: &ProjectSession<P>) -> Value {
         f.model_count,
         f.plate_count,
         f.has_selection,
+        f.has_model_selection,
         f.has_instance_selection,
         f.can_undo,
         f.can_redo,

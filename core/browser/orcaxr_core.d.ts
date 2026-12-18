@@ -32,6 +32,10 @@ export class GcodeSession {
      */
     toolpathObj(): Uint8Array;
     view(request: string): Uint8Array;
+    /**
+     * Opt-in Wave Overhangs confirmation scan over the sealed source.
+     */
+    waveScan(): string;
     whole(): Uint8Array;
     window(first: number, last: number): Uint8Array;
 }
@@ -56,6 +60,7 @@ export interface InitOutput {
     readonly gcodesession_textWindow: (a: number, b: number, c: number) => [number, number, number, number];
     readonly gcodesession_toolpathObj: (a: number) => [number, number, number, number];
     readonly gcodesession_view: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly gcodesession_waveScan: (a: number) => [number, number, number, number];
     readonly gcodesession_whole: (a: number) => [number, number, number, number];
     readonly gcodesession_window: (a: number, b: number, c: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

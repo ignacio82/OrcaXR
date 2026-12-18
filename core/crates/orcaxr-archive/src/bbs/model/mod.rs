@@ -19,7 +19,11 @@ use orcaxr_project::{
     validation::ValidatedProject,
 };
 use paint::Paint;
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    sync::Arc,
+};
 const NS: &str = "https://orcaxr.martinez.fyi/3mf/project/1";
 pub const PATH: &str = "3D/3dmodel.model";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,11 +170,47 @@ struct Material<'a> {
 struct Volume<'a> {
     value: &'a ProjectVolume,
     id: usize,
+    emit_leaf: bool,
     mesh: Option<Mesh>,
     attributes: Attributes<'a>,
     component: Attributes<'a>,
     facets: Facets<'a>,
     paint: Paint<'a>,
+}
+#[derive(Clone, Copy)]
+enum PaintWarning {
+    RefinedColor(u64),
+    UnavailableColor,
+    Brim,
+}
+struct SharedLeaf<'a> {
+    id: usize,
+    volume: &'a ProjectVolume,
+    paint_warnings: Vec<PaintWarning>,
+}
+fn extension_field<'a>(volume: &'a ProjectVolume, key: &str) -> Option<&'a Value> {
+    volume
+        .extension_data
+        .as_ref()
+        .and_then(|data| field(data.value(), key))
+}
+fn shared_leaf_matches(cand: &ProjectVolume, volume: &ProjectVolume) -> bool {
+    let cand_object = extension_field(cand, attributes::OBJECT);
+    let vol_object = extension_field(volume, attributes::OBJECT);
+    if cand_object != vol_object {
+        return false;
+    }
+    let cand_facets = extension_field(cand, attributes::FACET);
+    let vol_facets = extension_field(volume, attributes::FACET);
+    if cand_facets != vol_facets {
+        return false;
+    }
+    if cand_facets.is_some()
+        && cand.source.triangle_count.get() != volume.source.triangle_count.get()
+    {
+        return false;
+    }
+    Arc::ptr_eq(&cand.annotations, &volume.annotations) || cand.annotations == volume.annotations
 }
 struct Instance<'a> {
     value: &'a ProjectInstance,
@@ -284,6 +324,12 @@ impl<'a> Authoring<'a> {
         let mut namespaces = Namespaces::default();
         let mut objects = Vec::new();
         let mut cache = BTreeMap::<&[u16], Result<Mesh, MeshOmission>>::new();
+        // Deduplicate identical leaf mesh+paint `<object>`s across DIFFERENT
+        // parent objects (e.g. multi-copy plates where N objects reference one
+        // shared painted mesh). Each parent tracks its own `used_in_parent` set
+        // so two volumes inside the SAME parent never collide on `<part id>`.
+        let mut shared_leaves =
+            BTreeMap::<(&[u16], &[u16], Option<usize>), Vec<SharedLeaf<'a>>>::new();
         let mut next = 1usize;
         let mut flags = [false; 3];
         for (plate_index, plate) in plates.iter().enumerate() {
@@ -298,6 +344,7 @@ impl<'a> Authoring<'a> {
                 let object_index = objects.len();
                 let mut volumes = Vec::new();
                 let mut instances = Vec::new();
+                let mut used_in_parent = BTreeSet::<usize>::new();
                 let attributes = attributes::read(
                     object.extension_data.as_ref(),
                     attributes::OBJECT,
@@ -320,8 +367,6 @@ impl<'a> Authoring<'a> {
                     budget.record()?;
                     budget.text(volume.id.as_utf16())?;
                     budget.text(volume.name.units())?;
-                    let id = next;
-                    next = next.checked_add(1).ok_or(Error::ResourceLimit)?;
                     let asset_id = volume.source.asset_id.as_utf16();
                     budget.text(asset_id)?;
                     if let Some(id) = &volume.filament_id {
@@ -344,6 +389,76 @@ impl<'a> Authoring<'a> {
                         };
                         cache.insert(asset_id, mesh);
                     }
+                    let resolved_slot = volume
+                        .filament_id
+                        .as_ref()
+                        .or(object.filament_id.as_ref())
+                        .and_then(|id| slots.get(id.as_utf16()).copied());
+                    let leaf_key = (asset_id, volume.name.units(), resolved_slot);
+                    let reused = match &cache[asset_id] {
+                        Ok(mesh) => shared_leaves
+                            .get(&leaf_key)
+                            .and_then(|bucket| {
+                                bucket.iter().find(|cand| {
+                                    !used_in_parent.contains(&cand.id)
+                                        && shared_leaf_matches(cand.volume, volume)
+                                })
+                            })
+                            .map(|cand| (cand.id, cand.paint_warnings.clone(), mesh.clone())),
+                        Err(_) => None,
+                    };
+                    if let Some((id, paint_warnings, mesh)) = reused {
+                        used_in_parent.insert(id);
+                        if volume
+                            .filament_id
+                            .as_ref()
+                            .is_some_and(|id| !slots.contains_key(id.as_utf16()))
+                        {
+                            warnings.push(Warning::UnavailableAssignment {
+                                object: object_index,
+                                volume: Some(vi),
+                            });
+                        }
+                        let component = attributes::read(
+                            volume.extension_data.as_ref(),
+                            attributes::COMPONENT,
+                            &mut namespaces,
+                            &mut budget,
+                            &mut cancelled,
+                        )?;
+                        for w in paint_warnings {
+                            warnings.push(match w {
+                                PaintWarning::RefinedColor(triangle) => Warning::RefinedColor {
+                                    object: object_index,
+                                    volume: vi,
+                                    triangle,
+                                },
+                                PaintWarning::UnavailableColor => Warning::UnavailableColor {
+                                    object: object_index,
+                                    volume: vi,
+                                },
+                                PaintWarning::Brim => Warning::Brim {
+                                    object: object_index,
+                                    volume: vi,
+                                },
+                            });
+                        }
+                        volumes.push(Volume {
+                            value: volume,
+                            id,
+                            emit_leaf: false,
+                            mesh: Some(mesh),
+                            attributes: Vec::new(),
+                            component,
+                            facets: Vec::new(),
+                            paint: Paint {
+                                entries: Vec::new(),
+                            },
+                        });
+                        continue;
+                    }
+                    let id = next;
+                    next = next.checked_add(1).ok_or(Error::ResourceLimit)?;
                     let mesh = match &cache[asset_id] {
                         Ok(mesh) => {
                             Budget::charge(&mut budget.remaining.vertices, mesh.vertex_count())?;
@@ -397,6 +512,7 @@ impl<'a> Authoring<'a> {
                     {
                         return Err(Error::FacetIndex);
                     }
+                    let warn_start = warnings.len();
                     let paint = Paint::new(
                         &volume.annotations,
                         &slots,
@@ -407,9 +523,32 @@ impl<'a> Authoring<'a> {
                         &mut budget,
                         &mut cancelled,
                     )?;
+                    let emit_leaf = mesh.is_some();
+                    if emit_leaf {
+                        used_in_parent.insert(id);
+                        let paint_warnings = warnings[warn_start..]
+                            .iter()
+                            .filter_map(|w| match *w {
+                                Warning::RefinedColor { triangle, .. } => {
+                                    Some(PaintWarning::RefinedColor(triangle))
+                                }
+                                Warning::UnavailableColor { .. } => {
+                                    Some(PaintWarning::UnavailableColor)
+                                }
+                                Warning::Brim { .. } => Some(PaintWarning::Brim),
+                                _ => None,
+                            })
+                            .collect();
+                        shared_leaves.entry(leaf_key).or_default().push(SharedLeaf {
+                            id,
+                            volume,
+                            paint_warnings,
+                        });
+                    }
                     volumes.push(Volume {
                         value: volume,
                         id,
+                        emit_leaf,
                         mesh,
                         attributes,
                         component,

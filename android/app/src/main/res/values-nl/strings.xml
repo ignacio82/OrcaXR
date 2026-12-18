@@ -86,6 +86,8 @@
     <string name="wave_choice_monotonic">Monotoon</string>
     <string name="wave_choice_aligned">Uitgelijnd</string>
     <string name="wave_choice_random">Willekeurig</string>
+    <string name="wave_advanced">Geavanceerd</string>
+    <string name="wave_mode_custom">Aangepast</string>
     <string name="project_view_menu">Weergave</string>
     <string name="project_help_menu">Hulp</string>
     <string name="help_shortcuts">Sneltoesten</string>
@@ -94,6 +96,7 @@
     <string name="help_tip_of_day">Toon Tip van de dag</string>
     <string name="help_check_updates">Zoeken naar updates</string>
     <string name="help_setup_wizard">Installatiewizard</string>
+    <string name="presets_tab_custom">Aangepast</string>
     <string name="calib_send_printer_btn">Stuur naar printer</string>
     <string name="calib_history_delete_btn">Verwijderen</string>
     <string name="smart_paint_cancel">Annuleren</string>

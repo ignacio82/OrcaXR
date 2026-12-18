@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "name": "Wave Overhangs Screening Coupon (1 Notch)",
+  "units": "mm",
+  "upAxis": "Z",
+  "params": {
+    "shelf_span": {
+      "value": 15,
+      "min": 8,
+      "max": 30,
+      "unit": "mm",
+      "description": "Horizontal cantilever and flat bridge overhang span"
+    },
+    "shelf_z": {
+      "value": 8,
+      "min": 4,
+      "max": 16,
+      "unit": "mm",
+      "description": "Height of overhang underside above the build plate"
+    },
+    "shelf_thickness": {
+      "value": 4,
+      "min": 2,
+      "max": 8,
+      "unit": "mm",
+      "description": "Vertical thickness of the cantilever, corner, and bridge cap"
+    }
+  },
+  "nodes": [
+    {
+      "id": "tie_bar",
+      "op": "box",
+      "size": [59, 14, 2],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "anchor_pillar",
+      "op": "box",
+      "size": [10, 14, 14],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "cantilever_raw",
+      "op": "box",
+      "size": ["shelf_span + 1", 11, "shelf_thickness"],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "cantilever_shelf",
+      "op": "transform",
+      "input": "cantilever_raw",
+      "translate": [9, 0, "shelf_z"]
+    },
+    {
+      "id": "corner_raw",
+      "op": "box",
+      "size": [13, 13, "shelf_thickness"],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "corner_shelf",
+      "op": "transform",
+      "input": "corner_raw",
+      "translate": [9, 11, "shelf_z"]
+    },
+    {
+      "id": "bridge_p1_raw",
+      "op": "box",
+      "size": [8, 14, 14],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "bridge_p1",
+      "op": "transform",
+      "input": "bridge_p1_raw",
+      "translate": [28, 0, 0]
+    },
+    {
+      "id": "bridge_p2_raw",
+      "op": "box",
+      "size": [8, 14, 14],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "bridge_p2",
+      "op": "transform",
+      "input": "bridge_p2_raw",
+      "translate": ["36 + shelf_span", 0, 0]
+    },
+    {
+      "id": "bridge_span_raw",
+      "op": "box",
+      "size": ["shelf_span + 2", 14, "shelf_thickness"],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "bridge_span",
+      "op": "transform",
+      "input": "bridge_span_raw",
+      "translate": [35, 0, "shelf_z"]
+    },
+    {
+      "id": "body_union",
+      "op": "boolean",
+      "mode": "union",
+      "inputs": [
+        "tie_bar",
+        "anchor_pillar",
+        "cantilever_shelf",
+        "corner_shelf",
+        "bridge_p1",
+        "bridge_p2",
+        "bridge_span"
+      ]
+    },
+    {
+      "id": "notch1_raw",
+      "op": "box",
+      "size": [3, 2.2, 2.7],
+      "anchor": "min_corner"
+    },
+    {
+      "id": "notch1",
+      "op": "transform",
+      "input": "notch1_raw",
+      "translate": [3.5, -0.2, -0.2]
+    },
+    {
+      "id": "coupon",
+      "op": "boolean",
+      "mode": "difference",
+      "inputs": ["body_union", "notch1"]
+    }
+  ],
+  "outputs": [
+    {
+      "bodyTag": "wave_screening_coupon",
+      "node": "coupon",
+      "role": "model"
+    }
+  ]
+}

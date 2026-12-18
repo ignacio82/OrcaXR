@@ -185,6 +185,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'calib_apply_result',
     'add_calibration_tower',
     'add_calibration_cube',
+    'add_wave_calibration_coupon',
     'calib_temperature',
     'calib_flow_pass1',
     'calib_flow_pass2',

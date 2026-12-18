@@ -40,6 +40,7 @@ const STATE: Readonly<UiStateShape> = {
   modelCount: 3,
   plateCount: 2,
   hasSelection: true,
+  hasModelSelection: true,
   hasInstanceSelection: true,
   hasClipboard: true,
   isSlicing: false,

@@ -264,6 +264,8 @@ pub fn import<R: Read + Seek, P: TimestampPolicy>(
         &mut warnings,
     )
     .map_err(foreign)?;
+    let external_model_paths = structure.graph.external_model_paths.clone();
+    drop(structure);
     check(&mut cancelled)?;
 
     // Consumed members: the core and referenced parts, read metadata and
@@ -277,7 +279,7 @@ pub fn import<R: Read + Seek, P: TimestampPolicy>(
     let mut consumed: BTreeSet<String> = BTreeSet::new();
     consumed.insert(assemble::CORE_MODEL_PATH.to_owned());
     consumed.extend(output.consumed_svg_paths.iter().cloned());
-    consumed.extend(structure.graph.external_model_paths.iter().cloned());
+    consumed.extend(external_model_paths.iter().cloned());
     for path in [
         metadata::PROJECT_SETTINGS_PATH,
         metadata::MODEL_SETTINGS_PATH,
@@ -291,8 +293,46 @@ pub fn import<R: Read + Seek, P: TimestampPolicy>(
         }
     }
 
-    let state =
+    let mut state =
         ProjectState::from_value(output.state).map_err(|_| foreign::<P::Error>(Failure::State))?;
+    if !output.volume_annotations.is_empty() {
+        let mut plates_vec = state.plates.to_vec();
+        let mut by_plate: std::collections::BTreeMap<
+            usize,
+            Vec<(
+                usize,
+                usize,
+                std::sync::Arc<orcaxr_project::model::FacetAnnotations>,
+            )>,
+        > = std::collections::BTreeMap::new();
+        for (p, o, v, ann) in output.volume_annotations {
+            by_plate.entry(p).or_default().push((o, v, ann));
+        }
+        for (p, entries) in by_plate {
+            let plate = std::sync::Arc::make_mut(&mut plates_vec[p]);
+            let mut objects_vec = plate.objects.to_vec();
+            let mut by_obj: std::collections::BTreeMap<
+                usize,
+                Vec<(
+                    usize,
+                    std::sync::Arc<orcaxr_project::model::FacetAnnotations>,
+                )>,
+            > = std::collections::BTreeMap::new();
+            for (o, v, ann) in entries {
+                by_obj.entry(o).or_default().push((v, ann));
+            }
+            for (o, vol_entries) in by_obj {
+                let obj = std::sync::Arc::make_mut(&mut objects_vec[o]);
+                let mut vols_vec = obj.volumes.to_vec();
+                for (v, ann) in vol_entries {
+                    std::sync::Arc::make_mut(&mut vols_vec[v]).annotations = ann;
+                }
+                obj.volumes = vols_vec.into();
+            }
+            plate.objects = objects_vec.into();
+        }
+        state.plates = plates_vec.into();
+    }
     let mut candidate = state;
     let merged = opc::read(
         &mut archive,
@@ -393,7 +433,7 @@ pub fn import<R: Read + Seek, P: TimestampPolicy>(
         }
     }
     if regenerated.contains(assemble::CORE_MODEL_PATH) {
-        excluded.extend(structure.graph.external_model_paths.iter().cloned());
+        excluded.extend(external_model_paths.iter().cloned());
     }
     let state = crate::canonical::complete::adopt_unowned(
         &mut archive,

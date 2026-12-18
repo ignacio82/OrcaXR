@@ -77,7 +77,7 @@ object ProjectEditing {
     val EDIT_CLIPBOARD = listOf("edit_cut", "edit_copy", "edit_paste")
     val EDIT_INSTANCES = listOf("add_instance", "fill_bed_with_instances")
 
-    val CALIBRATION_MODELS = listOf("add_calibration_cube", "add_calibration_tower", "add_handy_model")
+    val CALIBRATION_MODELS = listOf("add_calibration_cube", "add_calibration_tower", "add_wave_calibration_coupon", "add_handy_model")
 
     /**
      * The Add menu: the browser's `add` section primitives and calibration models (scene.ts), then the helper volumes for the selected

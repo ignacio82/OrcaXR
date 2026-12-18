@@ -85,6 +85,8 @@
     <string name="wave_choice_monotonic">Monoton</string>
     <string name="wave_choice_aligned">Linjerad</string>
     <string name="wave_choice_random">Slumpmässig</string>
+    <string name="wave_advanced">Avancerat</string>
+    <string name="wave_mode_custom">Custom</string>
     <string name="project_view_menu">Vy</string>
     <string name="project_help_menu">Hjälp</string>
     <string name="help_shortcuts">Kortkommando</string>
@@ -93,6 +95,7 @@
     <string name="help_tip_of_day">Visa dagens tips</string>
     <string name="help_check_updates">Sök efter Uppdatering</string>
     <string name="help_setup_wizard">Installationsguide</string>
+    <string name="presets_tab_custom">Custom</string>
     <string name="calib_send_printer_btn">Skicka till skrivare</string>
     <string name="calib_history_delete_btn">Radera</string>
     <string name="smart_paint_cancel">Avbryt</string>

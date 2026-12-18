@@ -89,6 +89,8 @@
     <string name="wave_choice_monotonic">단조</string>
     <string name="wave_choice_aligned">정렬</string>
     <string name="wave_choice_random">무작위</string>
+    <string name="wave_advanced">고급</string>
+    <string name="wave_mode_custom">사용자 정의</string>
     <string name="project_view_menu">시점</string>
     <string name="view_show_navigator">3D 내비게이터 표시</string>
     <string name="project_help_menu">도움말</string>
@@ -99,6 +101,7 @@
     <string name="help_check_updates">업데이트 확인</string>
     <string name="help_setup_wizard">설정 마법사</string>
     <string name="presets_export_bundle">프리셋 번들 내보내기</string>
+    <string name="presets_tab_custom">사용자 정의</string>
     <string name="calib_send_printer_btn">프린터로 전송</string>
     <string name="calib_history_delete_btn">삭제</string>
     <string name="smart_paint_cancel">취소</string>

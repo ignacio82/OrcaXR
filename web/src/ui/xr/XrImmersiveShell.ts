@@ -507,10 +507,18 @@ export class XrImmersiveShell<PanelNode, ImageNode, TextNode> {
     const snapshot = this.host.waveOverhangs();
     renderXrWaveOverhangsPanel(this.ui, body, {
       snapshot,
+      advancedOpen: this.state.waveAdvancedOpen,
+      aboutOpen: this.state.waveAboutOpen,
+      helpKey: this.state.waveHelpKey,
+      errorMessage: this.state.waveError,
       onApply: (next) => {
         if (snapshot) this.host.applyWaveOverhangs(next, snapshot);
       },
       onEditValue: (option, current) => this.state.beginEntry(entryForWaveOption(option, current)),
+      onToggleAdvanced: () => this.state.toggleWaveAdvanced(),
+      onToggleAbout: () => this.state.toggleWaveAbout(),
+      onToggleHelp: (key) => this.state.toggleWaveHelp(key),
+      onError: (message) => this.state.setWaveError(message),
     });
   }
 
@@ -708,14 +716,19 @@ export class XrImmersiveShell<PanelNode, ImageNode, TextNode> {
       // and the guard must be the revision this value is applied over.
       const snapshot = this.host.waveOverhangs();
       const number = Number(value);
-      if (!snapshot || value.trim() === '' || !Number.isFinite(number)) return;
+      if (!snapshot) return;
+      if (value.trim() === '' || !Number.isFinite(number)) {
+        this.state.setWaveError(t('settings.wave.problem.number', 'Enter a number.'));
+        return;
+      }
       let next: Record<string, unknown>;
       try {
         next = withWaveValue(snapshot.overrides, target.key, number);
-      } catch {
-        // The keypad already refuses out-of-range input; anything else is not a value.
+      } catch (error) {
+        this.state.setWaveError(error instanceof Error ? error.message : String(error));
         return;
       }
+      this.state.setWaveError(null);
       this.host.applyWaveOverhangs(next, snapshot);
     }
   }

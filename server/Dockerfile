@@ -75,6 +75,76 @@ RUN npm run build
 # ---- Stage 3: tailscale — extract official Tailscale daemon and client binaries
 FROM tailscale/tailscale:v1.78.1 AS tailscale
 
+# ---- Stage 3b: runtime-wasm — fast all-in-one WASM container (Web UI + WASM Slicer + Wave Overhangs + optional Tailscale)
+# Build with `--target runtime-wasm` when running `SLICER_ENGINE=wasm` (supports Wave Overhangs
+# without compiling the native C++ CLI). The default final stage below remains the full CLI+WASM image.
+FROM node:22-slim AS runtime-wasm
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    curl \
+    iptables \
+    iproute2 \
+    util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install server dependencies
+COPY server/package*.json ./
+RUN npm ci --omit=dev
+
+# Stage and verify the complete WASM set before switching the runtime pointer.
+COPY wasm/artifact-set.mjs wasm/publish-artifacts.mjs wasm/artifact-provenance.json /wasm/
+COPY wasm/dist /tmp/wasm-input
+RUN node /wasm/publish-artifacts.mjs /tmp/wasm-input /app/wasm-artifacts /wasm/artifact-provenance.json \
+    && rm -rf /tmp/wasm-input
+
+# Copy compiled Web UI static assets and verify front-end/server WASM coherence
+COPY --from=web-builder /build/web/dist /app/public
+RUN node --input-type=module -e 'import { readArtifactManifest, verifyArtifactSet } from "/wasm/artifact-set.mjs"; \
+    verifyArtifactSet("/app/public/slicer", readArtifactManifest("/wasm/artifact-provenance.json"));'
+COPY --from=web-builder /build/web/src/slicer/pinnedEngineProvenance.ts /tmp/pinnedEngineProvenance.ts
+RUN node -e '\
+  const fs = require("fs"); \
+  const pinnedTs = fs.readFileSync("/tmp/pinnedEngineProvenance.ts", "utf8"); \
+  const wasm = JSON.parse(fs.readFileSync("/wasm/artifact-provenance.json", "utf8")); \
+  if (!pinnedTs.includes(wasm.engine.commit)) { \
+    throw new Error("COHERENCE FAILURE: Front-end pinned commit differs from WASM provenance."); \
+  } \
+  for (const digest of Object.values(wasm.outputs)) { \
+    if (!pinnedTs.includes(digest)) throw new Error("COHERENCE FAILURE: Front-end WASM digest differs from publication."); \
+  } \
+  console.log("Coherence check passed: front-end pins match WASM engine provenance."); \
+' && rm -f /tmp/pinnedEngineProvenance.ts
+
+# Copy Tailscale binaries
+COPY --from=tailscale /usr/local/bin/tailscale /usr/local/bin/tailscale
+COPY --from=tailscale /usr/local/bin/tailscaled /usr/local/bin/tailscaled
+
+# Copy server code and entrypoint
+COPY server/server.js server/security.mjs server/slice_worker.mjs server/owned-process.mjs server/preset_key_types.json ./
+COPY server/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+# User and state directories
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin orcaxr \
+    && mkdir -p /var/lib/tailscale /run/tailscale /home/orcaxr/.orcaxr \
+    && chown -R orcaxr:orcaxr /home/orcaxr /var/lib/tailscale /run/tailscale
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOST=0.0.0.0
+ENV SLICER_ENGINE=wasm
+ENV ORCAXR_TRUST=same-origin
+ENV ORCAXR_ACCEPT_LAN_EXPOSURE=yes-i-understand
+ENV HOME=/home/orcaxr
+
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["server.js"]
+
 # ---- Stage 4: runtime — all-in-one OrcaXR container (Web UI + Slicer Server + optional Tailscale)
 FROM ubuntu:24.04
 

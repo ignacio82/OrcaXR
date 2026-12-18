@@ -40,6 +40,14 @@ data class ProjectSelectionView(
     val instances: Set<String>
         get() = refs.mapNotNullTo(LinkedHashSet()) { (it as? ProjectIntents.SelectionEntity.Instance)?.value?.let(::unitsText) }
 
+    /** The selected objects, as checked or clicked in the Objects tree. */
+    val objects: Set<String>
+        get() = refs.mapNotNullTo(LinkedHashSet()) { (it as? ProjectIntents.SelectionEntity.Object)?.value?.let(::unitsText) }
+
+    /** Whether at least one deletable model (object or instance) is selected: the browser's `hasModelSelection`. */
+    val hasModel: Boolean
+        get() = refs.any { it is ProjectIntents.SelectionEntity.Object || it is ProjectIntents.SelectionEntity.Instance }
+
     /** Whether the primary selection is an instance: the browser's `hasInstanceSelection`. */
     val hasInstance: Boolean get() = primary is ProjectIntents.SelectionEntity.Instance
 
@@ -1954,18 +1962,29 @@ class ProjectWorkspace(
             query().handle { _, _ -> if (error != null) throw (error as? java.util.concurrent.CompletionException)?.cause ?: error else value }
         }
 
-    /** Runs [edit]'s commands under [guard]: one step, a labelled batch, or each its own step chained on the last one's receipt. */
+    /** Runs [edit]'s commands under [guard]: one step, a labelled batch (chunked at 64 commands if needed), or each its own step chained on the last one's receipt. */
     private fun <T> commit(guard: ProjectIntents.SessionGuard, edit: Edit<T>): CompletableFuture<T> {
         fun intent(command: ProjectIntents.Command) = ProjectIntents.Intent(ProjectIntents.VERSION, command)
         if (!edit.separate) {
-            val operation = if (edit.commands.size == 1 && !edit.transaction) {
-                ProjectIntents.SessionOperation.Execute(ProjectIntents.GuardedIntent(guard, intent(edit.commands.single())))
-            } else {
-                ProjectIntents.SessionOperation.Transaction(
-                    ProjectIntents.GuardedBatch(guard, ProjectIntents.Batch(ProjectIntents.VERSION, units(checkNotNull(edit.label)), edit.commands)),
-                )
+            if (edit.commands.size == 1 && !edit.transaction) {
+                val operation = ProjectIntents.SessionOperation.Execute(ProjectIntents.GuardedIntent(guard, intent(edit.commands.single())))
+                return submitted(operation).thenApply { edit.result }
             }
-            return submitted(operation).thenApply { edit.result }
+            val label = units(checkNotNull(edit.label))
+            val chunks = edit.commands.chunked(64)
+            fun nextChunk(index: Int, at: ProjectIntents.SessionGuard): CompletableFuture<T> {
+                val operation = ProjectIntents.SessionOperation.Transaction(
+                    ProjectIntents.GuardedBatch(at, ProjectIntents.Batch(ProjectIntents.VERSION, label, chunks[index])),
+                )
+                return submitted(operation).thenCompose { receipt ->
+                    if (index + 1 >= chunks.size) CompletableFuture.completedFuture(edit.result)
+                    else {
+                        val nextGuard = receipt?.guard ?: throw ProjectFailure("The remaining edits could not complete.")
+                        nextChunk(index + 1, nextGuard)
+                    }
+                }
+            }
+            return nextChunk(0, guard)
         }
         // The browser's per-instance printability: each its own entry, the next under the last one's receipt.
         fun from(index: Int, at: ProjectIntents.SessionGuard): CompletableFuture<T> {
@@ -2051,12 +2070,71 @@ class ProjectWorkspace(
         platesOf(snapshot).firstOrNull { it.id == id } ?: throw ProjectFailure("Unknown plate $id")
 
     /**
-     * Delete Selected (`edit_delete_selected`, the Delete key): the primary
-     * selected instance, or its whole object when it is the object's last
-     * one (the browser's `deleteSelectedInstance`). Answers what was deleted,
-     * or null when the primary selection is not an instance.
+     * Delete Selected (`edit_delete_selected`, `delete_models`, the Delete key):
+     * removes every selected object and every selected instance (upgrading to
+     * `DeleteObject` whenever all instances of an object are selected so no
+     * object is left without placements). Single deletions run as one command
+     * ("Delete object" / "Delete instance"); multi-selections run as one atomic
+     * undoable transaction ("Delete selected models"). Answers what was deleted,
+     * or null when no object or instance is selected.
      */
     fun deleteSelected(): CompletableFuture<ProjectDeletion?> = edit { session, snapshot ->
+        val selection = whole(session)
+        val selectedObjects = LinkedHashSet<String>()
+        val selectedInstances = LinkedHashSet<String>()
+        for (ref in selection.refs) {
+            when (ref) {
+                is ProjectIntents.SelectionEntity.Object -> selectedObjects += text(ref.value)
+                is ProjectIntents.SelectionEntity.Instance -> selectedInstances += text(ref.value)
+                else -> {}
+            }
+        }
+        if (selectedObjects.isEmpty() && selectedInstances.isEmpty()) return@edit null
+
+        val allInstances = snapshot.query().use { root -> ProjectFacts.instances(root) }
+        val instancesById = allInstances.associateBy { it.id }
+        val existingObjects = snapshot.query().use { root -> ProjectFacts.objects(root).mapTo(HashSet()) { it.id } }
+
+        val commands = ArrayList<ProjectIntents.Command>()
+        val deletedObjects = LinkedHashSet<String>()
+
+        for (objectId in selectedObjects) {
+            if (objectId in existingObjects && deletedObjects.add(objectId)) {
+                commands += ProjectIntents.Command.DeleteObject(ProjectIntents.DeleteObject(units(objectId)))
+            }
+        }
+
+        val instancesByObject = LinkedHashMap<String, MutableList<String>>()
+        for (instanceId in selectedInstances) {
+            val facts = instancesById[instanceId] ?: continue
+            if (facts.objectId in deletedObjects) continue
+            instancesByObject.getOrPut(facts.objectId) { ArrayList() }.add(instanceId)
+        }
+
+        for ((objectId, instanceIds) in instancesByObject) {
+            val totalForObject = instancesById[instanceIds.first()]?.objectInstances ?: 0
+            if (instanceIds.size >= totalForObject) {
+                if (deletedObjects.add(objectId)) {
+                    commands += ProjectIntents.Command.DeleteObject(ProjectIntents.DeleteObject(units(objectId)))
+                }
+            } else {
+                for (instanceId in instanceIds) {
+                    commands += ProjectIntents.Command.DeleteInstance(ProjectIntents.DeleteInstance(units(instanceId)))
+                }
+            }
+        }
+
+        if (commands.isEmpty()) return@edit null
+        val kind = if (deletedObjects.isNotEmpty()) ProjectDeletion.OBJECT else ProjectDeletion.INSTANCE
+        Edit(
+            commands = commands,
+            result = kind,
+            label = if (commands.size > 1) "Delete selected models" else null,
+        )
+    }
+
+    /** Deletes only the primary selected instance (used by Cut, matching `cutSelectedObject`). */
+    private fun deletePrimaryInstance(): CompletableFuture<ProjectDeletion?> = edit { session, snapshot ->
         val primary = whole(session).primary as? ProjectIntents.SelectionEntity.Instance ?: return@edit null
         val facts = instanceOf(snapshot, text(primary.value))
         if (facts.objectInstances == 1) {
@@ -2722,7 +2800,7 @@ class ProjectWorkspace(
      * what was deleted, or null when nothing was (an object row cuts as a copy).
      */
     fun cutSelected(): CompletableFuture<ProjectDeletion?> = copySelected().thenCompose { copied ->
-        if (copied == null) CompletableFuture.completedFuture(null) else deleteSelected()
+        if (copied == null) CompletableFuture.completedFuture(null) else deletePrimaryInstance()
     }
 
     /**
@@ -3664,20 +3742,43 @@ class ProjectWorkspace(
 
     /**
      * Reads the project's current settings override snapshot (`OrcaWorkspace.getProjectSettingsOverrideSnapshot`).
+     *
+     * `settingsSnapshot(Project)` partitions stored overrides into upstream-schema
+     * `overrides` and non-schema `foreign` (which includes all 38 wave-overhang
+     * options and any custom/retired keys), and computes `effectiveConfig` without
+     * `foreign`. Recombining `foreign` onto both reproduces the raw project
+     * `settingsOverrides` and `config` (`scoped::project_overrides`) verbatim so
+     * non-schema settings are visible and never dropped on subsequent writes.
      */
     fun projectSettingsOverrideSnapshot(): CompletableFuture<ProjectSettingsOverrideSnapshot> = inspect { session ->
         session.snapshot().use { snapshot ->
             val result = snapshot.settingsSnapshot(ProjectIntents.SettingsTargetRequest(ProjectIntents.SettingsTarget.Project(ProjectIntents.Empty)))
             val snap = (result as? ProjectIntents.SettingsSnapshotResult.Snapshot)?.value
                 ?: throw ProjectFailure("Failed to read project settings snapshot")
+            val inheritedJson = text(snap.inheritedConfigJson)
+            val foreignJson = text(snap.foreignJson)
+            val overridesJson = ConfigMapJson.merge(text(snap.overridesJson), foreignJson)
+            val effectiveJson = ConfigMapJson.merge(text(snap.effectiveConfigJson), foreignJson)
             ProjectSettingsOverrideSnapshot(
-                inheritedConfigJson = text(snap.inheritedConfigJson),
-                overridesJson = text(snap.overridesJson),
-                effectiveConfigJson = text(snap.effectiveConfigJson),
+                inheritedConfigJson = inheritedJson,
+                overridesJson = overridesJson,
+                effectiveConfigJson = effectiveJson,
                 sourceRevision = snap.sourceRevision,
                 sourceHash = text(snap.sourceHash),
             )
         }
+    }
+
+    /**
+     * Whether any region in the project slices with `wave_overhangs` enabled
+     * (`projectUsesWaveOverhangs` in `web/src/settings/waveOverhangsProject.ts`).
+     *
+     * Checks the project's effective config and every plate/object/part/height-range
+     * target in the project so imported projects that enable wave overhangs at a
+     * narrower scope are also caught before uploading to an external CLI slicer.
+     */
+    fun usesWaveOverhangs(): CompletableFuture<Boolean> = inspect { session ->
+        session.snapshot().use { it.usesWaveOverhangs() }
     }
 
     /**

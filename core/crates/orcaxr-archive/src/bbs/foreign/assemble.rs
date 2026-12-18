@@ -20,10 +20,11 @@ use orcaxr_contracts::canonical::Value;
 use orcaxr_project::{
     assets::content_digest,
     facets::{FacetChannel, PaintValue},
-    model::Number,
+    model::{Assignments, ExtraFields, FacetAnnotations, Number, RefinementChannel, RefinementMap},
     validation::layer_event_height_key,
 };
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 pub const CORE_MODEL_PATH: &str = "3D/3dmodel.model";
 const NS: &str = "https://orcaxr.martinez.fyi/3mf/project/1";
@@ -46,6 +47,10 @@ pub struct Input<'a> {
 }
 pub struct Output {
     pub state: Value,
+    /// Compact, shared per-volume facet annotations indexed by `(plate, object, volume)`.
+    /// Attached directly after `ProjectState::from_value` so large painted meshes never
+    /// materialize multi-gigabyte intermediate `Value`/`BTreeMap` trees.
+    pub volume_annotations: Vec<(usize, usize, usize, Arc<FacetAnnotations>)>,
     /// Mesh payloads in object order, then SVG drawings in first-use order.
     pub assets: Vec<(Value, Vec<u8>)>,
     pub consumed_svg_paths: BTreeSet<String>,
@@ -151,31 +156,43 @@ fn materialization_units(channels: [&FacetChannel; 4]) -> u64 {
         .fold(0u64, u64::saturating_add)
 }
 
-fn annotations_value(mesh: &Mesh, color: &FacetChannel) -> Value {
+fn empty_annotations_value() -> Value {
+    obj([
+        ("topologyRevision", Value::Number(0.0)),
+        ("color", Value::Array(Vec::new())),
+        ("support", Value::Array(Vec::new())),
+        ("seam", Value::Array(Vec::new())),
+        ("fuzzySkin", Value::Array(Vec::new())),
+        ("brim", Value::Array(Vec::new())),
+    ])
+}
+
+fn build_annotations(mesh: &Mesh, color: &FacetChannel) -> Arc<FacetAnnotations> {
     let a = &mesh.annotations;
-    let mut fields = BTreeMap::new();
     let mut refinement = BTreeMap::new();
-    push(&mut fields, "topologyRevision", Value::Number(0.0));
     for (name, channel) in [
         ("color", color),
         ("support", &a.support),
         ("seam", &a.seam),
         ("fuzzySkin", &a.fuzzy_skin),
     ] {
-        push(
-            &mut fields,
-            name,
-            Value::Array(channel.assignments().iter().map(|v| v.to_value()).collect()),
-        );
         if let Some(encoding) = channel.encoding() {
-            push(&mut refinement, name, encoding.to_value());
+            refinement.insert(
+                utf16(name),
+                RefinementChannel::Compact(Arc::new(encoding.clone())),
+            );
         }
     }
-    push(&mut fields, "brim", Value::Array(Vec::new()));
-    if !refinement.is_empty() {
-        push(&mut fields, "refinement", Value::Object(refinement));
-    }
-    Value::Object(fields)
+    Arc::new(FacetAnnotations {
+        topology_revision: Number::new(0.0).expect("finite zero"),
+        color: Assignments::from_facet_assignments(color.assignments()),
+        support: Assignments::from_facet_assignments(a.support.assignments()),
+        seam: Assignments::from_facet_assignments(a.seam.assignments()),
+        fuzzy_skin: Assignments::from_facet_assignments(a.fuzzy_skin.assignments()),
+        brim: Assignments::empty(),
+        refinement: (!refinement.is_empty()).then(|| RefinementMap::from_channels(refinement)),
+        extra: ExtraFields::default(),
+    })
 }
 
 struct Filament {
@@ -516,6 +533,8 @@ pub fn assemble(
         .map(|i| make_id("plate", &(i + 1).to_string()))
         .collect();
     let mut plate_objects: Vec<Vec<Value>> = vec![Vec::new(); plate_ids.len()];
+    let mut volume_annotations: Vec<(usize, usize, usize, Arc<FacetAnnotations>)> = Vec::new();
+    let mut annotations_by_ref: BTreeMap<&ObjectRef, Arc<FacetAnnotations>> = BTreeMap::new();
     let mut consumed_svg_paths = BTreeSet::new();
     let mut svg_ids: BTreeSet<Vec<u16>> = BTreeSet::new();
     let mut materialized = 0u64;
@@ -550,6 +569,7 @@ pub fn assemble(
                 0
             };
             let mut volumes = Vec::new();
+            let mut object_volume_annotations: Vec<Arc<FacetAnnotations>> = Vec::new();
             for (component_index, leaf_ref) in leaves.iter().enumerate() {
                 let leaf = by_ref.get(&leaf_ref.object).ok_or(Failure::Graph)?;
                 let (Some(mesh), Some(asset_id)) = (&leaf.mesh, mesh_assets.get(&leaf_ref.object))
@@ -710,7 +730,12 @@ pub fn assemble(
                 );
                 push(&mut volume, "transform", decompose(&leaf_ref.transform)?);
                 push(&mut volume, "config", Value::Object(volume_config));
-                push(&mut volume, "annotations", annotations_value(mesh, color));
+                push(&mut volume, "annotations", empty_annotations_value());
+                let ann = annotations_by_ref
+                    .entry(&leaf_ref.object)
+                    .or_insert_with(|| build_annotations(mesh, color))
+                    .clone();
+                object_volume_annotations.push(ann);
                 if let Some(text) = part.and_then(|p| p.emboss_text.clone()) {
                     push(&mut volume, "embossText", text);
                 }
@@ -839,6 +864,10 @@ pub fn assemble(
             }
             if let Some(f) = object_filament {
                 push(&mut fields, "filamentId", Value::String(f.id.clone()));
+            }
+            let object_index = plate_objects[target].len();
+            for (v_idx, ann) in object_volume_annotations.into_iter().enumerate() {
+                volume_annotations.push((target, object_index, v_idx, ann));
             }
             plate_objects[target].push(Value::Object(fields));
         }
@@ -993,6 +1022,7 @@ pub fn assemble(
     push(&mut state, "extensionBlobs", Value::Array(Vec::new()));
     Ok(Output {
         state: Value::Object(state),
+        volume_annotations,
         assets,
         consumed_svg_paths,
     })

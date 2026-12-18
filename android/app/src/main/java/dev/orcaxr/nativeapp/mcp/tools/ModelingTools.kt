@@ -600,6 +600,115 @@ object ModelingTools {
 
     /** Shared live CAD bridge & override coordinator owned by the Android MCP host. */
     val liveCadBridge: CadEngineBridge by lazy { CadEngineBridge() }
+
+    /**
+     * Evaluates a static parametric recipe JSON through [liveCadBridge] and commits
+     * the baked body(ies) into [project] as a parametric `ProjectObject` carrying
+     * inline `orcaxr.parametric.v1` extension metadata.
+     */
+    internal fun commitRecipeToProject(
+        project: dev.orcaxr.nativeapp.project.ProjectModel,
+        recipeJson: String,
+    ): Long? {
+        val draftId = "wave-coupon-${UUID.randomUUID()}"
+        val draft = liveCadBridge.evaluateDraft(draftId, recipeJson, "{}", Double.NaN, localPriority = true)
+            .get(CadEngineBridge.DEFAULT_DEADLINE_MS + 1_000L, TimeUnit.MILLISECONDS)
+        if (draft.bodies.isEmpty()) {
+            throw IllegalStateException("Recipe produced no printable geometry.")
+        }
+        val meta = McpJson.parseObject(draft.metadataJson) ?: emptyMap()
+        val recipeMap = McpJson.parseObject(draft.recipeJson) ?: emptyMap()
+        @Suppress("UNCHECKED_CAST")
+        val resolvedParams = (meta["resolvedParams"] as? Map<String, Any?>)
+            ?.mapValues { (_, v) -> (v as? Number)?.toDouble() ?: 0.0 }
+            ?: emptyMap()
+        @Suppress("UNCHECKED_CAST")
+        val inspection = (meta["inspection"] as? Map<String, Any?>) ?: emptyMap()
+        @Suppress("UNCHECKED_CAST")
+        val bodyMetas = (inspection["bodies"] as? List<Map<String, Any?>>)
+            ?: (meta["bodies"] as? List<Map<String, Any?>>)
+            ?: emptyList()
+        val recipeHash = (meta["recipeHash"] as? String) ?: ""
+        val displayName = (recipeMap["name"] as? String) ?: "Wave Overhang Test Coupon"
+
+        val payloads = mutableListOf<StagedPayload>()
+        val volumeRecords = mutableListOf<Map<String, Any?>>()
+        val bakedVolumes = mutableListOf<Map<String, Any?>>()
+        for ((idx, body) in draft.bodies.withIndex()) {
+            val bMeta = bodyMetas.getOrNull(idx) ?: emptyMap()
+            val bodyTag = (bMeta["bodyTag"] as? String)?.takeIf { it.isNotBlank() } ?: "body_$idx"
+            val bodyName = (bMeta["name"] as? String)?.takeIf { it.isNotBlank() } ?: bodyTag
+            val assetId = UUID.randomUUID().toString()
+            val encoded = encodeIndexedMeshPayload(assetId, body.positions, body.indices)
+            payloads.add(encoded.payload)
+            volumeRecords.add(
+                linkedMapOf(
+                    "id" to UUID.randomUUID().toString(),
+                    "name" to bodyName,
+                    "role" to "model",
+                    "transform" to identityTransformMap(),
+                    "source" to mapOf(
+                        "assetId" to assetId,
+                        "triangleCount" to (body.indices.size / 3),
+                        "topologyRevision" to 0,
+                    ),
+                    "annotations" to mapOf(
+                        "topologyRevision" to 0,
+                        "color" to emptyList<Any?>(),
+                        "support" to emptyList<Any?>(),
+                        "seam" to emptyList<Any?>(),
+                        "fuzzySkin" to emptyList<Any?>(),
+                        "brim" to emptyList<Any?>(),
+                    ),
+                    "config" to emptyMap<String, Any?>(),
+                    "extensionData" to mapOf("orcaxr.parametricBodyTag" to bodyTag),
+                ),
+            )
+            bakedVolumes.add(
+                linkedMapOf(
+                    "bodyTag" to bodyTag,
+                    "assetId" to assetId,
+                    "assetDigest" to encoded.digest,
+                    "topologyRevision" to 0,
+                    "role" to "model",
+                ),
+            )
+        }
+        val bindingPayload = linkedMapOf<String, Any?>(
+            "schemaVersion" to 1,
+            "recipeHash" to recipeHash,
+            "recipe" to recipeMap,
+            "params" to resolvedParams,
+            "engine" to mapOf("backend" to "manifold-rust", "version" to "0.19.8"),
+            "bakedVolumes" to bakedVolumes,
+        )
+        val bed = project.view.bed
+        val objectRecord = linkedMapOf<String, Any?>(
+            "id" to UUID.randomUUID().toString(),
+            "name" to displayName,
+            "volumes" to volumeRecords,
+            "instances" to listOf(
+                mapOf(
+                    "id" to UUID.randomUUID().toString(),
+                    "printable" to true,
+                    "transform" to mapOf(
+                        "translationMm" to listOf(bed.widthMm / 2.0, bed.depthMm / 2.0, 0.0),
+                        "rotation" to listOf(0.0, 0.0, 0.0, 1.0),
+                        "scale" to listOf(1.0, 1.0, 1.0),
+                    ),
+                ),
+            ),
+            "config" to emptyMap<String, Any?>(),
+            "layerRanges" to emptyList<Any?>(),
+            "extensionData" to mapOf("orcaxr.parametric.v1" to bindingPayload),
+        )
+        return project.upsertParametricObjectForMcp(
+            objectJson = McpJson.stringify(objectRecord),
+            payloads = payloads,
+            replaceObjectId = null,
+            allowOverride = false,
+        ).get(15, TimeUnit.SECONDS)
+    }
     val liveOverrideCoordinator: OverrideCoordinator = OverrideCoordinator()
     @Volatile
     private var liveParametricBackend: LiveParametricBackend? = null

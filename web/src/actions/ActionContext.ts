@@ -110,12 +110,13 @@ export class ActionContext {
   }
   deselectAll(): void {
     this.workspace.unselectModel();
-    this.ui.update({ hasSelection: false, hasInstanceSelection: false });
+    this.ui.update({ hasSelection: false, hasModelSelection: false, hasInstanceSelection: false });
   }
   selectAll(): void {
     this.workspace.selectAllModels();
     this.ui.update({
       hasSelection: this.workspace.modelCount > 0,
+      hasModelSelection: this.workspace.modelCount > 0,
       hasInstanceSelection: this.workspace.modelCount > 0,
     });
   }
@@ -287,6 +288,9 @@ export class ActionContext {
       | 'junction_deviation',
   ): Promise<void> {
     await this.workspace.addCalibration(kind);
+  }
+  async addWaveCalibrationCoupon(preset: 'screening' | 'cantilever' = 'screening'): Promise<void> {
+    await this.workspace.addWaveCalibrationCoupon(preset);
   }
   async addPlate(): Promise<void> {
     await this.workspace.addPlate();

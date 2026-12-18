@@ -64,6 +64,10 @@ export class XrShellState {
   private objectsFilterText = '';
   private settingsSearchText = '';
   private paletteQueryText = '';
+  private waveAdvancedExpanded = false;
+  private waveAboutExpanded = false;
+  private waveHelpOptionKey: string | null = null;
+  private waveErrorMessage: string | null = null;
 
   constructor(private readonly onChange: (change: XrShellChange) => void = () => {}) {}
 
@@ -93,6 +97,39 @@ export class XrShellState {
   }
   get expandedKeys(): ReadonlySet<string> {
     return this.expanded;
+  }
+  get waveAdvancedOpen(): boolean {
+    return this.waveAdvancedExpanded;
+  }
+  get waveAboutOpen(): boolean {
+    return this.waveAboutExpanded;
+  }
+  get waveHelpKey(): string | null {
+    return this.waveHelpOptionKey;
+  }
+  get waveError(): string | null {
+    return this.waveErrorMessage;
+  }
+
+  toggleWaveAdvanced(): void {
+    this.waveAdvancedExpanded = !this.waveAdvancedExpanded;
+    this.onChange('inspector');
+  }
+
+  toggleWaveAbout(): void {
+    this.waveAboutExpanded = !this.waveAboutExpanded;
+    this.onChange('inspector');
+  }
+
+  toggleWaveHelp(key: string): void {
+    this.waveHelpOptionKey = this.waveHelpOptionKey === key ? null : key;
+    this.onChange('inspector');
+  }
+
+  setWaveError(message: string | null): void {
+    if (this.waveErrorMessage === message) return;
+    this.waveErrorMessage = message;
+    this.onChange('inspector');
   }
 
   isPinned(id: XrSurfaceId): boolean {

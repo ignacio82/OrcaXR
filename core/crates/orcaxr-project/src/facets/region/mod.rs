@@ -152,6 +152,7 @@ pub struct Request<'a> {
 pub enum Roots<'a> {
     Json(&'a Value),
     Nodes(&'a [EncodedNode]),
+    Encoding(&'a crate::facets::Encoding),
 }
 
 /// `{ kind: 'unpainted' }` or `{ kind: 'assigned', value }`.
@@ -260,7 +261,7 @@ pub(crate) fn stream_persisted_paint_facets(
     mut triangle_indices: impl FnMut(usize) -> Option<[usize; 3]>,
     channel: Channel,
     regions: &[super::overlay::Region],
-    refinement: &Value,
+    refinement: &crate::model::RefinementChannel,
     on_facet: impl FnMut(u32, Option<[[f32; 3]; 3]>, &RegionState),
 ) -> Result<bool, RegionError> {
     if triangle_count == 0 {

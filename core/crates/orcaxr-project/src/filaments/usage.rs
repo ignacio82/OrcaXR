@@ -183,32 +183,41 @@ pub fn paint_color_has_match(volume: &ProjectVolume, matches: &impl Fn(&[u16]) -
     if volume.role != VolumeRole::Model {
         return false;
     }
-    let value_key = u("value");
-    let triangles_key = u("triangles");
-    if let Value::Array(items) = volume.annotations.color.value() {
-        for item in items {
-            if let Value::Object(fields) = item
-                && let Some(Value::String(val)) = fields.get(&value_key)
-                && matches(val)
-                && let Some(Value::Array(tris)) = fields.get(&triangles_key)
-                && !tris.is_empty()
-            {
-                return true;
+    let mut found = false;
+    volume
+        .annotations
+        .color
+        .for_each_text_value(|_, val, non_empty| {
+            if !found && non_empty && matches(val) {
+                found = true;
             }
-        }
+        });
+    if found {
+        return true;
     }
     if let Some(refinement) = &volume.annotations.refinement
-        && let Value::Object(r_fields) = refinement.value()
-        && let Some(Value::Object(color_enc)) = r_fields.get(&u("color"))
-        && let Some(Value::Array(splits)) = color_enc.get(&u("splits"))
+        && let Some(color_channel) = refinement.get("color")
     {
-        let node_key = u("node");
-        for split in splits {
-            if let Value::Object(s_fields) = split
-                && let Some(node) = s_fields.get(&node_key)
-                && walk_refinement_node_match(node, matches)
-            {
-                return true;
+        match color_channel {
+            crate::model::RefinementChannel::Compact(encoding) => {
+                if encoding.has_matching_text(matches) {
+                    return true;
+                }
+            }
+            crate::model::RefinementChannel::Raw(raw) => {
+                if let Value::Object(color_enc) = raw.as_ref()
+                    && let Some(Value::Array(splits)) = color_enc.get(&u("splits"))
+                {
+                    let node_key = u("node");
+                    for split in splits {
+                        if let Value::Object(s_fields) = split
+                            && let Some(node) = s_fields.get(&node_key)
+                            && walk_refinement_node_match(node, matches)
+                        {
+                            return true;
+                        }
+                    }
+                }
             }
         }
     }
@@ -264,9 +273,6 @@ pub fn model_color_usage(
     let mut map: BTreeMap<Option<Vec<u16>>, Accumulator> = BTreeMap::new();
     let mut affected_instance_count: u64 = 0;
 
-    let value_key = u("value");
-    let triangles_key = u("triangles");
-    let color_key = u("color");
     let splits_key = u("splits");
     let node_key = u("node");
 
@@ -299,34 +305,50 @@ pub fn model_color_usage(
                 acc.volume_count = acc.volume_count.saturating_add(1);
             }
             if volume.role == VolumeRole::Model {
-                if let Value::Array(items) = volume.annotations.color.value() {
-                    for item in items {
-                        if let Value::Object(fields) = item
-                            && let Some(Value::String(val)) = fields.get(&value_key)
-                            && let Some(Value::Array(tris)) = fields.get(&triangles_key)
-                            && !tris.is_empty()
+                volume
+                    .annotations
+                    .color
+                    .for_each_triangle_entry(|_, pv, tris| {
+                        let count = tris.count() as u64;
+                        if count > 0
+                            && let crate::facets::PaintValue::Text(val) = pv
                         {
-                            let acc = map.entry(Some(val.clone())).or_default();
+                            let acc = map.entry(Some(val.to_vec())).or_default();
                             acc.objects.insert((p, o));
-                            acc.painted_facet_count =
-                                acc.painted_facet_count.saturating_add(tris.len() as u64);
+                            acc.painted_facet_count = acc.painted_facet_count.saturating_add(count);
                         }
-                    }
-                }
+                    });
                 if let Some(refinement) = &volume.annotations.refinement
-                    && let Value::Object(r_fields) = refinement.value()
-                    && let Some(Value::Object(color_enc)) = r_fields.get(&color_key)
-                    && let Some(Value::Array(splits)) = color_enc.get(&splits_key)
+                    && let Some(color_channel) = refinement.get("color")
                 {
-                    for split in splits {
-                        if let Value::Object(s_fields) = split
-                            && let Some(node) = s_fields.get(&node_key)
-                        {
-                            walk_refinement_node_count(node, &mut |val| {
-                                let acc = map.entry(Some(val.to_vec())).or_default();
-                                acc.objects.insert((p, o));
-                                acc.painted_facet_count = acc.painted_facet_count.saturating_add(1);
+                    match color_channel {
+                        crate::model::RefinementChannel::Compact(encoding) => {
+                            encoding.visit_assigned_values(|pv| {
+                                if let crate::facets::PaintValue::Text(val) = pv {
+                                    let acc = map.entry(Some(val.to_vec())).or_default();
+                                    acc.objects.insert((p, o));
+                                    acc.painted_facet_count =
+                                        acc.painted_facet_count.saturating_add(1);
+                                }
                             });
+                        }
+                        crate::model::RefinementChannel::Raw(raw) => {
+                            if let Value::Object(color_enc) = raw.as_ref()
+                                && let Some(Value::Array(splits)) = color_enc.get(&splits_key)
+                            {
+                                for split in splits {
+                                    if let Value::Object(s_fields) = split
+                                        && let Some(node) = s_fields.get(&node_key)
+                                    {
+                                        walk_refinement_node_count(node, &mut |val| {
+                                            let acc = map.entry(Some(val.to_vec())).or_default();
+                                            acc.objects.insert((p, o));
+                                            acc.painted_facet_count =
+                                                acc.painted_facet_count.saturating_add(1);
+                                        });
+                                    }
+                                }
+                            }
                         }
                     }
                 }

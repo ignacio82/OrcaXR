@@ -83,7 +83,7 @@
     },
     {
       "path": "web/src/project/serialization/bbsCore.ts",
-      "sha256": "a52a5e5a1dcbacc0c138e27a310526179396dee1238cc02b415d30d2576271ee"
+      "sha256": "9c69eedd0ed5698e111c03d4389f8c584ff03daa4b6447b14f418a530c35a684"
     },
     {
       "path": "web/src/project/serialization/bbsFacetCodec.test.ts",

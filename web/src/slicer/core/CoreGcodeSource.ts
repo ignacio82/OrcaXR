@@ -12,6 +12,7 @@ import {
   decodeGcodeInspection,
   decodeGcodePlayback,
 } from './GcodePackets';
+import { decodeWaveScanReport, type WaveScanReport } from '../waveGcodeScan';
 import {
   checkedGcodeWindow,
   encodeGcodeOptions,
@@ -29,6 +30,7 @@ export interface GcodeCoreBinding {
   seal(): string;
   page(start: number, count: number): string;
   summary(): string;
+  waveScan?(): string;
   whole(): Uint8Array;
   window(first: number, last: number): Uint8Array;
   view(request: string): Uint8Array;
@@ -101,6 +103,13 @@ export class CoreGcodeSource {
    * as `resource_limit`, leaving the source usable. */
   summary() {
     return decodeGcodeSummary(this.active().summary());
+  }
+
+  /** Opt-in Wave Overhangs confirmation scan over the sealed source. */
+  waveScan(): WaveScanReport | undefined {
+    const binding = this.active();
+    if (typeof binding.waveScan !== 'function') return undefined;
+    return decodeWaveScanReport(binding.waveScan());
   }
 
   /** A frame binds every view query to this immutable source and exact selector.

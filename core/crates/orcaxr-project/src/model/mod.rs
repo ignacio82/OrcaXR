@@ -6,10 +6,14 @@
 //! Records preserve unknown fields; clones share immutable child collections,
 //! configurations and annotation payloads. Public serialization deliberately
 //! makes an owned copy; canonical writing streams directly to a caller's sink.
+mod annotations;
 mod codec;
 mod document;
 pub(crate) mod equality;
 use crate::ids::*;
+pub use annotations::{
+    Assignments, CompactAssignment, RefinementChannel, RefinementMap, TriangleIndices,
+};
 pub use codec::{
     Decode, Encode, ExtraFields, Json, JsonObject, Number, PathPart, ShapeError, ShapeErrorCode,
     Text,
@@ -18,7 +22,6 @@ pub use document::*;
 use orcaxr_contracts::canonical::Value;
 use std::collections::BTreeMap;
 use std::io::{self, Write};
-use std::marker::PhantomData;
 use std::sync::Arc;
 pub type List<T> = Arc<[T]>;
 pub type ConfigMap = JsonObject;
@@ -109,77 +112,14 @@ record!(AssetProvenance {source=>"source":AssetOrigin,uri=>"uri":Option<Text>,im
 record!(SourceAssetDescriptor {id=>"id":AssetId,kind=>"kind":SourceAssetKind,digest=>"digest":Text,byte_length=>"byteLength":Number,media_type=>"mediaType":Text,source_filename=>"sourceFilename":Option<Text>,provenance=>"provenance":Option<Arc<AssetProvenance>>,mesh=>"mesh":Option<Arc<IndexedMeshDescriptor>>});
 record!(MeshSourceRef {asset_id=>"assetId":AssetId,topology_revision=>"topologyRevision":Number,triangle_count=>"triangleCount":Number});
 
-/// Sparse assignment payloads retain their original grouping/order and unknown
-/// fields. Keep one shared canonical allocation instead of decoding every index
-/// into a second graph. The facet validator borrows this exact Value directly.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Assignments<T> {
-    json: Json,
-    kind: PhantomData<T>,
+mod facet_annotations_record {
+    use super::{
+        Assignments, Decode, Enabled, Encode, ExtraFields, Number, RefinementMap as JsonObject,
+        SeamPaint, ShapeError, ShapeErrorCode, SupportPaint, Text, Value, Write, codec, io,
+    };
+    record!(FacetAnnotations {topology_revision=>"topologyRevision":Number,color=>"color":Assignments<Text>,support=>"support":Assignments<SupportPaint>,seam=>"seam":Assignments<SeamPaint>,fuzzy_skin=>"fuzzySkin":Assignments<Enabled>,brim=>"brim":Assignments<bool>,refinement=>"refinement":Option<JsonObject>});
 }
-impl<T> Assignments<T> {
-    pub fn value(&self) -> &Value {
-        self.json.value()
-    }
-    pub fn same_allocation(&self, other: &Self) -> bool {
-        self.json.same_allocation(&other.json)
-    }
-}
-impl<T: Decode> Decode for Assignments<T> {
-    fn from_value(value: Value) -> Result<Self, ShapeError> {
-        let Value::Array(entries) = &value else {
-            return Err(ShapeError::new(ShapeErrorCode::ExpectedArray));
-        };
-        for (i, entry) in entries.iter().enumerate() {
-            let result = (|| {
-                let Value::Object(fields) = entry else {
-                    return Err(ShapeError::new(ShapeErrorCode::ExpectedObject));
-                };
-                let value = fields
-                    .get(&"value".encode_utf16().collect::<Vec<_>>())
-                    .ok_or_else(|| {
-                        ShapeError::new(ShapeErrorCode::MissingField).at(PathPart::Field("value"))
-                    })?;
-                T::from_value(value.clone()).map_err(|e| e.at(PathPart::Field("value")))?;
-                let triangles = fields
-                    .get(&"triangles".encode_utf16().collect::<Vec<_>>())
-                    .ok_or_else(|| {
-                        ShapeError::new(ShapeErrorCode::MissingField)
-                            .at(PathPart::Field("triangles"))
-                    })?;
-                let Value::Array(triangles) = triangles else {
-                    return Err(ShapeError::new(ShapeErrorCode::ExpectedArray)
-                        .at(PathPart::Field("triangles")));
-                };
-                for (j, triangle) in triangles.iter().enumerate() {
-                    if !matches!(triangle, Value::Number(_)) {
-                        return Err(ShapeError::new(ShapeErrorCode::ExpectedNumber)
-                            .at(PathPart::Index(j))
-                            .at(PathPart::Field("triangles")));
-                    }
-                }
-                Ok(())
-            })();
-            result.map_err(|e: ShapeError| e.at(PathPart::Index(i)))?;
-        }
-        Ok(Self {
-            json: Json::new(value)?,
-            kind: PhantomData,
-        })
-    }
-}
-impl<T> Encode for Assignments<T> {
-    fn matches_value(&self, value: &Value) -> io::Result<bool> {
-        self.json.matches_value(value)
-    }
-    fn write_json(&self, out: &mut dyn Write) -> io::Result<()> {
-        self.json.write_json(out)
-    }
-    fn to_value(&self) -> io::Result<Value> {
-        self.json.to_value()
-    }
-}
-record!(FacetAnnotations {topology_revision=>"topologyRevision":Number,color=>"color":Assignments<Text>,support=>"support":Assignments<SupportPaint>,seam=>"seam":Assignments<SeamPaint>,fuzzy_skin=>"fuzzySkin":Assignments<Enabled>,brim=>"brim":Assignments<bool>,refinement=>"refinement":Option<JsonObject>});
+pub use facet_annotations_record::FacetAnnotations;
 record!(EmbossFontProperty {char_gap_mm=>"charGapMm":Number,line_gap_mm=>"lineGapMm":Number,line_height_mm=>"lineHeightMm":Number,boldness_mm=>"boldnessMm":Number,skew=>"skew":Number,per_glyph=>"perGlyph":bool,horizontal=>"horizontal":EmbossHorizontalAlign,vertical=>"vertical":EmbossVerticalAlign,collection=>"collection":Number});
 record!(EmbossProjection {depth_mm=>"depthMm":Number,use_surface=>"useSurface":bool});
 record!(EmbossTextConfiguration {text=>"text":Text,style_name=>"styleName":Text,font_descriptor=>"fontDescriptor":Text,font_descriptor_type=>"fontDescriptorType":Text,font=>"font":EmbossFontProperty,projection=>"projection":EmbossProjection,family=>"family":Option<Text>,face_name=>"faceName":Option<Text>,style=>"style":Option<Text>,weight=>"weight":Option<Text>});

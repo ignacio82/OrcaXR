@@ -903,9 +903,7 @@ pub fn diagnostics_summary_json(state: &ProjectState) -> String {
         .collect();
     let painted = volumes
         .iter()
-        .filter(
-            |volume| matches!(volume.annotations.color.value(), Value::Array(a) if !a.is_empty()),
-        )
+        .filter(|volume| !volume.annotations.color.is_empty())
         .count();
     let count = |n: usize| Value::Number(n as f64);
     canonical(&object([

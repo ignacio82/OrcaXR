@@ -3,8 +3,14 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
+      # `runtime-wasm` builds in seconds and supports Wave Overhangs via the pinned WASM engine.
+      # Switch to `target: runtime` + `SLICER_ENGINE=cli` if you want the native Snapmaker Orca CLI instead.
+      target: runtime-wasm
     container_name: orcaxr
     init: true
+    env_file:
+      - path: .env
+        required: false
     ports:
       # Published to the whole LAN, deliberately, and it must stay consistent
       # with the two settings below it: `HOST=0.0.0.0` plus
@@ -25,7 +31,7 @@ services:
     environment:
       - HOST=0.0.0.0
       - PORT=3000
-      - SLICER_ENGINE=cli
+      - SLICER_ENGINE=wasm
       - ORCAXR_TRUST=same-origin
       - ORCAXR_ACCEPT_LAN_EXPOSURE=yes-i-understand
       - ORCAXR_TRUSTED_PROXY=loopback

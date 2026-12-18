@@ -1544,6 +1544,12 @@
     "action_hint_add_calibration_cube": {
       "key": "action.add_calibration_cube.hint"
     },
+    "add_wave_calibration_coupon": {
+      "key": "action.add_wave_calibration_coupon.label"
+    },
+    "action_hint_add_wave_calibration_coupon": {
+      "key": "action.add_wave_calibration_coupon.hint"
+    },
     "add_calibration_tower": {
       "key": "action.add_calibration_tower.label"
     },
@@ -2687,6 +2693,354 @@
     },
     "parametric_override_cancel": {
       "key": "dialog.parametricOverride.cancel"
+    },
+    "wave_note_rejected": {
+      "key": "settings.wave.note.rejected",
+      "arguments": [
+        "value"
+      ]
+    },
+    "wave_note_inert": {
+      "key": "settings.wave.note.inert"
+    },
+    "wave_note_develop": {
+      "key": "settings.wave.note.develop"
+    },
+    "wave_note_speed_too_fast": {
+      "key": "settings.wave.note.speedTooFast",
+      "arguments": [
+        "limit",
+        "min",
+        "max"
+      ]
+    },
+    "wave_note_flow_for_nozzle": {
+      "key": "settings.wave.note.flowForNozzle",
+      "arguments": [
+        "nozzle",
+        "flow"
+      ]
+    },
+    "wave_note_flow_use": {
+      "key": "settings.wave.note.flowUse",
+      "arguments": [
+        "flow"
+      ]
+    },
+    "wave_note_corner_spacing_too_wide": {
+      "key": "settings.wave.note.cornerSpacingTooWide",
+      "arguments": [
+        "spacing"
+      ]
+    },
+    "wave_note_corner_incomplete": {
+      "key": "settings.wave.note.cornerIncomplete"
+    },
+    "wave_note_capped_by_floors": {
+      "key": "settings.wave.note.cappedByFloors",
+      "arguments": [
+        "floors"
+      ]
+    },
+    "wave_note_floor_zero": {
+      "key": "settings.wave.note.floorZero"
+    },
+    "wave_note_no_aux_fan": {
+      "key": "settings.wave.note.noAuxFan"
+    },
+    "wave_pass_minimum_width": {
+      "key": "settings.wave.minimum_width.passthrough"
+    },
+    "wave_note_supports_disabled": {
+      "key": "settings.wave.note.supportsDisabled"
+    },
+    "wave_note_init_corner_taper": {
+      "key": "settings.wave.note.initCornerTaper"
+    },
+    "wave_note_nozzle_temp_too_low": {
+      "key": "settings.wave.note.nozzleTempTooLow",
+      "arguments": [
+        "temp",
+        "min"
+      ]
+    },
+    "wave_note_hilbert_disabled_floor_zero": {
+      "key": "settings.wave.note.hilbertDisabledFloorZero"
+    },
+    "wave_note_nothing_to_ramp": {
+      "key": "settings.wave.note.nothingToRamp"
+    },
+    "wave_notice_scoped_wave_overrides": {
+      "key": "settings.wave.notice.scopedWaveOverrides"
+    },
+    "wave_notice_nozzle_flow_mismatch": {
+      "key": "settings.wave.notice.nozzleFlowMismatch",
+      "arguments": [
+        "current",
+        "nozzle",
+        "flow"
+      ]
+    },
+    "wave_notice_mixed_nozzle_bores": {
+      "key": "settings.wave.notice.mixedNozzleBores",
+      "arguments": [
+        "detail"
+      ]
+    },
+    "wave_notice_multi_material_nozzle_temp": {
+      "key": "settings.wave.notice.multiMaterialNozzleTemp",
+      "arguments": [
+        "temp"
+      ]
+    },
+    "wave_advanced": {
+      "key": "ui.waveOverhangs.advanced"
+    },
+    "wave_advanced_modified": {
+      "key": "ui.waveOverhangs.advancedModified",
+      "arguments": [
+        "count"
+      ]
+    },
+    "wave_compat": {
+      "key": "ui.waveOverhangs.compat"
+    },
+    "wave_mode_auto": {
+      "key": "ui.waveOverhangs.modeAuto"
+    },
+    "wave_mode_custom": {
+      "key": "ui.waveOverhangs.modeCustom"
+    },
+    "presets_tab_custom": {
+      "key": "ui.waveOverhangs.modeCustom"
+    },
+    "preview_wave_markers_disabled": {
+      "key": "ui.preview.waveBanner.markersDisabled"
+    },
+    "preview_wave_zero_waves": {
+      "key": "ui.preview.waveBanner.zeroWaves"
+    },
+    "preview_wave_detected": {
+      "key": "ui.preview.waveBanner.detected",
+      "arguments": [
+        "blocks",
+        "layers",
+        "zRange"
+      ]
+    },
+    "preview_wave_jump_layer": {
+      "key": "ui.preview.waveBanner.jumpLayer"
+    },
+    "preview_wave_speed_mode": {
+      "key": "ui.preview.waveBanner.speedMode"
+    },
+    "device_dismiss": {
+      "key": "ui.preview.waveBanner.dismiss"
+    },
+    "wave_notice_material_poor": {
+      "key": "settings.wave.notice.materialPoor",
+      "arguments": [
+        "materials"
+      ]
+    },
+    "wave_notice_material_untested": {
+      "key": "settings.wave.notice.materialUntested",
+      "arguments": [
+        "materials"
+      ]
+    },
+    "wave_notice_unknown_keys": {
+      "key": "settings.wave.notice.unknownKeys",
+      "arguments": [
+        "count",
+        "keys"
+      ]
+    },
+    "wave_problem_min": {
+      "key": "settings.wave.problem.min",
+      "arguments": [
+        "min"
+      ]
+    },
+    "wave_problem_max": {
+      "key": "settings.wave.problem.max",
+      "arguments": [
+        "max"
+      ]
+    },
+    "wave_about_detection": {
+      "key": "ui.waveOverhangs.about.detection"
+    },
+    "wave_about_credits": {
+      "key": "ui.waveOverhangs.about.credits",
+      "arguments": [
+        "release"
+      ]
+    },
+    "wave_external_unsupported": {
+      "key": "workspace.orcaWorkspace.engineLacksWaveOverhangs"
+    },
+    "wave_tip_wave_overhangs": {
+      "key": "settings.wave.wave_overhangs.tooltip"
+    },
+    "wave_tip_instead_of_bridges": {
+      "key": "settings.wave.instead_of_bridges.tooltip"
+    },
+    "wave_tip_support_remaining": {
+      "key": "settings.wave.support_remaining.tooltip"
+    },
+    "wave_tip_min_angle": {
+      "key": "settings.wave.min_angle.tooltip"
+    },
+    "wave_tip_min_length": {
+      "key": "settings.wave.min_length.tooltip"
+    },
+    "wave_tip_max_iterations": {
+      "key": "settings.wave.max_iterations.tooltip"
+    },
+    "wave_tip_pattern": {
+      "key": "settings.wave.pattern.tooltip"
+    },
+    "wave_tip_seam_mode": {
+      "key": "settings.wave.seam_mode.tooltip"
+    },
+    "wave_tip_outer_perimeters": {
+      "key": "settings.wave.outer_perimeters.tooltip"
+    },
+    "wave_tip_line_spacing": {
+      "key": "settings.wave.line_spacing.tooltip"
+    },
+    "wave_tip_spacing_mode": {
+      "key": "settings.wave.spacing_mode.tooltip"
+    },
+    "wave_tip_perimeter_overlap": {
+      "key": "settings.wave.perimeter_overlap.tooltip"
+    },
+    "wave_tip_minimum_width": {
+      "key": "settings.wave.minimum_width.tooltip"
+    },
+    "wave_tip_min_new_area": {
+      "key": "settings.wave.min_new_area.tooltip"
+    },
+    "wave_tip_flow": {
+      "key": "settings.wave.flow.tooltip"
+    },
+    "wave_tip_corner_enable": {
+      "key": "settings.wave.corner_enable.tooltip"
+    },
+    "wave_tip_corner_spacing": {
+      "key": "settings.wave.corner_spacing.tooltip"
+    },
+    "wave_tip_corner_distance": {
+      "key": "settings.wave.corner_distance.tooltip"
+    },
+    "wave_tip_corner_angle": {
+      "key": "settings.wave.corner_angle.tooltip"
+    },
+    "wave_tip_print_speed": {
+      "key": "settings.wave.print_speed.tooltip"
+    },
+    "wave_tip_perimeter_speed": {
+      "key": "settings.wave.perimeter_speed.tooltip"
+    },
+    "wave_tip_travel_speed": {
+      "key": "settings.wave.travel_speed.tooltip"
+    },
+    "wave_tip_end_retract": {
+      "key": "settings.wave.end_retract.tooltip"
+    },
+    "wave_tip_fan_speed": {
+      "key": "settings.wave.fan_speed.tooltip"
+    },
+    "wave_tip_aux_fan_speed": {
+      "key": "settings.wave.aux_fan_speed.tooltip"
+    },
+    "wave_tip_nozzle_temp": {
+      "key": "settings.wave.nozzle_temp.tooltip"
+    },
+    "wave_tip_min_wave_time": {
+      "key": "settings.wave.min_wave_time.tooltip"
+    },
+    "wave_tip_min_layer_time": {
+      "key": "settings.wave.min_layer_time.tooltip"
+    },
+    "wave_tip_floor_layers": {
+      "key": "settings.wave.floor_layers.tooltip"
+    },
+    "wave_tip_floor_hilbert": {
+      "key": "settings.wave.floor_hilbert.tooltip"
+    },
+    "wave_tip_floor_hilbert_layers": {
+      "key": "settings.wave.floor_hilbert_layers.tooltip"
+    },
+    "wave_tip_floor_hilbert_density": {
+      "key": "settings.wave.floor_hilbert_density.tooltip"
+    },
+    "wave_tip_floor_print_speed": {
+      "key": "settings.wave.floor_print_speed.tooltip"
+    },
+    "wave_tip_floor_perimeter_speed": {
+      "key": "settings.wave.floor_perimeter_speed.tooltip"
+    },
+    "wave_tip_floor_speed_ramp": {
+      "key": "settings.wave.floor_speed_ramp.tooltip"
+    },
+    "wave_tip_floor_fan_speed": {
+      "key": "settings.wave.floor_fan_speed.tooltip"
+    },
+    "wave_tip_floor_aux_fan_speed": {
+      "key": "settings.wave.floor_aux_fan_speed.tooltip"
+    },
+    "wave_tip_debug_gcode": {
+      "key": "settings.wave.debug_gcode.tooltip"
+    },
+    "wave_pass_min_length": {
+      "key": "settings.wave.min_length.passthrough"
+    },
+    "wave_pass_max_iterations": {
+      "key": "settings.wave.max_iterations.passthrough"
+    },
+    "wave_pass_corner_spacing": {
+      "key": "settings.wave.corner_spacing.passthrough"
+    },
+    "wave_pass_corner_distance": {
+      "key": "settings.wave.corner_distance.passthrough"
+    },
+    "wave_pass_perimeter_speed": {
+      "key": "settings.wave.perimeter_speed.passthrough"
+    },
+    "wave_pass_end_retract": {
+      "key": "settings.wave.end_retract.passthrough"
+    },
+    "wave_pass_aux_fan_speed": {
+      "key": "settings.wave.aux_fan_speed.passthrough"
+    },
+    "wave_pass_nozzle_temp": {
+      "key": "settings.wave.nozzle_temp.passthrough"
+    },
+    "wave_pass_min_wave_time": {
+      "key": "settings.wave.min_wave_time.passthrough"
+    },
+    "wave_pass_min_layer_time": {
+      "key": "settings.wave.min_layer_time.passthrough"
+    },
+    "wave_pass_floor_hilbert_layers": {
+      "key": "settings.wave.floor_hilbert_layers.passthrough"
+    },
+    "wave_pass_floor_print_speed": {
+      "key": "settings.wave.floor_print_speed.passthrough"
+    },
+    "wave_pass_floor_perimeter_speed": {
+      "key": "settings.wave.floor_perimeter_speed.passthrough"
+    },
+    "wave_pass_floor_speed_ramp": {
+      "key": "settings.wave.floor_speed_ramp.passthrough"
+    },
+    "wave_pass_floor_fan_speed": {
+      "key": "settings.wave.floor_fan_speed.passthrough"
+    },
+    "wave_pass_floor_aux_fan_speed": {
+      "key": "settings.wave.floor_aux_fan_speed.passthrough"
     }
   },
   "english": [
@@ -2853,7 +3207,6 @@
     "device_confirm_title",
     "device_confirm",
     "device_do_not",
-    "device_dismiss",
     "device_tab_status",
     "device_tab_files",
     "device_tab_history",
@@ -3094,7 +3447,6 @@
     "presets_custom_presets",
     "presets_no_custom",
     "presets_tab_printers",
-    "presets_tab_custom",
     "presets_tab_bundles",
     "presets_bundle_desc",
     "presets_printer_snapmaker_u1_desc",
@@ -3280,7 +3632,11 @@
     "preview_connect_printer_hint",
     "device_filter_files",
     "prepare_slicing_route_title",
-    "device_connection_api_key"
+    "device_connection_api_key",
+    "wave_summary_off",
+    "wave_summary_on",
+    "wave_summary_on_overrides",
+    "wave_option_help"
   ],
   "kotlin": [
     {

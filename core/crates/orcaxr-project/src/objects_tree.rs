@@ -292,25 +292,24 @@ fn assigned_leaves(encoding: &Value) -> usize {
 }
 /// One channel's painted facets: refined leaves when the channel is refined,
 /// else the triangles of its sparse assignments.
-fn channel_facets(annotations: &FacetAnnotations, channel: &str, sparse: &Value) -> usize {
-    if let Some(encoding) = annotations
-        .refinement
-        .as_ref()
-        .and_then(|r| field(r.value(), channel))
-        .filter(|e| truthy(e))
-    {
-        return assigned_leaves(encoding);
+fn channel_facets<T>(
+    annotations: &FacetAnnotations,
+    channel: &str,
+    sparse: &crate::model::Assignments<T>,
+) -> usize {
+    if let Some(entry) = annotations.refinement.as_ref().and_then(|r| r.get(channel)) {
+        match entry {
+            crate::model::RefinementChannel::Compact(encoding) => {
+                return encoding.assigned_leaf_count();
+            }
+            crate::model::RefinementChannel::Raw(raw) => {
+                if truthy(raw) {
+                    return assigned_leaves(raw);
+                }
+            }
+        }
     }
-    match sparse {
-        Value::Array(entries) => entries
-            .iter()
-            .map(|entry| match field(entry, "triangles") {
-                Some(Value::Array(t)) => t.len(),
-                _ => 0,
-            })
-            .sum(),
-        _ => 0,
-    }
+    sparse.triangle_count()
 }
 fn paint<'a>(volumes: impl Iterator<Item = &'a FacetAnnotations>) -> Paint {
     let mut total = Paint {
@@ -318,8 +317,8 @@ fn paint<'a>(volumes: impl Iterator<Item = &'a FacetAnnotations>) -> Paint {
         support_facets: 0,
     };
     for annotations in volumes {
-        total.color_facets += channel_facets(annotations, "color", annotations.color.value());
-        total.support_facets += channel_facets(annotations, "support", annotations.support.value());
+        total.color_facets += channel_facets(annotations, "color", &annotations.color);
+        total.support_facets += channel_facets(annotations, "support", &annotations.support);
     }
     total
 }
