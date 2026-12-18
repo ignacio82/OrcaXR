@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "08187c99708041cd00204a2cee3b0318ab14bc34",
+  "sourceCommit": "507c5245157b0a3dfc3f2a213bad63d1aece00c2",
   "sources": {
     "docs/parity/release-report.json": "726891307ef24792fa5581b59c78e58620bf9287977af5528dd7ec65180e79b6",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
@@ -27,7 +27,7 @@
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "44bd1d86535cfbf44a473ae0e29979a88e355548b34bec8c203b1a8df597f407",
+    "web/src/l10n/generated/catalog-manifest.json": "3f1618f4b97be61a2abd7c9a9bdf43ebb3b0eaf5103df7d8dd5671b93d6e2aed",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
