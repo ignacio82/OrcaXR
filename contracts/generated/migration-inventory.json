@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "fdd0a586c1b0c0a6c0ce9e14d59dd32d57559aba",
+  "sourceCommit": "08187c99708041cd00204a2cee3b0318ab14bc34",
   "sources": {
-    "docs/parity/release-report.json": "e800ad34dc0142dda5826c9c055d8db14e6e4a14ce666326e2fdd93a44e65e32",
+    "docs/parity/release-report.json": "726891307ef24792fa5581b59c78e58620bf9287977af5528dd7ec65180e79b6",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
-    "web/src/actions/ActionContext.ts": "295baafb8cfabece4c8c83b510d8e4f3cde2131e1e22309c09f412ba594cec1a",
-    "web/src/actions/ActionRegistry.ts": "2d5996ca991006f3cd912316db84a9e551120ad9f965b542d18d060299cdaa50",
-    "web/src/actions/CapabilityEvidence.ts": "a4b67f804070583570c0ac53dbb2ca507b8da55961a6072209cb3ded9f72abe3",
+    "web/src/actions/ActionContext.ts": "48786632686ddd49f7afc4e1885c18e9d062d8c17d840ecf6ab0ade894b40606",
+    "web/src/actions/ActionRegistry.ts": "913e4959b1066ded73b9d6ebcde6d18270c301b78314245f6f1dbb81e4260749",
+    "web/src/actions/CapabilityEvidence.ts": "0c042d364ecdc4c83fb03dc57bd8301cba12bcefb3826b6ffc0eb8d302462de0",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
-    "web/src/actions/UiState.ts": "3c84536ac8b62015968068916422ae0c0027351c74badf6392c523616f58d271",
-    "web/src/actions/canonicalUiFacts.ts": "750a56b4cbd2f3037b532047f214781b98e25d00f8b86b8cd643bae09ce80b28",
+    "web/src/actions/UiState.ts": "d569041f8f2bc27ce7b87d2595644442b20cd5205f7bda2833b3ffa1bf4a7429",
+    "web/src/actions/canonicalUiFacts.ts": "c03cda577a6606496e3f4cce8f85e0c73501b3c6d8de391247ce1df5f64b3893",
     "web/src/actions/catalog.ts": "555ce21dcafb1c2d863ba4d6bfe2ee91ea165320b8d50700415768c46704c893",
     "web/src/actions/groups/advanced.ts": "448b9933ab8f908b53ba047554e182608071b35c6dd1cf75925165a91cccbdf9",
     "web/src/actions/groups/calibration.ts": "b58e3d4859341a8bd6356e41cc25a7276cda73c650fdf767c9b24044aa142047",
-    "web/src/actions/groups/edit.ts": "d22a9ae736d6a2d617a19b725c462cc975d21be4d964e9c82188375f845cb3d0",
+    "web/src/actions/groups/edit.ts": "d81c2c445fc27b71d5119dc928994c95b3792eecbe646a7ba7478ec2c48636e7",
     "web/src/actions/groups/file.ts": "a794edc00f442b0ea2e0c0e58ac7f236d9ed3e5308669403f4fb2c46e2db76e0",
     "web/src/actions/groups/gizmos.ts": "0dfd331f11867be5836dacf20af97cd091b4c8fb61040a37867733933c603714",
     "web/src/actions/groups/help.ts": "3c8c1cdc2c97da06a886a1f17b286b94f144b810bd09e7c500ff2d4d5187b724",
@@ -22,19 +22,19 @@
     "web/src/actions/groups/output.ts": "f614e70c6785e536652d01b34b73fb57b80ed757a04dd132d4ee25819d5a5c4e",
     "web/src/actions/groups/painting.ts": "6469c4b93643cd34300d64a745d9b02df1ad800caba5cb3c9f5a9d21f881cccd",
     "web/src/actions/groups/presets.ts": "a312478fe985703bb7c6266597d11dc7c11eb13e5a382130259ebcb1803bb469",
-    "web/src/actions/groups/scene.ts": "91752a8c737594979931e6279e3ae3b283410383e602a5893b8ce4d175c7af6f",
+    "web/src/actions/groups/scene.ts": "d5bb6a36fe7e518da86f3267e0c6ec2273bf353c3a428775edef2bedef2ad68f",
     "web/src/actions/groups/slice.ts": "15964d4ccbf1aad78a6ddad90dbc7be656d3c07e769d792a09dfbda9197538c9",
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "6b3e4d29282285fd77868674235f9d1118ff399b2cd2e340fdb14170cb0866a0",
+    "web/src/l10n/generated/catalog-manifest.json": "44bd1d86535cfbf44a473ae0e29979a88e355548b34bec8c203b1a8df597f407",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 233,
+  "actionCount": 234,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 228,
+    "partial": 229,
     "blocked": 0,
     "unavailable": 5
   },
@@ -1089,7 +1089,7 @@
           "automation"
         ],
         "prerequisites": [
-          "has-instance-selection"
+          "has-model-selection"
         ],
         "testIds": [
           "actions.registry.metadata-only.p2.2.edit_delete_selected"
@@ -2624,7 +2624,7 @@
           "automation"
         ],
         "prerequisites": [
-          "has-instance-selection"
+          "has-model-selection"
         ],
         "testIds": [
           "actions.registry.metadata-only.p2.2.delete_models"
@@ -2937,6 +2937,37 @@
         "prerequisites": [],
         "testIds": [
           "actions.registry.metadata-only.p8.3.add_calibration_cube"
+        ],
+        "parityTaskId": "P8.3",
+        "helpHref": "docs/parity.md#14-p8--calibration-workflows"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "add_wave_calibration_coupon",
+      "label": "Wave overhang test coupon",
+      "group": "scene",
+      "disclosure": "menu",
+      "menuSection": "add",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P8.3.",
+        "surfaces": [
+          "command-palette",
+          "dom-menu",
+          "xr-menu"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p8.3.add_wave_calibration_coupon"
         ],
         "parityTaskId": "P8.3",
         "helpHref": "docs/parity.md#14-p8--calibration-workflows"
