@@ -37,7 +37,7 @@ function topLevel(text) {
 
 const records = {};
 for (const [, name, body] of source.matchAll(
-  /^record!\((\w+) \{(.*)\}\);$/gm,
+  /^\s*record!\((\w+) \{(.*)\}\);$/gm,
 )) {
   records[name] = topLevel(body).map((field) => {
     const match = /^(\w+)=>"([^"]+)":(.+)$/.exec(field);
@@ -82,7 +82,7 @@ for (const [, name, value] of source.matchAll(
 // would silently drop a whole shape.
 assert.equal(
   Object.keys(records).length,
-  (source.match(/^record!\(/gm) ?? []).length,
+  (source.match(/^\s*record!\(/gm) ?? []).length,
   "every record! read",
 );
 assert.equal(

@@ -15,7 +15,7 @@
     },
     {
       "path": "web/src/slicer/profileKeys.ts",
-      "sha256": "f4dcea4fe91d81ac16cbcd5be88341e2cde50bd9571802dfacb55e9900621be1"
+      "sha256": "4a478c17f0e82f8470fb3058317366788d85fb9305e080947ee3fe8eb0664765"
     },
     {
       "path": "web/src/settings/presets/PresetGraph.ts",

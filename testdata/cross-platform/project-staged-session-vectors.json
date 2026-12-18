@@ -88,11 +88,11 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "db58669edc3754438c9083e308d1090306e2861a40baadd39ad07f9dc8f09bcb"
+      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "b7cd2b73ef21f2f6bd69896e16447468ca53315d38fef8334d85b389702653d7"
+      "sha256": "3cb223bbeee4acefea5584937d5538a34c02114eddb52dac99c378c80891143a"
     },
     {
       "path": "contracts/runtime/project-intents.ts",

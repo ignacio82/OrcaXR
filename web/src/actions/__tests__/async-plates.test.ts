@@ -92,7 +92,14 @@ for (const [actionId, operation, request, expectedArgs] of cases) {
       } as unknown as OrcaWorkspace;
       const registry = buildRegistry();
       const ui = new UiState();
-      ui.update({ plateCount: 2, modelCount: 1, hasSelection: true, hasModelSelection: true, hasInstanceSelection: true, hasClipboard: true });
+      ui.update({
+        plateCount: 2,
+        modelCount: 1,
+        hasSelection: true,
+        hasModelSelection: true,
+        hasInstanceSelection: true,
+        hasClipboard: true,
+      });
       const context = new ActionContext(workspace, ui, registry);
       let settled = false;
       const invocation = registry.invoke(actionId, surface, context, ui.get(), request);

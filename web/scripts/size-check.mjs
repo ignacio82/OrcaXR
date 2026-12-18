@@ -76,6 +76,9 @@ const cssTotal = css.reduce((sum, file) => sum + file.bytes, 0);
 // Raised again from 10,950,000 on 2026-12-12 when Change Model Colors added
 // on-demand ChangeModelColorsController/Panel chunks (~22 KB), the XR panel,
 // and schema-1 remap codecs/commands/preview overrides (~24 KB).
-assert.ok(jsTotal <= 11_050_000, `JavaScript total is ${jsTotal} bytes (budget 11,050,000).`);
+// Raised again from 11,050,000 on 2026-12-18 when Wave Overhangs Phase 1 added
+// on-demand WaveOverhangsPanel (~19 KB), waveOverhangs presets/audit/coupon (~32 KB),
+// and XrWaveOverhangsPanel while main stayed under its 2.40 MB ceiling.
+assert.ok(jsTotal <= 11_150_000, `JavaScript total is ${jsTotal} bytes (budget 11,150,000).`);
 assert.ok(cssTotal <= 200_000, `CSS total is ${cssTotal} bytes (budget 200,000).`);
 console.log(`Bundle budgets passed: main=${main.bytes}, JS total=${jsTotal}, CSS total=${cssTotal}.`);

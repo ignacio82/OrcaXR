@@ -3050,11 +3050,12 @@ export class CanonicalWorkspaceController {
     let guard = this.asyncSession.captureGuard();
     const scope = deletedAnyObject ? 'object' : 'instance';
     if (commands.length === 1) {
-      await this.sessionTransport.executeIntent(
-        { version: PROJECT_INTENT_VERSION, command: commands[0]! },
-        { guard },
-      );
-      return Object.freeze({ scope, instanceId: firstInstanceId, objectId: firstObjectId }) as CanonicalInstanceDeletionSummary;
+      await this.sessionTransport.executeIntent({ version: PROJECT_INTENT_VERSION, command: commands[0]! }, { guard });
+      return Object.freeze({
+        scope,
+        instanceId: firstInstanceId,
+        objectId: firstObjectId,
+      }) as CanonicalInstanceDeletionSummary;
     }
 
     const label = text('Delete selected models');

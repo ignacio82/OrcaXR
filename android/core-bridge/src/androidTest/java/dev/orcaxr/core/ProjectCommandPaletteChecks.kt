@@ -24,7 +24,7 @@ object ProjectCommandPaletteChecks {
     private const val WAIT_S = 60L
     /** The browser catalogue's size (`buildRegistry`), every action on `command-palette`. */
     private const val CATALOGUE = 234
-    private const val NEEDS_INSTANCE = "Select a model instance for this action."
+    private const val NEEDS_MODEL = "Select a model first."
 
     private fun <T> done(future: CompletableFuture<T>): T = future.get(WAIT_S, TimeUnit.SECONDS)
 
@@ -111,7 +111,7 @@ object ProjectCommandPaletteChecks {
             check(palette.size == CATALOGUE, "catalogue ${palette.size}")
             check(palette.first().id == "file_recover_project" && palette.last().id == "help_about", "catalogue order")
             check(palette.map { it.id }.toSet().size == CATALOGUE, "each action once")
-            palette.single { it.id == "delete_models" }.let { check(!it.enabled && it.reason == NEEDS_INSTANCE, "delete without a model $it") }
+            palette.single { it.id == "delete_models" }.let { check(!it.enabled && it.reason == NEEDS_MODEL, "delete without a model $it") }
             palette.single { it.id == "tool_hollow" }.let { check(!it.enabled && it.reason!!.startsWith("Model hollowing"), "unavailable $it") }
             check(palette.single { it.id == "add_primitive_cube" }.let { it.enabled && it.label == "Cube" }, "cube offered")
 
@@ -161,7 +161,7 @@ object ProjectCommandPaletteChecks {
             done(workspace.deselectAll())
             until(workspace, "deselected") { it.selection.instances.isEmpty() }
             toolbar = done(workspace.surfaceActions(ProjectIntents.ActionSurface.DomToolbar))
-            toolbar.single { it.id == "delete_models" }.let { check(!it.enabled && it.reason == NEEDS_INSTANCE, "delete needs a model $it") }
+            toolbar.single { it.id == "delete_models" }.let { check(!it.enabled && it.reason == NEEDS_MODEL, "delete needs a model $it") }
             done(workspace.undo())
             view = until(workspace, "undone") { it.redo == "Delete instance" }
             check(view.undo == "Create instance", "undo ${view.undo}")

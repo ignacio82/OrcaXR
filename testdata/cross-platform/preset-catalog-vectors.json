@@ -15,7 +15,7 @@
     },
     {
       "path": "web/src/slicer/profileKeys.ts",
-      "sha256": "f4dcea4fe91d81ac16cbcd5be88341e2cde50bd9571802dfacb55e9900621be1"
+      "sha256": "4a478c17f0e82f8470fb3058317366788d85fb9305e080947ee3fe8eb0664765"
     },
     {
       "path": "web/src/workspace/AuthoredSlicingTarget.ts",
@@ -23,7 +23,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "db58669edc3754438c9083e308d1090306e2861a40baadd39ad07f9dc8f09bcb"
+      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
     },
     {
       "path": "web/src/settings/configSerialization.ts",

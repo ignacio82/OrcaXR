@@ -79,7 +79,7 @@ object ProjectActorArchiveChecks {
             // Budget refusals are redacted and distinct from invalid input; the
             // live session is untouched and the actor stays usable.
             ProjectPreparation().use { scope ->
-                check(failure { prepare(scope, archive, browserEquivalent.copy(triangles = 1)) } == "resource_limit")
+                check(failure { prepare(scope, archive, browserEquivalent.copy(vertices = 1)) } == "resource_limit")
                 check(failure { prepare(scope, ByteArray(64) { 7 }) } == "invalid_archive")
                 check(failure { prepare(scope, archive, browserEquivalent.copy(archiveBytes = archive.size - 1L)) } == "input_limit")
                 check(failure { browserEquivalent.copy(entryBytes = browserEquivalent.totalBytes + 1).encode() } == "Invalid project archive options")

@@ -11,13 +11,21 @@ const keysTs = readFileSync(
   join(here, "../web/src/slicer/profileKeys.ts"),
   "utf8",
 );
+const waveContract = JSON.parse(
+  readFileSync(join(here, "../contracts/wave-overhangs.json"), "utf8"),
+);
+const waveKeys = waveContract.options.map((opt) => opt.key);
 const grab = (name) => {
   const marker = `${name} = new Set<string>(`;
   const tail = keysTs.split(marker)[1];
   if (!tail) throw new Error(`Missing ${name} in profileKeys.ts`);
   const source = tail.split(");")[0];
   const values = [];
-  const withoutLiterals = source.replace(
+  const withoutSpreads = source.replace(/\.\.\.WAVE_OVERHANG_KEYS\b/g, () => {
+    values.push(...waveKeys);
+    return "";
+  });
+  const withoutLiterals = withoutSpreads.replace(
     /(['"])([^\\\r\n]*?)\1/g,
     (_match, _quote, key) => {
       if (!key) throw new Error(`${name} contains an empty key`);

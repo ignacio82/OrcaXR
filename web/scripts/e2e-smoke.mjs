@@ -3714,12 +3714,12 @@ try {
   );
   await page.waitForFunction(() => {
     const state = globalThis.window.__orcaUi.get();
-    return state.hasSelection && !state.hasInstanceSelection;
+    return state.hasSelection && state.hasModelSelection && !state.hasInstanceSelection;
   });
   assert.equal(await page.$eval('#model-toolbar [data-action-id="tool_move"]', (node) => node.disabled), true);
   assert.equal(
     await page.$eval('#menu-bar-host [data-action-id="edit_delete_selected"]', (node) => node.disabled),
-    true,
+    false,
   );
   assert.equal(await page.$eval('#menu-bar-host [data-action-id="edit_deselect_all"]', (node) => node.disabled), false);
 

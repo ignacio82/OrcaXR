@@ -60,7 +60,10 @@ await test('facts follow imports, selection, plates and history', async () => {
     check('two models', { modelCount: 2 });
     controller.selectInstance(first.instanceId);
     check('instance selected', { hasSelection: true, hasModelSelection: true, hasInstanceSelection: true });
-    controller.setObjectsTreeSelection([{ kind: 'object', id: first.objectId }], { kind: 'object', id: first.objectId });
+    controller.setObjectsTreeSelection([{ kind: 'object', id: first.objectId }], {
+      kind: 'object',
+      id: first.objectId,
+    });
     check('object selected', { hasSelection: true, hasModelSelection: true, hasInstanceSelection: false });
     controller.selectInstance(first.instanceId);
     await controller.renameObject(first.objectId, 'Renamed');

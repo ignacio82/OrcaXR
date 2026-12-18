@@ -200,9 +200,19 @@ fn ascii_root_collation_matches_the_browser_locale_compare() {
 
 #[test]
 fn engine_key_filters_match_the_browser_lists() {
+    use orcaxr_project::settings::wave_overhangs::generated::WAVE_OVERHANG_KEYS;
     let f = corpus();
     assert_eq!(META_KEYS, strings(&f["metaKeys"]).as_slice());
-    assert_eq!(SAFE_KEYS, strings(&f["safeKeys"]).as_slice());
+    assert!(SAFE_KEYS.windows(2).all(|w| w[0] < w[1]));
+    assert!(WAVE_OVERHANG_KEYS.windows(2).all(|w| w[0] < w[1]));
+    let mut safe: Vec<&str> = SAFE_KEYS
+        .iter()
+        .chain(WAVE_OVERHANG_KEYS.iter())
+        .copied()
+        .collect();
+    safe.sort_unstable();
+    safe.dedup();
+    assert_eq!(safe, strings(&f["safeKeys"]));
 }
 
 fn replay(name: &str, input: &Value, case: &serde_json::Value) -> (usize, usize) {

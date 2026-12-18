@@ -341,132 +341,114 @@ pub fn validate_refinement_encoding(
 
     // Iterative DFS matching `validate_refinement`'s exact order, with lazy path formatting
     // (zero String allocations when every node is valid).
-    fn walk_split(
-        node: &Node,
-        split_index: usize,
-        triangle: f64,
-        depth: usize,
-        child_path: &mut Vec<usize>,
+    struct SplitWalker<'a, F> {
         channel: Channel,
-        options: &ValidationOptions<'_>,
-        assigned_has: &impl Fn(u64) -> bool,
+        options: &'a ValidationOptions<'a>,
+        assigned_has: F,
         budget: f64,
-        count: &mut usize,
-        has_split: &mut bool,
-        issues: &mut Vec<Issue>,
-    ) -> bool {
-        *count += 1;
-        if *count as f64 > budget {
-            issues.push(Issue::new(
-                "facet-refinement-limit-exceeded",
-                options.path,
-                format!(
-                    "Facet refinement may contain at most {} nodes",
-                    js_number(budget)
-                ),
-            ));
-            return false;
-        }
-        let format_path = |child_path: &[usize]| -> String {
-            use std::fmt::Write;
-            let mut s = format!("{}.splits[{split_index}].node", options.path);
-            for &idx in child_path {
-                let _ = write!(s, ".children[{idx}]");
+        count: usize,
+        has_split: bool,
+        child_path: Vec<usize>,
+        issues: &'a mut Vec<Issue>,
+    }
+
+    impl<F: Fn(u64) -> bool> SplitWalker<'_, F> {
+        fn walk(&mut self, node: &Node, split_index: usize, triangle: f64, depth: usize) -> bool {
+            self.count += 1;
+            if self.count as f64 > self.budget {
+                self.issues.push(Issue::new(
+                    "facet-refinement-limit-exceeded",
+                    self.options.path,
+                    format!(
+                        "Facet refinement may contain at most {} nodes",
+                        js_number(self.budget)
+                    ),
+                ));
+                return false;
             }
-            s
-        };
-        match node.kind() {
-            NodeKind::Leaf(state) => {
-                let valid = match state {
-                    State::Unpainted => true,
-                    State::Assigned(v) => channel.accepts(v, options.filament_ids),
-                };
-                if !valid {
-                    issues.push(Issue::new(
-                        "invalid-facet-refinement-state",
-                        format!("{}.state", format_path(child_path)),
-                        format!(
-                            "Refined leaf state is invalid for the {} channel",
-                            channel.name()
-                        ),
-                    ));
+            let format_path = |child_path: &[usize]| -> String {
+                use std::fmt::Write;
+                let mut s = format!("{}.splits[{split_index}].node", self.options.path);
+                for &idx in child_path {
+                    let _ = write!(s, ".children[{idx}]");
                 }
-                if depth == 0 {
-                    issues.push(Issue::new(
-                        "invalid-facet-refinement-split",
-                        format_path(child_path),
-                        "A stored refinement entry must subdivide its source facet",
-                    ));
-                }
-                true
-            }
-            NodeKind::Split { children, .. } => {
-                *has_split = true;
-                if depth == 0
-                    && triangle < options.triangle_count
-                    && assigned_has(number_key(triangle))
-                {
-                    issues.push(Issue::new(
-                        "inconsistent-facet-refinement-state",
-                        format_path(child_path),
-                        "A subdivided source facet cannot also have a whole-facet sparse assignment",
-                    ));
-                }
-                if depth >= MAX_DEPTH {
-                    issues.push(Issue::new(
-                        "facet-refinement-limit-exceeded",
-                        format_path(child_path),
-                        "Facet refinement may contain at most 64 split levels",
-                    ));
-                    return true;
-                }
-                for (i, child) in children.iter().enumerate() {
-                    child_path.push(i);
-                    let keep_going = walk_split(
-                        child,
-                        split_index,
-                        triangle,
-                        depth + 1,
-                        child_path,
-                        channel,
-                        options,
-                        assigned_has,
-                        budget,
-                        count,
-                        has_split,
-                        issues,
-                    );
-                    child_path.pop();
-                    if !keep_going {
-                        return false;
+                s
+            };
+            match node.kind() {
+                NodeKind::Leaf(state) => {
+                    let valid = match state {
+                        State::Unpainted => true,
+                        State::Assigned(v) => self.channel.accepts(v, self.options.filament_ids),
+                    };
+                    if !valid {
+                        self.issues.push(Issue::new(
+                            "invalid-facet-refinement-state",
+                            format!("{}.state", format_path(&self.child_path)),
+                            format!(
+                                "Refined leaf state is invalid for the {} channel",
+                                self.channel.name()
+                            ),
+                        ));
                     }
+                    if depth == 0 {
+                        self.issues.push(Issue::new(
+                            "invalid-facet-refinement-split",
+                            format_path(&self.child_path),
+                            "A stored refinement entry must subdivide its source facet",
+                        ));
+                    }
+                    true
                 }
-                true
+                NodeKind::Split { children, .. } => {
+                    self.has_split = true;
+                    if depth == 0
+                        && triangle < self.options.triangle_count
+                        && (self.assigned_has)(number_key(triangle))
+                    {
+                        self.issues.push(Issue::new(
+                            "inconsistent-facet-refinement-state",
+                            format_path(&self.child_path),
+                            "A subdivided source facet cannot also have a whole-facet sparse assignment",
+                        ));
+                    }
+                    if depth >= MAX_DEPTH {
+                        self.issues.push(Issue::new(
+                            "facet-refinement-limit-exceeded",
+                            format_path(&self.child_path),
+                            "Facet refinement may contain at most 64 split levels",
+                        ));
+                        return true;
+                    }
+                    for (i, child) in children.iter().enumerate() {
+                        self.child_path.push(i);
+                        let keep_going = self.walk(child, split_index, triangle, depth + 1);
+                        self.child_path.pop();
+                        if !keep_going {
+                            return false;
+                        }
+                    }
+                    true
+                }
             }
         }
     }
 
-    let mut count = 0usize;
-    let mut has_split = false;
-    let mut child_path = Vec::with_capacity(MAX_DEPTH);
+    let mut walker = SplitWalker {
+        channel,
+        options,
+        assigned_has,
+        budget,
+        count: 0,
+        has_split: false,
+        child_path: Vec::with_capacity(MAX_DEPTH),
+        issues: &mut issues,
+    };
     for (i, entry) in splits.iter().enumerate() {
-        if !walk_split(
-            &entry.node,
-            i,
-            entry.triangle.number(),
-            0,
-            &mut child_path,
-            channel,
-            options,
-            &assigned_has,
-            budget,
-            &mut count,
-            &mut has_split,
-            &mut issues,
-        ) {
+        if !walker.walk(&entry.node, i, entry.triangle.number(), 0) {
             break;
         }
     }
+    let has_split = walker.has_split;
     if !has_split && options.require_split {
         add!(
             "redundant-facet-refinement",
