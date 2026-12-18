@@ -1619,6 +1619,7 @@
   "workspace.orcaWorkspace.variableLayerHeightFailed": "Variable Layer Height failed",
   "workspace.orcaWorkspace.wipeTowerAutoDisabled": "Auto-position wipe tower disabled.",
   "workspace.orcaWorkspace.wipeTowerAutoEnabled": "Auto-position wipe tower enabled.",
+  "workspace.status.modelsDeleted": "{count} models deleted.",
   "workspace.waveCoupon.added": "Added {name}.",
   "workspace.waveCoupon.generateFailed": "Failed to generate wave overhang test coupon geometry.",
   "workspace.waveCoupon.parametricDisabled": "Parametric CAD authoring is disabled."

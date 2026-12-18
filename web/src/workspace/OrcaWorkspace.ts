@@ -8953,7 +8953,7 @@ export class OrcaWorkspace extends xb.Script {
     const deleted = await this.canonicalProject.deleteSelectedInstance();
     if (!deleted) return;
     if (deleted.count && deleted.count > 1) {
-      this.setStatus(`${deleted.count} models deleted.`);
+      this.setStatus(t('workspace.status.modelsDeleted', '{count} models deleted.', { count: String(deleted.count) }));
     } else {
       this.setStatus(deleted.scope === 'object' ? 'Model deleted.' : 'Model instance deleted.');
     }
