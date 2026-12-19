@@ -153,7 +153,10 @@ interface MeshRecord {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   geometry: GeometryEntry;
   canonicalMaterial: THREE.Material;
+  plateId: PlateId;
   objectId: ObjectId;
+  canonicalColor: string | undefined;
+  colorBands: readonly RenderColorBand[];
   effectiveFilamentId: FilamentId | null;
   canRemapColor: boolean;
 }
@@ -234,14 +237,7 @@ export class ThreeProjectSurface implements EditorSurfacePort {
    * filament colour (and optional plate layer colour-swap band set) gets its
    * own cached material and unassigned volumes keep the neutral base.
    */
-  private materialFor(filamentColor: string | undefined, colorBands: readonly RenderColorBand[] = []): THREE.Material {
-    if (this.options.material) return this.material;
-    if (!filamentColor && colorBands.length === 0) return this.material;
-    const baseHex = filamentColor ?? '#b8bec8';
-    const bandsKey = colorBands.length === 0 ? '' : `|${colorBands.map((b) => `${b.minZMm}:${b.color}`).join(',')}`;
-    const cacheKey = `${baseHex}${bandsKey}`;
-    const cached = this.filamentMaterials.get(cacheKey);
-    if (cached) return cached;
+  private createBandMaterial(baseHex: string, colorBands: readonly RenderColorBand[]): THREE.MeshStandardMaterial {
     const base = this.material as THREE.MeshStandardMaterial;
     const material = new THREE.MeshStandardMaterial({
       color: new THREE.Color(baseHex),
@@ -283,12 +279,26 @@ export class ThreeProjectSurface implements EditorSurfacePort {
           );
       };
     }
+    return material;
+  }
+
+  private materialFor(filamentColor: string | undefined, colorBands: readonly RenderColorBand[] = []): THREE.Material {
+    if (this.options.material) return this.material;
+    if (!filamentColor && colorBands.length === 0) return this.material;
+    const baseHex = filamentColor ?? '#b8bec8';
+    const bandsKey = colorBands.length === 0 ? '' : `|${colorBands.map((b) => `${b.minZMm}:${b.color}`).join(',')}`;
+    const cacheKey = `${baseHex}${bandsKey}`;
+    const cached = this.filamentMaterials.get(cacheKey);
+    if (cached) return cached;
+    const material = this.createBandMaterial(baseHex, colorBands);
     this.filamentMaterials.set(cacheKey, material);
     return material;
   }
 
-  private previewMaterialFor(filamentColor: string): THREE.Material {
-    const cached = this.previewMaterials.get(filamentColor);
+  private previewMaterialFor(filamentColor: string, colorBands: readonly RenderColorBand[] = []): THREE.Material {
+    const bandsKey = colorBands.length === 0 ? '' : `|${colorBands.map((b) => `${b.minZMm}:${b.color}`).join(',')}`;
+    const cacheKey = `${filamentColor}${bandsKey}`;
+    const cached = this.previewMaterials.get(cacheKey);
     if (cached) return cached;
     if (this.previewMaterials.size >= ThreeProjectSurface.MAX_PREVIEW_MATERIALS) {
       const oldestKey = this.previewMaterials.keys().next().value;
@@ -297,13 +307,8 @@ export class ThreeProjectSurface implements EditorSurfacePort {
         this.previewMaterials.delete(oldestKey);
       }
     }
-    const base = this.material as THREE.MeshStandardMaterial;
-    const material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(filamentColor),
-      roughness: base.roughness ?? 0.72,
-      metalness: base.metalness ?? 0.04,
-    });
-    this.previewMaterials.set(filamentColor, material);
+    const material = this.createBandMaterial(filamentColor, colorBands);
+    this.previewMaterials.set(cacheKey, material);
     return material;
   }
 
@@ -322,12 +327,48 @@ export class ThreeProjectSurface implements EditorSurfacePort {
       return;
     }
     this.colorRemapPreviewRevision = revision;
+    let remappableBandPlates: Set<PlateId> | null = null;
+    if (scopeObjectIds !== null) {
+      const objectsByPlate = new Map<PlateId, Set<ObjectId>>();
+      for (const record of this.instances.values()) {
+        for (const meshRecord of record.meshes.values()) {
+          let set = objectsByPlate.get(meshRecord.plateId);
+          if (!set) {
+            set = new Set();
+            objectsByPlate.set(meshRecord.plateId, set);
+          }
+          set.add(meshRecord.objectId);
+        }
+      }
+      remappableBandPlates = new Set<PlateId>();
+      for (const [plateId, objs] of objectsByPlate) {
+        if (objs.size > 0 && [...objs].every((id) => scopeObjectIds.has(id))) {
+          remappableBandPlates.add(plateId);
+        }
+      }
+    }
     for (const record of this.instances.values()) {
       for (const meshRecord of record.meshes.values()) {
         const inScope =
           meshRecord.canRemapColor && (scopeObjectIds === null || scopeObjectIds.has(meshRecord.objectId));
         const previewColor = inScope ? colorBySource.get(meshRecord.effectiveFilamentId) : undefined;
-        const targetMaterial = previewColor ? this.previewMaterialFor(previewColor) : meshRecord.canonicalMaterial;
+        const bandsInScope = remappableBandPlates === null || remappableBandPlates.has(meshRecord.plateId);
+        let bandsChanged = false;
+        const previewBands =
+          bandsInScope && meshRecord.colorBands.length > 0
+            ? meshRecord.colorBands.map((band) => {
+                const remapped = band.filamentId !== undefined ? colorBySource.get(band.filamentId) : undefined;
+                if (remapped !== undefined) {
+                  bandsChanged = true;
+                  return { ...band, color: remapped };
+                }
+                return band;
+              })
+            : meshRecord.colorBands;
+        const targetMaterial =
+          previewColor !== undefined || bandsChanged
+            ? this.previewMaterialFor(previewColor ?? meshRecord.canonicalColor ?? '#b8bec8', previewBands)
+            : meshRecord.canonicalMaterial;
         if (meshRecord.mesh.material !== targetMaterial) {
           meshRecord.mesh.material = targetMaterial;
         }
@@ -687,7 +728,10 @@ export class ThreeProjectSurface implements EditorSurfacePort {
           mesh,
           geometry,
           canonicalMaterial: material,
+          plateId: planned.plateId,
           objectId: planned.objectId,
+          canonicalColor: filamentColor,
+          colorBands,
           effectiveFilamentId,
           canRemapColor,
         };
@@ -699,7 +743,10 @@ export class ThreeProjectSurface implements EditorSurfacePort {
           meshRecord.geometry = geometry;
         }
         meshRecord.canonicalMaterial = material;
+        meshRecord.plateId = planned.plateId;
         meshRecord.objectId = planned.objectId;
+        meshRecord.canonicalColor = filamentColor;
+        meshRecord.colorBands = colorBands;
         meshRecord.effectiveFilamentId = effectiveFilamentId;
         meshRecord.canRemapColor = canRemapColor;
         if (meshRecord.mesh.material !== material) meshRecord.mesh.material = material;

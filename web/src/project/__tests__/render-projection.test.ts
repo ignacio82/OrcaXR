@@ -291,7 +291,7 @@ test('plate layer color swaps project sorted colorBands and emit plate deltas', 
   const next = projectRender(swapped);
   assert.deepEqual(next.plates[0].colorBands, [
     { minZMm: 8.4, color: '#FF9016' },
-    { minZMm: 20, color: '#0000ff' },
+    { minZMm: 20, color: '#0000ff', filamentId: swapped.filaments.physical[1].id },
   ]);
   const delta = diffRender(base, next);
   assert.equal(delta.length, 1);

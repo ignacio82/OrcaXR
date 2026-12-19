@@ -149,14 +149,45 @@ class SceneSync(
     private fun effectiveDraws(rawDraws: List<ProjectScene.Draw>): List<ProjectScene.Draw> {
         val active = colorRemapPreview ?: return rawDraws
         if (scene.cursor?.revision != null && scene.cursor?.revision != active.revision) return rawDraws
+        val scope = active.scopeObjectIds
+        val remappableBandPlates: Set<String>? = if (scope == null) {
+            null
+        } else {
+            val objectsByPlate = HashMap<String, MutableSet<String>>()
+            for (draw in rawDraws) {
+                objectsByPlate.getOrPut(draw.plateId) { HashSet() }.add(draw.objectId)
+            }
+            objectsByPlate.entries
+                .filter { (_, objs) -> objs.isNotEmpty() && objs.all { it in scope } }
+                .mapTo(HashSet()) { it.key }
+        }
         return rawDraws.map { draw ->
-            val inScope = active.scopeObjectIds == null || draw.objectId in active.scopeObjectIds
-            if (!inScope || !active.volumeFilamentIds.containsKey(draw.volumeId)) {
-                draw
-            } else {
+            val inScope = scope == null || draw.objectId in scope
+            val previewArgb = if (inScope && active.volumeFilamentIds.containsKey(draw.volumeId)) {
                 val sourceId = active.volumeFilamentIds[draw.volumeId]
-                val previewRgb = active.colorBySource[sourceId]
-                if (previewRgb != null) draw.copy(argb = (0xff000000.toInt()) or (previewRgb and 0xffffff)) else draw
+                active.colorBySource[sourceId]?.let { (0xff000000.toInt()) or (it and 0xffffff) }
+            } else {
+                null
+            }
+            val bandsInScope = remappableBandPlates == null || draw.plateId in remappableBandPlates
+            var bandsChanged = false
+            val previewBands = if (bandsInScope && draw.colorBands.isNotEmpty()) {
+                draw.colorBands.map { band ->
+                    val bandRgb = band.filamentId?.let { active.colorBySource[it] }
+                    if (bandRgb != null) {
+                        bandsChanged = true
+                        band.copy(argb = (0xff000000.toInt()) or (bandRgb and 0xffffff))
+                    } else {
+                        band
+                    }
+                }
+            } else {
+                draw.colorBands
+            }
+            if (previewArgb != null || bandsChanged) {
+                draw.copy(argb = previewArgb ?: draw.argb, colorBands = previewBands)
+            } else {
+                draw
             }
         }
     }

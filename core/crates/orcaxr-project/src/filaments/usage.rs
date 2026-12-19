@@ -14,7 +14,10 @@
 //!   sorts deterministically: physical tools by `tool_id` (UTF-16 ID tie),
 //!   mixed recipes by UTF-16 `name` (UTF-16 ID tie), unknown/dangling IDs by
 //!   UTF-16 ID, and `None` (unassigned) last.
-use crate::model::{ProjectObject, ProjectState, ProjectVolume, VolumeRole};
+use crate::model::{
+    CustomGcodeLayerEvent, GcodeScope, LayerEventType, ProjectObject, ProjectState, ProjectVolume,
+    VolumeRole,
+};
 use orcaxr_contracts::{canonical::Value, project_intent_types as wire};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -254,11 +257,85 @@ fn walk_refinement_node_count(node: &Value, on_value: &mut impl FnMut(&[u16])) {
     }
 }
 
+/// Resolve the canonical filament ID referenced by a `tool-change` or
+/// `color-change` layer event: explicit `filament_id` first, then 1-based
+/// `tool_index` against physical filaments and enabled mixed filaments.
+pub fn layer_event_filament_id<'a>(
+    state: &'a ProjectState,
+    event: &'a CustomGcodeLayerEvent,
+) -> Option<&'a [u16]> {
+    if !matches!(
+        event.kind,
+        LayerEventType::ToolChange | LayerEventType::ColorChange
+    ) {
+        return None;
+    }
+    if let Some(fid) = &event.filament_id {
+        return Some(fid.as_utf16());
+    }
+    let tool = event.tool_index?.get();
+    if !tool.is_finite() || tool < 1.0 || tool.fract() != 0.0 || tool > usize::MAX as f64 {
+        return None;
+    }
+    let slot = tool as usize;
+    if let Some(physical) = state
+        .filaments
+        .physical
+        .iter()
+        .find(|f| (f.tool_id.get() + 1.0 - tool).abs() < 1e-9)
+        .or_else(|| state.filaments.physical.get(slot - 1))
+    {
+        return Some(physical.id.as_utf16());
+    }
+    let mixed_index = slot.checked_sub(1 + state.filaments.physical.len())?;
+    state
+        .filaments
+        .mixed
+        .iter()
+        .filter(|m| m.enabled)
+        .nth(mixed_index)
+        .map(|m| m.id.as_utf16())
+}
+
+/// Plate indices whose plate-level `tool-change` / `color-change` layer events
+/// are safe to inspect and remap for `scope`:
+/// - `Project`: every plate in the project
+/// - `Plate`: the targeted plate
+/// - `Objects`: every plate whose full object list is covered by `targets`
+///   (so selecting the sole object on a plate includes its layer swaps, while
+///   selecting a strict subset of a multi-object plate leaves plate-wide events
+///   untouched).
+pub fn remappable_layer_event_plates(
+    state: &ProjectState,
+    scope: &wire::ModelColorScope,
+    targets: &[(usize, usize)],
+    plates: &BTreeSet<usize>,
+) -> BTreeSet<usize> {
+    match scope {
+        wire::ModelColorScope::Project(_) | wire::ModelColorScope::Plate(_) => plates.clone(),
+        wire::ModelColorScope::Objects(_) => {
+            let mut counts: BTreeMap<usize, usize> = BTreeMap::new();
+            for &(p, _) in targets {
+                *counts.entry(p).or_default() += 1;
+            }
+            plates
+                .iter()
+                .copied()
+                .filter(|&p| {
+                    let total = state.plates[p].objects.len();
+                    total > 0 && counts.get(&p).copied().unwrap_or(0) == total
+                })
+                .collect()
+        }
+    }
+}
+
 #[derive(Default)]
 struct Accumulator {
     objects: BTreeSet<(usize, usize)>,
     volume_count: u64,
     layer_range_count: u64,
+    layer_event_count: u64,
     painted_facet_count: u64,
 }
 
@@ -365,8 +442,14 @@ pub fn model_color_usage(
     }
 
     // Intersecting plate wipe tower & layer event references.
-    let intersecting_plate_ids: BTreeSet<&[u16]> = plates
+    let remappable_plates = remappable_layer_event_plates(state, scope, &targets, &plates);
+    let remappable_plate_ids: BTreeSet<&[u16]> = remappable_plates
         .iter()
+        .map(|&p| state.plates[p].id.as_utf16())
+        .collect();
+    let untouched_plate_ids: BTreeSet<&[u16]> = plates
+        .iter()
+        .filter(|p| !remappable_plates.contains(p))
         .map(|&p| state.plates[p].id.as_utf16())
         .collect();
     let wipe_tower_ids: BTreeSet<&[u16]> = plates
@@ -376,34 +459,42 @@ pub fn model_color_usage(
         .map(|id| id.as_utf16())
         .collect();
 
-    let count_layer_events = |fid: &[u16]| -> u64 {
-        let physical_tool_index = state
-            .filaments
-            .physical
-            .iter()
-            .find(|f| f.id.as_utf16() == fid)
-            .map(|f| f.tool_id.get() + 1.0);
+    // Include plate-level tool-change / color-change layer events on fully covered
+    // plates as active remappable colors so layer-swap models expose all bands.
+    for entry in state.custom_gcode.iter() {
+        if entry.scope != GcodeScope::Plate {
+            continue;
+        }
+        let Some(plate_id) = &entry.plate_id else {
+            continue;
+        };
+        if !remappable_plate_ids.contains(plate_id.as_utf16()) {
+            continue;
+        }
+        let Some(event) = &entry.layer_event else {
+            continue;
+        };
+        let Some(fid) = layer_event_filament_id(state, event) else {
+            continue;
+        };
+        let acc = map.entry(Some(fid.to_vec())).or_default();
+        acc.layer_event_count = acc.layer_event_count.saturating_add(1);
+    }
+
+    let count_untouched_layer_events = |fid: &[u16]| -> u64 {
         let mut count = 0u64;
         for entry in state.custom_gcode.iter() {
-            if let Some(plate_id) = &entry.plate_id
-                && !intersecting_plate_ids.contains(plate_id.as_utf16())
-            {
+            let untouched_scope = match &entry.plate_id {
+                Some(plate_id) => untouched_plate_ids.contains(plate_id.as_utf16()),
+                None => !matches!(scope, wire::ModelColorScope::Project(_)),
+            };
+            if !untouched_scope {
                 continue;
             }
             let Some(event) = &entry.layer_event else {
                 continue;
             };
-            let matches_id = event
-                .filament_id
-                .as_ref()
-                .is_some_and(|event_fid| event_fid.as_utf16() == fid);
-            let matches_tool = !matches_id
-                && physical_tool_index.is_some_and(|expected| {
-                    event
-                        .tool_index
-                        .is_some_and(|ti| (ti.get() - expected).abs() < 1e-9)
-                });
-            if matches_id || matches_tool {
+            if layer_event_filament_id(state, event) == Some(fid) {
                 count = count.saturating_add(1);
             }
         }
@@ -421,7 +512,7 @@ pub fn model_color_usage(
         let (filament_id, referenced_by_wipe_tower, referenced_by_layer_event_count) = match key {
             Some(fid) => {
                 let wt = wipe_tower_ids.contains(fid.as_slice());
-                let le = count_layer_events(&fid);
+                let le = count_untouched_layer_events(&fid);
                 (wire::OptionalId::Value(fid), wt, le)
             }
             None => (wire::OptionalId::Absent(wire::Empty {}), false, 0),
@@ -431,6 +522,7 @@ pub fn model_color_usage(
             object_count: acc.objects.len() as u64,
             volume_count: acc.volume_count,
             layer_range_count: acc.layer_range_count,
+            layer_event_count: acc.layer_event_count,
             painted_facet_count: acc.painted_facet_count,
             referenced_by_wipe_tower,
             referenced_by_layer_event_count,

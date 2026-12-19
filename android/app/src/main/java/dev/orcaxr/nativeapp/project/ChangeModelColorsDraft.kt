@@ -28,6 +28,7 @@ data class ChangeModelColorsRow(
     val objectCount: Long = 0L,
     val volumeCount: Long = 0L,
     val layerRangeCount: Long = 0L,
+    val layerEventCount: Long = 0L,
     val paintedFacetCount: Long = 0L,
     val referencedByWipeTower: Boolean = false,
     val referencedByLayerEventCount: Long = 0L,
@@ -38,6 +39,7 @@ data class ChangeModelColorsRow(
         if (objectCount > 0L) add("$objectCount obj")
         if (volumeCount > 0L) add("$volumeCount part")
         if (layerRangeCount > 0L) add("$layerRangeCount range")
+        if (layerEventCount > 0L) add(if (layerEventCount == 1L) "1 layer swap" else "$layerEventCount layer swaps")
         if (paintedFacetCount > 0L) add("$paintedFacetCount painted")
     }.joinToString(" · ")
 
@@ -116,6 +118,7 @@ object ChangeModelColorsDraftLogic {
                 objectCount = entry.objectCount,
                 volumeCount = entry.volumeCount,
                 layerRangeCount = entry.layerRangeCount,
+                layerEventCount = entry.layerEventCount,
                 paintedFacetCount = entry.paintedFacetCount,
                 referencedByWipeTower = entry.referencedByWipeTower,
                 referencedByLayerEventCount = entry.referencedByLayerEventCount,

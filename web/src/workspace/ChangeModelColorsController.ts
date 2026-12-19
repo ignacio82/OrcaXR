@@ -578,6 +578,9 @@ export function describeUsageCounts(entry: ModelColorUsageEntry): string {
   if (entry.objectCount > 0) parts.push(`${entry.objectCount} obj`);
   if (entry.volumeCount > 0) parts.push(`${entry.volumeCount} part`);
   if (entry.layerRangeCount > 0) parts.push(`${entry.layerRangeCount} range`);
+  if (entry.layerEventCount > 0) {
+    parts.push(entry.layerEventCount === 1 ? '1 layer swap' : `${entry.layerEventCount} layer swaps`);
+  }
   if (entry.paintedFacetCount > 0) parts.push(`${entry.paintedFacetCount} painted`);
   return parts.join(' · ');
 }

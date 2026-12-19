@@ -6,7 +6,14 @@ import { findLayerRange, findObject, findVolume } from '../domain/selectors';
 import { assertValidProjectState } from '../domain/validation';
 import type { CommandContext, ProjectCommand } from '../history/command';
 import { PINNED_MAXIMUM_FILAMENT_NUMBER } from '../slicing';
-import { objectInheritsUnassigned, paintColorHasMatch, resolveScopeTargets, type ModelColorScope } from './colorUsage';
+import {
+  objectInheritsUnassigned,
+  paintColorHasMatch,
+  remappableLayerEventPlates,
+  resolveLayerEventFilamentId,
+  resolveScopeTargets,
+  type ModelColorScope,
+} from './colorUsage';
 import { requireFullSpectrumCompatibility } from './fullSpectrumCompatibility';
 
 export type FilamentAssignmentTarget =
@@ -483,10 +490,35 @@ export interface ModelColorMappingEntry {
   readonly destinationFilamentId: FilamentId;
 }
 
+export function filamentSlotAndColor(
+  state: ProjectState,
+  extraMixed: readonly MixedFilament[],
+  fid: FilamentId,
+): { readonly slot: number; readonly color: string } | undefined {
+  const physIndex = state.filaments.physical.findIndex((f) => f.id === fid);
+  if (physIndex >= 0) {
+    return { slot: physIndex + 1, color: state.filaments.physical[physIndex].color };
+  }
+  let slot = state.filaments.physical.length;
+  for (const mixed of state.filaments.mixed) {
+    if (!mixed.enabled) continue;
+    slot += 1;
+    if (mixed.id === fid) return { slot, color: mixed.displayColor };
+  }
+  for (const mixed of extraMixed) {
+    if (!mixed.enabled) continue;
+    slot += 1;
+    if (mixed.id === fid) return { slot, color: mixed.displayColor };
+  }
+  return undefined;
+}
+
 /**
  * Simultaneous, concrete-scoped model color remap with optional inline virtual
- * filaments (`newMixedFilaments`), leaving `state.filaments.mixed` ingredients,
- * `plate.wipeTower`, `customGcode`, and `extensionData` untouched.
+ * filaments (`newMixedFilaments`), remapping in-scope objects, volumes, layer
+ * ranges, painted facets, and fully covered plate layer color-swap events while
+ * leaving `state.filaments.mixed` ingredients, `plate.wipeTower`, non-color
+ * `customGcode`, and `extensionData` untouched.
  */
 export class RemapModelColorsCommand extends SnapshotFilamentCommand {
   readonly type = 'remap-model-colors';
@@ -558,7 +590,10 @@ export class RemapModelColorsCommand extends SnapshotFilamentCommand {
   }
 
   protected mutate(state: ProjectState): void {
-    const { targets } = resolveScopeTargets(state, this.scope);
+    const { targets, plateIndices } = resolveScopeTargets(state, this.scope);
+    const remappablePlates = remappableLayerEventPlates(state, this.scope, targets, plateIndices);
+    const remappablePlateIds = new Set<string>();
+    for (const p of remappablePlates) remappablePlateIds.add(state.plates[p].id);
 
     // Explicit sources must exist in state.filaments (disabled/tombstoned allowed).
     for (const entry of this.mappings) {
@@ -664,10 +699,201 @@ export class RemapModelColorsCommand extends SnapshotFilamentCommand {
       }
     }
 
+    // Remap in-scope plate-level tool-change / color-change layer events.
+    for (const entry of state.customGcode) {
+      if (entry.scope !== 'plate' || entry.plateId === undefined || !remappablePlateIds.has(entry.plateId)) continue;
+      const event = entry.layerEvent;
+      if (!event) continue;
+      const srcFid = resolveLayerEventFilamentId(state, event);
+      if (srcFid === undefined) continue;
+      const mapped = byId.get(srcFid);
+      if (mapped === undefined) continue;
+      changed = true;
+      event.filamentId = mapped;
+      const resolved = filamentSlotAndColor(state, this.newMixedFilaments, mapped);
+      if (resolved) {
+        event.toolIndex = resolved.slot;
+        event.color = resolved.color;
+      }
+    }
+
     // Zero-orphan no-op rule: only insert newMixedFilaments when at least one
     // in-scope assignment changed.
     if (changed && this.newMixedFilaments.length > 0) {
       state.filaments.mixed.push(...this.newMixedFilaments.map((m) => cloneJson(m)));
+    }
+  }
+}
+
+function trimConfigSlot(config: Record<string, unknown>, removedIndex: number, oldLen: number): void {
+  for (const key of ['filament_colour', 'extruder_colour', 'filament_type']) {
+    const value = config[key];
+    if (Array.isArray(value) && value.length === oldLen) {
+      config[key] = value.filter((_, i) => i !== removedIndex);
+    } else if (typeof value === 'string') {
+      const parts = value.split(';');
+      if (parts.length === oldLen) {
+        parts.splice(removedIndex, 1);
+        config[key] = parts.join(';');
+      }
+    }
+  }
+}
+
+/**
+ * Removes an extra physical filament slot while preserving surviving physical
+ * filament IDs and re-indexing their `toolId`s `0..N-2`. When the removed
+ * filament is referenced anywhere in the project, `replacementFilamentId` must
+ * be supplied to remap all references (objects, volumes, layer ranges, painted
+ * facets, wipe tower, layer color-swap events, and mixed recipe components)
+ * atomically in a single undoable step.
+ */
+export class RemovePhysicalFilamentCommand extends SnapshotFilamentCommand {
+  readonly type = 'remove-physical-filament';
+  readonly label = 'Remove filament';
+
+  constructor(
+    private readonly filamentId: PhysicalFilamentId,
+    private readonly replacementFilamentId?: FilamentId,
+  ) {
+    super();
+    if (replacementFilamentId !== undefined && replacementFilamentId === filamentId) {
+      throw new Error('Replacement filament must differ from the removed filament');
+    }
+  }
+
+  protected mutate(state: ProjectState): void {
+    const removedIndex = state.filaments.physical.findIndex((f) => f.id === this.filamentId);
+    if (removedIndex < 0) throw new Error(`Unknown filament ${this.filamentId}`);
+    const oldLen = state.filaments.physical.length;
+    if (oldLen <= 1) throw new Error('At least one physical filament is required');
+
+    const replacement = this.replacementFilamentId;
+    if (replacement !== undefined) {
+      if (replacement === this.filamentId) {
+        throw new Error('Replacement filament must differ from the removed filament');
+      }
+      requireEnabledFilament(state, replacement);
+    }
+
+    const eventSources: { readonly index: number; readonly src: FilamentId | undefined }[] = [];
+    for (let idx = 0; idx < state.customGcode.length; idx += 1) {
+      const ev = state.customGcode[idx].layerEvent;
+      if (!ev || (ev.type !== 'tool-change' && ev.type !== 'color-change')) continue;
+      eventSources.push({ index: idx, src: resolveLayerEventFilamentId(state, ev) });
+    }
+
+    const usedByMixed = state.filaments.mixed.some((m) => m.components.some((c) => c.filamentId === this.filamentId));
+    const usedByEvents = eventSources.some((e) => e.src === this.filamentId);
+    const usedByPlates = state.plates.some((plate) => {
+      if (plate.wipeTower?.filamentId === this.filamentId) return true;
+      return plate.objects.some((object) => {
+        if (object.filamentId === this.filamentId) return true;
+        if (object.layerRanges.some((r) => r.filamentId === this.filamentId)) return true;
+        return object.volumes.some(
+          (v) => v.filamentId === this.filamentId || paintColorHasMatch(v, (id) => id === this.filamentId),
+        );
+      });
+    });
+
+    const collapsedMixed = new Set<FilamentId>();
+    if (usedByMixed || usedByEvents || usedByPlates) {
+      if (replacement === undefined) {
+        throw new Error(
+          usedByMixed
+            ? 'Cannot remove filament: referenced by a virtual mixed filament'
+            : 'Filament is still used in the project; choose a replacement filament first',
+        );
+      }
+      const repIsPhysical = state.filaments.physical.some((f) => f.id === replacement);
+      if (usedByMixed && !repIsPhysical) {
+        throw new Error(
+          'Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.5',
+        );
+      }
+      const singleMap = new Map<FilamentId, FilamentId>([[this.filamentId, replacement]]);
+      for (const mixed of state.filaments.mixed) {
+        if (mixed.components.some((c) => c.filamentId === this.filamentId)) {
+          if (!remapMixedComponents(mixed, singleMap)) {
+            collapsedMixed.add(mixed.id);
+          }
+        }
+      }
+      if (collapsedMixed.size > 0) {
+        state.filaments.mixed = state.filaments.mixed.filter((m) => !collapsedMixed.has(m.id));
+      }
+      const isRemapped = (id: FilamentId): boolean => id === this.filamentId || collapsedMixed.has(id);
+      const firstSurvivingPhysical = state.filaments.physical.find((f) => f.id !== this.filamentId)!.id;
+
+      for (const plate of state.plates) {
+        if (plate.wipeTower?.filamentId && isRemapped(plate.wipeTower.filamentId)) {
+          plate.wipeTower.filamentId = repIsPhysical ? replacement : firstSurvivingPhysical;
+        }
+        for (const object of plate.objects) {
+          if (object.filamentId && isRemapped(object.filamentId)) {
+            object.filamentId = replacement;
+          }
+          for (const range of object.layerRanges) {
+            if (range.filamentId && isRemapped(range.filamentId)) {
+              range.filamentId = replacement;
+            }
+          }
+          for (const volume of object.volumes) {
+            if (volume.filamentId && isRemapped(volume.filamentId)) {
+              volume.filamentId = replacement;
+            }
+            if (volume.role === 'model' && paintColorHasMatch(volume, isRemapped)) {
+              const remapped = remapFacetChannelValues(
+                volume.annotations.color,
+                volume.annotations.refinement?.color,
+                (value) => (isRemapped(value) ? replacement : value),
+              );
+              volume.annotations.color = remapped.assignments;
+              if (volume.annotations.refinement) {
+                if (remapped.encoding) volume.annotations.refinement.color = remapped.encoding;
+                else {
+                  delete volume.annotations.refinement.color;
+                  if (Object.keys(volume.annotations.refinement).length === 0) {
+                    delete volume.annotations.refinement;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    state.filaments.physical.splice(removedIndex, 1);
+    for (let i = 0; i < state.filaments.physical.length; i += 1) {
+      state.filaments.physical[i].toolId = i;
+    }
+
+    for (const { index, src } of eventSources) {
+      if (src === undefined) continue;
+      const wasRemoved = src === this.filamentId || collapsedMixed.has(src);
+      const targetFid = wasRemoved ? replacement : src;
+      if (targetFid === undefined) continue;
+      const resolved = filamentSlotAndColor(state, [], targetFid);
+      if (!resolved) continue;
+      const ev = state.customGcode[index].layerEvent!;
+      const slotChanged = ev.toolIndex === undefined || Math.abs(ev.toolIndex - resolved.slot) >= 1e-9;
+      if (wasRemoved || slotChanged) {
+        ev.toolIndex = resolved.slot;
+        if (wasRemoved && replacement !== undefined) {
+          ev.filamentId = replacement;
+          ev.color = resolved.color;
+        }
+      }
+    }
+
+    const newLen = state.filaments.physical.length;
+    if (state.printer.toolCount > newLen) {
+      state.printer.toolCount = Math.max(1, newLen);
+    }
+    trimConfigSlot(state.config, removedIndex, oldLen);
+    if (state.settingsBaseConfig) {
+      trimConfigSlot(state.settingsBaseConfig, removedIndex, oldLen);
     }
   }
 }

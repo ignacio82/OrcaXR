@@ -185,8 +185,15 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     private var running = 0
     /** Files dropped on the window and not yet loaded: one at a time, as the browser's intake loop. */
     private val dropped = ArrayDeque<DropIntake.Item>()
-    var message by mutableStateOf<String?>(null)
+    private var messageState by mutableStateOf<String?>(null)
+    var messageSeq by mutableStateOf(0)
         private set
+    var message: String?
+        get() = messageState
+        private set(value) {
+            messageState = value
+            if (value != null) messageSeq += 1
+        }
     fun reportMessage(text: String) {
         message = text
     }
@@ -1074,10 +1081,122 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
 
     // ---- The project's filaments: the Filaments list and the selection filament bar ----
 
+    /** Pending confirmation when removing a physical filament that is still used in the project. */
+    data class PendingFilamentRemoval(
+        val slotLabel: String,
+        val filamentId: String,
+        val name: String,
+        val colorHex: String,
+        val usageSummary: String,
+        val requiresPhysicalReplacement: Boolean,
+        val choices: List<dev.orcaxr.core.FilamentOption>,
+        val defaultReplacementId: String,
+    )
+
+    var pendingFilamentRemoval by mutableStateOf<PendingFilamentRemoval?>(null)
+        private set
+
+    fun cancelRemoveFilament() {
+        pendingFilamentRemoval = null
+    }
+
+    fun confirmRemoveFilament(replacementId: String) {
+        val pending = pendingFilamentRemoval ?: return
+        pendingFilamentRemoval = null
+        work {
+            workspace.removePhysicalFilament(pending.filamentId, replacementId).get()
+            profiles.follow(workspace.view.filamentSlots)
+            val repName = view.filaments.options.firstOrNull { it.id == replacementId }?.name
+            main.post {
+                message = if (repName != null) {
+                    "Reassigned uses to $repName and removed ${pending.slotLabel}."
+                } else {
+                    "Removed ${pending.slotLabel}."
+                }
+            }
+        }
+    }
+
     /** Adds a filament slot (the browser's "+"), one undoable step; past sixteen it is refused in the browser's words. */
     fun addFilament() = work { profiles.editSlot(workspace, SlotEdit.Add) }
-    /** Removes extra palette slot [index] (the browser's Del). */
-    fun removeFilament(index: Int) = work { profiles.editSlot(workspace, SlotEdit.Remove(index)) }
+    /**
+     * Removes extra filament slot [index] (the browser's Del), working in both authored
+     * and catalog-profile modes. Unused slots are removed immediately in one undoable step;
+     * in-use slots open a reassignment confirmation dialog pre-selecting the closest available head.
+     */
+    fun removeFilament(index: Int) {
+        val physical = view.filaments.options.filter { !it.mixed }
+        if (physical.size <= 1) {
+            message = "At least one filament is required."
+            return
+        }
+        val target = physical.getOrNull(index) ?: return
+        val slotLabel = "A-${index + 1}"
+        val extruders = profilesView.extruders.coerceAtLeast(1)
+        work {
+            val usage = workspace.modelColorUsage(ProjectIntents.ModelColorScope.Project(ProjectIntents.Empty)).get()
+            val entry = usage.entries.firstOrNull {
+                (it.filamentId as? ProjectIntents.OptionalId.Value)?.let { v -> textFromUnits(v.value) } == target.id
+            }
+            val usedByMixed = view.filaments.options.any { opt ->
+                opt.mixed && opt.recipe.any { it.filamentId == target.id }
+            }
+            val hasUsage = usedByMixed || (entry != null && (
+                entry.objectCount > 0L ||
+                    entry.volumeCount > 0L ||
+                    entry.layerRangeCount > 0L ||
+                    entry.layerEventCount > 0L ||
+                    entry.paintedFacetCount > 0L ||
+                    entry.referencedByWipeTower ||
+                    entry.referencedByLayerEventCount > 0L
+                ))
+            if (!hasUsage) {
+                workspace.removePhysicalFilament(target.id, null).get()
+                profiles.follow(workspace.view.filamentSlots)
+                main.post { message = "Removed $slotLabel (${target.name})." }
+                return@work
+            }
+            val remainingEnabled = view.filaments.options.filter { opt ->
+                opt.enabled && opt.id != target.id && (!usedByMixed || !opt.mixed)
+            }
+            if (remainingEnabled.isEmpty()) {
+                main.post { message = "Cannot remove $slotLabel: no other enabled filament is available to reassign its uses." }
+                return@work
+            }
+            // Prefer available printer heads (toolId < extruders), breaking ties by ΔE2000 color similarity.
+            val sortedChoices = remainingEnabled.sortedWith(
+                compareBy<dev.orcaxr.core.FilamentOption>(
+                    { opt -> if (!opt.mixed && (opt.toolId ?: Int.MAX_VALUE) < extruders) 0 else if (!opt.mixed) 1 else 2 },
+                    { opt -> ColorMath.deltaE2000(target.color, opt.color) },
+                    { opt -> opt.toolId ?: Int.MAX_VALUE },
+                ),
+            )
+            val summaryParts = buildList {
+                if (entry != null) {
+                    if (entry.objectCount > 0L) add(if (entry.objectCount == 1L) "1 object" else "${entry.objectCount} objects")
+                    if (entry.volumeCount > 0L) add(if (entry.volumeCount == 1L) "1 part" else "${entry.volumeCount} parts")
+                    if (entry.layerRangeCount > 0L) add(if (entry.layerRangeCount == 1L) "1 height range" else "${entry.layerRangeCount} height ranges")
+                    if (entry.layerEventCount > 0L) add(if (entry.layerEventCount == 1L) "1 layer swap" else "${entry.layerEventCount} layer swaps")
+                    if (entry.paintedFacetCount > 0L) add("${entry.paintedFacetCount} painted facets")
+                    if (entry.referencedByWipeTower) add("wipe tower")
+                }
+                if (usedByMixed) add("virtual mixed recipe")
+            }
+            val summary = summaryParts.joinToString(", ").ifEmpty { "active project assignments" }
+            main.post {
+                pendingFilamentRemoval = PendingFilamentRemoval(
+                    slotLabel = slotLabel,
+                    filamentId = target.id,
+                    name = target.name,
+                    colorHex = target.color,
+                    usageSummary = summary,
+                    requiresPhysicalReplacement = usedByMixed,
+                    choices = sortedChoices,
+                    defaultReplacementId = sortedChoices.first().id,
+                )
+            }
+        }
+    }
     /** Slot [index]'s colour, `#rrggbb`. */
     fun recolorFilament(index: Int, color: String) = work { profiles.editSlot(workspace, SlotEdit.Color(index, color)) }
     /** Head [index]'s nozzle. */

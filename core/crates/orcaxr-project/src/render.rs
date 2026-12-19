@@ -50,6 +50,7 @@ impl Refusal {
 pub struct RenderColorBand {
     pub min_z_mm: f64,
     pub color: Arc<[u16]>,
+    pub filament_id: Option<Arc<[u16]>>,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderPlate {
@@ -225,9 +226,12 @@ pub fn plate_layer_color_bands(state: &ProjectState, plate: &ProjectPlate) -> Ve
         let Some(color) = by_filament.or(by_tool).or(fallback) else {
             continue;
         };
+        let filament_id =
+            crate::filaments::usage::layer_event_filament_id(state, event).map(Arc::from);
         raw.push(RenderColorBand {
             min_z_mm,
             color: color.into(),
+            filament_id,
         });
     }
     raw.sort_by(|a, b| a.min_z_mm.total_cmp(&b.min_z_mm));
@@ -505,6 +509,10 @@ fn change_wire(change: &RenderChange) -> wire::RenderChange {
                 .map(|b| wire::RenderColorBand {
                     min_z_mm: b.min_z_mm,
                     color: b.color.to_vec(),
+                    filament_id: match &b.filament_id {
+                        Some(id) => wire::OptionalId::Value(id.to_vec()),
+                        None => wire::OptionalId::Absent(wire::Empty {}),
+                    },
                 })
                 .collect(),
         }),

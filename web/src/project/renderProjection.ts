@@ -26,6 +26,7 @@ import type {
 import type { AssetId, FilamentId, InstanceId, ObjectId, PlateId, VolumeId } from './domain/ids';
 import type { ProjectObject, ProjectPlate, ProjectState, ProjectVolume, Transform, VolumeRole } from './domain/model';
 import { resolveFilament } from './domain/selectors';
+import { resolveLayerEventFilamentId } from './filaments/colorUsage';
 import type { ProjectSnapshot } from './store';
 
 /** The most changes one page may hold. */
@@ -38,6 +39,7 @@ export const MAX_RENDER_COLOR_BANDS = 32;
 export interface RenderColorBand {
   readonly minZMm: number;
   readonly color: string;
+  readonly filamentId?: FilamentId;
 }
 
 export interface RenderPlate {
@@ -180,7 +182,8 @@ export function plateLayerColorBands(state: ProjectState, plate: ProjectPlate): 
     const fallback = isHexColor(event.color) ? event.color : undefined;
     const color = validByFilament ?? validByTool ?? fallback;
     if (color === undefined) continue;
-    raw.push({ minZMm, color });
+    const filamentId = resolveLayerEventFilamentId(state, event);
+    raw.push(filamentId === undefined ? { minZMm, color } : { minZMm, color, filamentId });
   }
   raw.sort((left, right) => left.minZMm - right.minZMm);
   const bands: RenderColorBand[] = [];
@@ -362,6 +365,7 @@ export function renderPageWire(page: RenderPage, units: (text: string) => number
             colorBands: entry.plate.colorBands.map((band) => ({
               minZMm: band.minZMm,
               color: units(band.color),
+              filamentId: band.filamentId === undefined ? { absent: {} } : { value: units(band.filamentId) },
             })),
           },
         };
@@ -423,7 +427,13 @@ function sameTransform(left: Transform, right: Transform): boolean {
 function sameColorBands(left: readonly RenderColorBand[], right: readonly RenderColorBand[]): boolean {
   if (left.length !== right.length) return false;
   for (let i = 0; i < left.length; i += 1) {
-    if (left[i].minZMm !== right[i].minZMm || left[i].color !== right[i].color) return false;
+    if (
+      left[i].minZMm !== right[i].minZMm ||
+      left[i].color !== right[i].color ||
+      left[i].filamentId !== right[i].filamentId
+    ) {
+      return false;
+    }
   }
   return true;
 }

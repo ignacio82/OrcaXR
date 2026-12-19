@@ -28,6 +28,7 @@ class ChangeModelColorsTest {
                 objectCount = 1L,
                 volumeCount = 0L,
                 layerRangeCount = 0L,
+                layerEventCount = 0L,
                 paintedFacetCount = 12L,
                 referencedByWipeTower = true,
                 referencedByLayerEventCount = 1L,
@@ -37,6 +38,7 @@ class ChangeModelColorsTest {
                 objectCount = 0L,
                 volumeCount = 1L,
                 layerRangeCount = 0L,
+                layerEventCount = 1L,
                 paintedFacetCount = 0L,
                 referencedByWipeTower = false,
                 referencedByLayerEventCount = 0L,
@@ -46,6 +48,7 @@ class ChangeModelColorsTest {
                 objectCount = 1L,
                 volumeCount = 0L,
                 layerRangeCount = 0L,
+                layerEventCount = 0L,
                 paintedFacetCount = 0L,
                 referencedByWipeTower = false,
                 referencedByLayerEventCount = 0L,
@@ -65,6 +68,7 @@ class ChangeModelColorsTest {
             options = options(),
         )
         assertEquals(3, base.rows.size)
+        assertEquals("1 part · 1 layer swap", base.rows[1].countsSummary())
         assertEquals("Default (Unassigned)", base.rows[2].name)
 
         // One-tap swap between Blue PLA (f0) and Pink PETG (f1)

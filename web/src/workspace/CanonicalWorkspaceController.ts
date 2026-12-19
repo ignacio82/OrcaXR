@@ -125,6 +125,7 @@ import type {
   LayerRangeId,
   MixedFilamentId,
   ObjectId,
+  PhysicalFilamentId,
   PlateId,
   ProjectId,
   VolumeId,
@@ -158,6 +159,7 @@ import {
 import {
   RemapFilamentsCommand,
   RemapModelColorsCommand,
+  RemovePhysicalFilamentCommand,
   SetFilamentAssignmentsCommand,
   SyncPhysicalFilamentsFromPrinterCommand,
   type ModelColorMappingEntry,
@@ -4940,6 +4942,39 @@ export class CanonicalWorkspaceController {
     return {
       changed: ack.changed,
       emptyEffectiveDelta: !ack.changed,
+      revision: ack.guard.project.revision,
+    };
+  }
+
+  /**
+   * Remove a physical filament slot atomically, preserving surviving filament IDs and
+   * optionally remapping all uses (objects, volumes, layer ranges, paint, wipe tower,
+   * layer events, and mixed recipe components) to `replacementFilamentId`.
+   */
+  async removePhysicalFilament(
+    filamentId: PhysicalFilamentId,
+    replacementFilamentId?: FilamentId,
+    options: { readonly guard?: AsyncSessionGuard; readonly signal?: AbortSignal } = {},
+  ): Promise<{ readonly changed: boolean; readonly revision: number }> {
+    this.assertActive();
+    new RemovePhysicalFilamentCommand(filamentId, replacementFilamentId);
+    const guard = options.guard ?? this.asyncSession.captureGuard();
+    const text = createIntentTextEncoder();
+    const ack = await this.sessionTransport.executeIntent(
+      {
+        version: PROJECT_INTENT_VERSION,
+        command: {
+          removePhysicalFilament: {
+            filamentId: text(filamentId),
+            replacementFilamentId:
+              replacementFilamentId === undefined ? { absent: {} } : { value: text(replacementFilamentId) },
+          },
+        },
+      },
+      { guard, signal: options.signal },
+    );
+    return {
+      changed: ack.changed,
       revision: ack.guard.project.revision,
     };
   }

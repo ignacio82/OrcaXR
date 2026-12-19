@@ -73,6 +73,10 @@ pub(super) enum Op {
     Mixed(super::mixed::MixedOp),
     Recreate(Box<Recreate>),
     RemapModelColors(Box<RemapModelColorsOp>),
+    RemovePhysical {
+        filament_id: PhysicalFilamentId,
+        replacement_filament_id: Option<FilamentId>,
+    },
 }
 #[derive(Clone)]
 pub(super) struct RemapModelColorsOp {
@@ -537,6 +541,31 @@ impl FilamentCommand {
             label,
         ))
     }
+    /// `RemovePhysicalFilamentCommand`: removes an extra physical filament slot
+    /// while preserving surviving filament IDs and optionally remapping all uses
+    /// (objects, volumes, layer ranges, painted facets, wipe tower, layer events,
+    /// and mixed recipe components) atomically.
+    pub(super) fn remove_physical(
+        v: wire::RemovePhysicalFilament,
+    ) -> Result<Self, PreparationError> {
+        let filament_id: PhysicalFilamentId = id(v.filament_id)?;
+        let replacement_filament_id = optional_filament(v.replacement_filament_id)?;
+        if replacement_filament_id
+            .as_ref()
+            .is_some_and(|rep| rep.as_utf16() == filament_id.as_utf16())
+        {
+            return Err(PreparationError::Domain(Text::from_utf8(
+                "Replacement filament must differ from the removed filament",
+            )));
+        }
+        Ok(Self::new(
+            Op::RemovePhysical {
+                filament_id,
+                replacement_filament_id,
+            },
+            Text::from_utf8("Remove filament"),
+        ))
+    }
     /// A mixed-filament recipe command (`mixedCommands.ts`).
     pub(super) fn mixed(op: super::mixed::MixedOp, add_label: Option<Text>) -> Self {
         let label = op
@@ -557,6 +586,7 @@ impl FilamentCommand {
             Op::Mixed(op) => op.reason(),
             Op::Recreate(_) => "recreate-model-colors",
             Op::RemapModelColors(_) => "remap-model-colors",
+            Op::RemovePhysical { .. } => "remove-physical-filament",
         }
     }
     fn class(&self) -> &'static str {
@@ -568,6 +598,7 @@ impl FilamentCommand {
             Op::Mixed(op) => op.class(),
             Op::Recreate(_) => "RecreateModelColorsCommand",
             Op::RemapModelColors(_) => "RemapModelColorsCommand",
+            Op::RemovePhysical { .. } => "RemovePhysicalFilamentCommand",
         }
     }
 
@@ -592,6 +623,10 @@ impl FilamentCommand {
             Op::Mixed(op) => op.mutate(state),
             Op::Recreate(recreate) => recreate.mutate(state),
             Op::RemapModelColors(op) => remap_model_colors(state, op),
+            Op::RemovePhysical {
+                filament_id,
+                replacement_filament_id,
+            } => remove_physical(state, filament_id, replacement_filament_id.as_ref()),
         }
     }
     /// `buildNext`: mutate a copy and validate it like `assertValidProjectState`.
@@ -795,18 +830,54 @@ fn remap<E>(
     Ok(())
 }
 
+fn filament_slot_and_color(
+    state: &ProjectState,
+    extra_mixed: &[MixedFilament],
+    fid: &[u16],
+) -> Option<(usize, Text)> {
+    if let Some((index, physical)) = state
+        .filaments
+        .physical
+        .iter()
+        .enumerate()
+        .find(|(_, f)| f.id.as_utf16() == fid)
+    {
+        return Some((index + 1, physical.color.clone()));
+    }
+    let mut slot = state.filaments.physical.len();
+    for mixed in state.filaments.mixed.iter().filter(|m| m.enabled) {
+        slot += 1;
+        if mixed.id.as_utf16() == fid {
+            return Some((slot, mixed.display_color.clone()));
+        }
+    }
+    for mixed in extra_mixed.iter().filter(|m| m.enabled) {
+        slot += 1;
+        if mixed.id.as_utf16() == fid {
+            return Some((slot, mixed.display_color.clone()));
+        }
+    }
+    None
+}
+
 fn remap_model_colors<E>(
     state: &mut ProjectState,
     op: &RemapModelColorsOp,
 ) -> Result<(), CommandError<E>> {
     use crate::filaments::compatibility::{self, Decision};
     use crate::filaments::usage::{
-        PINNED_MAXIMUM_FILAMENT_NUMBER, object_inherits_unassigned, paint_color_has_match,
-        resolve_scope_targets,
+        PINNED_MAXIMUM_FILAMENT_NUMBER, layer_event_filament_id, object_inherits_unassigned,
+        paint_color_has_match, remappable_layer_event_plates, resolve_scope_targets,
     };
 
-    let (targets, _) = resolve_scope_targets(state, &op.scope)
+    let (targets, intersecting_plates) = resolve_scope_targets(state, &op.scope)
         .map_err(|err| CommandError::Domain(Text::new(err.message_utf16())))?;
+    let remappable_plates =
+        remappable_layer_event_plates(state, &op.scope, &targets, &intersecting_plates);
+    let remappable_plate_ids: std::collections::BTreeSet<&[u16]> = remappable_plates
+        .iter()
+        .map(|&p| state.plates[p].id.as_utf16())
+        .collect();
 
     // Explicit sources must exist in state.filaments (disabled/tombstoned allowed).
     for (source, _) in &op.mappings {
@@ -971,10 +1042,49 @@ fn remap_model_colors<E>(
         plate.objects = objects.into();
     }
 
+    // Remap in-scope plate-level tool-change / color-change layer events.
+    let mut custom_gcode_updated: Option<Vec<Arc<CustomGcode>>> = None;
+    for (idx, entry_arc) in state.custom_gcode.iter().enumerate() {
+        if entry_arc.scope != GcodeScope::Plate {
+            continue;
+        }
+        let Some(plate_id) = &entry_arc.plate_id else {
+            continue;
+        };
+        if !remappable_plate_ids.contains(plate_id.as_utf16()) {
+            continue;
+        }
+        let Some(event) = &entry_arc.layer_event else {
+            continue;
+        };
+        let Some(src_fid) = layer_event_filament_id(state, event) else {
+            continue;
+        };
+        let Some(&dst) = by_id.get(src_fid) else {
+            continue;
+        };
+        changed = true;
+        let list = custom_gcode_updated.get_or_insert_with(|| state.custom_gcode.to_vec());
+        let entry = Arc::make_mut(&mut list[idx]);
+        if let Some(ev_arc) = &mut entry.layer_event {
+            let ev = Arc::make_mut(ev_arc);
+            ev.filament_id = Some(dst.clone());
+            if let Some((slot, color)) =
+                filament_slot_and_color(state, &op.new_mixed, dst.as_utf16())
+            {
+                ev.tool_index = Some(number(slot as f64)?);
+                ev.color = Some(color);
+            }
+        }
+    }
+
     // Zero-orphan no-op rule: only insert newMixedFilaments when at least one
     // in-scope assignment actually changed.
     if changed {
         state.plates = plates.into();
+        if let Some(list) = custom_gcode_updated {
+            state.custom_gcode = list.into();
+        }
         if !op.new_mixed.is_empty() {
             let mut filaments = state.filaments.clone();
             let mut mixed = filaments.mixed.to_vec();
@@ -982,6 +1092,317 @@ fn remap_model_colors<E>(
             filaments.mixed = mixed.into();
             state.filaments = filaments;
         }
+    }
+    Ok(())
+}
+
+fn trim_config_slot(config: &ConfigMap, removed_index: usize, old_len: usize) -> ConfigMap {
+    let Value::Object(map) = config.value() else {
+        return config.clone();
+    };
+    let mut updated = map.clone();
+    let mut changed = false;
+    for key_str in ["filament_colour", "extruder_colour", "filament_type"] {
+        let key = u(key_str);
+        match updated.get(&key) {
+            Some(Value::Array(items)) if items.len() == old_len => {
+                let mut next = items.clone();
+                next.remove(removed_index);
+                updated.insert(key, Value::Array(next));
+                changed = true;
+            }
+            Some(Value::String(units)) => {
+                let sep = u16::from(b';');
+                let parts: Vec<&[u16]> = units.split(|&c| c == sep).collect();
+                if parts.len() == old_len {
+                    let mut joined: Vec<u16> = Vec::with_capacity(units.len());
+                    for (i, part) in parts.into_iter().enumerate() {
+                        if i == removed_index {
+                            continue;
+                        }
+                        if !joined.is_empty() {
+                            joined.push(sep);
+                        }
+                        joined.extend_from_slice(part);
+                    }
+                    updated.insert(key, Value::String(joined));
+                    changed = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    if changed {
+        ConfigMap::from_value(Value::Object(updated)).expect("config map stays an object")
+    } else {
+        config.clone()
+    }
+}
+
+fn remove_physical<E>(
+    state: &mut ProjectState,
+    filament_id: &PhysicalFilamentId,
+    replacement: Option<&FilamentId>,
+) -> Result<(), CommandError<E>> {
+    use crate::filaments::usage::{layer_event_filament_id, paint_color_has_match};
+
+    let target_u16 = filament_id.as_utf16();
+    let Some(removed_index) = state
+        .filaments
+        .physical
+        .iter()
+        .position(|f| f.id.as_utf16() == target_u16)
+    else {
+        return Err(domain(&[&u("Unknown filament "), target_u16]));
+    };
+    let old_len = state.filaments.physical.len();
+    if old_len <= 1 {
+        return Err(CommandError::domain(
+            "At least one physical filament is required",
+        ));
+    }
+    if let Some(rep) = replacement {
+        if rep.as_utf16() == target_u16 {
+            return Err(CommandError::domain(
+                "Replacement filament must differ from the removed filament",
+            ));
+        }
+        require_enabled(state, rep.as_utf16())?;
+    }
+
+    // Capture resolved layer-event filament IDs against the pre-removal slot table.
+    let event_sources: Vec<(usize, Option<Vec<u16>>)> = state
+        .custom_gcode
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, entry)| {
+            let ev = entry.layer_event.as_ref()?;
+            if !matches!(
+                ev.kind,
+                LayerEventType::ToolChange | LayerEventType::ColorChange
+            ) {
+                return None;
+            }
+            Some((
+                idx,
+                layer_event_filament_id(state, ev).map(|s| s.to_vec()),
+            ))
+        })
+        .collect();
+
+    let used_by_mixed = state
+        .filaments
+        .mixed
+        .iter()
+        .any(|m| m.components.iter().any(|c| c.filament_id.as_utf16() == target_u16));
+    let used_by_events = event_sources
+        .iter()
+        .any(|(_, src)| src.as_deref() == Some(target_u16));
+    let used_by_plates = state.plates.iter().any(|plate| {
+        if plate
+            .wipe_tower
+            .as_ref()
+            .and_then(|wt| wt.filament_id.as_ref())
+            .is_some_and(|id| id.as_utf16() == target_u16)
+        {
+            return true;
+        }
+        plate.objects.iter().any(|object| {
+            if object
+                .filament_id
+                .as_ref()
+                .is_some_and(|id| id.as_utf16() == target_u16)
+            {
+                return true;
+            }
+            if object.layer_ranges.iter().any(|r| {
+                r.filament_id
+                    .as_ref()
+                    .is_some_and(|id| id.as_utf16() == target_u16)
+            }) {
+                return true;
+            }
+            object.volumes.iter().any(|v| {
+                v.filament_id
+                    .as_ref()
+                    .is_some_and(|id| id.as_utf16() == target_u16)
+                    || paint_color_has_match(v, &|id| id == target_u16)
+            })
+        })
+    });
+
+    let mut collapsed_mixed: Vec<MixedFilamentId> = Vec::new();
+    if used_by_mixed || used_by_events || used_by_plates {
+        let Some(rep) = replacement else {
+            return Err(CommandError::domain(if used_by_mixed {
+                "Cannot remove filament: referenced by a virtual mixed filament"
+            } else {
+                "Filament is still used in the project; choose a replacement filament first"
+            }));
+        };
+        let rep_is_physical = state
+            .filaments
+            .physical
+            .iter()
+            .any(|f| f.id.as_utf16() == rep.as_utf16());
+        if used_by_mixed && !rep_is_physical {
+            return Err(CommandError::domain(
+                "Mixed-filament recipe components can only be remapped to a physical filament in Snapmaker v2.3.5",
+            ));
+        }
+
+        let is_source = |id: &[u16]| id == target_u16;
+        let mut mixed = state.filaments.mixed.to_vec();
+        for filament in mixed.iter_mut() {
+            if filament
+                .components
+                .iter()
+                .any(|c| c.filament_id.as_utf16() == target_u16)
+                && !remap_components(Arc::make_mut(filament), &is_source, rep)?
+            {
+                collapsed_mixed.push(filament.id.clone());
+            }
+        }
+        if !collapsed_mixed.is_empty() {
+            mixed.retain(|m| {
+                !collapsed_mixed
+                    .iter()
+                    .any(|cid| cid.as_utf16() == m.id.as_utf16())
+            });
+        }
+        let is_remapped = |id: &[u16]| {
+            id == target_u16
+                || collapsed_mixed
+                    .iter()
+                    .any(|mixed_id| mixed_id.as_utf16() == id)
+        };
+        let first_surviving_physical = state
+            .filaments
+            .physical
+            .iter()
+            .find(|f| f.id.as_utf16() != target_u16)
+            .expect("at least one physical filament survives")
+            .id
+            .clone();
+        let replace = |id: &Option<FilamentId>| match id {
+            Some(id) if is_remapped(id.as_utf16()) => Some(rep.clone()),
+            other => other.clone(),
+        };
+
+        let mut plates = state.plates.to_vec();
+        for plate in plates.iter_mut() {
+            let plate = Arc::make_mut(plate);
+            if let Some(tower) = &mut plate.wipe_tower
+                && tower
+                    .filament_id
+                    .as_ref()
+                    .is_some_and(|id| is_remapped(id.as_utf16()))
+            {
+                Arc::make_mut(tower).filament_id = Some(if rep_is_physical {
+                    rep.clone()
+                } else {
+                    FilamentId::try_from_utf16(first_surviving_physical.as_utf16().to_vec())
+                        .expect("physical id is a valid filament id")
+                });
+            }
+            let mut objects = plate.objects.to_vec();
+            for object in objects.iter_mut() {
+                let object = Arc::make_mut(object);
+                object.filament_id = replace(&object.filament_id);
+                let mut volumes = object.volumes.to_vec();
+                for volume in volumes.iter_mut() {
+                    let volume = Arc::make_mut(volume);
+                    volume.filament_id = replace(&volume.filament_id);
+                    remap_paint(volume, &mut |id| {
+                        is_remapped(id).then(|| rep.as_utf16().to_vec())
+                    })?;
+                }
+                object.volumes = volumes.into();
+                let mut ranges = object.layer_ranges.to_vec();
+                for range in ranges.iter_mut() {
+                    let next = replace(&range.filament_id);
+                    if next != range.filament_id {
+                        Arc::make_mut(range).filament_id = next;
+                    }
+                }
+                object.layer_ranges = ranges.into();
+            }
+            plate.objects = objects.into();
+        }
+        state.plates = plates.into();
+        let mut filaments = state.filaments.clone();
+        filaments.mixed = mixed.into();
+        state.filaments = filaments;
+    }
+
+    // Remove the physical filament and re-index surviving toolIds 0..N-2 while keeping IDs intact.
+    let mut physical = state.filaments.physical.to_vec();
+    physical.remove(removed_index);
+    for (new_idx, fil_arc) in physical.iter_mut().enumerate() {
+        if fil_arc.tool_id.get() != new_idx as f64 {
+            Arc::make_mut(fil_arc).tool_id = number(new_idx as f64)?;
+        }
+    }
+    let new_len = physical.len();
+    let mut filaments = state.filaments.clone();
+    filaments.physical = physical.into();
+    state.filaments = filaments;
+
+    // Update layer events: remapped events point to replacement; surviving events after
+    // `removed_index` keep their filament by updating their 1-based toolIndex.
+    if !event_sources.is_empty() {
+        let mut custom_gcode_updated: Option<Vec<Arc<CustomGcode>>> = None;
+        for (idx, old_src) in event_sources {
+            let Some(old_fid) = old_src else {
+                continue;
+            };
+            let was_removed = old_fid.as_slice() == target_u16
+                || collapsed_mixed
+                    .iter()
+                    .any(|cid| cid.as_utf16() == old_fid.as_slice());
+            let target_fid_u16: &[u16] = if was_removed {
+                match replacement {
+                    Some(rep) => rep.as_utf16(),
+                    None => continue,
+                }
+            } else {
+                old_fid.as_slice()
+            };
+            let Some((new_slot, new_color)) =
+                filament_slot_and_color(state, &[], target_fid_u16)
+            else {
+                continue;
+            };
+            let current_ev = state.custom_gcode[idx].layer_event.as_ref().unwrap();
+            let slot_changed = current_ev
+                .tool_index
+                .is_none_or(|ti| (ti.get() - new_slot as f64).abs() >= 1e-9);
+            if was_removed || slot_changed {
+                let list = custom_gcode_updated.get_or_insert_with(|| state.custom_gcode.to_vec());
+                let entry = Arc::make_mut(&mut list[idx]);
+                if let Some(ev_arc) = &mut entry.layer_event {
+                    let ev = Arc::make_mut(ev_arc);
+                    ev.tool_index = Some(number(new_slot as f64)?);
+                    if was_removed && let Some(rep) = replacement {
+                        ev.filament_id = Some(rep.clone());
+                        ev.color = Some(new_color);
+                    }
+                }
+            }
+        }
+        if let Some(list) = custom_gcode_updated {
+            state.custom_gcode = list.into();
+        }
+    }
+
+    if state.printer.tool_count.get() > new_len as f64 {
+        let mut printer = state.printer.clone();
+        printer.tool_count = number(new_len.max(1) as f64)?;
+        state.printer = printer;
+    }
+    state.config = trim_config_slot(&state.config, removed_index, old_len);
+    if let Some(base) = &state.settings_base_config {
+        state.settings_base_config = Some(trim_config_slot(base, removed_index, old_len));
     }
     Ok(())
 }
@@ -1607,6 +2028,47 @@ impl Recreate {
             plate.objects = objects.into();
         }
         state.plates = plates.into();
+        let mut custom_gcode_updated: Option<Vec<Arc<CustomGcode>>> = None;
+        for (idx, entry_arc) in state.custom_gcode.iter().enumerate() {
+            if entry_arc.scope != GcodeScope::Plate {
+                continue;
+            }
+            let Some(event) = &entry_arc.layer_event else {
+                continue;
+            };
+            if !matches!(
+                event.kind,
+                LayerEventType::ToolChange | LayerEventType::ColorChange
+            ) {
+                continue;
+            }
+            let dst = crate::filaments::usage::layer_event_filament_id(state, event)
+                .and_then(|src| by_source.get(src))
+                .or_else(|| {
+                    event
+                        .color
+                        .as_ref()
+                        .and_then(|c| normalize_hex(c.units()))
+                        .and_then(|hex| by_color.get(&hex))
+                })
+                .cloned();
+            let Some(dst) = dst else {
+                continue;
+            };
+            let list = custom_gcode_updated.get_or_insert_with(|| state.custom_gcode.to_vec());
+            let entry = Arc::make_mut(&mut list[idx]);
+            if let Some(ev_arc) = &mut entry.layer_event {
+                let ev = Arc::make_mut(ev_arc);
+                ev.filament_id = Some(dst.clone());
+                if let Some((slot, color)) = filament_slot_and_color(state, &[], dst.as_utf16()) {
+                    ev.tool_index = Some(number(slot as f64)?);
+                    ev.color = Some(color);
+                }
+            }
+        }
+        if let Some(list) = custom_gcode_updated {
+            state.custom_gcode = list.into();
+        }
         Ok(())
     }
 

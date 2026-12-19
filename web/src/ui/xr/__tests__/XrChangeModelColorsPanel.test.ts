@@ -40,6 +40,7 @@ function fiveColorState(): ChangeModelColorsState {
         objectCount: 1,
         volumeCount: 0,
         layerRangeCount: 0,
+        layerEventCount: 0,
         paintedFacetCount: 0,
         referencedByWipeTower: false,
         referencedByLayerEventCount: 0,

@@ -124,7 +124,9 @@ fun FilamentList(
                 }
             }
         }
-        for (slot in Filaments.slots(view, profiles.extruders)) {
+        val slotRows = Filaments.slots(view, profiles.extruders)
+        val canRemoveSlots = enabled && slotRows.size > 1
+        for (slot in slotRows) {
             Row(
                 Modifier.fillMaxWidth().alpha(if (slot.enabled) 1f else 0.6f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -147,7 +149,7 @@ fun FilamentList(
                     NozzlePicker(slot, editable) { onNozzle(slot.index, it) }
                 } else {
                     val remove = stringResource(R.string.filament_remove_slot, slot.number)
-                    TextButton(onClick = { onRemove(slot.index) }, enabled = editable, modifier = Modifier.semantics { contentDescription = remove }) {
+                    TextButton(onClick = { onRemove(slot.index) }, enabled = canRemoveSlots, modifier = Modifier.semantics { contentDescription = remove }) {
                         Text(stringResource(R.string.filament_remove))
                     }
                 }
@@ -214,6 +216,60 @@ private fun ColourDialog(slot: Filaments.Slot, onClose: () -> Unit, onApply: (St
             }, enabled = picked != null) { Text(stringResource(R.string.filament_colour_apply)) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.device_cancel)) } },
+    )
+}
+
+/** Confirmation dialog when removing a physical filament that is still used in the project. */
+@Composable
+fun RemoveFilamentDialog(
+    pending: ProjectModel.PendingFilamentRemoval,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selectedId by remember(pending.filamentId) { mutableStateOf(pending.defaultReplacementId) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilamentSwatch(pending.colorHex, size = 20.dp)
+                Text("Remove ${pending.slotLabel}?")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "${pending.name} is still used by ${pending.usageSummary}. Choose a replacement filament to reassign its uses before removing:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (option in pending.choices) {
+                        val prefix = if (!option.mixed && option.toolId != null) "T${option.toolId!! + 1} " else "M "
+                        FilterChip(
+                            selected = option.id == selectedId,
+                            onClick = { selectedId = option.id },
+                            leadingIcon = { FilamentSwatch(option.color, size = 14.dp) },
+                            label = { Text("$prefix${option.name}", maxLines = 1) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(selectedId) }) {
+                Text("Reassign & Remove")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.device_cancel))
+            }
+        },
     )
 }
 

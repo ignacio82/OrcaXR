@@ -291,7 +291,7 @@ object RecreateModelColorsEngine {
             }
             val option = fid?.let(byId::get)
             val color = ColorMath.normalizeHex(option?.color ?: "#B8BEC8") ?: "#B8BEC8"
-            val count = (entry.objectCount + entry.volumeCount + entry.layerRangeCount + entry.paintedFacetCount).toInt().coerceAtLeast(1)
+            val count = (entry.objectCount + entry.volumeCount + entry.layerRangeCount + entry.layerEventCount + entry.paintedFacetCount).toInt().coerceAtLeast(1)
             val bucket = grouped.getOrPut(color) { UsageBucket(color) }
             if (fid != null) bucket.sourceIds.add(fid)
             if (bucket.materialName == null && option != null) bucket.materialName = option.name

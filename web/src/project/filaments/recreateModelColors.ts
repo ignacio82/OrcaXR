@@ -19,7 +19,13 @@ import {
   searchSuppliedPaletteColorMatch,
   type SuppliedPaletteMatchRecipe,
 } from './colorMatchSearch';
-import { SnapshotFilamentCommand, printerFilamentSlotName, type PrinterFilamentSlotFacts } from './commands';
+import { resolveLayerEventFilamentId } from './colorUsage';
+import {
+  SnapshotFilamentCommand,
+  filamentSlotAndColor,
+  printerFilamentSlotName,
+  type PrinterFilamentSlotFacts,
+} from './commands';
 import { createFullSpectrumMixedFilament, type FullSpectrumMatchDraft } from './fullSpectrumRecipe';
 
 export interface ModelColorUsage {
@@ -213,6 +219,25 @@ export function extractModelColorUsages(
           }
         }
       }
+    }
+  }
+
+  // Include plate-level tool-change / color-change layer events on covered plates.
+  const coveredPlateIds = new Set<string>();
+  for (const plate of state.plates) {
+    if (selectedSet === null || (plate.objects.length > 0 && plate.objects.every((obj) => selectedSet.has(obj.id)))) {
+      coveredPlateIds.add(plate.id);
+    }
+  }
+  for (const entry of state.customGcode) {
+    if (entry.scope !== 'plate' || entry.plateId === undefined || !coveredPlateIds.has(entry.plateId)) continue;
+    const event = entry.layerEvent;
+    if (!event || (event.type !== 'tool-change' && event.type !== 'color-change')) continue;
+    const fid = resolveLayerEventFilamentId(state, event);
+    const color = (fid ? getFilamentColor(fid) : undefined) ?? event.color;
+    if (color) {
+      const plateName = state.plates.find((p) => p.id === entry.plateId)?.name ?? 'Layer swap';
+      recordColor(color, fid, fid ? getFilamentName(fid) : undefined, plateName, 1);
     }
   }
 
@@ -575,6 +600,26 @@ export class RecreateModelColorsCommand extends SnapshotFilamentCommand {
             }
           }
         }
+      }
+    }
+
+    // 4. Remap plate-level tool-change / color-change layer events
+    for (const entry of state.customGcode) {
+      if (entry.scope !== 'plate') continue;
+      const event = entry.layerEvent;
+      if (!event || (event.type !== 'tool-change' && event.type !== 'color-change')) continue;
+      const srcFid = resolveLayerEventFilamentId(state, event);
+      let dest = srcFid ? sourceFilamentToDestination.get(srcFid) : undefined;
+      if (!dest && event.color) {
+        const norm = normalizeHexColor(event.color);
+        if (norm) dest = colorToDestination.get(norm);
+      }
+      if (!dest) continue;
+      event.filamentId = dest;
+      const resolved = filamentSlotAndColor(state, [], dest);
+      if (resolved) {
+        event.toolIndex = resolved.slot;
+        event.color = resolved.color;
       }
     }
   }

@@ -36,7 +36,15 @@ import { CONFIG_EXPORT_FILENAME, plateGcodeFilename, toolpathObjFilename } from 
 import type { MagnetSpec } from '../features/MagnetOp';
 import { describeDiscovery, type DiscoveryOutcome } from '../printer/PrinterDirectory';
 import type { ProjectSummaryInput } from '../diagnostics/DiagnosticsBundle';
-import type { FilamentId, InstanceId, LayerRangeId, ObjectId, PlateId, VolumeId } from '../project/domain/ids';
+import type {
+  FilamentId,
+  InstanceId,
+  LayerRangeId,
+  ObjectId,
+  PhysicalFilamentId,
+  PlateId,
+  VolumeId,
+} from '../project/domain/ids';
 import { UuidIdSource } from '../project/domain/ids';
 import { canonicalStringify } from '../project/domain/canonical';
 import type {
@@ -57,6 +65,7 @@ import {
 import type { FullSpectrumAutoPairGenerationPreferences } from '../project/filaments/autoPairReconciliation';
 import type { RecreateModelColorsPlan, RecreateModelColorsOptions } from '../project/filaments/recreateModelColors';
 import type { ModelColorMappingEntry } from '../project/filaments/commands';
+import { colorDeltaE2000 } from '../project/filaments/mixedFilamentAuthoring';
 import type { ModelColorScope, ModelColorUsageSummary } from '../project/filaments/colorUsage';
 import type { ChangeModelColorsController, ChangeModelColorsHost } from './ChangeModelColorsController';
 import { askRecreateModelColors } from '../ui/dom/RecreateModelColorsDialog';
@@ -4002,12 +4011,72 @@ export class OrcaWorkspace extends xb.Script {
   }
 
   public removeAuxiliaryFilamentSlot(index: number): void {
+    const config = this.canonicalProject.getSlicingConfiguration();
+    const physical = config.filaments.physical;
+    const extruders = Math.max(1, this.extruderCount);
+    const target = physical[index];
+    if (target && index >= extruders && physical.length > 1) {
+      void this.removePhysicalFilamentSlotCanonically(target.id, extruders);
+      return;
+    }
     const outcome = editFilamentSlots(this.liveFilamentSlots(), { kind: 'remove', index });
     if (outcome.kind !== 'edited') return;
     this.applyFilamentSlots(outcome.slots);
     void this.applyLiveSlicingConfiguration();
     this.rebuildHeadsPanel();
     this.onProfileChanged?.();
+  }
+
+  private async removePhysicalFilamentSlotCanonically(targetId: PhysicalFilamentId, extruders: number): Promise<void> {
+    try {
+      const usage = await this.canonicalProject.getModelColorUsage({ kind: 'project' });
+      const config = this.canonicalProject.getSlicingConfiguration();
+      const target = config.filaments.physical.find((f) => f.id === targetId);
+      if (!target) return;
+      const entry = usage.entries.find((e) => e.filamentId === targetId);
+      const usedByMixed = config.filaments.mixed.some((m) => m.components.some((c) => c.filamentId === targetId));
+      const hasUsage =
+        usedByMixed ||
+        (entry !== undefined &&
+          (entry.objectCount > 0 ||
+            entry.volumeCount > 0 ||
+            entry.layerRangeCount > 0 ||
+            entry.layerEventCount > 0 ||
+            entry.paintedFacetCount > 0 ||
+            entry.referencedByWipeTower ||
+            entry.referencedByLayerEventCount > 0));
+      let replacementId: FilamentId | undefined;
+      if (hasUsage) {
+        const candidates = config.filaments.physical.filter((f) => f.enabled && f.id !== targetId);
+        if (candidates.length === 0) return;
+        const preferred = candidates.filter((f) => f.toolId < extruders);
+        const pool = preferred.length > 0 ? preferred : candidates;
+        let best = pool[0];
+        let bestDelta = Number.POSITIVE_INFINITY;
+        for (const cand of pool) {
+          try {
+            const d = colorDeltaE2000(target.color, cand.color);
+            if (d < bestDelta - 1e-6) {
+              bestDelta = d;
+              best = cand;
+            }
+          } catch {
+            // Keep current best if hex color is malformed
+          }
+        }
+        replacementId = best.id;
+      }
+      await this.canonicalProject.removePhysicalFilament(targetId, replacementId);
+      const updatedPhysical = this.canonicalProject.getSlicingConfiguration().filaments.physical;
+      if (updatedPhysical.length > 0) {
+        const slots = projectFilamentSlots(updatedPhysical, this.palette.list());
+        this.applyFilamentSlots(slots);
+      }
+      this.rebuildHeadsPanel();
+      this.onProfileChanged?.();
+    } catch (error) {
+      console.warn('[OrcaXR] Failed to remove filament slot:', error);
+    }
   }
 
   /** The live choice the slot edits read: the profile, each slot's filament and nozzle, and the palette. */

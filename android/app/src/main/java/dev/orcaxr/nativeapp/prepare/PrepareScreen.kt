@@ -579,6 +579,14 @@ fun PrepareScreen(
         VirtualFilamentDeleteDialog(dialog, view.revision, onConfirm = project::deleteVirtualFilament, onClose = project::closeDeleteVirtualFilament)
     }
 
+    project.pendingFilamentRemoval?.let { pending ->
+        dev.orcaxr.nativeapp.project.RemoveFilamentDialog(
+            pending = pending,
+            onConfirm = project::confirmRemoveFilament,
+            onDismiss = project::cancelRemoveFilament,
+        )
+    }
+
     project.recreateColorsPlan?.let { plan ->
         RecreateModelColorsDialog(
             plan = plan,

@@ -3,12 +3,13 @@ import test from 'node:test';
 import { createProjectFixture } from '../../__tests__/fixtures';
 import { InMemoryAssetRepository } from '../../assets';
 import { cloneJson } from '../../domain/canonical';
-import type { FilamentId, VolumeId } from '../../domain/ids';
+import type { FilamentId, ObjectId, VolumeId } from '../../domain/ids';
 import { CommandBus } from '../../history/commandBus';
 import { SelectionStore } from '../../selection';
 import { ProjectStore } from '../../store';
 import {
   RemapModelColorsCommand,
+  RemovePhysicalFilamentCommand,
   computeModelColorUsage,
   computeVolumeFilamentBindings,
   createFullSpectrumMixedFilament,
@@ -189,7 +190,8 @@ void test('RemapModelColors allows physical -> virtual without mutating recipe i
   const disabledEntry = usage.entries.find((e) => e.filamentId === disabled);
   assert.ok(f0Entry);
   assert.equal(f0Entry.referencedByWipeTower, true);
-  assert.equal(f0Entry.referencedByLayerEventCount, 1);
+  assert.equal(f0Entry.layerEventCount, 1);
+  assert.equal(f0Entry.referencedByLayerEventCount, 0);
   assert.ok(disabledEntry, 'overridden disabled object.filamentId must be reported for preflight');
 
   const mixedBefore = cloneJson(store.getSnapshot().state.filaments.mixed);
@@ -207,12 +209,161 @@ void test('RemapModelColors allows physical -> virtual without mutating recipe i
   assert.equal(after.plates[0].objects[0].volumes[1].filamentId, mixed0);
   assert.equal(after.plates[0].objects[0].volumes[2].filamentId, undefined);
   assert.equal(after.plates[0].wipeTower?.filamentId, f0, 'wipeTower must never be remapped to virtual');
-  assert.equal(after.customGcode[0].layerEvent?.filamentId, f0, 'layerEvent must stay untouched');
+  assert.equal(after.customGcode[0].layerEvent?.filamentId, mixed0, 'in-scope plate layerEvent is remapped');
+  assert.equal(after.customGcode[0].layerEvent?.toolIndex, 6, 'remapped layerEvent toolIndex tracks enabled slot');
+  assert.equal(after.customGcode[0].layerEvent?.color, '#800080', 'remapped layerEvent color tracks destination');
+
+  // Undo restores the original layerEvent, then add a second object and verify partial-plate
+  // `objects` scope leaves the plate-wide layerEvent untouched and reports it as advisory.
+  bus.undo();
+  const partialState = cloneJson(store.getSnapshot().state);
+  const secondObj = cloneJson(partialState.plates[0].objects[0]);
+  secondObj.id = 'import:object:second' as ObjectId;
+  secondObj.volumes = [cloneJson(secondObj.volumes[0])];
+  secondObj.volumes[0].id = 'import:volume:second' as VolumeId;
+  secondObj.instances[0].id = 'import:instance:second' as any;
+  secondObj.layerRanges = [];
+  partialState.plates[0].objects.push(secondObj);
+  store.replaceState(partialState, { reason: 'test-partial', dirtyCategories: ['projectData'] });
+
+  const partialUsage = computeModelColorUsage(store.getSnapshot(), {
+    kind: 'objects',
+    objectIds: [fixture.ids.object],
+  });
+  const partialF0 = partialUsage.entries.find((e) => e.filamentId === f0);
+  assert.ok(partialF0);
+  assert.equal(partialF0.layerEventCount, 0);
+  assert.equal(partialF0.referencedByLayerEventCount, 1);
+
+  bus.execute(
+    new RemapModelColorsCommand({ kind: 'objects', objectIds: [fixture.ids.object] }, [
+      { sourceFilamentId: f0, destinationFilamentId: mixed0 },
+    ]),
+  );
+  assert.equal(
+    store.getSnapshot().state.customGcode[0].layerEvent?.filamentId,
+    f0,
+    'partial-plate object scope keeps plate-wide layerEvent untouched',
+  );
 
   const bindings = computeVolumeFilamentBindings(after, { kind: 'plate', plateId: fixture.ids.plate });
   assert.equal(bindings.get(obj.volumes[0].id), mixed0);
   assert.equal(bindings.get(modVol.id), mixed0);
   assert.equal(bindings.has(negVol.id), false);
+});
+
+void test('RemapModelColors discovers and remaps layer-swap-only tool-change bands atomically', () => {
+  const { fixture, store, bus, f0, f1, f2, f3 } = setupFourHeadProject();
+  const state = cloneJson(store.getSnapshot().state);
+  const obj = state.plates[0].objects[0];
+  obj.filamentId = f0;
+  delete obj.volumes[0].filamentId;
+  obj.volumes[0].annotations.color = [];
+  delete obj.volumes[0].annotations.refinement;
+  obj.layerRanges = [];
+  state.customGcode = [
+    {
+      id: 'import:gcode:band1' as any,
+      scope: 'plate',
+      plateId: fixture.ids.plate,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'tool-change', topZMm: 23.56, toolIndex: 2, color: '#ff66cc' },
+    },
+    {
+      id: 'import:gcode:band2' as any,
+      scope: 'plate',
+      plateId: fixture.ids.plate,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'tool-change', topZMm: 46.92, toolIndex: 3, color: '#ffff00' },
+    },
+  ];
+  store.replaceState(state, { reason: 'test-layer-bands', dirtyCategories: ['projectData'] });
+
+  const usage = computeModelColorUsage(store.getSnapshot(), { kind: 'plate', plateId: fixture.ids.plate });
+  assert.deepEqual(
+    usage.entries.map((e) => [e.filamentId, e.objectCount, e.layerEventCount]),
+    [
+      [f0, 1, 0],
+      [f1, 0, 1],
+      [f2, 0, 1],
+    ],
+  );
+
+  const beforeHash = store.getSnapshot().hash;
+  bus.execute(
+    new RemapModelColorsCommand({ kind: 'objects', objectIds: [fixture.ids.object] }, [
+      { sourceFilamentId: f1, destinationFilamentId: f3 },
+      { sourceFilamentId: f2, destinationFilamentId: f1 },
+    ]),
+  );
+  const after = store.getSnapshot().state;
+  assert.equal(after.customGcode[0].layerEvent?.filamentId, f3);
+  assert.equal(after.customGcode[0].layerEvent?.toolIndex, 4);
+  assert.equal(after.customGcode[0].layerEvent?.color, '#ffffff');
+  assert.equal(after.customGcode[1].layerEvent?.filamentId, f1);
+  assert.equal(after.customGcode[1].layerEvent?.toolIndex, 2);
+  assert.equal(after.customGcode[1].layerEvent?.color, '#0000ff');
+
+  bus.undo();
+  assert.equal(store.getSnapshot().hash, beforeHash);
+});
+
+void test('RemovePhysicalFilament removes unused middle slot without shifting IDs and remaps in-use slot atomically', () => {
+  const { fixture, store, bus, f0, f1, f2, f3 } = setupFourHeadProject();
+  const state = cloneJson(store.getSnapshot().state);
+  const obj = state.plates[0].objects[0];
+  obj.filamentId = f0;
+  delete obj.volumes[0].filamentId;
+  obj.volumes[0].annotations.color = [];
+  delete obj.volumes[0].annotations.refinement;
+  obj.layerRanges = [];
+  state.filaments.mixed = [];
+  state.customGcode = [
+    {
+      id: 'import:gcode:band' as any,
+      scope: 'plate',
+      plateId: fixture.ids.plate,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'tool-change', topZMm: 20, toolIndex: 4, color: '#ffffff' },
+    },
+  ];
+  store.replaceState(state, { reason: 'test-remove-physical', dirtyCategories: ['projectData'] });
+  const initialHash = store.getSnapshot().hash;
+
+  // 1. Remove unused middle filament f1 -> f2 & f3 keep their IDs, layerEvent toolIndex shifts 4 -> 3.
+  bus.execute(new RemovePhysicalFilamentCommand(f1 as any));
+  let cur = store.getSnapshot().state;
+  assert.deepEqual(
+    cur.filaments.physical.map((f) => [f.id, f.toolId]),
+    [
+      [f0, 0],
+      [f2, 1],
+      [f3, 2],
+      ['import:filament:disabled', 3],
+    ],
+  );
+  assert.equal(cur.customGcode[0].layerEvent?.toolIndex, 3);
+
+  // 2. Removing in-use f3 without a replacement refuses cleanly.
+  assert.throws(() => bus.execute(new RemovePhysicalFilamentCommand(f3 as any)), /still used/i);
+
+  // 3. Removing in-use f3 with replacement f0 remaps the layer event atomically.
+  bus.execute(new RemovePhysicalFilamentCommand(f3 as any, f0));
+  cur = store.getSnapshot().state;
+  assert.equal(
+    cur.filaments.physical.some((f) => f.id === f3),
+    false,
+  );
+  assert.equal(cur.customGcode[0].layerEvent?.filamentId, f0);
+  assert.equal(cur.customGcode[0].layerEvent?.toolIndex, 1);
+
+  // 4. Undo both steps restores exact initial hash.
+  bus.undo();
+  bus.undo();
+  assert.equal(store.getSnapshot().hash, initialHash);
 });
 
 void test('RemapModelColors handles unassigned (null) + inline mix atomically and skips orphan mixes on no-op', () => {

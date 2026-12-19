@@ -588,6 +588,9 @@ pub(crate) fn prepare_decoded(command: wire::Command) -> Result<PreparedCommand,
         wire::Command::RemapFilaments(v) => filament(filaments::FilamentCommand::remap(v)?),
         wire::Command::SetFilamentEnabled(v) => filament(filaments::FilamentCommand::enabled(v)?),
         wire::Command::SyncPhysicalFilaments(v) => filament(filaments::FilamentCommand::sync(v)?),
+        wire::Command::RemovePhysicalFilament(v) => {
+            filament(filaments::FilamentCommand::remove_physical(v)?)
+        }
         wire::Command::AdjustLayerHeightProfile(v) => {
             layer_height(layer_heights::LayerHeightCommand::adjust(v)?)
         }

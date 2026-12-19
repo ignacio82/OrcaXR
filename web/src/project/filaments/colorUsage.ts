@@ -11,7 +11,13 @@ import type {
 } from '../../../../contracts/generated/project-intents';
 import { compareCanonicalText } from '../domain/canonical';
 import type { FilamentId, ObjectId, PlateId, VolumeId } from '../domain/ids';
-import type { FacetRefinementNode, ProjectObject, ProjectState, ProjectVolume } from '../domain/model';
+import type {
+  CustomGcodeLayerEvent,
+  FacetRefinementNode,
+  ProjectObject,
+  ProjectState,
+  ProjectVolume,
+} from '../domain/model';
 import { PINNED_MAXIMUM_FILAMENT_NUMBER } from '../slicing';
 import type { ProjectSnapshot } from '../store';
 
@@ -40,6 +46,7 @@ export interface ModelColorUsageEntry {
   readonly objectCount: number;
   readonly volumeCount: number;
   readonly layerRangeCount: number;
+  readonly layerEventCount: number;
   readonly paintedFacetCount: number;
   readonly referencedByWipeTower: boolean;
   readonly referencedByLayerEventCount: number;
@@ -158,17 +165,64 @@ function walkRefinementNodeCount(node: FacetRefinementNode<FilamentId>, onValue:
   for (const child of node.children) walkRefinementNodeCount(child, onValue);
 }
 
+/**
+ * Resolve the canonical filament ID referenced by a `tool-change` or
+ * `color-change` layer event: explicit `filamentId` first, then 1-based
+ * `toolIndex` against physical filaments and enabled mixed filaments.
+ */
+export function resolveLayerEventFilamentId(state: ProjectState, event: CustomGcodeLayerEvent): FilamentId | undefined {
+  if (event.type !== 'tool-change' && event.type !== 'color-change') return undefined;
+  if (event.filamentId !== undefined) return event.filamentId;
+  const tool = event.toolIndex;
+  if (tool === undefined || !Number.isInteger(tool) || tool < 1) return undefined;
+  const physical =
+    state.filaments.physical.find((f) => Math.abs(f.toolId + 1 - tool) < 1e-9) ?? state.filaments.physical[tool - 1];
+  if (physical) return physical.id;
+  const mixedIndex = tool - 1 - state.filaments.physical.length;
+  if (mixedIndex < 0) return undefined;
+  const enabledMixed = state.filaments.mixed.filter((m) => m.enabled);
+  return enabledMixed[mixedIndex]?.id;
+}
+
+/**
+ * Plate indices whose plate-level `tool-change` / `color-change` layer events
+ * are safe to inspect and remap for `scope`.
+ */
+export function remappableLayerEventPlates(
+  state: ProjectState,
+  scope: ModelColorScope,
+  targets: readonly { readonly plateIndex: number; readonly objectIndex: number }[],
+  plateIndices: ReadonlySet<number>,
+): Set<number> {
+  if (scope.kind === 'project' || scope.kind === 'plate') {
+    return new Set(plateIndices);
+  }
+  const counts = new Map<number, number>();
+  for (const { plateIndex } of targets) {
+    counts.set(plateIndex, (counts.get(plateIndex) ?? 0) + 1);
+  }
+  const out = new Set<number>();
+  for (const p of plateIndices) {
+    const total = state.plates[p].objects.length;
+    if (total > 0 && (counts.get(p) ?? 0) === total) {
+      out.add(p);
+    }
+  }
+  return out;
+}
+
 interface Accumulator {
   objects: Set<string>;
   volumeCount: number;
   layerRangeCount: number;
+  layerEventCount: number;
   paintedFacetCount: number;
 }
 
 function getOrCreate(map: Map<FilamentId | null, Accumulator>, key: FilamentId | null): Accumulator {
   let acc = map.get(key);
   if (!acc) {
-    acc = { objects: new Set(), volumeCount: 0, layerRangeCount: 0, paintedFacetCount: 0 };
+    acc = { objects: new Set(), volumeCount: 0, layerRangeCount: 0, layerEventCount: 0, paintedFacetCount: 0 };
     map.set(key, acc);
   }
   return acc;
@@ -252,29 +306,36 @@ export function computeModelColorUsage(
     }
   }
 
-  const intersectingPlateIds = new Set<string>();
+  const remappablePlates = remappableLayerEventPlates(state, scope, targets, plateIndices);
+  const remappablePlateIds = new Set<string>();
+  const untouchedPlateIds = new Set<string>();
   const wipeTowerIds = new Set<string>();
   for (const p of plateIndices) {
     const plate = state.plates[p];
-    intersectingPlateIds.add(plate.id);
+    if (remappablePlates.has(p)) remappablePlateIds.add(plate.id);
+    else untouchedPlateIds.add(plate.id);
     if (plate.wipeTower?.filamentId) wipeTowerIds.add(plate.wipeTower.filamentId);
   }
 
-  const countLayerEvents = (fid: FilamentId): number => {
-    const physical = state.filaments.physical.find((f) => f.id === fid);
-    const expectedToolIndex = physical ? physical.toolId + 1 : undefined;
+  for (const entry of state.customGcode) {
+    if (entry.scope !== 'plate' || entry.plateId === undefined || !remappablePlateIds.has(entry.plateId)) continue;
+    const event = entry.layerEvent;
+    if (!event) continue;
+    const fid = resolveLayerEventFilamentId(state, event);
+    if (fid === undefined) continue;
+    const acc = getOrCreate(map, fid);
+    acc.layerEventCount += 1;
+  }
+
+  const countUntouchedLayerEvents = (fid: FilamentId): number => {
     let count = 0;
     for (const entry of state.customGcode) {
-      if (entry.plateId !== undefined && !intersectingPlateIds.has(entry.plateId)) continue;
+      const untouchedScope =
+        entry.plateId !== undefined ? untouchedPlateIds.has(entry.plateId) : scope.kind !== 'project';
+      if (!untouchedScope) continue;
       const event = entry.layerEvent;
       if (!event) continue;
-      const matchesId = event.filamentId === fid;
-      const matchesTool =
-        !matchesId &&
-        expectedToolIndex !== undefined &&
-        event.toolIndex !== undefined &&
-        Math.abs(event.toolIndex - expectedToolIndex) < 1e-9;
-      if (matchesId || matchesTool) count += 1;
+      if (resolveLayerEventFilamentId(state, event) === fid) count += 1;
     }
     return count;
   };
@@ -287,9 +348,10 @@ export function computeModelColorUsage(
       objectCount: acc.objects.size,
       volumeCount: acc.volumeCount,
       layerRangeCount: acc.layerRangeCount,
+      layerEventCount: acc.layerEventCount,
       paintedFacetCount: acc.paintedFacetCount,
       referencedByWipeTower: key !== null && wipeTowerIds.has(key),
-      referencedByLayerEventCount: key !== null ? countLayerEvents(key) : 0,
+      referencedByLayerEventCount: key !== null ? countUntouchedLayerEvents(key) : 0,
     };
   });
 
@@ -357,6 +419,7 @@ export function modelColorUsageToWire(summary: ModelColorUsageSummary): ProjectM
       objectCount: entry.objectCount,
       volumeCount: entry.volumeCount,
       layerRangeCount: entry.layerRangeCount,
+      layerEventCount: entry.layerEventCount,
       paintedFacetCount: entry.paintedFacetCount,
       referencedByWipeTower: entry.referencedByWipeTower,
       referencedByLayerEventCount: entry.referencedByLayerEventCount,
@@ -376,6 +439,7 @@ export function modelColorUsageFromWire(wire: ProjectModelColorUsageReplyWire): 
       objectCount: entry.objectCount,
       volumeCount: entry.volumeCount,
       layerRangeCount: entry.layerRangeCount,
+      layerEventCount: entry.layerEventCount,
       paintedFacetCount: entry.paintedFacetCount,
       referencedByWipeTower: entry.referencedByWipeTower,
       referencedByLayerEventCount: entry.referencedByLayerEventCount,

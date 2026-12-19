@@ -1298,6 +1298,17 @@ object ProjectIntents {
             w.field("mixedFilamentId") { writeId(w, v.mixedFilamentId) }
         }
     }
+    data class RemovePhysicalFilament(val filamentId: List<Int>, val replacementFilamentId: OptionalId)
+    private fun readRemovePhysicalFilament(v: Any): RemovePhysicalFilament {
+        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "replacementFilamentId"), false)
+        return RemovePhysicalFilament(readId(obj.get("filamentId")), readOptionalId(obj.get("replacementFilamentId")))
+    }
+    private fun writeRemovePhysicalFilament(w: ProjectIntentWriter, v: RemovePhysicalFilament) {
+        w.obj {
+            w.field("filamentId") { writeId(w, v.filamentId) }
+            w.field("replacementFilamentId") { writeOptionalId(w, v.replacementFilamentId) }
+        }
+    }
     private fun readSourceRevision(v: Any): Long {
         return ProjectIntentJson.integer(v, 0L, 9007199254740991L)
     }
@@ -1842,6 +1853,7 @@ object ProjectIntents {
         data class SetMixedFilamentEnabled(val value: ProjectIntents.SetMixedFilamentEnabled) : Command
         data class TombstoneMixedFilament(val value: ProjectIntents.TombstoneMixedFilament) : Command
         data class RemoveMixedFilament(val value: ProjectIntents.RemoveMixedFilament) : Command
+        data class RemovePhysicalFilament(val value: ProjectIntents.RemovePhysicalFilament) : Command
         data class SetProjectSettingsOverrides(val value: ProjectIntents.SetProjectSettingsOverrides) : Command
         data class SetScopedOverrides(val value: ProjectIntents.SetScopedOverrides) : Command
         data class ConvertVolumeRole(val value: ProjectIntents.ConvertVolumeRole) : Command
@@ -1857,7 +1869,7 @@ object ProjectIntents {
         data class RemapModelColors(val value: ProjectIntents.RemapModelColors) : Command
     }
     private fun readCommand(v: Any): Command {
-        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes", "createAuxiliaryFolder", "renameAuxiliary", "deleteAuxiliary", "remapModelColors"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("addPlate", "duplicatePlate", "deletePlate", "activatePlate", "renamePlate", "reorderPlates", "setPlatePrintable", "renameObject", "renameVolume", "renameInstance", "setInstancePrintable", "setInstanceTransform", "setInstanceTransforms", "deleteObject", "deletePlateObjects", "deleteInstance", "moveObjectToPlate", "duplicateObject", "convertInstanceToObject", "addLayerRange", "editLayerRangeBounds", "splitLayerRange", "mergeLayerRanges", "deleteLayerRange", "addLayerEvent", "editLayerEvent", "deleteLayerEvent", "addBrimEar", "addBrimEars", "removeBrimEar", "clearBrimEars", "adjustLayerHeightProfile", "smoothLayerHeightProfile", "adaptiveLayerHeightProfile", "resetLayerHeightProfile", "setFilamentAssignments", "setObjectFilament", "setVolumeFilament", "setLayerRangeFilament", "remapFilaments", "setFilamentEnabled", "syncPhysicalFilaments", "addMixedFilament", "editMixedFilament", "duplicateMixedFilament", "setMixedFilamentEnabled", "tombstoneMixedFilament", "removeMixedFilament", "removePhysicalFilament", "setProjectSettingsOverrides", "setScopedOverrides", "convertVolumeRole", "facetStroke", "renameProject", "setPlateWipeTower", "reconcileAutoPairs", "recreateModelColors", "separateObjectVolumes", "createAuxiliaryFolder", "renameAuxiliary", "deleteAuxiliary", "remapModelColors"), true)
         return when(val key = obj.keys().next()) {
             "addPlate" -> Command.AddPlate(readAddPlate(obj.get(key)))
             "duplicatePlate" -> Command.DuplicatePlate(readDuplicatePlate(obj.get(key)))
@@ -1907,6 +1919,7 @@ object ProjectIntents {
             "setMixedFilamentEnabled" -> Command.SetMixedFilamentEnabled(readSetMixedFilamentEnabled(obj.get(key)))
             "tombstoneMixedFilament" -> Command.TombstoneMixedFilament(readTombstoneMixedFilament(obj.get(key)))
             "removeMixedFilament" -> Command.RemoveMixedFilament(readRemoveMixedFilament(obj.get(key)))
+            "removePhysicalFilament" -> Command.RemovePhysicalFilament(readRemovePhysicalFilament(obj.get(key)))
             "setProjectSettingsOverrides" -> Command.SetProjectSettingsOverrides(readSetProjectSettingsOverrides(obj.get(key)))
             "setScopedOverrides" -> Command.SetScopedOverrides(readSetScopedOverrides(obj.get(key)))
             "convertVolumeRole" -> Command.ConvertVolumeRole(readConvertVolumeRole(obj.get(key)))
@@ -1973,6 +1986,7 @@ object ProjectIntents {
             is Command.SetMixedFilamentEnabled -> w.field("setMixedFilamentEnabled") { writeSetMixedFilamentEnabled(w, v.value) }
             is Command.TombstoneMixedFilament -> w.field("tombstoneMixedFilament") { writeTombstoneMixedFilament(w, v.value) }
             is Command.RemoveMixedFilament -> w.field("removeMixedFilament") { writeRemoveMixedFilament(w, v.value) }
+            is Command.RemovePhysicalFilament -> w.field("removePhysicalFilament") { writeRemovePhysicalFilament(w, v.value) }
             is Command.SetProjectSettingsOverrides -> w.field("setProjectSettingsOverrides") { writeSetProjectSettingsOverrides(w, v.value) }
             is Command.SetScopedOverrides -> w.field("setScopedOverrides") { writeSetScopedOverrides(w, v.value) }
             is Command.ConvertVolumeRole -> w.field("convertVolumeRole") { writeConvertVolumeRole(w, v.value) }
@@ -4463,15 +4477,16 @@ object ProjectIntents {
             w.field("count") { writeCounter(w, v.count) }
         }
     }
-    data class RenderColorBand(val minZMm: Double, val color: List<Int>)
+    data class RenderColorBand(val minZMm: Double, val color: List<Int>, val filamentId: OptionalId)
     private fun readRenderColorBand(v: Any): RenderColorBand {
-        val obj = ProjectIntentJson.fields(v, setOf("minZMm", "color"), false)
-        return RenderColorBand(readFinite(obj.get("minZMm")), readEditText(obj.get("color")))
+        val obj = ProjectIntentJson.fields(v, setOf("minZMm", "color", "filamentId"), false)
+        return RenderColorBand(readFinite(obj.get("minZMm")), readEditText(obj.get("color")), readOptionalId(obj.get("filamentId")))
     }
     private fun writeRenderColorBand(w: ProjectIntentWriter, v: RenderColorBand) {
         w.obj {
             w.field("minZMm") { writeFinite(w, v.minZMm) }
             w.field("color") { writeEditText(w, v.color) }
+            w.field("filamentId") { writeOptionalId(w, v.filamentId) }
         }
     }
     private fun readRenderColorBands(v: Any): List<RenderColorBand> {
@@ -12537,10 +12552,10 @@ object ProjectIntents {
             w.field("scope") { writeModelColorScope(w, v.scope) }
         }
     }
-    data class ModelColorUsageEntry(val filamentId: OptionalId, val objectCount: Long, val volumeCount: Long, val layerRangeCount: Long, val paintedFacetCount: Long, val referencedByWipeTower: Boolean, val referencedByLayerEventCount: Long)
+    data class ModelColorUsageEntry(val filamentId: OptionalId, val objectCount: Long, val volumeCount: Long, val layerRangeCount: Long, val layerEventCount: Long, val paintedFacetCount: Long, val referencedByWipeTower: Boolean, val referencedByLayerEventCount: Long)
     private fun readModelColorUsageEntry(v: Any): ModelColorUsageEntry {
-        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "objectCount", "volumeCount", "layerRangeCount", "paintedFacetCount", "referencedByWipeTower", "referencedByLayerEventCount"), false)
-        return ModelColorUsageEntry(readOptionalId(obj.get("filamentId")), readCounter(obj.get("objectCount")), readCounter(obj.get("volumeCount")), readCounter(obj.get("layerRangeCount")), readCounter(obj.get("paintedFacetCount")), readFlag(obj.get("referencedByWipeTower")), readCounter(obj.get("referencedByLayerEventCount")))
+        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "objectCount", "volumeCount", "layerRangeCount", "layerEventCount", "paintedFacetCount", "referencedByWipeTower", "referencedByLayerEventCount"), false)
+        return ModelColorUsageEntry(readOptionalId(obj.get("filamentId")), readCounter(obj.get("objectCount")), readCounter(obj.get("volumeCount")), readCounter(obj.get("layerRangeCount")), readCounter(obj.get("layerEventCount")), readCounter(obj.get("paintedFacetCount")), readFlag(obj.get("referencedByWipeTower")), readCounter(obj.get("referencedByLayerEventCount")))
     }
     private fun writeModelColorUsageEntry(w: ProjectIntentWriter, v: ModelColorUsageEntry) {
         w.obj {
@@ -12548,6 +12563,7 @@ object ProjectIntents {
             w.field("objectCount") { writeCounter(w, v.objectCount) }
             w.field("volumeCount") { writeCounter(w, v.volumeCount) }
             w.field("layerRangeCount") { writeCounter(w, v.layerRangeCount) }
+            w.field("layerEventCount") { writeCounter(w, v.layerEventCount) }
             w.field("paintedFacetCount") { writeCounter(w, v.paintedFacetCount) }
             w.field("referencedByWipeTower") { writeFlag(w, v.referencedByWipeTower) }
             w.field("referencedByLayerEventCount") { writeCounter(w, v.referencedByLayerEventCount) }

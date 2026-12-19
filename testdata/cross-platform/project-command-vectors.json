@@ -43,7 +43,7 @@
     },
     {
       "path": "web/src/project/filaments/recreateModelColors.ts",
-      "sha256": "537e340e20c5b68e4da827df374b3c68f3927dd645a2fa9e182c7a7ec156c07f"
+      "sha256": "f51305dd572cc098ab3299e5759d94ead98ab07da48b32e17131afef5c4cc13a"
     },
     {
       "path": "web/src/project/objects/splitToObjectsCommands.ts",
@@ -83,11 +83,11 @@
     },
     {
       "path": "web/src/project/filaments/commands.ts",
-      "sha256": "8ea911416a93a98acc729480fbd7932910ebffdf536f8ef356db26cc49b71574"
+      "sha256": "c39726fc20e4b03464e5d131fef6742fc090b1ff7d4ac14f2712627107b6df54"
     },
     {
       "path": "web/src/project/filaments/colorUsage.ts",
-      "sha256": "7b3d0c9550017a5b8a5f15cc462d1eb67793d2a9260012bd1a11ae103efe6581"
+      "sha256": "3f434af89e595be9229ed2da72bba0650b7229c201b0a68ac8ca20757002e2d0"
     },
     {
       "path": "web/src/project/filaments/mixedCommands.ts",
@@ -107,7 +107,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "a43fcae77f09857d7bf61a564f55e1ba0c766123be06b6ac42a1e59af4ae49f0"
+      "sha256": "b618838ab1705b3ac55ab7f6acc47e484864b78ab1382a89af25d24405f36b51"
     },
     {
       "path": "web/src/project/history/command.ts",
@@ -151,7 +151,7 @@
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "3cb223bbeee4acefea5584937d5538a34c02114eddb52dac99c378c80891143a"
+      "sha256": "35ad544b3e100af1ce2d76ecbb80b0d25d1f81ca5a8e7097e703fad8c11a2477"
     },
     {
       "path": "contracts/runtime/project-intents.ts",
@@ -159,7 +159,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
+      "sha256": "a5b57b90a6909772b78cb5ee20a49f2d11f5a82c5f64fcd33120373cdb68f9c2"
     }
   ],
   "contents": [

@@ -835,6 +835,13 @@
         "mixedFilamentId": "Id"
       }
     },
+    "RemovePhysicalFilament": {
+      "kind": "object",
+      "fields": {
+        "filamentId": "Id",
+        "replacementFilamentId": "OptionalId"
+      }
+    },
     "SourceRevision": {
       "kind": "integer",
       "min": 0,
@@ -1208,6 +1215,7 @@
         "setMixedFilamentEnabled": "SetMixedFilamentEnabled",
         "tombstoneMixedFilament": "TombstoneMixedFilament",
         "removeMixedFilament": "RemoveMixedFilament",
+        "removePhysicalFilament": "RemovePhysicalFilament",
         "setProjectSettingsOverrides": "SetProjectSettingsOverrides",
         "setScopedOverrides": "SetScopedOverrides",
         "convertVolumeRole": "ConvertVolumeRole",
@@ -3014,7 +3022,8 @@
       "kind": "object",
       "fields": {
         "minZMm": "Finite",
-        "color": "EditText"
+        "color": "EditText",
+        "filamentId": "OptionalId"
       }
     },
     "RenderColorBands": {
@@ -8074,6 +8083,7 @@
         "objectCount": "Counter",
         "volumeCount": "Counter",
         "layerRangeCount": "Counter",
+        "layerEventCount": "Counter",
         "paintedFacetCount": "Counter",
         "referencedByWipeTower": "Flag",
         "referencedByLayerEventCount": "Counter"

@@ -831,6 +831,13 @@ const shapes = {
       "mixedFilamentId": "Id"
     }
   },
+  "RemovePhysicalFilament": {
+    "kind": "object",
+    "fields": {
+      "filamentId": "Id",
+      "replacementFilamentId": "OptionalId"
+    }
+  },
   "SourceRevision": {
     "kind": "integer",
     "min": 0,
@@ -1204,6 +1211,7 @@ const shapes = {
       "setMixedFilamentEnabled": "SetMixedFilamentEnabled",
       "tombstoneMixedFilament": "TombstoneMixedFilament",
       "removeMixedFilament": "RemoveMixedFilament",
+      "removePhysicalFilament": "RemovePhysicalFilament",
       "setProjectSettingsOverrides": "SetProjectSettingsOverrides",
       "setScopedOverrides": "SetScopedOverrides",
       "convertVolumeRole": "ConvertVolumeRole",
@@ -3010,7 +3018,8 @@ const shapes = {
     "kind": "object",
     "fields": {
       "minZMm": "Finite",
-      "color": "EditText"
+      "color": "EditText",
+      "filamentId": "OptionalId"
     }
   },
   "RenderColorBands": {
@@ -8124,6 +8133,7 @@ const shapes = {
       "objectCount": "Counter",
       "volumeCount": "Counter",
       "layerRangeCount": "Counter",
+      "layerEventCount": "Counter",
       "paintedFacetCount": "Counter",
       "referencedByWipeTower": "Flag",
       "referencedByLayerEventCount": "Counter"
@@ -8258,6 +8268,7 @@ export interface ProjectDuplicateMixedFilamentWire {readonly sourceId: ProjectId
 export interface ProjectSetMixedFilamentEnabledWire {readonly mixedFilamentId: ProjectIdWire;readonly enabled: ProjectFlagWire;readonly reason: ProjectOptionalTextWire;}
 export interface ProjectTombstoneMixedFilamentWire {readonly mixedFilamentId: ProjectIdWire;readonly reason: ProjectOptionalTextWire;}
 export interface ProjectRemoveMixedFilamentWire {readonly mixedFilamentId: ProjectIdWire;}
+export interface ProjectRemovePhysicalFilamentWire {readonly filamentId: ProjectIdWire;readonly replacementFilamentId: ProjectOptionalIdWire;}
 export type ProjectSourceRevisionWire = number;
 export type ProjectSourceHashWire = readonly ProjectUnitWire[];
 export interface ProjectSettingsGuardWire {readonly sourceRevision: ProjectSourceRevisionWire;readonly sourceHash: ProjectSourceHashWire;}
@@ -8303,7 +8314,7 @@ export interface ProjectModelColorMappingWire {readonly sourceFilamentId: Projec
 export type ProjectModelColorMappingsWire = readonly ProjectModelColorMappingWire[];
 export type ProjectModelColorMixedFilamentInputsWire = readonly ProjectMixedFilamentInputWire[];
 export interface ProjectRemapModelColorsWire {readonly scope: ProjectModelColorScopeWire;readonly mappings: ProjectModelColorMappingsWire;readonly newMixedFilaments: ProjectModelColorMixedFilamentInputsWire;}
-export type ProjectCommandWire = {readonly addPlate:ProjectAddPlateWire} | {readonly duplicatePlate:ProjectDuplicatePlateWire} | {readonly deletePlate:ProjectDeletePlateWire} | {readonly activatePlate:ProjectActivatePlateWire} | {readonly renamePlate:ProjectRenamePlateWire} | {readonly reorderPlates:ProjectReorderPlatesWire} | {readonly setPlatePrintable:ProjectSetPlatePrintableWire} | {readonly renameObject:ProjectRenameObjectWire} | {readonly renameVolume:ProjectRenameVolumeWire} | {readonly renameInstance:ProjectRenameInstanceWire} | {readonly setInstancePrintable:ProjectSetInstancePrintableWire} | {readonly setInstanceTransform:ProjectSetInstanceTransformWire} | {readonly setInstanceTransforms:ProjectSetInstanceTransformsWire} | {readonly deleteObject:ProjectDeleteObjectWire} | {readonly deletePlateObjects:ProjectDeletePlateObjectsWire} | {readonly deleteInstance:ProjectDeleteInstanceWire} | {readonly moveObjectToPlate:ProjectMoveObjectToPlateWire} | {readonly duplicateObject:ProjectDuplicateObjectEditWire} | {readonly convertInstanceToObject:ProjectConvertInstanceToObjectWire} | {readonly addLayerRange:ProjectAddLayerRangeWire} | {readonly editLayerRangeBounds:ProjectEditLayerRangeBoundsWire} | {readonly splitLayerRange:ProjectSplitLayerRangeWire} | {readonly mergeLayerRanges:ProjectMergeLayerRangesWire} | {readonly deleteLayerRange:ProjectDeleteLayerRangeWire} | {readonly addLayerEvent:ProjectAddLayerEventWire} | {readonly editLayerEvent:ProjectEditLayerEventWire} | {readonly deleteLayerEvent:ProjectDeleteLayerEventWire} | {readonly addBrimEar:ProjectAddBrimEarWire} | {readonly addBrimEars:ProjectAddBrimEarsWire} | {readonly removeBrimEar:ProjectRemoveBrimEarWire} | {readonly clearBrimEars:ProjectClearBrimEarsWire} | {readonly adjustLayerHeightProfile:ProjectAdjustLayerHeightProfileWire} | {readonly smoothLayerHeightProfile:ProjectSmoothLayerHeightProfileWire} | {readonly adaptiveLayerHeightProfile:ProjectAdaptiveLayerHeightProfileWire} | {readonly resetLayerHeightProfile:ProjectResetLayerHeightProfileWire} | {readonly setFilamentAssignments:ProjectSetFilamentAssignmentsWire} | {readonly setObjectFilament:ProjectSetObjectFilamentWire} | {readonly setVolumeFilament:ProjectSetVolumeFilamentWire} | {readonly setLayerRangeFilament:ProjectSetLayerRangeFilamentWire} | {readonly remapFilaments:ProjectRemapFilamentsWire} | {readonly setFilamentEnabled:ProjectSetFilamentEnabledWire} | {readonly syncPhysicalFilaments:ProjectSyncPhysicalFilamentsWire} | {readonly addMixedFilament:ProjectAddMixedFilamentWire} | {readonly editMixedFilament:ProjectEditMixedFilamentWire} | {readonly duplicateMixedFilament:ProjectDuplicateMixedFilamentWire} | {readonly setMixedFilamentEnabled:ProjectSetMixedFilamentEnabledWire} | {readonly tombstoneMixedFilament:ProjectTombstoneMixedFilamentWire} | {readonly removeMixedFilament:ProjectRemoveMixedFilamentWire} | {readonly setProjectSettingsOverrides:ProjectSetProjectSettingsOverridesWire} | {readonly setScopedOverrides:ProjectSetScopedOverridesWire} | {readonly convertVolumeRole:ProjectConvertVolumeRoleWire} | {readonly facetStroke:ProjectFacetStrokeWire} | {readonly renameProject:ProjectRenameProjectWire} | {readonly setPlateWipeTower:ProjectSetPlateWipeTowerWire} | {readonly reconcileAutoPairs:ProjectReconcileAutoPairsWire} | {readonly recreateModelColors:ProjectRecreateModelColorsWire} | {readonly separateObjectVolumes:ProjectSeparateObjectVolumesWire} | {readonly createAuxiliaryFolder:ProjectCreateAuxiliaryFolderWire} | {readonly renameAuxiliary:ProjectRenameAuxiliaryWire} | {readonly deleteAuxiliary:ProjectDeleteAuxiliaryWire} | {readonly remapModelColors:ProjectRemapModelColorsWire};
+export type ProjectCommandWire = {readonly addPlate:ProjectAddPlateWire} | {readonly duplicatePlate:ProjectDuplicatePlateWire} | {readonly deletePlate:ProjectDeletePlateWire} | {readonly activatePlate:ProjectActivatePlateWire} | {readonly renamePlate:ProjectRenamePlateWire} | {readonly reorderPlates:ProjectReorderPlatesWire} | {readonly setPlatePrintable:ProjectSetPlatePrintableWire} | {readonly renameObject:ProjectRenameObjectWire} | {readonly renameVolume:ProjectRenameVolumeWire} | {readonly renameInstance:ProjectRenameInstanceWire} | {readonly setInstancePrintable:ProjectSetInstancePrintableWire} | {readonly setInstanceTransform:ProjectSetInstanceTransformWire} | {readonly setInstanceTransforms:ProjectSetInstanceTransformsWire} | {readonly deleteObject:ProjectDeleteObjectWire} | {readonly deletePlateObjects:ProjectDeletePlateObjectsWire} | {readonly deleteInstance:ProjectDeleteInstanceWire} | {readonly moveObjectToPlate:ProjectMoveObjectToPlateWire} | {readonly duplicateObject:ProjectDuplicateObjectEditWire} | {readonly convertInstanceToObject:ProjectConvertInstanceToObjectWire} | {readonly addLayerRange:ProjectAddLayerRangeWire} | {readonly editLayerRangeBounds:ProjectEditLayerRangeBoundsWire} | {readonly splitLayerRange:ProjectSplitLayerRangeWire} | {readonly mergeLayerRanges:ProjectMergeLayerRangesWire} | {readonly deleteLayerRange:ProjectDeleteLayerRangeWire} | {readonly addLayerEvent:ProjectAddLayerEventWire} | {readonly editLayerEvent:ProjectEditLayerEventWire} | {readonly deleteLayerEvent:ProjectDeleteLayerEventWire} | {readonly addBrimEar:ProjectAddBrimEarWire} | {readonly addBrimEars:ProjectAddBrimEarsWire} | {readonly removeBrimEar:ProjectRemoveBrimEarWire} | {readonly clearBrimEars:ProjectClearBrimEarsWire} | {readonly adjustLayerHeightProfile:ProjectAdjustLayerHeightProfileWire} | {readonly smoothLayerHeightProfile:ProjectSmoothLayerHeightProfileWire} | {readonly adaptiveLayerHeightProfile:ProjectAdaptiveLayerHeightProfileWire} | {readonly resetLayerHeightProfile:ProjectResetLayerHeightProfileWire} | {readonly setFilamentAssignments:ProjectSetFilamentAssignmentsWire} | {readonly setObjectFilament:ProjectSetObjectFilamentWire} | {readonly setVolumeFilament:ProjectSetVolumeFilamentWire} | {readonly setLayerRangeFilament:ProjectSetLayerRangeFilamentWire} | {readonly remapFilaments:ProjectRemapFilamentsWire} | {readonly setFilamentEnabled:ProjectSetFilamentEnabledWire} | {readonly syncPhysicalFilaments:ProjectSyncPhysicalFilamentsWire} | {readonly addMixedFilament:ProjectAddMixedFilamentWire} | {readonly editMixedFilament:ProjectEditMixedFilamentWire} | {readonly duplicateMixedFilament:ProjectDuplicateMixedFilamentWire} | {readonly setMixedFilamentEnabled:ProjectSetMixedFilamentEnabledWire} | {readonly tombstoneMixedFilament:ProjectTombstoneMixedFilamentWire} | {readonly removeMixedFilament:ProjectRemoveMixedFilamentWire} | {readonly removePhysicalFilament:ProjectRemovePhysicalFilamentWire} | {readonly setProjectSettingsOverrides:ProjectSetProjectSettingsOverridesWire} | {readonly setScopedOverrides:ProjectSetScopedOverridesWire} | {readonly convertVolumeRole:ProjectConvertVolumeRoleWire} | {readonly facetStroke:ProjectFacetStrokeWire} | {readonly renameProject:ProjectRenameProjectWire} | {readonly setPlateWipeTower:ProjectSetPlateWipeTowerWire} | {readonly reconcileAutoPairs:ProjectReconcileAutoPairsWire} | {readonly recreateModelColors:ProjectRecreateModelColorsWire} | {readonly separateObjectVolumes:ProjectSeparateObjectVolumesWire} | {readonly createAuxiliaryFolder:ProjectCreateAuxiliaryFolderWire} | {readonly renameAuxiliary:ProjectRenameAuxiliaryWire} | {readonly deleteAuxiliary:ProjectDeleteAuxiliaryWire} | {readonly remapModelColors:ProjectRemapModelColorsWire};
 export type ProjectCommandsWire = readonly ProjectCommandWire[];
 export interface ProjectIntentWire {readonly version: ProjectVersionWire;readonly command: ProjectCommandWire;}
 export interface ProjectBatchWire {readonly version: ProjectVersionWire;readonly label: ProjectLabelWire;readonly commands: ProjectCommandsWire;}
@@ -8506,7 +8517,7 @@ export interface ProjectCapabilityPageWire {readonly sourceRevision: ProjectCoun
 export interface ProjectRenderCursorWire {readonly revision: ProjectCounterWire;readonly semanticHash: ProjectFingerprintWire;}
 export type ProjectOptionalRenderCursorWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectRenderCursorWire};
 export interface ProjectRenderRequestWire {readonly base: ProjectOptionalRenderCursorWire;readonly target: ProjectOptionalRenderCursorWire;readonly start: ProjectCounterWire;readonly count: ProjectCounterWire;}
-export interface ProjectRenderColorBandWire {readonly minZMm: ProjectFiniteWire;readonly color: ProjectEditTextWire;}
+export interface ProjectRenderColorBandWire {readonly minZMm: ProjectFiniteWire;readonly color: ProjectEditTextWire;readonly filamentId: ProjectOptionalIdWire;}
 export type ProjectRenderColorBandsWire = readonly ProjectRenderColorBandWire[];
 export interface ProjectRenderPlateWire {readonly plateId: ProjectIdWire;readonly order: ProjectOrderWire;readonly printable: ProjectFlagWire;readonly active: ProjectFlagWire;readonly colorBands: ProjectRenderColorBandsWire;}
 export interface ProjectRenderInstanceWire {readonly instanceId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly plateId: ProjectIdWire;readonly transform: ProjectTransformWire;readonly printable: ProjectFlagWire;}
@@ -9131,7 +9142,7 @@ export interface ProjectSpoolmanWarningWire {readonly kind: ProjectSpoolmanWarni
 export type ProjectSpoolmanWarningsWire = readonly ProjectSpoolmanWarningWire[];
 export interface ProjectSpoolmanCheckReplyWire {readonly warnings: ProjectSpoolmanWarningsWire;readonly requiresConfirmation: ProjectFlagWire;}
 export interface ProjectModelColorUsageRequestWire {readonly scope: ProjectModelColorScopeWire;}
-export interface ProjectModelColorUsageEntryWire {readonly filamentId: ProjectOptionalIdWire;readonly objectCount: ProjectCounterWire;readonly volumeCount: ProjectCounterWire;readonly layerRangeCount: ProjectCounterWire;readonly paintedFacetCount: ProjectCounterWire;readonly referencedByWipeTower: ProjectFlagWire;readonly referencedByLayerEventCount: ProjectCounterWire;}
+export interface ProjectModelColorUsageEntryWire {readonly filamentId: ProjectOptionalIdWire;readonly objectCount: ProjectCounterWire;readonly volumeCount: ProjectCounterWire;readonly layerRangeCount: ProjectCounterWire;readonly layerEventCount: ProjectCounterWire;readonly paintedFacetCount: ProjectCounterWire;readonly referencedByWipeTower: ProjectFlagWire;readonly referencedByLayerEventCount: ProjectCounterWire;}
 export type ProjectModelColorUsageEntriesWire = readonly ProjectModelColorUsageEntryWire[];
 export interface ProjectModelColorUsageReplyWire {readonly revision: ProjectSourceRevisionWire;readonly hash: ProjectFingerprintWire;readonly scopeObjectCount: ProjectCounterWire;readonly affectedInstanceCount: ProjectCounterWire;readonly entries: ProjectModelColorUsageEntriesWire;readonly remainingFilamentBudget: ProjectCounterWire;}
 export function captureProjectIntent(value:unknown):ProjectIntentWire { return captureIntent("Intent",value,shapes,limits) as ProjectIntentWire; }

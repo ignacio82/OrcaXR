@@ -68,8 +68,8 @@ class ProjectSceneTest {
     @Test fun plateColorBandsApplyToModelVolumesOnly() {
         val scene = ProjectScene()
         val bands = listOf(
-            ProjectIntents.RenderColorBand(5.2, units("#FF9016")),
-            ProjectIntents.RenderColorBand(12.0, units("#0000FF")),
+            ProjectIntents.RenderColorBand(5.2, units("#FF9016"), ProjectIntents.OptionalId.Value(units("f2"))),
+            ProjectIntents.RenderColorBand(12.0, units("#0000FF"), ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)),
         )
         val nonModel = ProjectIntents.RenderChange.Volume(
             ProjectIntents.RenderVolume(
@@ -93,8 +93,8 @@ class ProjectSceneTest {
         assertEquals(2, draws.size)
         assertEquals(
             listOf(
-                ProjectScene.ColorBand(5.2, 0xffff9016.toInt()),
-                ProjectScene.ColorBand(12.0, 0xff0000ff.toInt()),
+                ProjectScene.ColorBand(5.2, 0xffff9016.toInt(), "f2"),
+                ProjectScene.ColorBand(12.0, 0xff0000ff.toInt(), null),
             ),
             draws[0].colorBands,
         )

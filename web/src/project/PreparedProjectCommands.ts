@@ -59,6 +59,7 @@ import type { LayerHeightLimits, LayerHeightSlicingParameters } from './objects/
 import {
   RemapFilamentsCommand,
   RemapModelColorsCommand,
+  RemovePhysicalFilamentCommand,
   SetFilamentAssignmentsCommand,
   SetFilamentEnabledCommand,
   SetLayerRangeFilamentCommand,
@@ -471,6 +472,13 @@ function command(value: ProjectCommandWire): ProjectCommand {
       'value' in input.newFilamentIds
         ? listedIds(input.newFilamentIds.value.map(id<'physical-filament'>), 'Printer sync needs more new filament IDs')
         : undefined,
+    );
+  }
+  if ('removePhysicalFilament' in value) {
+    const input = value.removePhysicalFilament;
+    return new RemovePhysicalFilamentCommand(
+      id<'physical-filament'>(input.filamentId),
+      optionalFilament(input.replacementFilamentId) ?? undefined,
     );
   }
   if ('adjustLayerHeightProfile' in value) {

@@ -1284,6 +1284,33 @@ class ProjectWorkspace(
     }
 
     /**
+     * Removes physical filament [filamentId] atomically in a single undoable step, preserving
+     * surviving physical filament IDs and re-indexing their `toolId`s. When [filamentId] is
+     * referenced in the project, [replacementFilamentId] must be provided to reassign all uses.
+     */
+    fun removePhysicalFilament(
+        filamentId: String,
+        replacementFilamentId: String? = null,
+    ): CompletableFuture<Boolean> {
+        val command = ProjectIntents.Command.RemovePhysicalFilament(
+            ProjectIntents.RemovePhysicalFilament(
+                filamentId = units(filamentId),
+                replacementFilamentId = replacementFilamentId?.let { ProjectIntents.OptionalId.Value(units(it)) }
+                    ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+            ),
+        )
+        return refreshed(
+            captureSessionGuard().thenCompose { guard ->
+                submitted(
+                    ProjectIntents.SessionOperation.Execute(
+                        ProjectIntents.GuardedIntent(guard, ProjectIntents.Intent(ProjectIntents.VERSION, command)),
+                    ),
+                )
+            }.thenApply { ack -> ack?.changed ?: true },
+        )
+    }
+
+    /**
      * Remaps filament assignments according to [mapping] (source filamentId to target filamentId)
      * across the project atomically via [remapModelColors], eliminating sequential cycle workarounds.
      * Answers how many active mapping pairs were submitted (or 0 when effective delta is empty, null when input is empty).

@@ -128,6 +128,7 @@ fn round_trips_model_color_usage_and_worst_case_remap_within_wire_budget() {
                 object_count: 4,
                 volume_count: 8,
                 layer_range_count: 1,
+                layer_event_count: 1,
                 painted_facet_count: 250,
                 referenced_by_wipe_tower: i == 0,
                 referenced_by_layer_event_count: if i == 1 { 2 } else { 0 },

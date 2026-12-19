@@ -14,7 +14,7 @@ import dev.orcaxr.core.ProjectIntents
  */
 class ProjectScene {
     /** One plate-level layer colour-swap band starting at [minZMm] (bed Z in mm). */
-    data class ColorBand(val minZMm: Double, val argb: Int)
+    data class ColorBand(val minZMm: Double, val argb: Int, val filamentId: String? = null)
 
     /** One volume placed by one instance of its object: what a renderer draws. */
     data class Draw(
@@ -133,7 +133,10 @@ class ProjectScene {
     fun draws(): List<Draw> {
         val plate = plates.values.filter { it.active }.minByOrNull { it.order } ?: return emptyList()
         val plateId = text(plate.plateId)
-        val plateBands = plate.colorBands.map { band -> ColorBand(band.minZMm, color(text(band.color))) }
+        val plateBands = plate.colorBands.map { band ->
+            val fid = (band.filamentId as? ProjectIntents.OptionalId.Value)?.let { text(it.value) }
+            ColorBand(band.minZMm, color(text(band.color)), fid)
+        }
         val byObject = volumes.values.groupBy { text(it.objectId) }
         return instances.values.filter { text(it.plateId) == plateId }.flatMap { instance ->
             val instanceId = text(instance.instanceId)

@@ -1584,6 +1584,19 @@ fn read_remove_mixed_filament(v: &Value) -> Result<RemoveMixedFilament, InvalidI
         mixed_filament_id: read_id(&object["mixedFilamentId"])?,
     })
 }
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemovePhysicalFilament {
+    pub filament_id: Id,
+    pub replacement_filament_id: OptionalId,
+}
+fn read_remove_physical_filament(v: &Value) -> Result<RemovePhysicalFilament, InvalidIntent> {
+    let object = fields(v, &["filamentId", "replacementFilamentId"], false)?;
+    Ok(RemovePhysicalFilament {
+        filament_id: read_id(&object["filamentId"])?,
+        replacement_filament_id: read_optional_id(&object["replacementFilamentId"])?,
+    })
+}
 pub type SourceRevision = u64;
 fn read_source_revision(v: &Value) -> Result<SourceRevision, InvalidIntent> {
     Ok(integer(v, 0, 9007199254740991)? as SourceRevision)
@@ -2219,6 +2232,7 @@ pub enum Command {
     SetMixedFilamentEnabled(SetMixedFilamentEnabled),
     TombstoneMixedFilament(TombstoneMixedFilament),
     RemoveMixedFilament(RemoveMixedFilament),
+    RemovePhysicalFilament(RemovePhysicalFilament),
     SetProjectSettingsOverrides(SetProjectSettingsOverrides),
     SetScopedOverrides(SetScopedOverrides),
     ConvertVolumeRole(ConvertVolumeRole),
@@ -2285,6 +2299,7 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
             "setMixedFilamentEnabled",
             "tombstoneMixedFilament",
             "removeMixedFilament",
+            "removePhysicalFilament",
             "setProjectSettingsOverrides",
             "setScopedOverrides",
             "convertVolumeRole",
@@ -2389,6 +2404,9 @@ fn read_command(v: &Value) -> Result<Command, InvalidIntent> {
         "removeMixedFilament" => Ok(Command::RemoveMixedFilament(read_remove_mixed_filament(
             value,
         )?)),
+        "removePhysicalFilament" => Ok(Command::RemovePhysicalFilament(
+            read_remove_physical_filament(value)?,
+        )),
         "setProjectSettingsOverrides" => Ok(Command::SetProjectSettingsOverrides(
             read_set_project_settings_overrides(value)?,
         )),
@@ -6213,12 +6231,14 @@ fn read_render_request(v: &Value) -> Result<RenderRequest, InvalidIntent> {
 pub struct RenderColorBand {
     pub min_z_mm: Finite,
     pub color: EditText,
+    pub filament_id: OptionalId,
 }
 fn read_render_color_band(v: &Value) -> Result<RenderColorBand, InvalidIntent> {
-    let object = fields(v, &["minZMm", "color"], false)?;
+    let object = fields(v, &["minZMm", "color", "filamentId"], false)?;
     Ok(RenderColorBand {
         min_z_mm: read_finite(&object["minZMm"])?,
         color: read_edit_text(&object["color"])?,
+        filament_id: read_optional_id(&object["filamentId"])?,
     })
 }
 pub type RenderColorBands = Vec<RenderColorBand>;
@@ -17218,6 +17238,7 @@ pub struct ModelColorUsageEntry {
     pub object_count: Counter,
     pub volume_count: Counter,
     pub layer_range_count: Counter,
+    pub layer_event_count: Counter,
     pub painted_facet_count: Counter,
     pub referenced_by_wipe_tower: Flag,
     pub referenced_by_layer_event_count: Counter,
@@ -17230,6 +17251,7 @@ fn read_model_color_usage_entry(v: &Value) -> Result<ModelColorUsageEntry, Inval
             "objectCount",
             "volumeCount",
             "layerRangeCount",
+            "layerEventCount",
             "paintedFacetCount",
             "referencedByWipeTower",
             "referencedByLayerEventCount",
@@ -17241,6 +17263,7 @@ fn read_model_color_usage_entry(v: &Value) -> Result<ModelColorUsageEntry, Inval
         object_count: read_counter(&object["objectCount"])?,
         volume_count: read_counter(&object["volumeCount"])?,
         layer_range_count: read_counter(&object["layerRangeCount"])?,
+        layer_event_count: read_counter(&object["layerEventCount"])?,
         painted_facet_count: read_counter(&object["paintedFacetCount"])?,
         referenced_by_wipe_tower: read_flag(&object["referencedByWipeTower"])?,
         referenced_by_layer_event_count: read_counter(&object["referencedByLayerEventCount"])?,
