@@ -11,7 +11,8 @@
 //! answered from empty with no base, which tells the host to rebuild.
 use crate::{
     model::{
-        FilamentChild, ProjectObject, ProjectState, ProjectVolume, Transform, resolve_filament,
+        FilamentChild, GcodeScope, LayerEventType, ProjectObject, ProjectPlate, ProjectState,
+        ProjectVolume, Transform, resolve_filament,
     },
     store::{Counter, ProjectSnapshot},
 };
@@ -22,6 +23,8 @@ use std::{collections::HashMap, sync::Arc};
 pub const MAX_PAGE: u64 = 64;
 /// Served snapshots a feed keeps as bases and page targets.
 pub const RETAINED_SNAPSHOTS: usize = 8;
+/// Maximum number of per-plate Z-height color-swap bands projected to renderers.
+pub const MAX_COLOR_BANDS: usize = 32;
 
 /// Why a request was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,11 +47,17 @@ impl Refusal {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct RenderColorBand {
+    pub min_z_mm: f64,
+    pub color: Arc<[u16]>,
+}
+#[derive(Debug, Clone, PartialEq)]
 pub struct RenderPlate {
     pub plate_id: Arc<[u16]>,
     pub order: f64,
     pub printable: bool,
     pub active: bool,
+    pub color_bands: Vec<RenderColorBand>,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderInstance {
@@ -121,6 +130,120 @@ fn transform(value: &Transform) -> [[f64; 4]; 3] {
     ]
 }
 
+fn is_hex_color(units: &[u16]) -> bool {
+    if units.first().copied() != Some(b'#' as u16) {
+        return false;
+    }
+    let hex = &units[1..];
+    (hex.len() == 3 || hex.len() == 6)
+        && hex
+            .iter()
+            .all(|&c| c <= 0x7f && (c as u8).is_ascii_hexdigit())
+}
+
+fn filament_color_by_id<'a>(state: &'a ProjectState, id: &[u16]) -> Option<&'a [u16]> {
+    if let Some(physical) = state
+        .filaments
+        .physical
+        .iter()
+        .find(|f| f.id.as_utf16() == id)
+    {
+        return Some(physical.color.units());
+    }
+    state
+        .filaments
+        .mixed
+        .iter()
+        .find(|f| f.id.as_utf16() == id)
+        .map(|f| f.display_color.units())
+}
+
+fn filament_color_by_slot(state: &ProjectState, slot_1based: usize) -> Option<&[u16]> {
+    if slot_1based == 0 {
+        return None;
+    }
+    let index = slot_1based - 1;
+    if let Some(physical) = state.filaments.physical.get(index) {
+        return Some(physical.color.units());
+    }
+    let mixed_index = index - state.filaments.physical.len();
+    state
+        .filaments
+        .mixed
+        .iter()
+        .filter(|m| m.enabled)
+        .nth(mixed_index)
+        .map(|m| m.display_color.units())
+}
+
+/// Plate-level per-layer colour-swap bands (`tool-change` and `color-change`
+/// events in `customGcode`), sorted by ascending `min_z_mm` and capped at
+/// [`MAX_COLOR_BANDS`].
+pub fn plate_layer_color_bands(state: &ProjectState, plate: &ProjectPlate) -> Vec<RenderColorBand> {
+    let plate_id = plate.id.as_utf16();
+    let mut raw: Vec<RenderColorBand> = Vec::new();
+    for entry in state.custom_gcode.iter() {
+        if entry.scope != GcodeScope::Plate {
+            continue;
+        }
+        if entry.plate_id.as_ref().map(|id| id.as_utf16()) != Some(plate_id) {
+            continue;
+        }
+        let Some(event) = &entry.layer_event else {
+            continue;
+        };
+        if !matches!(
+            event.kind,
+            LayerEventType::ToolChange | LayerEventType::ColorChange
+        ) {
+            continue;
+        }
+        let min_z_mm = event.top_z_mm.get();
+        if !min_z_mm.is_finite() || min_z_mm <= 0.0 {
+            continue;
+        }
+        let by_filament = event
+            .filament_id
+            .as_ref()
+            .and_then(|id| filament_color_by_id(state, id.as_utf16()))
+            .filter(|c| is_hex_color(c));
+        let by_tool = if by_filament.is_none() {
+            event
+                .tool_index
+                .map(|n| n.get())
+                .filter(|&v| v.is_finite() && v >= 1.0 && v.fract() == 0.0 && v <= usize::MAX as f64)
+                .and_then(|v| filament_color_by_slot(state, v as usize))
+                .filter(|c| is_hex_color(c))
+        } else {
+            None
+        };
+        let fallback = event
+            .color
+            .as_ref()
+            .map(|t| t.units())
+            .filter(|c| is_hex_color(c));
+        let Some(color) = by_filament.or(by_tool).or(fallback) else {
+            continue;
+        };
+        raw.push(RenderColorBand {
+            min_z_mm,
+            color: color.into(),
+        });
+    }
+    raw.sort_by(|a, b| a.min_z_mm.total_cmp(&b.min_z_mm));
+    let mut bands: Vec<RenderColorBand> = Vec::with_capacity(raw.len().min(MAX_COLOR_BANDS));
+    for band in raw {
+        if let Some(last) = bands.last_mut()
+            && last.min_z_mm == band.min_z_mm
+        {
+            *last = band;
+        } else if bands.len() < MAX_COLOR_BANDS {
+            bands.push(band);
+        }
+    }
+    bands
+}
+
 pub fn project(state: &ProjectState) -> RenderProjection {
     let mut out = RenderProjection::default();
     let mut plates: Vec<_> = state.plates.iter().collect();
@@ -134,6 +257,7 @@ pub fn project(state: &ProjectState) -> RenderProjection {
             order: plate.order.get(),
             printable: plate.printable,
             active: plate.id.as_utf16() == active,
+            color_bands: plate_layer_color_bands(state, plate),
         });
         for object in plate.objects.iter() {
             let object_id: Arc<[u16]> = object.id.as_utf16().into();
@@ -375,6 +499,14 @@ fn change_wire(change: &RenderChange) -> wire::RenderChange {
             order: p.order,
             printable: p.printable,
             active: p.active,
+            color_bands: p
+                .color_bands
+                .iter()
+                .map(|b| wire::RenderColorBand {
+                    min_z_mm: b.min_z_mm,
+                    color: b.color.to_vec(),
+                })
+                .collect(),
         }),
         RenderChange::Instance(i) => wire::RenderChange::Instance(wire::RenderInstance {
             instance_id: i.instance_id.to_vec(),

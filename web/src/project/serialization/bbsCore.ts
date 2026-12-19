@@ -548,7 +548,7 @@ export function buildBbsCore(state: ProjectState, assets: ReadonlyMap<string, As
   const layerRanges = buildLayerRanges(mappings, filamentSlots);
   if (layerRanges) files.set(LAYER_RANGES_PATH, encodeText(layerRanges));
   files.set(MODEL_RELS_PATH, encodeText(emptyRelationships()));
-  const layerEvents = buildLayerEvents(state, orderedPlates);
+  const layerEvents = buildLayerEvents(state, orderedPlates, filamentSlots);
   if (layerEvents) files.set(LAYER_EVENTS_PATH, encodeText(layerEvents));
   // The pinned writer numbers brim-ear objects by their position in
   // `model.objects`, which is exactly this mapping's ordinal.
@@ -1066,13 +1066,60 @@ const LEGACY_LAYER_EVENT_GCODE: Readonly<Record<LayerEventType, string>> = Objec
   custom: '',
 });
 
+function plateLayerEventsMode(
+  plate: ProjectPlate,
+  events: readonly CustomGcode[],
+  filamentSlots: ReadonlyMap<FilamentId, number>,
+): 'MultiAsSingle' | 'SingleExtruder' | 'MultiExtruder' {
+  let hasToolChange = false;
+  let hasColorChange = false;
+  for (const entry of events) {
+    const type = entry.layerEvent?.type;
+    if (type === 'tool-change') hasToolChange = true;
+    else if (type === 'color-change') hasColorChange = true;
+  }
+  if (hasToolChange) return 'MultiAsSingle';
+  if (!hasColorChange) return 'MultiExtruder';
+  if (filamentSlots.size <= 1) return 'SingleExtruder';
+  const used = new Set<number>();
+  const recordOptional = (fid: FilamentId | undefined): void => {
+    if (!fid) return;
+    const slot = filamentSlots.get(fid);
+    if (slot !== undefined) used.add(slot);
+  };
+  const visitNode = (node: FacetRefinementNode<FilamentId>): void => {
+    if (node.kind === 'split') {
+      for (const child of node.children) visitNode(child);
+    } else if (node.state.kind === 'assigned') {
+      recordOptional(node.state.value);
+    }
+  };
+  for (const object of plate.objects) {
+    for (const volume of object.volumes) {
+      const effective = volume.filamentId ?? object.filamentId;
+      used.add((effective ? filamentSlots.get(effective) : undefined) ?? 1);
+      for (const assignment of volume.annotations.color) recordOptional(assignment.value);
+      const refined = volume.annotations.refinement?.color;
+      if (refined) {
+        for (const split of refined.splits) visitNode(split.node);
+      }
+    }
+    for (const range of object.layerRanges) recordOptional(range.filamentId);
+  }
+  return used.size <= 1 ? 'MultiAsSingle' : 'MultiExtruder';
+}
+
 /**
  * Project authored layer events into the engine's own
  * `custom_gcode_per_layer.xml`. Without this file the events exist only in the
- * OrcaXR envelope and never reach the slicer, so a pause the operator added
- * would silently not happen.
+ * OrcaXR envelope and never reach the slicer, so a pause or layer filament
+ * swap would silently not happen.
  */
-function buildLayerEvents(state: ProjectState, orderedPlates: readonly ProjectPlate[]): string | undefined {
+function buildLayerEvents(
+  state: ProjectState,
+  orderedPlates: readonly ProjectPlate[],
+  filamentSlots: ReadonlyMap<FilamentId, number>,
+): string | undefined {
   const byPlate = new Map<PlateId, CustomGcode[]>();
   for (const entry of state.customGcode) {
     if (!entry.layerEvent || entry.scope !== 'plate' || !entry.plateId) continue;
@@ -1094,16 +1141,18 @@ function buildLayerEvents(state: ProjectState, orderedPlates: readonly ProjectPl
       // body of a custom event; every other type leaves it empty.
       const extra = event.type === 'custom' ? entry.code : (event.message ?? '');
       const gcode = event.type === 'custom' ? entry.code : LEGACY_LAYER_EVENT_GCODE[event.type];
+      const extruder = event.toolIndex ?? (event.filamentId ? filamentSlots.get(event.filamentId) : undefined) ?? 1;
       lines.push(
         `<layer top_z="${formatNumber(event.topZMm)}" type="${LAYER_EVENT_TYPE_CODES[event.type]}"` +
-          ` extruder="${event.toolIndex ?? 1}" color="${xmlAttribute(event.color ?? '')}"` +
+          ` extruder="${extruder}" color="${xmlAttribute(event.color ?? '')}"` +
           ` extra="${xmlAttribute(extra)}" gcode="${xmlAttribute(gcode)}"/>`,
       );
     }
-    // Multi-tool machines resolve events per extruder; single-extruder
-    // multi-material projects are the MultiAsSingle case, which OrcaXR does
-    // not author yet.
-    lines.push('<mode value="MultiExtruder"/>');
+    // libslic3r's ToolOrdering only applies ToolChange layer swaps when the
+    // plate's custom-gcode mode is MultiAsSingle, and skips ColorChange events
+    // if (mode == MultiExtruder) disagrees with the print's actual extruder
+    // multiplicity.
+    lines.push(`<mode value="${plateLayerEventsMode(plate, events, filamentSlots)}"/>`);
     lines.push('</plate>');
   }
   lines.push('</custom_gcodes_per_layer>', '');
@@ -3122,12 +3171,7 @@ function parseLayerEvents(bytes: Uint8Array | undefined): Map<number, Array<Omit
   const codeToType = new Map<number, LayerEventType>(
     Object.entries(LAYER_EVENT_TYPE_CODES).map(([type, code]) => [code, type as LayerEventType]),
   );
-  let fallbackPlateIndex = 0;
-  for (const plateMatch of xml.matchAll(/<plate\b[^>]*>([\s\S]*?)<\/plate>/gi)) {
-    fallbackPlateIndex += 1;
-    const body = plateMatch[1];
-    const declared = Number(parseAttributes(/<plate_info\b([^>]*)\/?\s*>/i.exec(body)?.[1] ?? '').id);
-    const plateIndex = Number.isInteger(declared) && declared > 0 ? declared : fallbackPlateIndex;
+  const parseLayers = (body: string): Array<Omit<CustomGcode, 'id' | 'plateId'>> => {
     const events: Array<Omit<CustomGcode, 'id' | 'plateId'>> = [];
     for (const layerMatch of body.matchAll(/<layer\b([^>]*)\/?\s*>/gi)) {
       const attrs = parseAttributes(layerMatch[1]);
@@ -3151,7 +3195,20 @@ function parseLayerEvents(bytes: Uint8Array | undefined): Map<number, Array<Omit
         },
       });
     }
+    return events;
+  };
+  let fallbackPlateIndex = 0;
+  for (const plateMatch of xml.matchAll(/<plate\b[^>]*>([\s\S]*?)<\/plate>/gi)) {
+    fallbackPlateIndex += 1;
+    const body = plateMatch[1];
+    const declared = Number(parseAttributes(/<plate_info\b([^>]*)\/?\s*>/i.exec(body)?.[1] ?? '').id);
+    const plateIndex = Number.isInteger(declared) && declared > 0 ? declared : fallbackPlateIndex;
+    const events = parseLayers(body);
     if (events.length > 0) result.set(plateIndex, events);
+  }
+  if (fallbackPlateIndex === 0) {
+    const events = parseLayers(xml);
+    if (events.length > 0) result.set(1, events);
   }
   return result;
 }

@@ -7,7 +7,12 @@ import type { ProjectState, ProjectVolume, Transform, Vec3 } from '../domain/mod
 import { assertValidProjectState } from '../domain/validation';
 import type { EditorSurfacePort } from '../ports';
 import { displayGeometry } from './meshPacket';
-import { volumeDisplayColor } from '../renderProjection';
+import {
+  MAX_RENDER_COLOR_BANDS,
+  plateLayerColorBands,
+  volumeDisplayColor,
+  type RenderColorBand,
+} from '../renderProjection';
 import { selectionKey, type SelectionRef, type SelectionSnapshot } from '../selection';
 import type { ProjectSnapshot } from '../store';
 
@@ -124,6 +129,8 @@ interface PlannedVolume {
   readonly effectiveFilamentId: FilamentId | null;
   /** True for roles whose color is eligible for RemapModelColors (`model`, `parameter-modifier`). */
   readonly canRemapColor: boolean;
+  /** Plate-level layer colour-swap bands applied to `model` volumes. */
+  readonly colorBands: readonly RenderColorBand[];
 }
 
 interface PlannedInstance {
@@ -196,8 +203,10 @@ export class ThreeProjectSurface implements EditorSurfacePort {
   private readonly geometryByAsset = new Map<AssetId, Map<string, GeometryEntry>>();
   private readonly material: THREE.Material;
   private readonly ownsMaterial: boolean;
-  /** One material per distinct assigned filament colour, owned by this surface. */
+  /** One material per distinct assigned filament colour (plus optional Z-band key), owned by this surface. */
   private readonly filamentMaterials = new Map<string, THREE.Material>();
+  /** Shared inverse matrix of `this.root` so Z-band shaders evaluate exact printer-space Z even in XR. */
+  private readonly rootInverseMatrixUniform = { value: new THREE.Matrix4() };
   /** Bounded disposable cache for transient color-remap preview materials (never mutates filamentMaterials). */
   private readonly previewMaterials = new Map<string, THREE.Material>();
   private static readonly MAX_PREVIEW_MATERIALS = 64;
@@ -222,20 +231,59 @@ export class ThreeProjectSurface implements EditorSurfacePort {
   /**
    * Material for one volume. A caller-supplied material always wins, so tests
    * and specialised surfaces keep full control; otherwise each assigned
-   * filament colour gets its own cached material and unassigned volumes keep
-   * the neutral base.
+   * filament colour (and optional plate layer colour-swap band set) gets its
+   * own cached material and unassigned volumes keep the neutral base.
    */
-  private materialFor(filamentColor: string | undefined): THREE.Material {
-    if (this.options.material || !filamentColor) return this.material;
-    const cached = this.filamentMaterials.get(filamentColor);
+  private materialFor(filamentColor: string | undefined, colorBands: readonly RenderColorBand[] = []): THREE.Material {
+    if (this.options.material) return this.material;
+    if (!filamentColor && colorBands.length === 0) return this.material;
+    const baseHex = filamentColor ?? '#b8bec8';
+    const bandsKey = colorBands.length === 0 ? '' : `|${colorBands.map((b) => `${b.minZMm}:${b.color}`).join(',')}`;
+    const cacheKey = `${baseHex}${bandsKey}`;
+    const cached = this.filamentMaterials.get(cacheKey);
     if (cached) return cached;
     const base = this.material as THREE.MeshStandardMaterial;
     const material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(filamentColor),
+      color: new THREE.Color(baseHex),
       roughness: base.roughness ?? 0.72,
       metalness: base.metalness ?? 0.04,
     });
-    this.filamentMaterials.set(filamentColor, material);
+    if (colorBands.length > 0) {
+      const count = Math.min(colorBands.length, MAX_RENDER_COLOR_BANDS);
+      const packed: THREE.Vector4[] = [];
+      for (let i = 0; i < MAX_RENDER_COLOR_BANDS; i += 1) {
+        if (i < count) {
+          const band = colorBands[i];
+          const linear = new THREE.Color(band.color);
+          packed.push(new THREE.Vector4(linear.r, linear.g, linear.b, band.minZMm));
+        } else {
+          packed.push(new THREE.Vector4(0, 0, 0, 0));
+        }
+      }
+      const rootInv = this.rootInverseMatrixUniform;
+      material.customProgramCacheKey = () => 'orcaxr-layer-color-bands-v1';
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uOrcaRootInv = rootInv;
+        shader.uniforms.uOrcaBandCount = { value: count };
+        shader.uniforms.uOrcaBands = { value: packed };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform mat4 uOrcaRootInv;\nvarying float vOrcaPrinterZMm;')
+          .replace(
+            '#include <worldpos_vertex>',
+            '#include <worldpos_vertex>\nvOrcaPrinterZMm = (uOrcaRootInv * modelMatrix * vec4(transformed, 1.0)).z;',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>\nuniform int uOrcaBandCount;\nuniform vec4 uOrcaBands[${MAX_RENDER_COLOR_BANDS}];\nvarying float vOrcaPrinterZMm;`,
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>\nfor (int i = 0; i < ${MAX_RENDER_COLOR_BANDS}; i++) {\n  if (i >= uOrcaBandCount) break;\n  if (vOrcaPrinterZMm >= uOrcaBands[i].w) {\n    diffuseColor.rgb = uOrcaBands[i].rgb;\n  }\n}`,
+          );
+      };
+    }
+    this.filamentMaterials.set(cacheKey, material);
     return material;
   }
 
@@ -431,6 +479,7 @@ export class ThreeProjectSurface implements EditorSurfacePort {
 
     try {
       for (const plate of [...state.plates].sort((left, right) => left.order - right.order)) {
+        const plateColorBands = plateLayerColorBands(state, plate);
         for (const object of plate.objects) {
           const volumes = object.volumes.map((volume): PlannedVolume => {
             let geometry = resolvedAssets.get(volume.source.assetId);
@@ -460,6 +509,7 @@ export class ThreeProjectSurface implements EditorSurfacePort {
               ...(filamentColor ? { filamentColor } : {}),
               effectiveFilamentId,
               canRemapColor,
+              colorBands: volume.role === 'model' ? plateColorBands : [],
             };
           });
           for (const instance of object.instances) {
@@ -593,6 +643,7 @@ export class ThreeProjectSurface implements EditorSurfacePort {
     }
     this.applySelection();
     this.root.updateMatrixWorld(true);
+    this.rootInverseMatrixUniform.value.copy(this.root.matrixWorld).invert();
   }
 
   private reconcileInstance(planned: PlannedInstance): void {
@@ -624,11 +675,14 @@ export class ThreeProjectSurface implements EditorSurfacePort {
       meshes.delete(volumeId);
     }
 
-    for (const { volume, geometry, filamentColor, effectiveFilamentId, canRemapColor } of planned.volumes) {
-      const material = this.materialFor(filamentColor);
+    for (const { volume, geometry, filamentColor, effectiveFilamentId, canRemapColor, colorBands } of planned.volumes) {
+      const material = this.materialFor(filamentColor, colorBands);
       let meshRecord = meshes.get(volume.id);
       if (!meshRecord) {
         const mesh = new THREE.Mesh(geometry.geometry, material);
+        mesh.onBeforeRender = () => {
+          this.rootInverseMatrixUniform.value.copy(this.root.matrixWorld).invert();
+        };
         meshRecord = {
           mesh,
           geometry,
@@ -700,6 +754,7 @@ export class ThreeProjectSurface implements EditorSurfacePort {
     this.root.scale.setScalar(scale);
     this.root.updateMatrix();
     this.root.updateMatrixWorld(true);
+    this.rootInverseMatrixUniform.value.copy(this.root.matrixWorld).invert();
     this.root.userData.orcaxrPrinterSpace = Object.freeze({
       coordinateSystem: 'right-handed-z-up-bed-corner-mm',
       threeMapping: 'x=(X-width/2)*scale,y=Z*scale,z=(depth/2-Y)*scale',

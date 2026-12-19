@@ -942,18 +942,7 @@ pub fn layer_events(bytes: Option<&[u8]>) -> Result<BTreeMap<NumKey, Vec<LayerEv
         return Ok(result);
     };
     let xml = decode_text(bytes)?;
-    let mut fallback = 0usize;
-    for (_, body) in scan::elements(xml, "plate") {
-        fallback += 1;
-        let declared = match scan::open_tags(body, "plate_info").next() {
-            Some(source) => attribute_number(&attributes(source)?, "id"),
-            None => f64::NAN,
-        };
-        let plate_index = if js::is_integer(declared) && declared > 0.0 {
-            declared
-        } else {
-            fallback as f64
-        };
+    let parse_layers = |body: &str| -> Result<Vec<LayerEvent>, Failure> {
         let mut events = Vec::new();
         for source in scan::open_tags(body, "layer") {
             let attrs = attributes(source)?;
@@ -986,8 +975,29 @@ pub fn layer_events(bytes: Option<&[u8]>) -> Result<BTreeMap<NumKey, Vec<LayerEv
                 message: (kind == LayerEventType::Pause && !extra.is_empty()).then_some(extra),
             });
         }
+        Ok(events)
+    };
+    let mut fallback = 0usize;
+    for (_, body) in scan::elements(xml, "plate") {
+        fallback += 1;
+        let declared = match scan::open_tags(body, "plate_info").next() {
+            Some(source) => attribute_number(&attributes(source)?, "id"),
+            None => f64::NAN,
+        };
+        let plate_index = if js::is_integer(declared) && declared > 0.0 {
+            declared
+        } else {
+            fallback as f64
+        };
+        let events = parse_layers(body)?;
         if !events.is_empty() {
             result.insert(NumKey::new(plate_index), events);
+        }
+    }
+    if fallback == 0 {
+        let events = parse_layers(xml)?;
+        if !events.is_empty() {
+            result.insert(NumKey::new(1.0), events);
         }
     }
     Ok(result)

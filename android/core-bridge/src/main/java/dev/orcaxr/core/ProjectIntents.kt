@@ -4463,10 +4463,28 @@ object ProjectIntents {
             w.field("count") { writeCounter(w, v.count) }
         }
     }
-    data class RenderPlate(val plateId: List<Int>, val order: Double, val printable: Boolean, val active: Boolean)
+    data class RenderColorBand(val minZMm: Double, val color: List<Int>)
+    private fun readRenderColorBand(v: Any): RenderColorBand {
+        val obj = ProjectIntentJson.fields(v, setOf("minZMm", "color"), false)
+        return RenderColorBand(readFinite(obj.get("minZMm")), readEditText(obj.get("color")))
+    }
+    private fun writeRenderColorBand(w: ProjectIntentWriter, v: RenderColorBand) {
+        w.obj {
+            w.field("minZMm") { writeFinite(w, v.minZMm) }
+            w.field("color") { writeEditText(w, v.color) }
+        }
+    }
+    private fun readRenderColorBands(v: Any): List<RenderColorBand> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readRenderColorBand(array.get(it)) }
+    }
+    private fun writeRenderColorBands(w: ProjectIntentWriter, v: List<RenderColorBand>) {
+        w.array(v, 0, 32) { writeRenderColorBand(w, it) }
+    }
+    data class RenderPlate(val plateId: List<Int>, val order: Double, val printable: Boolean, val active: Boolean, val colorBands: List<RenderColorBand>)
     private fun readRenderPlate(v: Any): RenderPlate {
-        val obj = ProjectIntentJson.fields(v, setOf("plateId", "order", "printable", "active"), false)
-        return RenderPlate(readId(obj.get("plateId")), readOrder(obj.get("order")), readFlag(obj.get("printable")), readFlag(obj.get("active")))
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "order", "printable", "active", "colorBands"), false)
+        return RenderPlate(readId(obj.get("plateId")), readOrder(obj.get("order")), readFlag(obj.get("printable")), readFlag(obj.get("active")), readRenderColorBands(obj.get("colorBands")))
     }
     private fun writeRenderPlate(w: ProjectIntentWriter, v: RenderPlate) {
         w.obj {
@@ -4474,6 +4492,7 @@ object ProjectIntents {
             w.field("order") { writeOrder(w, v.order) }
             w.field("printable") { writeFlag(w, v.printable) }
             w.field("active") { writeFlag(w, v.active) }
+            w.field("colorBands") { writeRenderColorBands(w, v.colorBands) }
         }
     }
     data class RenderInstance(val instanceId: List<Int>, val objectId: List<Int>, val plateId: List<Int>, val transform: Transform, val printable: Boolean)

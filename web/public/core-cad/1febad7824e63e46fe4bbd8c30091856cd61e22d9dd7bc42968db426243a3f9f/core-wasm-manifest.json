@@ -27,7 +27,7 @@
     "core/crates/orcaxr-contracts/src/capabilities/mod.rs": "63ac4817123d0b780c9ffb6bc3c926ff191d35f471ad83c64deae7b9a905eb4b",
     "core/crates/orcaxr-contracts/src/generated.rs": "1ac386ce3c8dcd75256a822fa716e041815f892d38148a5144353a15330ea10b",
     "core/crates/orcaxr-contracts/src/lib.rs": "ccf51dfa1263b6f3b3a65932d5d7e9a8eb6c089e34e2d2af3b65e597e547126c",
-    "core/crates/orcaxr-contracts/src/project_intent_types.rs": "ec08dff524e8058b49041d1d1310feaacd47afc96a903ce20db2ca442ccf2b21",
+    "core/crates/orcaxr-contracts/src/project_intent_types.rs": "8dac24ec4d06e18cf93ba4937eaf2bb9849b910a9088480697e4a4c166b66fec",
     "core/crates/orcaxr-contracts/src/project_intents.rs": "e5e332f6f79c6863f5e8c0537d56d11c1e3fc772f9c51e1688d7637c18210750",
     "core/crates/orcaxr-contracts/tests/action_capabilities.rs": "728088889f9e7dc17c9ed71240d752715564a3ef860916268d3c71ec3ff5349c",
     "core/crates/orcaxr-contracts/tests/canonical_vectors.rs": "3c06a2f854c159d959981ec76cedafb3c113280eb13719355b959755709a4a63",

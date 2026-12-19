@@ -85,4 +85,48 @@ await test('a pause authored at a height appears in the program at that height',
   assert.deepEqual(layerZs(paused).length, layerZs(plain).length, 'a pause does not add or remove layers');
 });
 
+await test('a layer filament swap (tool-change) emits MultiAsSingle and switches extruders in sliced G-code', async () => {
+  const SWAP_Z_MM = 6;
+  const swapped = await sliceArchive(
+    await buildSliceArchive({
+      mutate: (state) => {
+        // Assign the single cube to T1 (slot 1) and schedule a layer swap to T2 (slot 2) at Z = 6 mm.
+        state.plates[0].objects[0].filamentId = state.filaments.physical[0].id;
+        state.plates[0].objects[0].volumes[0].filamentId = state.filaments.physical[0].id;
+        state.plates[0].objects[0].layerRanges = [];
+        state.customGcode = [
+          {
+            id: '7a2b1c62-2f6a-4e2f-9a1d-0d6b7c2f5e22' as never,
+            scope: 'plate',
+            plateId: state.plates[0].id,
+            trigger: 'before-layer',
+            code: '',
+            layerEvent: { type: 'tool-change', topZMm: SWAP_Z_MM, toolIndex: 2, color: '#0000FF' },
+          },
+        ];
+      },
+    }),
+    'event-tool-change',
+  );
+
+  // libslic3r must actually switch from T0 to T1 (0-based for extruder 2) near SWAP_Z_MM.
+  assert.equal(/^T1\b/m.test(swapped), true, 'layer filament swap reaches libslic3r ToolOrdering and emits T1');
+  const lines = swapped.split('\n');
+  const t1Index = lines.findIndex((line) => /^T1\b/.test(line));
+  assert.ok(t1Index > 0);
+  let zAtSwap = 0;
+  for (let index = 0; index < t1Index; index += 1) {
+    const match = /^;Z:([\d.]+)/.exec(lines[index]);
+    if (match) zAtSwap = Number.parseFloat(match[1]);
+  }
+  assert.ok(
+    Math.abs(zAtSwap - SWAP_Z_MM) <= 0.6,
+    `tool switch T1 occurs near ${SWAP_Z_MM} mm (observed at ${zAtSwap} mm)`,
+  );
+  const usedMatch = /^;\s*filament used \[g\]\s*=\s*([^\n]+)/m.exec(swapped);
+  assert.ok(usedMatch, 'filament usage summary is emitted');
+  const grams = usedMatch[1].split(',').map((s) => Number.parseFloat(s.trim()));
+  assert.ok(grams.length >= 2 && grams[0] > 0 && grams[1] > 0, `both tools used filament: ${usedMatch[1]}`);
+});
+
 console.log(`\nLayer event slicing: ${passed} tests passed.`);

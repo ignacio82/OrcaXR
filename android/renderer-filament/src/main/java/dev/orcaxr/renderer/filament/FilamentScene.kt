@@ -188,22 +188,26 @@ class FilamentScene(
             // The bed's lines carry their own colours.
             bedMaterial.setParameter("tint", 1f, 1f, 1f, 1f)
             bedMaterial.setParameter("highlight", 0f, 0f, 0f, 0f)
+            bedMaterial.setParameter("colorBandCount", 0)
             plateMaterial = opaque.createInstance()
             plateMaterial.setParameter("clipHeight", clipHeight)
             plateMaterial.setParameter("opacity", 1f)
             plateMaterial.setParameter("tint", 1f, 1f, 1f, 1f)
             plateMaterial.setParameter("highlight", 0f, 0f, 0f, 0f)
+            plateMaterial.setParameter("colorBandCount", 0)
             plateMaterial.setPolygonOffset(1f, 1f)
             toolpathMaterial = opaque.createInstance()
             toolpathMaterial.setParameter("clipHeight", clipHeight)
             toolpathMaterial.setParameter("opacity", 1f)
             toolpathMaterial.setParameter("tint", 1f, 1f, 1f, 1f)
             toolpathMaterial.setParameter("highlight", 0f, 0f, 0f, 0f)
+            toolpathMaterial.setParameter("colorBandCount", 0)
             wireframeMaterial = opaque.createInstance()
             wireframeMaterial.setParameter("clipHeight", clipHeight)
             wireframeMaterial.setParameter("opacity", 0.4f)
             wireframeMaterial.setParameter("tint", 0.12f, 0.15f, 0.18f, 1f)
             wireframeMaterial.setParameter("highlight", 0f, 0f, 0f, 0f)
+            wireframeMaterial.setParameter("colorBandCount", 0)
             wireframeMaterial.setPolygonOffset(-1f, -1f)
             view.scene = scene
             view.camera = camera
@@ -397,7 +401,7 @@ class FilamentScene(
                 }
                 engine.destroyMaterialInstance(replaced)
                 if (!reshaped) { detachLeaves(current); attachLeaves(current) }
-            } else if (before.argb != draw.argb || before.instanceId != draw.instanceId) {
+            } else if (before.argb != draw.argb || before.instanceId != draw.instanceId || before.colorBands != draw.colorBands) {
                 tint(current.material, draw)
                 current.leafMaterial?.let { tint(it, draw) }
             }
@@ -424,11 +428,27 @@ class FilamentScene(
         return instance
     }
 
-    /** The draw's colour as its tint; a selected instance's draws move toward the selection accent. */
+    /** The draw's colour as its tint, plus any plate-level layer colour-swap bands; a selected instance moves toward the selection accent. */
     private fun tint(instance: MaterialInstance, draw: ProjectScene.Draw) {
         instance.setParameter("tint", ((draw.argb ushr 16) and 255) / 255f, ((draw.argb ushr 8) and 255) / 255f, (draw.argb and 255) / 255f, 1f)
         val mix = if (draw.instanceId in selected) SELECTED_MIX else 0f
         instance.setParameter("highlight", SELECTED_ACCENT[0], SELECTED_ACCENT[1], SELECTED_ACCENT[2], mix)
+        if (overlayMode == RenderOverlayMode.None && draw.colorBands.isNotEmpty()) {
+            val count = minOf(draw.colorBands.size, MAX_COLOR_BANDS)
+            val packed = FloatArray(count * 4)
+            for (i in 0 until count) {
+                val band = draw.colorBands[i]
+                val base = i * 4
+                packed[base] = ((band.argb ushr 16) and 255) / 255f
+                packed[base + 1] = ((band.argb ushr 8) and 255) / 255f
+                packed[base + 2] = (band.argb and 255) / 255f
+                packed[base + 3] = (band.minZMm * 0.001).toFloat()
+            }
+            instance.setParameter("colorBandCount", count)
+            instance.setParameter("colorBands", MaterialInstance.FloatElement.FLOAT4, packed, 0, count)
+        } else {
+            instance.setParameter("colorBandCount", 0)
+        }
     }
 
     private fun place(entity: Int, matrix: FloatArray) {
@@ -738,6 +758,10 @@ class FilamentScene(
             for (geometry in geometries.values) {
                 uploadCanonicalColors(geometry)
             }
+            for (each in placed.values) {
+                tint(each.material, each.draw)
+                each.leafMaterial?.let { tint(it, each.draw) }
+            }
             engine.flush()
             invalidate()
             return
@@ -745,6 +769,10 @@ class FilamentScene(
         clearHeatmapSplits()
         for (volumeId in geometries.keys) {
             reapplyHeatmapForVolume(volumeId)
+        }
+        for (each in placed.values) {
+            tint(each.material, each.draw)
+            each.leafMaterial?.let { tint(it, each.draw) }
         }
         engine.flush()
         invalidate()
@@ -1020,6 +1048,7 @@ class FilamentScene(
         material.setParameter("opacity", 1f)
         material.setParameter("tint", 1f, 1f, 1f, 1f)
         material.setParameter("highlight", 0f, 0f, 0f, 0f)
+        material.setParameter("colorBandCount", 0)
         val vertices = VertexBuffer.Builder().bufferCount(2).vertexCount(4)
             .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 12)
             .attribute(VertexBuffer.VertexAttribute.COLOR, 1, VertexBuffer.AttributeType.FLOAT4, 0, 16)
@@ -1060,6 +1089,7 @@ class FilamentScene(
             material.setParameter("opacity", marker.opacity)
             material.setParameter("tint", ((marker.argb ushr 16) and 255) / 255f, ((marker.argb ushr 8) and 255) / 255f, (marker.argb and 255) / 255f, 1f)
             material.setParameter("highlight", 0f, 0f, 0f, 0f)
+            material.setParameter("colorBandCount", 0)
             if (marker.frontOnly) material.setDoubleSided(false)
             val entity = engine.entityManager.create()
             try {
@@ -1584,5 +1614,7 @@ class FilamentScene(
         const val LEAF_OFFSET = -2f
         /** Markers draw after the models (three's render order 2 for the brim-ear discs), before the backdrop. */
         const val MARKER_PRIORITY = 5
+        /** Maximum per-plate layer colour-swap bands supported by the Filament shaders (`colorBands[32]`). */
+        const val MAX_COLOR_BANDS = 32
     }
 }

@@ -1401,6 +1401,52 @@ await test('projects layer events into the engine format and reads them back', a
   assert.equal(foreign.state.customGcode.find((entry) => entry.layerEvent?.type === 'custom')?.code, 'M117 half way');
 });
 
+await test('layer filament swaps emit MultiAsSingle and plateless XML imports onto plate 1', async () => {
+  const serializer = new Bbs3mfProjectSerializer();
+  const fixture = createProjectFixture();
+  const plateId = fixture.state.plates[0].id;
+  fixture.state.plates[0].objects[0].layerRanges = [];
+  fixture.state.customGcode = [
+    layerEventEntry({
+      id: entityId<'custom-gcode'>('import:test:tool-swap-1'),
+      plateId,
+      type: 'tool-change',
+      topZMm: 5.2,
+      toolIndex: 2,
+      color: '#0000FF',
+    }),
+  ];
+  const saved = await serializer.serialize({
+    state: fixture.state,
+    assets: [fixture.asset],
+    sourceRevision: 12,
+    sourceHash: projectFingerprint(fixture.state),
+  });
+  const files = readSafeZip(saved.bytes);
+  const xml = new TextDecoder().decode(files.get('Metadata/custom_gcode_per_layer.xml'));
+  assert.match(xml, /<layer[^>]*type="2"[^>]*extruder="2"[^>]*gcode="tool_change"/);
+  assert.match(xml, /<mode value="MultiAsSingle"\/>/);
+
+  // Plateless legacy custom_gcode_per_layer.xml must fall back to plate 1 (matching bbs_3mf.cpp).
+  files.delete(ORCAXR_EXTENSION_PATH);
+  files.set(
+    'Metadata/custom_gcode_per_layer.xml',
+    new TextEncoder().encode(
+      '<?xml version="1.0" encoding="utf-8"?><custom_gcodes_per_layer>' +
+        '<layer top_z="5.2" type="2" extruder="2" color="#0000FF" extra="" gcode="tool_change"/>' +
+        '<mode value="MultiAsSingle"/></custom_gcodes_per_layer>',
+    ),
+  );
+  const foreign = await serializer.deserialize(writeDeterministicZip(files));
+  assert.equal(foreign.state.customGcode.length, 1);
+  assert.deepEqual(foreign.state.customGcode[0].layerEvent, {
+    type: 'tool-change',
+    topZMm: 5.2,
+    toolIndex: 2,
+    color: '#0000FF',
+  });
+});
+
 await test('an embossed volume reopens with its text still editable', async () => {
   const serializer = new Bbs3mfProjectSerializer();
   const fixture = createProjectFixture();

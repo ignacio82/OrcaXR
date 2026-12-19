@@ -17,8 +17,12 @@ class ProjectSceneTest {
         ProjectIntents.Transform(t, r, s)
     private val absentText = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
     private fun cursor(revision: Long) = ProjectIntents.RenderCursor(revision, units("fnv1a64:$revision"))
-    private fun plate(id: String, active: Boolean, order: Double = 0.0) =
-        ProjectIntents.RenderChange.Plate(ProjectIntents.RenderPlate(units(id), order, true, active))
+    private fun plate(
+        id: String,
+        active: Boolean,
+        order: Double = 0.0,
+        colorBands: List<ProjectIntents.RenderColorBand> = emptyList(),
+    ) = ProjectIntents.RenderChange.Plate(ProjectIntents.RenderPlate(units(id), order, true, active, colorBands))
     private fun instance(id: String, objectId: String, plateId: String, t: ProjectIntents.Transform = transform()) =
         ProjectIntents.RenderChange.Instance(ProjectIntents.RenderInstance(units(id), units(objectId), units(plateId), t, true))
     private fun volume(id: String, objectId: String, asset: String, t: ProjectIntents.Transform = transform(), color: String? = null) =
@@ -59,6 +63,42 @@ class ProjectSceneTest {
         assertEquals(0xffff0033.toInt(), ProjectScene.color("#f03"))
         assertEquals(ProjectScene.DEFAULT_ARGB, ProjectScene.color(null))
         for (bad in listOf("", "12ab9f", "#12ab9", "#12ab9fcc", "red", "#ggg")) assertEquals(bad, ProjectScene.DEFAULT_ARGB, ProjectScene.color(bad))
+    }
+
+    @Test fun plateColorBandsApplyToModelVolumesOnly() {
+        val scene = ProjectScene()
+        val bands = listOf(
+            ProjectIntents.RenderColorBand(5.2, units("#FF9016")),
+            ProjectIntents.RenderColorBand(12.0, units("#0000FF")),
+        )
+        val nonModel = ProjectIntents.RenderChange.Volume(
+            ProjectIntents.RenderVolume(
+                units("v2"), units("o1"), ProjectIntents.VolumeRoleName.NegativeVolume,
+                units("a2"), 12, transform(), absentText,
+            ),
+        )
+        assertNull(
+            scene.apply(
+                page(
+                    null, cursor(1), 4,
+                    plate("p1", true, colorBands = bands),
+                    instance("i1", "o1", "p1"),
+                    volume("v1", "o1", "a1", color = "#FFFF00"),
+                    nonModel,
+                ),
+                0,
+            ),
+        )
+        val draws = scene.draws()
+        assertEquals(2, draws.size)
+        assertEquals(
+            listOf(
+                ProjectScene.ColorBand(5.2, 0xffff9016.toInt()),
+                ProjectScene.ColorBand(12.0, 0xff0000ff.toInt()),
+            ),
+            draws[0].colorBands,
+        )
+        assertEquals(emptyList<ProjectScene.ColorBand>(), draws[1].colorBands)
     }
 
     @Test fun deltasBuildTheActivePlatesDrawsPagedRemovedAndRebuilt() {

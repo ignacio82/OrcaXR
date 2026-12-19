@@ -23,8 +23,8 @@ import type {
   ProjectRenderRequestWire,
   ProjectVolumeRoleNameWire,
 } from '../../../contracts/generated/project-intents';
-import type { AssetId, InstanceId, ObjectId, PlateId, VolumeId } from './domain/ids';
-import type { ProjectObject, ProjectState, ProjectVolume, Transform, VolumeRole } from './domain/model';
+import type { AssetId, FilamentId, InstanceId, ObjectId, PlateId, VolumeId } from './domain/ids';
+import type { ProjectObject, ProjectPlate, ProjectState, ProjectVolume, Transform, VolumeRole } from './domain/model';
 import { resolveFilament } from './domain/selectors';
 import type { ProjectSnapshot } from './store';
 
@@ -32,12 +32,20 @@ import type { ProjectSnapshot } from './store';
 export const RENDER_PAGE_LIMIT = 64;
 /** Served snapshots a feed keeps as bases and page targets. */
 export const RENDER_RETAINED_SNAPSHOTS = 8;
+/** Maximum number of per-plate Z-height color-swap bands projected to renderers. */
+export const MAX_RENDER_COLOR_BANDS = 32;
+
+export interface RenderColorBand {
+  readonly minZMm: number;
+  readonly color: string;
+}
 
 export interface RenderPlate {
   readonly plateId: PlateId;
   readonly order: number;
   readonly printable: boolean;
   readonly active: boolean;
+  readonly colorBands: readonly RenderColorBand[];
 }
 
 export interface RenderInstance {
@@ -124,6 +132,69 @@ export function volumeDisplayColor(
   return state.filaments.mixed.find((filament) => filament.id === filamentId)?.displayColor;
 }
 
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+function isHexColor(color: string | undefined): color is string {
+  return color !== undefined && HEX_COLOR_RE.test(color);
+}
+
+function filamentColorById(state: ProjectState, id: FilamentId): string | undefined {
+  const physical = state.filaments.physical.find((filament) => filament.id === id);
+  if (physical) return physical.color;
+  return state.filaments.mixed.find((filament) => filament.id === id)?.displayColor;
+}
+
+function filamentColorBySlot(state: ProjectState, slot1Based: number): string | undefined {
+  if (slot1Based <= 0) return undefined;
+  const index = slot1Based - 1;
+  if (index < state.filaments.physical.length) {
+    return state.filaments.physical[index]?.color;
+  }
+  const enabledMixed = state.filaments.mixed.filter((mixed) => mixed.enabled);
+  return enabledMixed[index - state.filaments.physical.length]?.displayColor;
+}
+
+/**
+ * Plate-level per-layer colour-swap bands (`tool-change` and `color-change`
+ * events in `customGcode`), sorted by ascending `minZMm` and capped at
+ * {@link MAX_RENDER_COLOR_BANDS}.
+ */
+export function plateLayerColorBands(state: ProjectState, plate: ProjectPlate): RenderColorBand[] {
+  const raw: RenderColorBand[] = [];
+  for (const entry of state.customGcode) {
+    if (entry.scope !== 'plate' || entry.plateId !== plate.id) continue;
+    const event = entry.layerEvent;
+    if (!event || (event.type !== 'tool-change' && event.type !== 'color-change')) continue;
+    const minZMm = event.topZMm;
+    if (!Number.isFinite(minZMm) || minZMm <= 0) continue;
+    const byFilament = event.filamentId ? filamentColorById(state, event.filamentId) : undefined;
+    const validByFilament = isHexColor(byFilament) ? byFilament : undefined;
+    const byTool =
+      validByFilament === undefined &&
+      event.toolIndex !== undefined &&
+      Number.isInteger(event.toolIndex) &&
+      event.toolIndex >= 1
+        ? filamentColorBySlot(state, event.toolIndex)
+        : undefined;
+    const validByTool = isHexColor(byTool) ? byTool : undefined;
+    const fallback = isHexColor(event.color) ? event.color : undefined;
+    const color = validByFilament ?? validByTool ?? fallback;
+    if (color === undefined) continue;
+    raw.push({ minZMm, color });
+  }
+  raw.sort((left, right) => left.minZMm - right.minZMm);
+  const bands: RenderColorBand[] = [];
+  for (const band of raw) {
+    const last = bands[bands.length - 1];
+    if (last && last.minZMm === band.minZMm) {
+      bands[bands.length - 1] = band;
+    } else if (bands.length < MAX_RENDER_COLOR_BANDS) {
+      bands.push(band);
+    }
+  }
+  return bands;
+}
+
 export function projectRender(state: ProjectState): RenderProjection {
   const plates: RenderPlate[] = [];
   const instances: RenderInstance[] = [];
@@ -134,6 +205,7 @@ export function projectRender(state: ProjectState): RenderProjection {
       order: plate.order,
       printable: plate.printable,
       active: plate.id === state.activePlateId,
+      colorBands: plateLayerColorBands(state, plate),
     });
     for (const object of plate.objects) {
       for (const instance of object.instances) {
@@ -287,6 +359,10 @@ export function renderPageWire(page: RenderPage, units: (text: string) => number
             order: entry.plate.order,
             printable: entry.plate.printable,
             active: entry.plate.active,
+            colorBands: entry.plate.colorBands.map((band) => ({
+              minZMm: band.minZMm,
+              color: units(band.color),
+            })),
           },
         };
       case 'instance':
@@ -344,8 +420,21 @@ function sameTransform(left: Transform, right: Transform): boolean {
   );
 }
 
+function sameColorBands(left: readonly RenderColorBand[], right: readonly RenderColorBand[]): boolean {
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i].minZMm !== right[i].minZMm || left[i].color !== right[i].color) return false;
+  }
+  return true;
+}
+
 function samePlate(left: RenderPlate, right: RenderPlate): boolean {
-  return left.order === right.order && left.printable === right.printable && left.active === right.active;
+  return (
+    left.order === right.order &&
+    left.printable === right.printable &&
+    left.active === right.active &&
+    sameColorBands(left.colorBands, right.colorBands)
+  );
 }
 
 function sameInstance(left: RenderInstance, right: RenderInstance): boolean {

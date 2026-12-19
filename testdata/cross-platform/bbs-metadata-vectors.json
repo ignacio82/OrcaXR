@@ -5,8 +5,8 @@
     "web/src/project/__tests__/fixtures.ts": "ed0ced7a9c80be9e872988f5d2352176d814d59eae9ee94263f2fc8984a143ba",
     "web/src/project/domain/model.ts": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7",
     "web/src/project/assets.ts": "a3fa56557a1447e70cf2121828915360b7d93a2a575433a9d15889561beacbdc",
-    "testdata/cross-platform/bbs-model-vectors.json": "b0530ce0b23a5de15b90cd9c9f48ea24d0656158994c5c9055505d56c1e0ad0e",
-    "web/src/project/serialization/bbsCore.ts": "9c69eedd0ed5698e111c03d4389f8c584ff03daa4b6447b14f418a530c35a684",
+    "testdata/cross-platform/bbs-model-vectors.json": "b5598206d339c306ac398266436ff22fab3c6c5f9a25e427efab25f53c8da981",
+    "web/src/project/serialization/bbsCore.ts": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194",
     "web/src/project/serialization/embossTextConfig.ts": "daadc9748cc9dc7e852af3f1d6079ae9fa5b110173398ceb18dedc538833df71",
     "web/src/project/objects/emboss.ts": "76b45e7924542bbffb0ede80e0b5379c4ecaaef56a3f3fa92aac5d026b05840e",
     "web/src/project/serialization/brimEarPoints.ts": "9642500b47bb54546161e41d6eb7d6f245384ba795fc29d1995b4c7cda6a88d3",
@@ -20926,7 +20926,7 @@
       "files": {
         "Metadata/model_settings.config": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n <object id=\"2\">\n  <metadata key=\"name\" value=\"Tiny triangle\"/>\n  <metadata key=\"extruder\" value=\"1\"/>\n  <metadata key=\"layer_height\" value=\"0.2\"/>\n  <metadata key=\"wall_loops\" value=\"2\"/>\n  <part id=\"1\" subtype=\"normal_part\">\n   <metadata key=\"name\" value=\"Body\"/>\n   <metadata key=\"matrix\" value=\"1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1\"/>\n   <metadata key=\"wall_loops\" value=\"3\"/>\n   <mesh_stat edges_fixed=\"0\" degenerate_facets=\"0\" facets_removed=\"0\" facets_reversed=\"0\" backwards_edges=\"0\"/>\n  </part>\n </object>\n <plate>\n  <metadata key=\"plater_id\" value=\"1\"/>\n  <metadata key=\"plater_name\" value=\"Plate 1\"/>\n  <metadata key=\"locked\" value=\"0\"/>\n  <metadata key=\"printable\" value=\"1\"/>\n  <metadata key=\"layer_height\" value=\"0.2\"/>\n  <model_instance>\n   <metadata key=\"object_id\" value=\"2\"/>\n   <metadata key=\"instance_id\" value=\"0\"/>\n   <metadata key=\"identify_id\" value=\"1\"/>\n  </model_instance>\n </plate>\n <assemble/>\n</config>\n",
         "Metadata/layer_config_ranges.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<objects>\n <object id=\"1\">\n  <range min_z=\"0\" max_z=\"5\">\n   <option opt_key=\"layer_height\">0.12</option>\n  </range>\n </object>\n</objects>\n",
-        "Metadata/custom_gcode_per_layer.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id=\"1\"/>\n<layer top_z=\"0.000123456789\" type=\"2\" extruder=\"2\" color=\"#123456\" extra=\"Message &lt;&amp;&apos;&quot;\" gcode=\"tool_change\"/>\n<mode value=\"MultiExtruder\"/>\n</plate>\n</custom_gcodes_per_layer>\n"
+        "Metadata/custom_gcode_per_layer.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<custom_gcodes_per_layer>\n<plate>\n<plate_info id=\"1\"/>\n<layer top_z=\"0.000123456789\" type=\"2\" extruder=\"2\" color=\"#123456\" extra=\"Message &lt;&amp;&apos;&quot;\" gcode=\"tool_change\"/>\n<mode value=\"MultiAsSingle\"/>\n</plate>\n</custom_gcodes_per_layer>\n"
       },
       "drawings": {},
       "browserWarnings": [

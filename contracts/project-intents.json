@@ -3010,13 +3010,27 @@
         "count": "Counter"
       }
     },
+    "RenderColorBand": {
+      "kind": "object",
+      "fields": {
+        "minZMm": "Finite",
+        "color": "EditText"
+      }
+    },
+    "RenderColorBands": {
+      "kind": "array",
+      "items": "RenderColorBand",
+      "min": 0,
+      "max": 32
+    },
     "RenderPlate": {
       "kind": "object",
       "fields": {
         "plateId": "Id",
         "order": "Order",
         "printable": "Flag",
-        "active": "Flag"
+        "active": "Flag",
+        "colorBands": "RenderColorBands"
       }
     },
     "RenderInstance": {

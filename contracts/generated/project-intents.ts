@@ -3006,13 +3006,27 @@ const shapes = {
       "count": "Counter"
     }
   },
+  "RenderColorBand": {
+    "kind": "object",
+    "fields": {
+      "minZMm": "Finite",
+      "color": "EditText"
+    }
+  },
+  "RenderColorBands": {
+    "kind": "array",
+    "items": "RenderColorBand",
+    "min": 0,
+    "max": 32
+  },
   "RenderPlate": {
     "kind": "object",
     "fields": {
       "plateId": "Id",
       "order": "Order",
       "printable": "Flag",
-      "active": "Flag"
+      "active": "Flag",
+      "colorBands": "RenderColorBands"
     }
   },
   "RenderInstance": {
@@ -8492,7 +8506,9 @@ export interface ProjectCapabilityPageWire {readonly sourceRevision: ProjectCoun
 export interface ProjectRenderCursorWire {readonly revision: ProjectCounterWire;readonly semanticHash: ProjectFingerprintWire;}
 export type ProjectOptionalRenderCursorWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectRenderCursorWire};
 export interface ProjectRenderRequestWire {readonly base: ProjectOptionalRenderCursorWire;readonly target: ProjectOptionalRenderCursorWire;readonly start: ProjectCounterWire;readonly count: ProjectCounterWire;}
-export interface ProjectRenderPlateWire {readonly plateId: ProjectIdWire;readonly order: ProjectOrderWire;readonly printable: ProjectFlagWire;readonly active: ProjectFlagWire;}
+export interface ProjectRenderColorBandWire {readonly minZMm: ProjectFiniteWire;readonly color: ProjectEditTextWire;}
+export type ProjectRenderColorBandsWire = readonly ProjectRenderColorBandWire[];
+export interface ProjectRenderPlateWire {readonly plateId: ProjectIdWire;readonly order: ProjectOrderWire;readonly printable: ProjectFlagWire;readonly active: ProjectFlagWire;readonly colorBands: ProjectRenderColorBandsWire;}
 export interface ProjectRenderInstanceWire {readonly instanceId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly plateId: ProjectIdWire;readonly transform: ProjectTransformWire;readonly printable: ProjectFlagWire;}
 export interface ProjectRenderVolumeWire {readonly volumeId: ProjectIdWire;readonly objectId: ProjectIdWire;readonly role: ProjectVolumeRoleNameWire;readonly assetId: ProjectIdWire;readonly triangleCount: ProjectCounterWire;readonly transform: ProjectTransformWire;readonly color: ProjectOptionalTextWire;}
 export type ProjectRenderChangeWire = {readonly plate:ProjectRenderPlateWire} | {readonly instance:ProjectRenderInstanceWire} | {readonly volume:ProjectRenderVolumeWire} | {readonly removePlate:ProjectIdWire} | {readonly removeInstance:ProjectIdWire} | {readonly removeVolume:ProjectIdWire};

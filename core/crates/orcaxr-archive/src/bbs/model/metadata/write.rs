@@ -159,6 +159,160 @@ impl Authoring<'_, '_> {
         w.literal("</objects>\n")?;
         Ok(())
     }
+    fn layer_events_mode(&self, plate: &ProjectPlate, events: &[&CustomGcode]) -> &'static str {
+        let mut has_tool_change = false;
+        let mut has_color_change = false;
+        for entry in events {
+            if let Some(event) = &entry.layer_event {
+                match event.kind {
+                    LayerEventType::ToolChange => has_tool_change = true,
+                    LayerEventType::ColorChange => has_color_change = true,
+                    _ => {}
+                }
+            }
+        }
+        if has_tool_change {
+            return "MultiAsSingle";
+        }
+        if !has_color_change {
+            return "MultiExtruder";
+        }
+        if self.model.slots.len() <= 1 {
+            return "SingleExtruder";
+        }
+        let slots = &self.model.slots;
+        let mut used = BTreeSet::new();
+        fn record_optional(slots: &BTreeMap<&[u16], usize>, used: &mut BTreeSet<usize>, fid: &[u16]) {
+            if let Some(&slot) = slots.get(fid) {
+                used.insert(slot);
+            }
+        }
+        for object in plate.objects.iter() {
+            let object_fid = object.filament_id.as_ref().map(|id| id.as_utf16());
+            for volume in object.volumes.iter() {
+                let effective = volume
+                    .filament_id
+                    .as_ref()
+                    .map(|id| id.as_utf16())
+                    .or(object_fid);
+                let base_slot = effective
+                    .and_then(|id| slots.get(id).copied())
+                    .unwrap_or(1);
+                used.insert(base_slot);
+                if let Some(entries) = volume.annotations.color.compact() {
+                    for entry in entries {
+                        if let orcaxr_project::facets::PaintValue::Text(id) = &entry.value {
+                            record_optional(slots, &mut used, id.as_ref());
+                        }
+                    }
+                } else if let Some(Value::Array(rows)) = volume.annotations.color.raw() {
+                    for row in rows {
+                        if let Value::Object(fields) = row
+                            && let Some(Value::String(id)) = fields.get(&[118, 97, 108, 117, 101][..])
+                        {
+                            record_optional(slots, &mut used, id);
+                        }
+                    }
+                }
+                if let Some(channel) = volume
+                    .annotations
+                    .refinement
+                    .as_ref()
+                    .and_then(|r| r.get("color"))
+                {
+                    match channel {
+                        orcaxr_project::model::RefinementChannel::Compact(encoding) => {
+                            fn visit(
+                                n: &orcaxr_project::facets::Node,
+                                slots: &BTreeMap<&[u16], usize>,
+                                used: &mut BTreeSet<usize>,
+                            ) {
+                                match n.kind() {
+                                    orcaxr_project::facets::NodeKind::Leaf(
+                                        orcaxr_project::facets::State::Assigned(
+                                            orcaxr_project::facets::PaintValue::Text(id),
+                                        ),
+                                    ) => record_optional(slots, used, id.as_ref()),
+                                    orcaxr_project::facets::NodeKind::Leaf(_) => {}
+                                    orcaxr_project::facets::NodeKind::Split { children, .. } => {
+                                        for child in children.iter() {
+                                            visit(child, slots, used);
+                                        }
+                                    }
+                                }
+                            }
+                            for split in encoding.splits() {
+                                visit(&split.node, slots, &mut used);
+                            }
+                        }
+                        orcaxr_project::model::RefinementChannel::Raw(raw) => {
+                            fn visit_raw(
+                                v: &Value,
+                                slots: &BTreeMap<&[u16], usize>,
+                                used: &mut BTreeSet<usize>,
+                            ) {
+                                let Value::Object(fields) = v else { return };
+                                if let Some(Value::String(k)) = fields.get(&[107, 105, 110, 100][..])
+                                {
+                                    if k == &[115, 112, 108, 105, 116] {
+                                        if let Some(Value::Array(children)) =
+                                            fields.get(&[99, 104, 105, 108, 100, 114, 101, 110][..])
+                                        {
+                                            for child in children {
+                                                visit_raw(child, slots, used);
+                                            }
+                                        }
+                                    } else if k == &[108, 101, 97, 102]
+                                        && let Some(Value::Object(st)) =
+                                            fields.get(&[115, 116, 97, 116, 101][..])
+                                        && let Some(Value::String(id)) =
+                                            st.get(&[118, 97, 108, 117, 101][..])
+                                    {
+                                        record_optional(slots, used, id);
+                                    }
+                                }
+                            }
+                            if let Value::Object(fields) = raw.as_ref() {
+                                if let Some(Value::Array(rows)) = fields
+                                    .get(&[97, 115, 115, 105, 103, 110, 109, 101, 110, 116, 115][..])
+                                {
+                                    for row in rows {
+                                        if let Value::Object(rf) = row
+                                            && let Some(Value::String(id)) =
+                                                rf.get(&[118, 97, 108, 117, 101][..])
+                                        {
+                                            record_optional(slots, &mut used, id);
+                                        }
+                                    }
+                                }
+                                if let Some(Value::Array(splits)) =
+                                    fields.get(&[115, 112, 108, 105, 116, 115][..])
+                                {
+                                    for split in splits {
+                                        if let Value::Object(sf) = split
+                                            && let Some(node) = sf.get(&[110, 111, 100, 101][..])
+                                        {
+                                            visit_raw(node, slots, &mut used);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for range in object.layer_ranges.iter() {
+                if let Some(id) = &range.filament_id {
+                    record_optional(slots, &mut used, id.as_utf16());
+                }
+            }
+        }
+        if used.len() <= 1 {
+            "MultiAsSingle"
+        } else {
+            "MultiExtruder"
+        }
+    }
     pub(super) fn layer_events<W: Write, C: FnMut() -> bool>(
         &self,
         w: &mut xml::Writer<'_, W, C>,
@@ -181,12 +335,23 @@ impl Authoring<'_, '_> {
                     LayerEventType::Template => (3.0, ""),
                     LayerEventType::Custom => (4.0, ""),
                 };
+                let extruder = event
+                    .tool_index
+                    .map(Number::get)
+                    .or_else(|| {
+                        event
+                            .filament_id
+                            .as_ref()
+                            .and_then(|id| self.model.slots.get(id.as_utf16()))
+                            .map(|&slot| slot as f64)
+                    })
+                    .unwrap_or(1.0);
                 w.literal("<layer top_z=\"")?;
                 w.number(event.top_z_mm.get())?;
                 w.literal("\" type=\"")?;
                 w.number(code)?;
                 w.literal("\" extruder=\"")?;
-                w.number(event.tool_index.map_or(1.0, Number::get))?;
+                w.number(extruder)?;
                 w.literal("\" color=\"")?;
                 w.attribute(event.color.as_ref().map_or(&[], Text::units))?;
                 w.literal("\" extra=\"")?;
@@ -203,7 +368,10 @@ impl Authoring<'_, '_> {
                 }
                 w.literal("\"/>\n")?;
             }
-            w.literal("<mode value=\"MultiExtruder\"/>\n</plate>\n")?;
+            let mode = self.layer_events_mode(plate, events);
+            w.literal("<mode value=\"")?;
+            w.literal(mode)?;
+            w.literal("\"/>\n</plate>\n")?;
         }
         w.literal("</custom_gcodes_per_layer>\n")?;
         Ok(())

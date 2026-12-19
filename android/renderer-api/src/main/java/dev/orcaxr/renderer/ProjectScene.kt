@@ -13,6 +13,9 @@ import dev.orcaxr.core.ProjectIntents
  * rebuild: the scene clears and pages the target from empty.
  */
 class ProjectScene {
+    /** One plate-level layer colour-swap band starting at [minZMm] (bed Z in mm). */
+    data class ColorBand(val minZMm: Double, val argb: Int)
+
     /** One volume placed by one instance of its object: what a renderer draws. */
     data class Draw(
         val key: String,
@@ -28,6 +31,8 @@ class ProjectScene {
         val placement: PaintPlacement,
         val argb: Int,
         val printable: Boolean,
+        /** Plate-level layer colour-swap bands (ascending [ColorBand.minZMm]); empty for non-model roles. */
+        val colorBands: List<ColorBand> = emptyList(),
     )
 
     companion object {
@@ -128,6 +133,7 @@ class ProjectScene {
     fun draws(): List<Draw> {
         val plate = plates.values.filter { it.active }.minByOrNull { it.order } ?: return emptyList()
         val plateId = text(plate.plateId)
+        val plateBands = plate.colorBands.map { band -> ColorBand(band.minZMm, color(text(band.color))) }
         val byObject = volumes.values.groupBy { text(it.objectId) }
         return instances.values.filter { text(it.plateId) == plateId }.flatMap { instance ->
             val instanceId = text(instance.instanceId)
@@ -141,6 +147,7 @@ class ProjectScene {
                     PaintPlacement(instance.transform, volume.transform),
                     color((volume.color as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }),
                     instance.printable,
+                    if (volume.role == ProjectIntents.VolumeRoleName.Model) plateBands else emptyList(),
                 )
             }
         }

@@ -6210,19 +6210,42 @@ fn read_render_request(v: &Value) -> Result<RenderRequest, InvalidIntent> {
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RenderColorBand {
+    pub min_z_mm: Finite,
+    pub color: EditText,
+}
+fn read_render_color_band(v: &Value) -> Result<RenderColorBand, InvalidIntent> {
+    let object = fields(v, &["minZMm", "color"], false)?;
+    Ok(RenderColorBand {
+        min_z_mm: read_finite(&object["minZMm"])?,
+        color: read_edit_text(&object["color"])?,
+    })
+}
+pub type RenderColorBands = Vec<RenderColorBand>;
+fn read_render_color_bands(v: &Value) -> Result<RenderColorBands, InvalidIntent> {
+    list(v, 0, 32)?.iter().map(read_render_color_band).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenderPlate {
     pub plate_id: Id,
     pub order: Order,
     pub printable: Flag,
     pub active: Flag,
+    pub color_bands: RenderColorBands,
 }
 fn read_render_plate(v: &Value) -> Result<RenderPlate, InvalidIntent> {
-    let object = fields(v, &["plateId", "order", "printable", "active"], false)?;
+    let object = fields(
+        v,
+        &["plateId", "order", "printable", "active", "colorBands"],
+        false,
+    )?;
     Ok(RenderPlate {
         plate_id: read_id(&object["plateId"])?,
         order: read_order(&object["order"])?,
         printable: read_flag(&object["printable"])?,
         active: read_flag(&object["active"])?,
+        color_bands: read_render_color_bands(&object["colorBands"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]

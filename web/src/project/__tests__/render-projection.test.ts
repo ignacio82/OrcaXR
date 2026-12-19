@@ -255,4 +255,47 @@ test('the Three surface shows what the projection says', () => {
   }
 });
 
+test('plate layer color swaps project sorted colorBands and emit plate deltas', () => {
+  const { state } = scene();
+  const base = projectRender(state);
+  assert.deepEqual(base.plates[0].colorBands, []);
+
+  const swapped = cloneProjectState(state);
+  const plateId = swapped.plates[0].id;
+  swapped.customGcode = [
+    {
+      id: 'import:test:swap-2' as never,
+      scope: 'plate',
+      plateId,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'tool-change', topZMm: 20, toolIndex: 2 },
+    },
+    {
+      id: 'import:test:pause-1' as never,
+      scope: 'plate',
+      plateId,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'pause', topZMm: 10, message: 'pause' },
+    },
+    {
+      id: 'import:test:swap-1' as never,
+      scope: 'plate',
+      plateId,
+      trigger: 'before-layer',
+      code: '',
+      layerEvent: { type: 'color-change', topZMm: 8.4, toolIndex: 99, color: '#FF9016' },
+    },
+  ];
+  const next = projectRender(swapped);
+  assert.deepEqual(next.plates[0].colorBands, [
+    { minZMm: 8.4, color: '#FF9016' },
+    { minZMm: 20, color: '#0000ff' },
+  ]);
+  const delta = diffRender(base, next);
+  assert.equal(delta.length, 1);
+  assert.equal(delta[0].kind, 'plate');
+});
+
 console.log(`render projection tests passed: ${passed}`);

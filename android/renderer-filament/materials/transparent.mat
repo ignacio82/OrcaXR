@@ -9,17 +9,27 @@ material {
         { type : float, name : clipHeight },
         { type : float, name : opacity },
         { type : float4, name : tint },
-        { type : float4, name : highlight }
+        { type : float4, name : highlight },
+        { type : int, name : colorBandCount },
+        { type : float4[32], name : colorBands }
     ]
 }
 fragment {
     void material(inout MaterialInputs material) {
         prepareMaterial(material);
-        if (getUserWorldPosition().y > materialParams.clipHeight) discard;
+        float worldY = getUserWorldPosition().y;
+        if (worldY > materialParams.clipHeight) discard;
         // As the opaque material, then premultiplied by the opacity, as
         // transparent blending expects.
+        vec3 effectiveTint = materialParams.tint.rgb;
+        for (int i = 0; i < 32; i++) {
+            if (i >= materialParams.colorBandCount) break;
+            if (worldY >= materialParams.colorBands[i].w) {
+                effectiveTint = materialParams.colorBands[i].rgb;
+            }
+        }
         vec4 color = getColor();
-        vec3 rgb = mix(color.rgb, color.rgb * materialParams.tint.rgb, color.a);
+        vec3 rgb = mix(color.rgb, color.rgb * effectiveTint, color.a);
         rgb = mix(rgb, materialParams.highlight.rgb, materialParams.highlight.a);
         float alpha = materialParams.tint.a * materialParams.opacity;
         material.baseColor = vec4(rgb * alpha, alpha);

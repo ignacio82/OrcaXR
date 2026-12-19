@@ -4,15 +4,15 @@
     "tools/cross-platform/package-inputs.mjs": "642de6bc28a7e7cf32dfbd5150f44a9ed643a4aaa6827b7da06713dd8af700a9",
     "web/src/project/serialization/Bbs3mfProjectSerializer.ts": "b56884973e5900f00614e9b47a4f964d997a3b4d67834a2c7958d426e1ecd56c",
     "web/src/project/serialization/CanonicalEnvelope.ts": "8b0faf1d438e1b460dbdb56c783658ff737d2a1ab425e512113813048a217ee4",
-    "web/src/project/serialization/bbsCore.ts": "9c69eedd0ed5698e111c03d4389f8c584ff03daa4b6447b14f418a530c35a684",
+    "web/src/project/serialization/bbsCore.ts": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194",
     "web/src/project/serialization/bbsNumbers.ts": "21673b9e047996636e248c8b5907b42c641a3c1f668299ef2e06d59d0e0f5111",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
     "web/src/project/serialization/opcPackage.ts": "7f39787564713dff268e9ff78b5ce2c0726cfb990500866dc7328ef6b7e15677",
     "web/src/project/serialization/deterministicZip.ts": "795c5d7ff767ebb8e2097d9181adc7b66fea988d1fe3540f16618934f82b188e",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "testdata/cross-platform/bbs-model-vectors.json": "b0530ce0b23a5de15b90cd9c9f48ea24d0656158994c5c9055505d56c1e0ad0e",
-    "testdata/cross-platform/bbs-metadata-vectors.json": "05e29f0b2627ebf01fffe4567dacfdb2cb97879e654a0d791eb0f08779d9942d",
-    "testdata/cross-platform/bbs-settings-vectors.json": "c910f9aa20046c6918f15cf35a524255425b65255d8fb943f695106f7206558b",
+    "testdata/cross-platform/bbs-model-vectors.json": "b5598206d339c306ac398266436ff22fab3c6c5f9a25e427efab25f53c8da981",
+    "testdata/cross-platform/bbs-metadata-vectors.json": "7b18cc38f5a72e776fcc36bf9127d11c26821d33c73736f9670650929ccfcb8e",
+    "testdata/cross-platform/bbs-settings-vectors.json": "67eecd0474c03d147096b66523ab6d3859799046b2893693e2741e365574ec62",
     "testdata/cross-platform/package-input-vectors.json": "56f409f43131c7450ddd7a1499be537447a88f7882b57e87241c2c9f457c94e0"
   },
   "cases": [
@@ -105914,7 +105914,7 @@
         {
           "path": "Metadata/custom_gcode_per_layer.xml",
           "bytes": 288,
-          "sha256": "6f6203056914b339b0c552ce5a3b928467ec7f7b63f240c6da340acf11f50222"
+          "sha256": "2a485b027ba0cc66c807ad4062c8e1399ebb50164f65cc7adf97f6ba938456e5"
         },
         {
           "path": "Metadata/layer_config_ranges.xml",
