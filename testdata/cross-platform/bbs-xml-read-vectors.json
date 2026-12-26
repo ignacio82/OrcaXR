@@ -3,7 +3,7 @@
   "sources": {
     "web/src/project/serialization/bbsCore.ts": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
-    "testdata/cross-platform/bbs-model-vectors.json": "05301690cbd4ec9dd40021a5563fb7494861843b211e13665518e750e5a684cb"
+    "testdata/cross-platform/bbs-model-vectors.json": "22a0b469671127f34da2c2164371b2c01f7a645065310623a93979beb4670307"
   },
   "cases": [
     {

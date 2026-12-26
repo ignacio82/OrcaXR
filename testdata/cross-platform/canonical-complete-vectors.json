@@ -2,9 +2,9 @@
   "version": 1,
   "sources": {
     "tools/cross-platform/canonical-complete-vectors.mjs": "c095ab1fb186aa57eaa8b3f75e29cde1caa9635ad0e3d9a956b83f5848b6a390",
-    "testdata/cross-platform/canonical-archive-vectors.json": "5ecf9fb4e2bf5dd9f89e8988d646589c8f89717dd2fb5f5e1e9f582aebe305b4",
-    "testdata/cross-platform/bbs-metadata-vectors.json": "10e06a082a0c749e597278bd2c9af20aa6759c894a18245cd85233a49b923e33",
-    "testdata/cross-platform/bbs-settings-vectors.json": "8b92b1578cfcb137895928a3d189c987274c54aa2633bf361c29190869245964",
+    "testdata/cross-platform/canonical-archive-vectors.json": "dab2ac9f18f481aedbabda6f29a37fd526181c9ddad4104f2c2e83a25ff7642d",
+    "testdata/cross-platform/bbs-metadata-vectors.json": "03574822e0403da8397a1c497689ad03a8640d8921c5e0704c32dde8368efc05",
+    "testdata/cross-platform/bbs-settings-vectors.json": "026ce603da420f8bb623ba3f09d2c805de7186415ca907879f1095a62ffae736",
     "web/src/project/serialization/Bbs3mfProjectSerializer.ts": "b56884973e5900f00614e9b47a4f964d997a3b4d67834a2c7958d426e1ecd56c",
     "web/src/project/serialization/bbsCore.ts": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33",
     "web/src/project/serialization/opcPackage.ts": "7f39787564713dff268e9ff78b5ce2c0726cfb990500866dc7328ef6b7e15677",

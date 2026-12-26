@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "d1a2240d601d885d19e851cd1f095daae9c3fa13",
+  "sourceCommit": "35e66ed23c093b8daf10d816b75650712691bcd5",
   "sources": {
-    "docs/parity/release-report.json": "98b7fff6d1cf7bd4cafd5cf576eb5f30bc795daa2b4e7f2c9e02a5b15111f285",
+    "docs/parity/release-report.json": "4cbebf662cb42a8632007867a229b3a887ec88811a3b56672670ebf1badbce3b",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
     "web/src/actions/ActionContext.ts": "ed5312bfb83af631af1756943724b07d177545c5a1d0ea70b794272987d64207",

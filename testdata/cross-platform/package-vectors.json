@@ -10,9 +10,9 @@
     "web/src/project/serialization/opcPackage.ts": "7f39787564713dff268e9ff78b5ce2c0726cfb990500866dc7328ef6b7e15677",
     "web/src/project/serialization/deterministicZip.ts": "795c5d7ff767ebb8e2097d9181adc7b66fea988d1fe3540f16618934f82b188e",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "testdata/cross-platform/bbs-model-vectors.json": "05301690cbd4ec9dd40021a5563fb7494861843b211e13665518e750e5a684cb",
-    "testdata/cross-platform/bbs-metadata-vectors.json": "10e06a082a0c749e597278bd2c9af20aa6759c894a18245cd85233a49b923e33",
-    "testdata/cross-platform/bbs-settings-vectors.json": "8b92b1578cfcb137895928a3d189c987274c54aa2633bf361c29190869245964",
+    "testdata/cross-platform/bbs-model-vectors.json": "22a0b469671127f34da2c2164371b2c01f7a645065310623a93979beb4670307",
+    "testdata/cross-platform/bbs-metadata-vectors.json": "03574822e0403da8397a1c497689ad03a8640d8921c5e0704c32dde8368efc05",
+    "testdata/cross-platform/bbs-settings-vectors.json": "026ce603da420f8bb623ba3f09d2c805de7186415ca907879f1095a62ffae736",
     "testdata/cross-platform/package-input-vectors.json": "56f409f43131c7450ddd7a1499be537447a88f7882b57e87241c2c9f457c94e0"
   },
   "cases": [

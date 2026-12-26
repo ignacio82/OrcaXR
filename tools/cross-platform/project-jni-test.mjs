@@ -1206,7 +1206,7 @@ try {
   );
   assert.deepEqual(
     Object.values(replayWipeTowers(projectJniCore(jvm.call), towerFixture, layout)),
-    [27, 13],
+    [30, 16],
   );
   const wipeTowerChecks = jvm.call(
     "wipeTowerChecks",
@@ -1217,7 +1217,7 @@ try {
       ...towerFixture.ghosts.map((c) => `G\t${c.request}\t${c.reply}`),
     ].join("\n"),
   );
-  assert.equal(wipeTowerChecks, 82);
+  assert.equal(wipeTowerChecks, 94);
   // Auto-place Wipe Tower as the Android app runs it, step by step against the
   // browser's journey through its production controller.
   const wipeTowerEditChecks = jvm.call(
@@ -1701,7 +1701,7 @@ try {
   const tools = replayPrinterTools(projectJniCore(jvm.call), toolsFixture);
   assert.deepEqual(
     [tools.printerToolUsages, tools.printerSlotReplies, tools.printerMappings],
-    [100, 20, 1552],
+    [100, 20, 1666],
   );
   const toolsChecks = jvm.call(
     "printerToolsChecks",
@@ -1711,7 +1711,7 @@ try {
       ...toolsFixture.mapping.map((c) => `M\t${c.requestJson}\t${c.replyJson}`),
     ].join("\n"),
   );
-  assert.equal(toolsChecks, 1672);
+  assert.equal(toolsChecks, 1786);
   // Print preparation and submission checks through the real JNI exports,
   // then the Kotlin wrapper.
   const preparationFixture = JSON.parse(

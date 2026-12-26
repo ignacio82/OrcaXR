@@ -14,7 +14,7 @@ val buildRust by tasks.registering(BuildRust::class) {
         file("../../tools/cross-platform/build-wasm.py"),
         file("../../tools/cross-platform/verify-artifacts.py"),
         fileTree("../../contracts") {
-            include("*.json")
+            include("**/*.json")
             exclude("android-strings.json")
         })
     jniDirectory.set(layout.buildDirectory.dir("generated/jniLibs"))

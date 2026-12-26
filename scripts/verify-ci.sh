@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
 # Local pre-push CI parity gate covering the exact checks enforced by
 # .github/workflows/ci.yml, deploy-pages.yml, and native-core.yml.
+# Pass --quick while iterating to skip the ~10-minute Rust/WASM/JNI replay suite;
+# always run without flags before pushing main.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+QUICK=0
+if [[ "${1:-}" == "--quick" ]]; then
+  QUICK=1
+fi
 
-echo "==> [1/4] Rust fmt & clippy (-D warnings)"
+echo "==> [1/6] Rust fmt & clippy (-D warnings)"
 cargo fmt --manifest-path core/Cargo.toml --all --check
 cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
 
-echo "==> [2/4] Web quality gate (includes parity:report:check, l10n, size, offline, security)"
+echo "==> [2/6] Web quality gate (includes parity:report:check, l10n, size, offline, security)"
 npm --prefix web run quality
 
-echo "==> [3/4] native-core.yml contracts & cross-platform vector checks"
+echo "==> [3/6] native-core.yml contracts & cross-platform vector checks"
 python3 - <<'PY'
 import re, subprocess, sys
 yml = open(".github/workflows/native-core.yml").read()
@@ -28,7 +34,7 @@ for cmd in cmds:
 print(f"All {len(cmds)} native-core.yml contract & vector checks passed.")
 PY
 
-echo "==> [4/4] Android CI Gradle build, release shrink, androidTest compile, unit tests & lint"
+echo "==> [4/6] Android CI Gradle build, release shrink, androidTest compile, unit tests, lint & APK verification"
 ./android/gradlew -p android -Porcaxr.localEngine=none \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :core-bridge:assembleDebugAndroidTest :core-bridge:testDebugUnitTest \
@@ -36,5 +42,29 @@ echo "==> [4/4] Android CI Gradle build, release shrink, androidTest compile, un
   :xr-experiment:assembleDebug :xr-experiment:assembleDebugAndroidTest \
   :renderer-scenecore:testDebugUnitTest :xr-experiment:lintDebug :renderer-scenecore:lintDebug \
   --dependency-verification strict --console=plain
+python3 tools/cross-platform/verify-artifacts.py --apk android/app/build/outputs/apk/debug/app-debug.apk
+python3 tools/cross-platform/verify-artifacts.py --apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+python3 tools/cross-platform/verify-artifacts.py --apk android/xr-experiment/build/outputs/apk/debug/xr-experiment-debug.apk
+
+if [[ "$QUICK" -eq 0 ]]; then
+  echo "==> [5/6] Rust workspace tests & browser WASM provenance/replay suite"
+  cargo test --manifest-path core/Cargo.toml --workspace --all-features --locked
+  python3 tools/cross-platform/verify-artifacts.py --wasm --project-wasm --printer-wasm --cad-wasm
+  node tools/cross-platform/project-wasm-test.mjs
+  node tools/cross-platform/printer-wasm-test.mjs
+  node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/differential-replay.mjs
+  node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/session-worker-recovery.mjs
+  node tools/cross-platform/project-wasm-browser.mjs
+  node tools/cross-platform/wasm-smoke.mjs
+
+  echo "==> [6/6] Android JNI & Kotlin host replay suite"
+  cargo build --manifest-path core/Cargo.toml -p orcaxr-android --locked
+  python3 tools/cross-platform/build-project-jvm.py
+  node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/test-project-intent-kotlin.mjs
+  node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/test-project-query.mjs --jni
+  node tools/cross-platform/project-jni-test.mjs
+  node tools/cross-platform/moonraker-client-test.mjs
+  node tools/cross-platform/external-slicer-client-test.mjs
+fi
 
 echo "=== All local CI parity gates passed ==="

@@ -107,8 +107,12 @@ const eccHashes = collectHashes(
 
 function renderTable(constName, map) {
   const entries = GUARDED_HOOK_KEYS.map((k) => {
-    const hashes = map[k].map((h) => `            "${h}",`).join('\n');
-    return `        ("${k}", &[\n${hashes}\n        ]),`;
+    const hashes = map[k];
+    if (hashes.length === 1) {
+      return `    (\n        "${k}",\n        &["${hashes[0]}"],\n    ),`;
+    }
+    const lines = hashes.map((h) => `            "${h}",`).join('\n');
+    return `    (\n        "${k}",\n        &[\n${lines}\n        ],\n    ),`;
   }).join('\n');
   return `pub(crate) const ${constName}: &[(&str, &[&str])] = &[\n${entries}\n];\n`;
 }
@@ -121,7 +125,8 @@ ${GUARDED_HOOK_KEYS.map((k) => `    "${k}",`).join('\n')}
 ];
 
 #[allow(dead_code)]
-pub(crate) const EMPTY_HOOK_HASH: &str = "${EMPTY_HASH}";
+pub(crate) const EMPTY_HOOK_HASH: &str =
+    "${EMPTY_HASH}";
 
 ${renderTable('SNAPMAKER_U1_HOOK_HASHES', u1Hashes)}
 ${renderTable('ELEGOO_CC_HOOK_HASHES', eccHashes)}`;

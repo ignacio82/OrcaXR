@@ -83,7 +83,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   [result.printerToolUsages, result.printerSlotReplies, result.printerMappings],
-  [100, 20, 1552],
+  [100, 20, 1666],
 );
 assert.equal(result.printerPreparationAnswers, 1002);
 assert.deepEqual(

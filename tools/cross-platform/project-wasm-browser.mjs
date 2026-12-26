@@ -988,7 +988,7 @@ try {
   // Where the transform gizmo stands over a live session: selections, refusals.
   assert.deepEqual(result.transformProxyAnswers, [19, 8]);
   assert.equal(result.arrangements, 35);
-  assert.deepEqual([result.wipeTowers, result.wipeTowerGhosts], [27, 13]);
+  assert.deepEqual([result.wipeTowers, result.wipeTowerGhosts], [30, 16]);
   assert.deepEqual(
     [
       result.volumeSplitPreparations,
@@ -1107,7 +1107,7 @@ try {
   );
   assert.deepEqual(
     [result.printerToolUsages, result.printerSlotReplies, result.printerMappings],
-    [100, 20, 1552],
+    [100, 20, 1666],
   );
   assert.equal(result.printerPreparationAnswers, 1002);
   assert.deepEqual(result.printerWorkflow, [403, 19772, 13]);
