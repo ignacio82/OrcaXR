@@ -22,10 +22,11 @@ fragment {
         // As the opaque material, then premultiplied by the opacity, as
         // transparent blending expects.
         vec3 effectiveTint = materialParams.tint.rgb;
-        for (int i = 0; i < 32; i++) {
-            if (i >= materialParams.colorBandCount) break;
-            if (worldY >= materialParams.colorBands[i].w) {
-                effectiveTint = materialParams.colorBands[i].rgb;
+        if (materialParams.colorBandCount > 0) {
+            for (int i = 0; i < 32; i++) {
+                vec4 band = materialParams.colorBands[i];
+                float applies = (i < materialParams.colorBandCount && worldY >= band.w) ? 1.0 : 0.0;
+                effectiveTint = mix(effectiveTint, band.rgb, applies);
             }
         }
         vec4 color = getColor();

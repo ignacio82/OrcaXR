@@ -12,14 +12,20 @@ if [[ "${1:-}" == "--quick" ]]; then
   QUICK=1
 fi
 
-echo "==> [1/7] Rust fmt & clippy (-D warnings)"
+echo "==> [1/8] Rust fmt & clippy (-D warnings)"
 cargo fmt --manifest-path core/Cargo.toml --all --check
 cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
 
-echo "==> [2/7] Web quality gate (includes parity:report:check, l10n, size, offline, security)"
+echo "==> [2/8] Web quality gate & dependency audits (ci.yml + deploy-pages.yml)"
 npm --prefix web run quality
+npm --prefix web audit --include=dev --audit-level=moderate
+npm --prefix server audit --include=dev --audit-level=moderate
+npm --prefix wasm audit --include=dev --audit-level=moderate
+if command -v cargo-audit >/dev/null 2>&1; then
+  (cd core && cargo audit)
+fi
 
-echo "==> [3/7] Server, WASM slicer artifacts, and maintenance security checks (ci.yml)"
+echo "==> [3/8] Server, WASM slicer artifacts, and maintenance security checks (ci.yml)"
 npm --prefix server test
 npm --prefix server run test:integration
 npm --prefix wasm run test:artifacts
@@ -33,7 +39,7 @@ npm --prefix wasm run test:fullspectrum
 npm --prefix wasm run test:wave
 python3 -m unittest scripts/test_maintenance_security.py
 
-echo "==> [4/7] native-core.yml contracts & cross-platform vector checks"
+echo "==> [4/8] native-core.yml contracts & cross-platform vector checks"
 python3 - <<'PY'
 import re, subprocess, sys
 yml = open(".github/workflows/native-core.yml").read()
@@ -48,7 +54,7 @@ for cmd in cmds:
 print(f"All {len(cmds)} native-core.yml contract & vector checks passed.")
 PY
 
-echo "==> [5/7] Android CI Gradle build, release shrink, androidTest compile, unit tests, lint & APK verification"
+echo "==> [5/8] Android CI Gradle build, release shrink, androidTest compile, unit tests, lint & APK verification"
 ./android/gradlew -p android -Porcaxr.localEngine=none \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :core-bridge:assembleDebugAndroidTest :core-bridge:testDebugUnitTest \
@@ -61,7 +67,7 @@ python3 tools/cross-platform/verify-artifacts.py --apk android/app/build/outputs
 python3 tools/cross-platform/verify-artifacts.py --apk android/xr-experiment/build/outputs/apk/debug/xr-experiment-debug.apk
 
 if [[ "$QUICK" -eq 0 ]]; then
-  echo "==> [6/7] Rust workspace tests & browser WASM provenance/replay suite"
+  echo "==> [6/8] Rust workspace tests & browser WASM provenance/replay suite"
   cargo test --manifest-path core/Cargo.toml --workspace --all-features --locked
   python3 tools/cross-platform/verify-artifacts.py --wasm --project-wasm --printer-wasm --cad-wasm
   node tools/cross-platform/project-wasm-test.mjs
@@ -71,7 +77,7 @@ if [[ "$QUICK" -eq 0 ]]; then
   node tools/cross-platform/project-wasm-browser.mjs
   node tools/cross-platform/wasm-smoke.mjs
 
-  echo "==> [7/7] Android JNI & Kotlin host replay suite"
+  echo "==> [7/8] Android JNI & Kotlin host replay suite"
   cargo build --manifest-path core/Cargo.toml -p orcaxr-android --locked
   python3 tools/cross-platform/build-project-jvm.py
   node --import ./web/node_modules/tsx/dist/loader.mjs tools/cross-platform/test-project-intent-kotlin.mjs
@@ -79,6 +85,13 @@ if [[ "$QUICK" -eq 0 ]]; then
   node tools/cross-platform/project-jni-test.mjs
   node tools/cross-platform/moonraker-client-test.mjs
   node tools/cross-platform/external-slicer-client-test.mjs
+
+  if [[ -r /dev/kvm && -w /dev/kvm && -n "${ANDROID_HOME:-}" ]]; then
+    echo "==> [8/8] Android emulator JNI, startup & Filament renderer pixel smoke"
+    python3 tools/renderer/emulator-smoke.py
+  else
+    echo "==> [8/8] Skipping emulator-smoke.py (requires /dev/kvm and ANDROID_HOME)"
+  fi
 fi
 
 echo "=== All local CI parity gates passed ==="
