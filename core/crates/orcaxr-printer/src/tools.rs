@@ -494,7 +494,9 @@ pub fn mapping(request: &wire::ToolMappingRequest) -> wire::ToolMappingReport {
                 warnings.push(notice(
                     wire::ToolMappingNoticeCode::MaterialMismatch,
                     cat(&[
-                        &units(&format!("T{tool} was sliced for a dedicated support filament (")),
+                        &units(&format!(
+                            "T{tool} was sliced for a dedicated support filament ("
+                        )),
                         &mat_label,
                         &units(&format!("), but slot {} holds ", tool + 1)),
                         &slot_display,

@@ -1630,8 +1630,7 @@ pub fn audit_wire_with_catalog(
                 overrides: Vec::new(),
             });
         }
-    } else if support_report.hardware_class
-        == wire::MachineSupportCapability::MultiHeadToolchanger
+    } else if support_report.hardware_class == wire::MachineSupportCapability::MultiHeadToolchanger
     {
         for (plate_obj_idx, obj_stat) in &eval.object_stats {
             if remediations.len() >= 32 {
@@ -1658,11 +1657,11 @@ pub fn audit_wire_with_catalog(
             {
                 continue;
             }
-            let Some(group) = support_report
-                .groups
-                .iter()
-                .find(|g| g.object_ids.iter().any(|id| id.as_slice() == obj.id.as_utf16()))
-            else {
+            let Some(group) = support_report.groups.iter().find(|g| {
+                g.object_ids
+                    .iter()
+                    .any(|id| id.as_slice() == obj.id.as_utf16())
+            }) else {
                 continue;
             };
             let Some(best_cand) = group.candidates.iter().find(|c| c.adoptable) else {

@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/commands.ts",
-      "sha256": "5d746eef1b52b76f90a76bdb8deb4519cfd496c93c4f06f4691cd10e6e0ef26c"
+      "sha256": "47732533c984a9d23119e8261985c9de8ce9fd383431947af9aaa2035a4fac22"
     },
     {
       "path": "web/src/project/objects/commands.ts",
@@ -143,7 +143,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8"
+      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
     },
     {
       "path": "web/src/project/__tests__/fixtures.ts",

@@ -819,8 +819,7 @@ pub fn sidecar(input: SidecarInput) -> Result<Value, Vec<u16>> {
     if let Some(verification) = &input.short_prime_tower_verification
         && *verification != Value::Null
     {
-        is_short_prime_tower_verification(verification, bound("gcodeOutputHash"))
-            .map_err(units)?;
+        is_short_prime_tower_verification(verification, bound("gcodeOutputHash")).map_err(units)?;
     }
     let mut fields = BTreeMap::new();
     fields.insert(units("schema"), text(SCHEMA));

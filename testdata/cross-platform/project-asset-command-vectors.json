@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/commands.ts",
-      "sha256": "773072d2f9e7363fe2889fec86d90f3c633b36dec6f0ae91ab3fbd392ec6c56d"
+      "sha256": "47732533c984a9d23119e8261985c9de8ce9fd383431947af9aaa2035a4fac22"
     },
     {
       "path": "web/src/project/objects/semanticVolumeCommands.ts",
@@ -55,7 +55,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "d2dd714098b896d04a5d6244fce449b71dd06a36f4c770dd6e649e033a218951"
+      "sha256": "d4a18eeb2183abb9220aee86e3bcc8eb6fe20e277bd5735d80d5d07d87aa13d5"
     },
     {
       "path": "web/src/project/history/command.ts",
@@ -87,7 +87,7 @@
     },
     {
       "path": "web/src/project/domain/model.ts",
-      "sha256": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7"
+      "sha256": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287"
     },
     {
       "path": "web/src/project/domain/ids.ts",

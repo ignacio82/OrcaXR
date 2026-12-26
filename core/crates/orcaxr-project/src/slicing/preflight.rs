@@ -1144,9 +1144,7 @@ fn support_flag_truthy(v: Option<&Value>) -> bool {
 
 fn parse_support_slot_index(v: Option<&Value>) -> Option<usize> {
     match v {
-        Some(Value::Number(n))
-            if n.is_finite() && *n >= 1.0 && n.fract() == 0.0 && *n <= 64.0 =>
-        {
+        Some(Value::Number(n)) if n.is_finite() && *n >= 1.0 && n.fract() == 0.0 && *n <= 64.0 => {
             Some(*n as usize)
         }
         Some(Value::String(s)) => {
@@ -1170,10 +1168,10 @@ fn effective_object_setting<'a>(
         .or_else(|| field(state.config.value(), key))
 }
 
-fn resolve_support_slot_physical<'a>(
-    state: &'a ProjectState,
+fn resolve_support_slot_physical(
+    state: &ProjectState,
     slot_one_based: usize,
-) -> Option<&'a PhysicalFilament> {
+) -> Option<&PhysicalFilament> {
     let target_tool = (slot_one_based - 1) as f64;
     if let Some(found) = state
         .filaments

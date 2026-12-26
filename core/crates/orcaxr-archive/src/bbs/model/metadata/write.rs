@@ -182,7 +182,11 @@ impl Authoring<'_, '_> {
         }
         let slots = &self.model.slots;
         let mut used = BTreeSet::new();
-        fn record_optional(slots: &BTreeMap<&[u16], usize>, used: &mut BTreeSet<usize>, fid: &[u16]) {
+        fn record_optional(
+            slots: &BTreeMap<&[u16], usize>,
+            used: &mut BTreeSet<usize>,
+            fid: &[u16],
+        ) {
             if let Some(&slot) = slots.get(fid) {
                 used.insert(slot);
             }
@@ -195,9 +199,7 @@ impl Authoring<'_, '_> {
                     .as_ref()
                     .map(|id| id.as_utf16())
                     .or(object_fid);
-                let base_slot = effective
-                    .and_then(|id| slots.get(id).copied())
-                    .unwrap_or(1);
+                let base_slot = effective.and_then(|id| slots.get(id).copied()).unwrap_or(1);
                 used.insert(base_slot);
                 if let Some(entries) = volume.annotations.color.compact() {
                     for entry in entries {
@@ -208,7 +210,8 @@ impl Authoring<'_, '_> {
                 } else if let Some(Value::Array(rows)) = volume.annotations.color.raw() {
                     for row in rows {
                         if let Value::Object(fields) = row
-                            && let Some(Value::String(id)) = fields.get(&[118, 97, 108, 117, 101][..])
+                            && let Some(Value::String(id)) =
+                                fields.get(&[118, 97, 108, 117, 101][..])
                         {
                             record_optional(slots, &mut used, id);
                         }
@@ -234,7 +237,9 @@ impl Authoring<'_, '_> {
                                         ),
                                     ) => record_optional(slots, used, id.as_ref()),
                                     orcaxr_project::facets::NodeKind::Leaf(_) => {}
-                                    orcaxr_project::facets::NodeKind::Split { children, .. } => {
+                                    orcaxr_project::facets::NodeKind::Split {
+                                        children, ..
+                                    } => {
                                         for child in children.iter() {
                                             visit(child, slots, used);
                                         }
@@ -252,7 +257,8 @@ impl Authoring<'_, '_> {
                                 used: &mut BTreeSet<usize>,
                             ) {
                                 let Value::Object(fields) = v else { return };
-                                if let Some(Value::String(k)) = fields.get(&[107, 105, 110, 100][..])
+                                if let Some(Value::String(k)) =
+                                    fields.get(&[107, 105, 110, 100][..])
                                 {
                                     if k == &[115, 112, 108, 105, 116] {
                                         if let Some(Value::Array(children)) =
@@ -273,9 +279,9 @@ impl Authoring<'_, '_> {
                                 }
                             }
                             if let Value::Object(fields) = raw.as_ref() {
-                                if let Some(Value::Array(rows)) = fields
-                                    .get(&[97, 115, 115, 105, 103, 110, 109, 101, 110, 116, 115][..])
-                                {
+                                if let Some(Value::Array(rows)) = fields.get(
+                                    &[97, 115, 115, 105, 103, 110, 109, 101, 110, 116, 115][..],
+                                ) {
                                     for row in rows {
                                         if let Value::Object(rf) = row
                                             && let Some(Value::String(id)) =

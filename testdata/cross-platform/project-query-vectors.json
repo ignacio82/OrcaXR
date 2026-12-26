@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "sources": {
     "contracts/project-query.json": "4c7815313b0f774e0d3ade3f5073290e64b1c6d4701cc8812fd24f29e1ad7079",
-    "web/src/project/domain/model.ts": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7",
+    "web/src/project/domain/model.ts": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287",
     "web/src/project/domain/selectors.ts": "b91b551fd5509bd7c858d0b654d73d8b21cd4ec719be84fae8b4bf034e925341",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "web/src/project/domain/validation.ts": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449",
+    "web/src/project/domain/validation.ts": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8",
     "web/src/project/objects/projection.ts": "70aeb79e325d31f7ff6b328bac52d42f55d600cbc959ed95b40aa44827cc9890",
-    "testdata/cross-platform/project-model-vectors.json": "675b2b9b273c64bf856f590fa371abcbee55f1e38bce01facaa42bce2bf2acd6",
-    "testdata/cross-platform/project-session-vectors.json": "d6b9a5f5152e313a539df2456f0c5eff6166cca13976fb456257fcf06f6d45c2",
+    "testdata/cross-platform/project-model-vectors.json": "c4ab47b5b14ecac50c23feca081f0dd1a42243c9617f1d5947ab19c59fd320e5",
+    "testdata/cross-platform/project-session-vectors.json": "c5223bd738b9c23692a1f7d7d7be742db1a0d6a986ae3b72fe24303f5acf3d9b",
     "testdata/cross-platform/project-validation-vectors.json": "da7defdba2ddc225561b630c4e39cc557eabf5cd5f53e6878a57f00f9cb504fd",
     "tools/cross-platform/project-query-vectors.mjs": "da14daed687342c789794607ccad0df9eb921b240ea879a6b160a9ab23160a4d"
   },

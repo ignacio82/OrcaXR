@@ -19,9 +19,8 @@ use orcaxr_project::{
     },
     supports::interface::{
         MANAGED_INTERFACE_KEYS, MANAGED_PROJECT_KEYS, PRINT_SEQUENCE_BY_OBJECT,
-        SUPPORT_INTERFACE_PATTERN_INTERLACED, SUPPORT_TYPE_NORMAL_MANUAL,
-        SUPPORT_TYPE_TREE_MANUAL, evaluate_support_interface, plan_apply_support_interface,
-        plan_clear_support_interface,
+        SUPPORT_INTERFACE_PATTERN_INTERLACED, SUPPORT_TYPE_NORMAL_MANUAL, SUPPORT_TYPE_TREE_MANUAL,
+        evaluate_support_interface, plan_apply_support_interface, plan_clear_support_interface,
     },
     validation::{TimestampPolicy, V8Timestamps, ValidatedProject, timestamp},
 };
@@ -49,8 +48,8 @@ fn box_mesh(min: [f64; 3], max: [f64; 3]) -> (Vec<f64>, Vec<u32>) {
     let [x0, y0, z0] = min;
     let [x1, y1, z1] = max;
     let positions = vec![
-        x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0,
-        y1, z1,
+        x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1,
+        z1,
     ];
     let indices = vec![
         0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3,
@@ -315,7 +314,9 @@ fn static_policy_keys_and_enums_exist_in_pinned_engine_schema() {
     let find_def = |key: &str| {
         defs.iter()
             .find(|d| d["key"].as_str() == Some(key))
-            .unwrap_or_else(|| panic!("setting key '{key}' missing from engine-options.schema.json"))
+            .unwrap_or_else(|| {
+                panic!("setting key '{key}' missing from engine-options.schema.json")
+            })
     };
 
     for &(key, _) in MANAGED_PROJECT_KEYS {
@@ -349,15 +350,19 @@ fn static_policy_keys_and_enums_exist_in_pinned_engine_schema() {
         let in_values = enum_obj["values"]
             .as_array()
             .is_some_and(|arr| arr.iter().any(|v| v["value"].as_str() == Some(expected)));
-        let in_entries = enum_obj["type"]["entries"]
-            .as_array()
-            .is_some_and(|arr| arr.iter().any(|e| e["serialized"].as_str() == Some(expected)));
+        let in_entries = enum_obj["type"]["entries"].as_array().is_some_and(|arr| {
+            arr.iter()
+                .any(|e| e["serialized"].as_str() == Some(expected))
+        });
         assert!(
             in_values || in_entries,
             "enum value '{expected}' not found in '{key}': {enum_obj}"
         );
     };
-    check_enum("support_interface_pattern", SUPPORT_INTERFACE_PATTERN_INTERLACED);
+    check_enum(
+        "support_interface_pattern",
+        SUPPORT_INTERFACE_PATTERN_INTERLACED,
+    );
     check_enum("print_sequence", PRINT_SEQUENCE_BY_OBJECT);
     check_enum("support_type", SUPPORT_TYPE_NORMAL_MANUAL);
     check_enum("support_type", SUPPORT_TYPE_TREE_MANUAL);
@@ -394,13 +399,17 @@ fn support_aware_preset_matcher_prefers_breakaway_and_never_downgrades_to_plain_
         vendor: Some("Snapmaker"),
         material_raw: Some("PLA Breakaway"),
     };
-    let matched = match_filament_preset(&candidates, &breakaway_slot).expect("should match breakaway");
+    let matched =
+        match_filament_preset(&candidates, &breakaway_slot).expect("should match breakaway");
     assert_eq!(matched.preset_id, "filament:snapmaker-breakaway");
     assert!(matched.vendor_matched);
     assert!(matched.grade_matched);
 
     // Alias agreement: Breakaway / PLA-S / Support all agree with Breakaway Support For PLA @U1.
-    assert!(filament_preset_agrees_with_slot(&candidates[1], &breakaway_slot));
+    assert!(filament_preset_agrees_with_slot(
+        &candidates[1],
+        &breakaway_slot
+    ));
     assert!(filament_preset_agrees_with_slot(
         &candidates[1],
         &ReportedFilamentSlot {
@@ -410,7 +419,10 @@ fn support_aware_preset_matcher_prefers_breakaway_and_never_downgrades_to_plain_
             material_raw: None,
         }
     ));
-    assert!(!filament_preset_agrees_with_slot(&candidates[0], &breakaway_slot));
+    assert!(!filament_preset_agrees_with_slot(
+        &candidates[0],
+        &breakaway_slot
+    ));
 
     // Fail closed: if no support preset exists, support-tagged slot MUST NOT fall back to plain PLA.
     let plain_only = vec![candidates[0].clone()];
@@ -438,16 +450,51 @@ fn breakaway_outranks_petg_for_pla_and_petg_matte_is_hard_blocked() {
         None,
         None,
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 1 PLA", "PLA", 0, json!({ "textured_plate_temp": "0", "hot_plate_temp": "55" }), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 2 PETG Matte", "PETG", 1, json!({ "textured_plate_temp": "0", "hot_plate_temp": "75" }), None),
-            phys_filament("2c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 3 PETG", "PETG", 2, json!({ "textured_plate_temp": "0", "hot_plate_temp": "75" }), None),
-            phys_filament("3c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Snapmaker Breakaway Support For PLA @U1", "PLA", 3, json!({ "filament_is_support": "1", "filament_soluble": "0", "textured_plate_temp": "65" }), Some("Snapmaker Breakaway Support For PLA @U1"))
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 1 PLA",
+                "PLA",
+                0,
+                json!({ "textured_plate_temp": "0", "hot_plate_temp": "55" }),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 2 PETG Matte",
+                "PETG",
+                1,
+                json!({ "textured_plate_temp": "0", "hot_plate_temp": "75" }),
+                None
+            ),
+            phys_filament(
+                "2c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 3 PETG",
+                "PETG",
+                2,
+                json!({ "textured_plate_temp": "0", "hot_plate_temp": "75" }),
+                None
+            ),
+            phys_filament(
+                "3c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Snapmaker Breakaway Support For PLA @U1",
+                "PLA",
+                3,
+                json!({ "filament_is_support": "1", "filament_soluble": "0", "textured_plate_temp": "65" }),
+                Some("Snapmaker Breakaway Support For PLA @U1")
+            )
         ]),
         json!([]),
         json!([make_plate(
             "078bfd75-9aa9-410f-816e-690593e4a91f",
             0,
-            json!([make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "PLA Part", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 100.0, 100.0, json!({}))])
+            json!([make_object(
+                "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "PLA Part",
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                100.0,
+                100.0,
+                json!({})
+            )])
         )]),
     );
 
@@ -466,7 +513,10 @@ fn breakaway_outranks_petg_for_pla_and_petg_matte_is_hard_blocked() {
     assert_eq!(cands[1].priority, 2);
     assert!(cands[1].adoptable);
 
-    let matte = cands.iter().find(|c| c.slot == 2).expect("PETG Matte listed as blocked");
+    let matte = cands
+        .iter()
+        .find(|c| c.slot == 2)
+        .expect("PETG Matte listed as blocked");
     assert!(!matte.adoptable);
     assert_eq!(
         matte.blocked_reason_code,
@@ -490,15 +540,43 @@ fn pva_bvoh_hips_and_dedicated_support_unknown_target_behave_per_spec() {
         None,
         None,
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 1 ABS", "ABS", 0, json!({ "hot_plate_temp": "100" }), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 2 HIPS", "HIPS", 1, json!({ "hot_plate_temp": "100" }), None),
-            phys_filament("2c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 3 Unknown Support", "TPU", 2, json!({ "filament_is_support": "1", "filament_soluble": "0" }), None)
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 1 ABS",
+                "ABS",
+                0,
+                json!({ "hot_plate_temp": "100" }),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 2 HIPS",
+                "HIPS",
+                1,
+                json!({ "hot_plate_temp": "100" }),
+                None
+            ),
+            phys_filament(
+                "2c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 3 Unknown Support",
+                "TPU",
+                2,
+                json!({ "filament_is_support": "1", "filament_soluble": "0" }),
+                None
+            )
         ]),
         json!([]),
         json!([make_plate(
             "078bfd75-9aa9-410f-816e-690593e4a91f",
             0,
-            json!([make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "ABS Part", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 100.0, 100.0, json!({}))])
+            json!([make_object(
+                "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "ABS Part",
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                100.0,
+                100.0,
+                json!({})
+            )])
         )]),
     );
     let report = evaluate_support_interface(&state, None, None, &[]);
@@ -533,21 +611,58 @@ fn elegoo_cc_is_unavailable_and_imported_semm_zero_gap_is_conflict_with_clear() 
         Some(ecc_cfg),
         Some(json!({})),
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PLA", "PLA", 0, json!({}), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PETG", "PETG", 1, json!({}), None)
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PLA",
+                "PLA",
+                0,
+                json!({}),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PETG",
+                "PETG",
+                1,
+                json!({}),
+                None
+            )
         ]),
         json!([]),
         json!([make_plate(
             "078bfd75-9aa9-410f-816e-690593e4a91f",
             0,
-            json!([make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "Part", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 100.0, 100.0, json!({}))])
+            json!([make_object(
+                "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "Part",
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                100.0,
+                100.0,
+                json!({})
+            )])
         )]),
     );
     let report = evaluate_support_interface(&state, None, None, &[]);
-    assert_eq!(report.hardware_class, wire::MachineSupportCapability::UnsupportedHardware);
+    assert_eq!(
+        report.hardware_class,
+        wire::MachineSupportCapability::UnsupportedHardware
+    );
     assert_eq!(report.status, wire::SupportInterfaceStatus::Unavailable);
-    let refused = plan_apply_support_interface(&state, &assets, None, 1, "hash", None, &[], None, None, None);
-    assert!(matches!(refused, wire::SupportInterfaceReply::Refused(r) if s(&r.reason_code) == "UnsupportedHardware"));
+    let refused = plan_apply_support_interface(
+        &state,
+        &assets,
+        None,
+        1,
+        "hash",
+        None,
+        &[],
+        None,
+        None,
+        None,
+    );
+    assert!(
+        matches!(refused, wire::SupportInterfaceReply::Refused(r) if s(&r.reason_code) == "UnsupportedHardware")
+    );
 
     // Imported SEMM 3MF with active 0mm interface in base config -> Conflict + Clear emits safe resets!
     let semm_base = json!({
@@ -569,8 +684,22 @@ fn elegoo_cc_is_unavailable_and_imported_semm_zero_gap_is_conflict_with_clear() 
         Some(semm_base),
         Some(json!({})),
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PLA", "PLA", 0, json!({}), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PETG", "PETG", 1, json!({}), None)
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PLA",
+                "PLA",
+                0,
+                json!({}),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PETG",
+                "PETG",
+                1,
+                json!({}),
+                None
+            )
         ]),
         json!([]),
         json!([{
@@ -585,16 +714,25 @@ fn elegoo_cc_is_unavailable_and_imported_semm_zero_gap_is_conflict_with_clear() 
     );
     let semm_report = evaluate_support_interface(&semm_state, None, None, &[]);
     assert_eq!(semm_report.status, wire::SupportInterfaceStatus::Conflict);
-    assert!(semm_report.conflicts.iter().any(|c| s(&c.code) == "UnsupportedHardwareConflict"));
+    assert!(
+        semm_report
+            .conflicts
+            .iter()
+            .any(|c| s(&c.code) == "UnsupportedHardwareConflict")
+    );
 
     let clear = plan_clear_support_interface(&semm_state, 1, "hash", None, true);
     let wire::SupportInterfaceReply::Planned(planned) = clear else {
         panic!("expected clear plan");
     };
-    let proj_cmd = planned.commands.iter().find_map(|c| match c {
-        wire::Command::SetProjectSettingsOverrides(p) => Some(p),
-        _ => None,
-    }).expect("expected project overrides reset");
+    let proj_cmd = planned
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            wire::Command::SetProjectSettingsOverrides(p) => Some(p),
+            _ => None,
+        })
+        .expect("expected project overrides reset");
     let ov: Json = serde_json::from_str(&s(&proj_cmd.overrides_json)).unwrap();
     assert_eq!(ov["support_interface_filament"], "0");
     assert_eq!(ov["support_top_z_distance"], "0.24");
@@ -618,14 +756,26 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
         cfg.clone(),
         Some(cfg),
         Some(json!({})),
-        json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 1 PLA", "PLA", 0, json!({ "hot_plate_temp": "55" }), Some("Snapmaker PLA @U1"))
-        ]),
+        json!([phys_filament(
+            "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "Head 1 PLA",
+            "PLA",
+            0,
+            json!({ "hot_plate_temp": "55" }),
+            Some("Snapmaker PLA @U1")
+        )]),
         json!([]),
         json!([make_plate(
             "078bfd75-9aa9-410f-816e-690593e4a91f",
             0,
-            json!([make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "PLA Model", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 120.0, 120.0, json!({}))])
+            json!([make_object(
+                "60c4270b-c049-442a-8313-7564f4cad7ce",
+                "PLA Model",
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                120.0,
+                120.0,
+                json!({})
+            )])
         )]),
     );
     let mut session = make_session(state, assets);
@@ -668,7 +818,10 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
     };
     assert!(planned.requires_printer_confirm);
     assert_eq!(planned.confirm_slot, wire::OptionalCounter::Value(3));
-    assert!(matches!(planned.commands[0], wire::Command::SyncPhysicalFilaments(_)));
+    assert!(matches!(
+        planned.commands[0],
+        wire::Command::SyncPhysicalFilaments(_)
+    ));
 
     // Execute planned batch as ONE atomic transaction through ProjectSession!
     let g = wire_guard(&session);
@@ -691,8 +844,19 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
     let after_hash = after_snap.hash().to_owned();
     assert_ne!(after_hash, initial_hash);
     let after_state = after_snap.state();
-    assert!(after_state.filaments.physical.iter().any(|f| f.tool_id.get() == 2.0));
-    assert!(after_state.plates[0].wipe_tower.as_deref().is_some_and(|w| w.enabled && w.filament_id.is_some()));
+    assert!(
+        after_state
+            .filaments
+            .physical
+            .iter()
+            .any(|f| f.tool_id.get() == 2.0)
+    );
+    assert!(
+        after_state.plates[0]
+            .wipe_tower
+            .as_deref()
+            .is_some_and(|w| w.enabled && w.filament_id.is_some())
+    );
 
     // Post-apply evaluation is Active!
     let post_eval = session
@@ -711,21 +875,13 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
 
     // Single-step Undo restores exact initial semanticHash!
     let g_undo = wire_guard(&session);
-    let undo_changed = run_session_op(
-        &mut session,
-        3,
-        wire::SessionOperation::Undo(g_undo),
-    );
+    let undo_changed = run_session_op(&mut session, 3, wire::SessionOperation::Undo(g_undo));
     assert!(undo_changed);
     assert_eq!(session.snapshot().hash(), initial_hash);
 
     // Redo restores exact after semanticHash!
     let g_redo = wire_guard(&session);
-    let redo_changed = run_session_op(
-        &mut session,
-        4,
-        wire::SessionOperation::Redo(g_redo),
-    );
+    let redo_changed = run_session_op(&mut session, 4, wire::SessionOperation::Redo(g_redo));
     assert!(redo_changed);
     assert_eq!(session.snapshot().hash(), after_hash);
 }
@@ -754,16 +910,44 @@ fn cuj2_mixed_plate_splits_per_object_and_skips_multi_polymer_mesh_without_bvoh(
         Some(cfg),
         Some(json!({})),
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 1 PLA", "PLA", 0, json!({ "hot_plate_temp": "55" }), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "Head 2 PETG", "PETG", 1, json!({ "hot_plate_temp": "75" }), None)
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 1 PLA",
+                "PLA",
+                0,
+                json!({ "hot_plate_temp": "55" }),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "Head 2 PETG",
+                "PETG",
+                1,
+                json!({ "hot_plate_temp": "75" }),
+                None
+            )
         ]),
         json!([]),
         json!([make_plate(
             "078bfd75-9aa9-410f-816e-690593e4a91f",
             0,
             json!([
-                make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "Part A PLA", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 60.0, 100.0, json!({})),
-                make_object("70c4270b-c049-442a-8313-7564f4cad7ce", "Part B PETG", "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 120.0, 100.0, json!({})),
+                make_object(
+                    "60c4270b-c049-442a-8313-7564f4cad7ce",
+                    "Part A PLA",
+                    "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                    60.0,
+                    100.0,
+                    json!({})
+                ),
+                make_object(
+                    "70c4270b-c049-442a-8313-7564f4cad7ce",
+                    "Part B PETG",
+                    "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                    120.0,
+                    100.0,
+                    json!({})
+                ),
                 painted_obj
             ])
         )]),
@@ -821,18 +1005,52 @@ fn cuj2_mixed_plate_splits_per_object_and_skips_multi_polymer_mesh_without_bvoh(
 #[test]
 fn preconditions_and_wipe_tower_exclusion_block_apply_and_surface_conflicts() {
     let base_filaments = json!([
-        phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PLA", "PLA", 0, json!({ "hot_plate_temp": "55" }), None),
-        phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PETG", "PETG", 1, json!({ "hot_plate_temp": "75" }), None)
+        phys_filament(
+            "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "PLA",
+            "PLA",
+            0,
+            json!({ "hot_plate_temp": "55" }),
+            None
+        ),
+        phys_filament(
+            "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            "PETG",
+            "PETG",
+            1,
+            json!({ "hot_plate_temp": "75" }),
+            None
+        )
     ]);
     let objs = json!([
-        make_object("60c4270b-c049-442a-8313-7564f4cad7ce", "Obj 1", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 60.0, 60.0, json!({})),
-        make_object("70c4270b-c049-442a-8313-7564f4cad7ce", "Obj 2", "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", 140.0, 60.0, json!({}))
+        make_object(
+            "60c4270b-c049-442a-8313-7564f4cad7ce",
+            "Obj 1",
+            "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            60.0,
+            60.0,
+            json!({})
+        ),
+        make_object(
+            "70c4270b-c049-442a-8313-7564f4cad7ce",
+            "Obj 2",
+            "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+            140.0,
+            60.0,
+            json!({})
+        )
     ]);
 
     for (extra, expected_code) in [
         (json!({ "spiral_mode": "1" }), "SpiralModeConflict"),
-        (json!({ "print_sequence": "by object" }), "PrintSequenceByObjectConflict"),
-        (json!({ "use_relative_e_distances": "0" }), "UseRelativeEDistancesRequired"),
+        (
+            json!({ "print_sequence": "by object" }),
+            "PrintSequenceByObjectConflict",
+        ),
+        (
+            json!({ "use_relative_e_distances": "0" }),
+            "UseRelativeEDistancesRequired",
+        ),
         (json!({ "raft_layers": "2" }), "RaftWeldConflict"),
         (json!({ "wave_overhangs": "1" }), "WaveOverhangsConflict"),
         (
@@ -846,9 +1064,24 @@ fn preconditions_and_wipe_tower_exclusion_block_apply_and_surface_conflicts() {
             None,
             base_filaments.clone(),
             json!([]),
-            json!([make_plate("078bfd75-9aa9-410f-816e-690593e4a91f", 0, objs.clone())]),
+            json!([make_plate(
+                "078bfd75-9aa9-410f-816e-690593e4a91f",
+                0,
+                objs.clone()
+            )]),
         );
-        let reply = plan_apply_support_interface(&state, &assets, None, 1, "h", None, &[], None, None, None);
+        let reply = plan_apply_support_interface(
+            &state,
+            &assets,
+            None,
+            1,
+            "h",
+            None,
+            &[],
+            None,
+            None,
+            None,
+        );
         assert!(
             matches!(reply, wire::SupportInterfaceReply::Refused(ref r) if s(&r.reason_code) == expected_code),
             "expected {expected_code}, got {reply:?}"
@@ -868,11 +1101,20 @@ fn preconditions_and_wipe_tower_exclusion_block_apply_and_surface_conflicts() {
         None,
         base_filaments.clone(),
         json!([]),
-        json!([make_plate("078bfd75-9aa9-410f-816e-690593e4a91f", 0, objs.clone())]),
+        json!([make_plate(
+            "078bfd75-9aa9-410f-816e-690593e4a91f",
+            0,
+            objs.clone()
+        )]),
     );
     let weld_eval = evaluate_support_interface(&weld_state, None, None, &[]);
     assert_eq!(weld_eval.status, wire::SupportInterfaceStatus::Conflict);
-    assert!(weld_eval.conflicts.iter().any(|c| s(&c.code) == "ZeroInterfaceLayersWeld"));
+    assert!(
+        weld_eval
+            .conflicts
+            .iter()
+            .any(|c| s(&c.code) == "ZeroInterfaceLayersWeld")
+    );
 
     // Clear on already-off project is an exact no-op (never turns enable_support ON).
     let (off_state, _) = build_state_and_assets(
@@ -916,11 +1158,29 @@ fn ten_object_painted_plate_evaluates_fast_without_mesh_decoding() {
         None,
         None,
         json!([
-            phys_filament("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PLA", "PLA", 0, json!({ "hot_plate_temp": "55" }), None),
-            phys_filament("1c792039-0d6d-4a46-93e8-2bbf4ca9af1e", "PETG", "PETG", 1, json!({ "hot_plate_temp": "75" }), None)
+            phys_filament(
+                "0c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PLA",
+                "PLA",
+                0,
+                json!({ "hot_plate_temp": "55" }),
+                None
+            ),
+            phys_filament(
+                "1c792039-0d6d-4a46-93e8-2bbf4ca9af1e",
+                "PETG",
+                "PETG",
+                1,
+                json!({ "hot_plate_temp": "75" }),
+                None
+            )
         ]),
         json!([]),
-        json!([make_plate("078bfd75-9aa9-410f-816e-690593e4a91f", 0, Json::Array(objs))]),
+        json!([make_plate(
+            "078bfd75-9aa9-410f-816e-690593e4a91f",
+            0,
+            Json::Array(objs)
+        )]),
     );
 
     let iters = 25u32;
@@ -949,7 +1209,10 @@ fn golden_support_interface_vectors_match_rust_codec_and_preset_matcher() {
         let req = wire::decode_filament_preset_match_request(req_str).unwrap();
         let reply = orcaxr_project::settings::catalog::match_filament_preset_wire(&req);
         let actual_str = wire::encode_filament_preset_match_reply(&reply).unwrap();
-        assert_eq!(actual_str, expected_str, "preset match vector failed: {name}");
+        assert_eq!(
+            actual_str, expected_str,
+            "preset match vector failed: {name}"
+        );
     }
     for req_val in data["sampleRequests"].as_array().unwrap() {
         let req_str = req_val.as_str().unwrap();

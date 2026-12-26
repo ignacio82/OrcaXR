@@ -499,7 +499,8 @@ impl ShortTowerVerifier {
             return;
         }
         if let Some(mutates_z) = audited_barrier_macro(head) {
-            let required_z = self.global_max_non_tower_z + self.envelope.dock_macro_safe_z_margin_mm;
+            let required_z =
+                self.global_max_non_tower_z + self.envelope.dock_macro_safe_z_margin_mm;
             if !self.z_known || self.cur_z < required_z - COLLISION_EPS_MM {
                 self.fail(
                     VerificationStatus::Blocked,
@@ -568,12 +569,12 @@ impl ShortTowerVerifier {
         if let Some(rest) = trimmed
             .strip_prefix(b";WIDTH:")
             .or_else(|| trimmed.strip_prefix(b"; LINE_WIDTH:"))
+            && let Some(w) = parse_f64_bytes(trim_ascii(rest))
+            && w.is_finite()
+            && w > 0.05
+            && w < 5.0
         {
-            if let Some(w) = parse_f64_bytes(trim_ascii(rest)) {
-                if w.is_finite() && w > 0.05 && w < 5.0 {
-                    self.line_width = w;
-                }
-            }
+            self.line_width = w;
         }
     }
 
@@ -584,10 +585,10 @@ impl ShortTowerVerifier {
             let b0 = word[0].to_ascii_uppercase();
             if matches!(b0, b'X' | b'Y' | b'Z') {
                 has_xyz = true;
-            } else if b0 == b'E' {
-                if let Some(v) = parse_f64_bytes(&word[1..]) {
-                    new_e = Some(v);
-                }
+            } else if b0 == b'E'
+                && let Some(v) = parse_f64_bytes(&word[1..])
+            {
+                new_e = Some(v);
             }
         }
         if has_xyz && self.saw_in_bed_extrusion {
@@ -869,26 +870,23 @@ impl ShortTowerVerifier {
             && moved_xy
             && !self.in_prime_tower
             && !self.is_in_start_purge(end[0], end[1], max_z)
+            && let Some(tower_rect) = self.envelope.expected_tower_rect_mm
+            && (tower_rect.contains_point(end[0], end[1], 0.0)
+                || tower_rect.contains_point(start[0], start[1], 0.0))
         {
-            if let Some(tower_rect) = self.envelope.expected_tower_rect_mm {
-                if tower_rect.contains_point(end[0], end[1], 0.0)
-                    || tower_rect.contains_point(start[0], start[1], 0.0)
-                {
-                    self.fail(
-                        VerificationStatus::Blocked,
-                        FailureMode::LayerZeroFootprintOverlap,
-                        end,
-                        [
-                            (tower_rect.x_min + tower_rect.x_max) * 0.5,
-                            (tower_rect.y_min + tower_rect.y_max) * 0.5,
-                            max_z,
-                        ],
-                        0.0,
-                        0.0,
-                    );
-                    return;
-                }
-            }
+            self.fail(
+                VerificationStatus::Blocked,
+                FailureMode::LayerZeroFootprintOverlap,
+                end,
+                [
+                    (tower_rect.x_min + tower_rect.x_max) * 0.5,
+                    (tower_rect.y_min + tower_rect.y_max) * 0.5,
+                    max_z,
+                ],
+                0.0,
+                0.0,
+            );
+            return;
         }
 
         // O(1) Z-monotonic fast path skips spatial sweeps for >99% of moves!
@@ -986,7 +984,8 @@ impl ShortTowerVerifier {
                 .clamp(0, self.rows as isize - 1) as usize;
             let r1 = (((gy1 - bed.y_min) / CELL_MM).floor() as isize)
                 .clamp(0, self.rows as isize - 1) as usize;
-            let gantry_limit = (z + self.envelope.gantry_rod_clearance_mm + COLLISION_EPS_MM) as f32;
+            let gantry_limit =
+                (z + self.envelope.gantry_rod_clearance_mm + COLLISION_EPS_MM) as f32;
             for r in r0..=r1 {
                 let row_h = self.row_max_z[r];
                 if row_h > gantry_limit {
@@ -1395,7 +1394,10 @@ G1 Z42.5\nG1 X40 Y40\nG1 Z0.45\n";
         v.push_utf8(b"G90\nG1 X10 Y10 Z1.0 E1.0\n");
         let r = v.finish();
         assert_eq!(r.status, VerificationStatus::Blocked);
-        assert_eq!(r.witness.unwrap().failure_mode, FailureMode::MissingLayerMarkers);
+        assert_eq!(
+            r.witness.unwrap().failure_mode,
+            FailureMode::MissingLayerMarkers
+        );
 
         // Layer-0 support brim overlapping tower footprint
         let gcode_l0 = "\

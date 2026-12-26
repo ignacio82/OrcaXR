@@ -233,7 +233,15 @@ impl SupportMaterialClass {
                     Some(TempTier::LowTemp)
                 } else if targets.contains(&MaterialFamily::Petg) {
                     Some(TempTier::HighLowCompatible)
-                } else if targets.iter().any(|t| matches!(t, MaterialFamily::Abs | MaterialFamily::Asa | MaterialFamily::Pc | MaterialFamily::Pa)) {
+                } else if targets.iter().any(|t| {
+                    matches!(
+                        t,
+                        MaterialFamily::Abs
+                            | MaterialFamily::Asa
+                            | MaterialFamily::Pc
+                            | MaterialFamily::Pa
+                    )
+                }) {
                     Some(TempTier::HighTemp)
                 } else {
                     None
@@ -275,12 +283,17 @@ impl SupportMaterialClass {
     }
 
     fn is_moisture_sensitive(&self) -> bool {
-        matches!(self, Self::Pva | Self::Bvoh | Self::Polymer(MaterialFamily::Petg))
+        matches!(
+            self,
+            Self::Pva | Self::Bvoh | Self::Polymer(MaterialFamily::Petg)
+        )
     }
 
     fn removal_method(&self) -> wire::SupportRemovalMethod {
         match self {
-            Self::Bvoh | Self::Pva | Self::GenericSoluble => wire::SupportRemovalMethod::WaterSoluble,
+            Self::Bvoh | Self::Pva | Self::GenericSoluble => {
+                wire::SupportRemovalMethod::WaterSoluble
+            }
             Self::Hips => wire::SupportRemovalMethod::SolventSoluble,
             Self::BreakawayForPla
             | Self::DedicatedSupportUnknownTarget(_)
@@ -403,18 +416,18 @@ fn classify_slot_material(
     is_soluble_flag: bool,
 ) -> SupportMaterialClass {
     let mut family = normalize_material_family(material);
-    if family == MaterialFamily::Other {
-        if let Some(raw) = material_raw {
-            family = normalize_material_family(raw);
-        }
+    if family == MaterialFamily::Other
+        && let Some(raw) = material_raw
+    {
+        family = normalize_material_family(raw);
     }
     if family == MaterialFamily::Other {
         family = normalize_material_family(name);
     }
-    if family == MaterialFamily::Other {
-        if let Some(pid) = preset_id {
-            family = normalize_material_family(pid);
-        }
+    if family == MaterialFamily::Other
+        && let Some(pid) = preset_id
+    {
+        family = normalize_material_family(pid);
     }
 
     // Ordered top-to-bottom per Design Doc §3:
@@ -802,10 +815,14 @@ fn build_physical_slot(
     {
         base_family = normalize_material_family(pid);
     }
-    let texts: Vec<&str> = [Some(material.as_str()), Some(name.as_str()), preset_id.as_deref()]
-        .into_iter()
-        .flatten()
-        .collect();
+    let texts: Vec<&str> = [
+        Some(material.as_str()),
+        Some(name.as_str()),
+        preset_id.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let bed_temp_c = resolve_bed_temp_c(
         state,
         plate,
@@ -816,7 +833,11 @@ fn build_physical_slot(
     let vitrification_c =
         resolve_vitrification_c(state, Some(&f.config), Some(tool_id as usize), &class);
     let nozzle_mm = resolve_nozzle_mm(state, plate, Some(f), tool_id as usize, None);
-    let display = safe_label(if !name.trim().is_empty() { &name } else { &material });
+    let display = safe_label(if !name.trim().is_empty() {
+        &name
+    } else {
+        &material
+    });
     let is_petg_matte_flag = is_petg_matte(base_family, &texts);
     let is_excluded_variant_flag = is_excluded_mutual_variant(base_family, &texts);
     ResolvedSlot {
@@ -925,8 +946,13 @@ fn build_external_slot(
     let bed_temp_c = resolve_bed_temp_c(state, plate, cfg, Some(ext.slot_index as usize), &class);
     let vitrification_c =
         resolve_vitrification_c(state, cfg, Some(ext.slot_index as usize), &class);
-    let nozzle_mm =
-        resolve_nozzle_mm(state, plate, None, ext.slot_index as usize, matched.as_ref());
+    let nozzle_mm = resolve_nozzle_mm(
+        state,
+        plate,
+        None,
+        ext.slot_index as usize,
+        matched.as_ref(),
+    );
     let adoptable = matched.is_some();
     let unmatched_reason = if adoptable {
         None
@@ -1279,7 +1305,9 @@ fn evaluate_pair(model_slots: &[ResolvedSlot], candidate: &ResolvedSlot) -> Pair
     }
 
     if !candidate.adoptable {
-        res.blocked_reason = candidate.unmatched_reason.or(Some("UnmatchedCatalogPreset"));
+        res.blocked_reason = candidate
+            .unmatched_reason
+            .or(Some("UnmatchedCatalogPreset"));
     }
     res.compatible = true;
     res
@@ -1368,7 +1396,9 @@ fn resolve_object_support_state(
     let view = resolved.as_ref().map(|r| &r.effective);
     let get = |k: &str| config_lookup(view, state, plate, Some(obj), k);
 
-    let enable_support = get("enable_support").and_then(value_as_bool).unwrap_or(false);
+    let enable_support = get("enable_support")
+        .and_then(value_as_bool)
+        .unwrap_or(false);
     let support_filament = get("support_filament").and_then(value_as_u64).unwrap_or(0);
     let interface_slot = get("support_interface_filament")
         .and_then(value_as_u64)
@@ -1402,7 +1432,9 @@ fn resolve_object_support_state(
         .and_then(value_as_string)
         .unwrap_or_default();
     let raft_layers = get("raft_layers").and_then(value_as_u64).unwrap_or(0);
-    let wave_overhangs = get("wave_overhangs").and_then(value_as_bool).unwrap_or(false);
+    let wave_overhangs = get("wave_overhangs")
+        .and_then(value_as_bool)
+        .unwrap_or(false);
     let has_object_interface_override = MANAGED_INTERFACE_KEYS
         .iter()
         .any(|k| *k != "enable_support" && config_map_get(&obj.config, k).is_some());
@@ -1445,8 +1477,7 @@ fn check_plate_engine_preconditions(
     .ok();
     let pview = plate_resolved.as_ref().map(|r| &r.effective);
 
-    if config_lookup(pview, state, plate, None, "use_relative_e_distances")
-        .and_then(value_as_bool)
+    if config_lookup(pview, state, plate, None, "use_relative_e_distances").and_then(value_as_bool)
         == Some(false)
     {
         issues.push(("UseRelativeEDistancesRequired", Vec::new()));
@@ -1458,9 +1489,7 @@ fn check_plate_engine_preconditions(
     {
         issues.push(("PrintSequenceByObjectConflict", Vec::new()));
     }
-    if config_lookup(pview, state, plate, None, "spiral_mode")
-        .and_then(value_as_bool)
-        == Some(true)
+    if config_lookup(pview, state, plate, None, "spiral_mode").and_then(value_as_bool) == Some(true)
     {
         issues.push(("SpiralModeConflict", Vec::new()));
     }
@@ -1531,7 +1560,7 @@ fn find_plate<'a>(state: &'a ProjectState, plate_id: Option<&[u16]>) -> Option<&
         .map(std::sync::Arc::as_ref)
 }
 
-fn printable_objects_on<'a>(plate: &'a ProjectPlate) -> Vec<&'a ProjectObject> {
+fn printable_objects_on(plate: &ProjectPlate) -> Vec<&ProjectObject> {
     plate
         .objects
         .iter()
@@ -1660,15 +1689,13 @@ pub fn evaluate_support_interface(
 
     // Build polymer groups + skipped objects.
     // Key: group polymer label ("PLA", "PETG", or "PLA+PETG" when shared support exists).
-    let mut group_map: BTreeMap<
-        String,
-        (
-            Vec<Vec<u16>>,
-            Vec<ResolvedSlot>,
-            Option<u64>,
-            Vec<(ResolvedSlot, PairEval)>,
-        ),
-    > = BTreeMap::new();
+    type PolymerGroupEntry = (
+        Vec<Vec<u16>>,
+        Vec<ResolvedSlot>,
+        Option<u64>,
+        Vec<(ResolvedSlot, PairEval)>,
+    );
+    let mut group_map: BTreeMap<String, PolymerGroupEntry> = BTreeMap::new();
     let mut eligible_object_ids: BTreeSet<Vec<u16>> = BTreeSet::new();
 
     for (idx, op) in obj_polymers.iter().enumerate() {
@@ -1707,14 +1734,14 @@ pub fn evaluate_support_interface(
         let active_slot = (obj_states[idx].enable_support
             && obj_states[idx].interface_slot > 0
             && (obj_states[idx].top_z == 0.0 || obj_states[idx].bottom_z == 0.0))
-        .then_some(obj_states[idx].interface_slot);
+            .then_some(obj_states[idx].interface_slot);
         if has_adoptable {
             eligible_object_ids.insert(op.object_id.clone());
         }
 
-        let entry = group_map.entry(group_key).or_insert_with(|| {
-            (Vec::new(), op.model_slots.clone(), active_slot, ranked)
-        });
+        let entry = group_map
+            .entry(group_key)
+            .or_insert_with(|| (Vec::new(), op.model_slots.clone(), active_slot, ranked));
         entry.0.push(op.object_id.clone());
         if entry.2.is_none() && active_slot.is_some() {
             entry.2 = active_slot;
@@ -1730,10 +1757,11 @@ pub fn evaluate_support_interface(
     let mut any_manual_without_enforcers = false;
     let mut any_enforcer_on_plate = obj_polymers.iter().any(|op| op.has_manual_enforcers);
     if !any_enforcer_on_plate {
-        any_enforcer_on_plate = plate
-            .objects
-            .iter()
-            .any(|o| o.volumes.iter().any(|v| v.role == VolumeRole::SupportEnforcer));
+        any_enforcer_on_plate = plate.objects.iter().any(|o| {
+            o.volumes
+                .iter()
+                .any(|v| v.role == VolumeRole::SupportEnforcer)
+        });
     }
 
     for (idx, (obj, st)) in printable.iter().zip(obj_states.iter()).enumerate() {
@@ -1750,8 +1778,12 @@ pub fn evaluate_support_interface(
             any_active_interface_slot = true;
         }
 
-        if (st.support_type.eq_ignore_ascii_case(SUPPORT_TYPE_NORMAL_MANUAL)
-            || st.support_type.eq_ignore_ascii_case(SUPPORT_TYPE_TREE_MANUAL))
+        if (st
+            .support_type
+            .eq_ignore_ascii_case(SUPPORT_TYPE_NORMAL_MANUAL)
+            || st
+                .support_type
+                .eq_ignore_ascii_case(SUPPORT_TYPE_TREE_MANUAL))
             && !any_enforcer_on_plate
         {
             any_manual_without_enforcers = true;
@@ -1913,36 +1945,38 @@ pub fn evaluate_support_interface(
             || config_map_get(&state.config, "support_bottom_z_distance")
                 .and_then(value_as_f64)
                 .is_some_and(|v| v == 0.0));
-    if proj_zero_gap && hardware_class == wire::MachineSupportCapability::MultiHeadToolchanger {
-        if let Some(proj_phys) = state.filaments.physical.iter().find(|f| {
-            f.enabled && (f.tool_id.get().round().max(0.0) as u64) + 1 == proj_iface_slot
-        }) {
-            for other_plate in state.plates.iter() {
-                if other_plate.id == plate.id {
+    if proj_zero_gap
+        && hardware_class == wire::MachineSupportCapability::MultiHeadToolchanger
+        && let Some(proj_phys) =
+            state.filaments.physical.iter().find(|f| {
+                f.enabled && (f.tool_id.get().round().max(0.0) as u64) + 1 == proj_iface_slot
+            })
+    {
+        for other_plate in state.plates.iter() {
+            if other_plate.id == plate.id {
+                continue;
+            }
+            let iface_slot = build_physical_slot(state, other_plate, proj_phys);
+            for other_obj in printable_objects_on(other_plate) {
+                let ost = resolve_object_support_state(state, other_plate, other_obj);
+                if !ost.enable_support
+                    || ost.interface_slot != proj_iface_slot
+                    || (ost.top_z != 0.0 && ost.bottom_z != 0.0)
+                {
                     continue;
                 }
-                let iface_slot = build_physical_slot(state, other_plate, proj_phys);
-                for other_obj in printable_objects_on(other_plate) {
-                    let ost = resolve_object_support_state(state, other_plate, other_obj);
-                    if !ost.enable_support
-                        || ost.interface_slot != proj_iface_slot
-                        || (ost.top_z != 0.0 && ost.bottom_z != 0.0)
-                    {
-                        continue;
-                    }
-                    let oop = discover_object_polymers(state, other_plate, other_obj);
-                    let pair = evaluate_pair(&oop.model_slots, &iface_slot);
-                    if !pair.compatible {
-                        push_unique_diag(
-                            &mut conflicts,
-                            diag(
-                                "SamePolymerZeroGap",
-                                "conflict",
-                                Some(proj_iface_slot),
-                                vec![other_obj.id.as_utf16().to_vec()],
-                            ),
-                        );
-                    }
+                let oop = discover_object_polymers(state, other_plate, other_obj);
+                let pair = evaluate_pair(&oop.model_slots, &iface_slot);
+                if !pair.compatible {
+                    push_unique_diag(
+                        &mut conflicts,
+                        diag(
+                            "SamePolymerZeroGap",
+                            "conflict",
+                            Some(proj_iface_slot),
+                            vec![other_obj.id.as_utf16().to_vec()],
+                        ),
+                    );
                 }
             }
         }
@@ -1950,7 +1984,9 @@ pub fn evaluate_support_interface(
 
     // Engine precondition conflicts when zero-gap interface is active.
     if any_zero_gap && any_active_interface_slot {
-        for (code, obj_ids) in check_plate_engine_preconditions(state, plate, &printable, &obj_states) {
+        for (code, obj_ids) in
+            check_plate_engine_preconditions(state, plate, &printable, &obj_states)
+        {
             let mapped = match code {
                 "RaftWeldConflict" => "RaftWeldConflict",
                 "WaveOverhangsConflict" => "WaveOverhangsConflict",
@@ -1963,19 +1999,27 @@ pub fn evaluate_support_interface(
     if any_manual_without_enforcers {
         push_unique_diag(
             &mut warnings,
-            diag("ManualSupportNoEnforcersAdvisory", "warning", None, Vec::new()),
+            diag(
+                "ManualSupportNoEnforcersAdvisory",
+                "warning",
+                None,
+                Vec::new(),
+            ),
         );
     }
 
     // Emit advisories for top-ranked candidate when Off (so UI surfaces upfront notices).
     if covered_count == 0 && conflicts.is_empty() {
-        for (_, (_, _, _, ranked)) in &group_map {
+        for (_, _, _, ranked) in group_map.values() {
             if let Some((best_slot, best_eval)) = ranked
                 .iter()
                 .find(|(sl, ev)| ev.compatible && sl.adoptable && ev.blocked_reason.is_none())
             {
                 emit_pair_advisories(&mut warnings, best_eval, best_slot.slot);
-                if matches!(best_slot.source, wire::SupportCandidateSource::PrinterUnsynced) {
+                if matches!(
+                    best_slot.source,
+                    wire::SupportCandidateSource::PrinterUnsynced
+                ) {
                     push_unique_label(&mut impact_codes, "AdoptsPrinterSpool", 32);
                 }
             }
@@ -1985,7 +2029,12 @@ pub fn evaluate_support_interface(
     if group_map.len() > 1 {
         push_unique_diag(
             &mut warnings,
-            diag("MixedPlateWipeTowerCohesionAdvisory", "warning", None, Vec::new()),
+            diag(
+                "MixedPlateWipeTowerCohesionAdvisory",
+                "warning",
+                None,
+                Vec::new(),
+            ),
         );
     }
     if !plate.wipe_tower.as_deref().is_some_and(|w| w.enabled) {
@@ -2014,9 +2063,7 @@ pub fn evaluate_support_interface(
         .any(|g| g.candidates.iter().any(|c| c.adoptable));
 
     // Eligible uncovered count excludes skipped objects (those with no adoptable candidate).
-    let eligible_uncovered_count = eligible_object_ids
-        .len()
-        .saturating_sub(covered_count) as u64;
+    let eligible_uncovered_count = eligible_object_ids.len().saturating_sub(covered_count) as u64;
 
     // Strict precedence: Conflict > Partial > Active > Off / Unavailable / EmptyPlate.
     let status = if !conflicts.is_empty() {
@@ -2076,7 +2123,12 @@ fn emit_pair_advisories(
     if pair.venting_advisory {
         push_unique_diag(
             warnings,
-            diag("BedVitrificationVentingAdvisory", "warning", Some(slot), Vec::new()),
+            diag(
+                "BedVitrificationVentingAdvisory",
+                "warning",
+                Some(slot),
+                Vec::new(),
+            ),
         );
     }
     if pair.variant_advisory {
@@ -2088,7 +2140,12 @@ fn emit_pair_advisories(
     if pair.moisture_advisory {
         push_unique_diag(
             warnings,
-            diag("MoistureSensitiveSupportAdvisory", "warning", Some(slot), Vec::new()),
+            diag(
+                "MoistureSensitiveSupportAdvisory",
+                "warning",
+                Some(slot),
+                Vec::new(),
+            ),
         );
     }
     if pair.small_nozzle_advisory {
@@ -2136,8 +2193,10 @@ fn deterministic_adopted_filament_id(
     };
     let mut attempt = 0u64;
     loop {
-        let key_a = format!("support-interface-adopt-a:{source_hash}:{tool_id}:{preset_id}:{attempt}");
-        let key_b = format!("support-interface-adopt-b:{source_hash}:{tool_id}:{preset_id}:{attempt}");
+        let key_a =
+            format!("support-interface-adopt-a:{source_hash}:{tool_id}:{preset_id}:{attempt}");
+        let key_b =
+            format!("support-interface-adopt-b:{source_hash}:{tool_id}:{preset_id}:{attempt}");
         let hi = fnv(0xcbf2_9ce4_8422_2325, &key_a);
         let lo = fnv(0x8422_2325_cbf2_9ce4, &key_b);
         let b0 = (hi >> 32) as u32;
@@ -2213,9 +2272,7 @@ fn select_cohesive_wipe_tower_filament(
     volume_by_filament
         .into_iter()
         .max_by(|(_, (vol_a, tool_a)), (_, (vol_b, tool_b))| {
-            vol_a
-                .total_cmp(vol_b)
-                .then_with(|| tool_b.cmp(tool_a))
+            vol_a.total_cmp(vol_b).then_with(|| tool_b.cmp(tool_a))
         })
         .map(|(id, _)| id)
         .or_else(|| {
@@ -2333,10 +2390,7 @@ pub fn plan_apply_support_interface(
                     Some(sl)
                 }
                 Some((_, ev)) => {
-                    return refuse(
-                        report,
-                        ev.blocked_reason.unwrap_or("CandidateNotAdoptable"),
-                    );
+                    return refuse(report, ev.blocked_reason.unwrap_or("CandidateNotAdoptable"));
                 }
                 None => return refuse(report, "CandidateNotFound"),
             }
@@ -2578,21 +2632,21 @@ pub fn plan_apply_support_interface(
                     .into_iter()
                     .filter(|(k, _)| SettingScope::Object.allows(k))
                     .collect();
-                commands.push(wire::Command::SetScopedOverrides(wire::SetScopedOverrides {
-                    guard: guard.clone(),
-                    target: wire::ScopedTarget::Object(wire::ObjectTarget {
-                        object_id: obj.id.as_utf16().to_vec(),
-                    }),
-                    overrides_json: config_to_json_units(&in_scope),
-                }));
+                commands.push(wire::Command::SetScopedOverrides(
+                    wire::SetScopedOverrides {
+                        guard: guard.clone(),
+                        target: wire::ScopedTarget::Object(wire::ObjectTarget {
+                            object_id: obj.id.as_utf16().to_vec(),
+                        }),
+                        overrides_json: config_to_json_units(&in_scope),
+                    },
+                ));
             }
         }
     } else {
         // If demoting from Project scope, preserve valid per-object overrides on OTHER plates
         // whose objects were relying on the prior Project-scope interface slot.
-        if proj_had_interface
-            && let Some(prior_slot) = prior_proj_iface_slot
-        {
+        if proj_had_interface && let Some(prior_slot) = prior_proj_iface_slot {
             for other_plate in state.plates.iter() {
                 if other_plate.id == plate.id {
                     continue;
@@ -2607,13 +2661,15 @@ pub fn plan_apply_support_interface(
                             .filter(|(k, _)| SettingScope::Object.allows(k))
                             .collect();
                     write_managed_interface_keys(&mut in_scope, prior_slot);
-                    commands.push(wire::Command::SetScopedOverrides(wire::SetScopedOverrides {
-                        guard: guard.clone(),
-                        target: wire::ScopedTarget::Object(wire::ObjectTarget {
-                            object_id: other_obj.id.as_utf16().to_vec(),
-                        }),
-                        overrides_json: config_to_json_units(&in_scope),
-                    }));
+                    commands.push(wire::Command::SetScopedOverrides(
+                        wire::SetScopedOverrides {
+                            guard: guard.clone(),
+                            target: wire::ScopedTarget::Object(wire::ObjectTarget {
+                                object_id: other_obj.id.as_utf16().to_vec(),
+                            }),
+                            overrides_json: config_to_json_units(&in_scope),
+                        },
+                    ));
                 }
             }
         }
@@ -2626,13 +2682,15 @@ pub fn plan_apply_support_interface(
                 .filter(|(k, _)| SettingScope::Object.allows(k))
                 .collect();
             write_managed_interface_keys(&mut in_scope, sl.slot);
-            commands.push(wire::Command::SetScopedOverrides(wire::SetScopedOverrides {
-                guard: guard.clone(),
-                target: wire::ScopedTarget::Object(wire::ObjectTarget {
-                    object_id: obj.id.as_utf16().to_vec(),
-                }),
-                overrides_json: config_to_json_units(&in_scope),
-            }));
+            commands.push(wire::Command::SetScopedOverrides(
+                wire::SetScopedOverrides {
+                    guard: guard.clone(),
+                    target: wire::ScopedTarget::Object(wire::ObjectTarget {
+                        object_id: obj.id.as_utf16().to_vec(),
+                    }),
+                    overrides_json: config_to_json_units(&in_scope),
+                },
+            ));
         }
     }
 
@@ -2768,9 +2826,9 @@ pub fn plan_clear_support_interface(
     let any_support_enabled = config_map_get(&state.config, "enable_support")
         .and_then(value_as_bool)
         .unwrap_or(false)
-        || active_objects.iter().any(|obj| {
-            resolve_object_support_state(state, plate, obj).enable_support
-        });
+        || active_objects
+            .iter()
+            .any(|obj| resolve_object_support_state(state, plate, obj).enable_support);
 
     // No-op when no active support-interface overrides/base keys exist and supports
     // already match the requested keep_standard_supports target.
@@ -2804,7 +2862,8 @@ pub fn plan_clear_support_interface(
         .unwrap_or(DEFAULT_LAYER_HEIGHT_MM);
     let safe_z_str = format_two_decimals(js_math::max(0.2, effective_layer_height));
 
-    let clearing_project_scope = proj_has_managed_overrides || base_has_zero_gap_or_iface || !any_active_obj_has_iface;
+    let clearing_project_scope =
+        proj_has_managed_overrides || base_has_zero_gap_or_iface || !any_active_obj_has_iface;
 
     // Decide which plates will have wipe towers disabled (only when <= 1 non-support filament).
     let mut disabled_tower_plates = BTreeSet::new();
@@ -2838,7 +2897,10 @@ pub fn plan_clear_support_interface(
         next_proj.insert(u("support_top_z_distance"), Value::String(u(&safe_z_str)));
     }
     if base_has_zero_bot_z {
-        next_proj.insert(u("support_bottom_z_distance"), Value::String(u(&safe_z_str)));
+        next_proj.insert(
+            u("support_bottom_z_distance"),
+            Value::String(u(&safe_z_str)),
+        );
     }
     if base_has_zero_top_spacing {
         next_proj.insert(u("support_interface_spacing"), Value::String(u("0.5")));
@@ -2898,13 +2960,15 @@ pub fn plan_clear_support_interface(
                 in_scope.insert(u("enable_support"), Value::String(u("1")));
             }
             if in_scope != before {
-                commands.push(wire::Command::SetScopedOverrides(wire::SetScopedOverrides {
-                    guard: guard.clone(),
-                    target: wire::ScopedTarget::Object(wire::ObjectTarget {
-                        object_id: obj.id.as_utf16().to_vec(),
-                    }),
-                    overrides_json: config_to_json_units(&in_scope),
-                }));
+                commands.push(wire::Command::SetScopedOverrides(
+                    wire::SetScopedOverrides {
+                        guard: guard.clone(),
+                        target: wire::ScopedTarget::Object(wire::ObjectTarget {
+                            object_id: obj.id.as_utf16().to_vec(),
+                        }),
+                        overrides_json: config_to_json_units(&in_scope),
+                    },
+                ));
             }
         }
     }

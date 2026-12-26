@@ -469,7 +469,10 @@ fn layer_color_swap_bands_are_discovered_and_remapped_atomically() {
     let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
     let mut assets = AssetRepository::new();
     assets
-        .put(&parse(&asset_descriptor_json(&bytes).to_string()).unwrap(), &bytes)
+        .put(
+            &parse(&asset_descriptor_json(&bytes).to_string()).unwrap(),
+            &bytes,
+        )
         .unwrap();
     let mut session = ProjectSession::new(
         project,
@@ -492,34 +495,44 @@ fn layer_color_swap_bands_are_discovered_and_remapped_atomically() {
     ] {
         let usage = model_color_usage(snap.state(), snap.revision(), &hash, &scope).expect("usage");
         assert_eq!(usage.entries.len(), 3);
-        assert_eq!(usage.entries[0].filament_id, wire::OptionalId::Value(u("import:filament:0")));
+        assert_eq!(
+            usage.entries[0].filament_id,
+            wire::OptionalId::Value(u("import:filament:0"))
+        );
         assert_eq!(usage.entries[0].object_count, 1);
         assert_eq!(usage.entries[0].layer_event_count, 0);
-        assert_eq!(usage.entries[1].filament_id, wire::OptionalId::Value(u("import:filament:1")));
+        assert_eq!(
+            usage.entries[1].filament_id,
+            wire::OptionalId::Value(u("import:filament:1"))
+        );
         assert_eq!(usage.entries[1].layer_event_count, 1);
         assert_eq!(usage.entries[1].referenced_by_layer_event_count, 0);
-        assert_eq!(usage.entries[2].filament_id, wire::OptionalId::Value(u("import:filament:2")));
+        assert_eq!(
+            usage.entries[2].filament_id,
+            wire::OptionalId::Value(u("import:filament:2"))
+        );
         assert_eq!(usage.entries[2].layer_event_count, 1);
     }
 
     // Remap Orange (tool 2) -> Blue (tool 4) and Pink (tool 3) -> Orange (tool 2) atomically.
     let before_hash = snap.hash().to_string();
-    let run_op = |session: &mut ProjectSession<_>, req_id: u64, operation: wire::SessionOperation| {
-        let req = wire::SessionRequest {
-            protocol_version: wire::SESSION_VERSION as u64,
-            generation: vec![5, 6, 7, 8],
-            request_id: req_id,
-            operation,
+    let run_op =
+        |session: &mut ProjectSession<_>, req_id: u64, operation: wire::SessionOperation| {
+            let req = wire::SessionRequest {
+                protocol_version: wire::SESSION_VERSION as u64,
+                generation: vec![5, 6, 7, 8],
+                request_id: req_id,
+                operation,
+            };
+            let wire_req = wire::encode_session_request(&req).expect("encode request");
+            let response = match session.submit(&wire_req) {
+                orcaxr_project::session::Submission::Ready(r) => r,
+                orcaxr_project::session::Submission::Queued { .. } => {
+                    session.run_next().expect("run queued")
+                }
+            };
+            wire::decode_session_reply(response.wire()).expect("decode reply")
         };
-        let wire_req = wire::encode_session_request(&req).expect("encode request");
-        let response = match session.submit(&wire_req) {
-            orcaxr_project::session::Submission::Ready(r) => r,
-            orcaxr_project::session::Submission::Queued { .. } => {
-                session.run_next().expect("run queued")
-            }
-        };
-        wire::decode_session_reply(response.wire()).expect("decode reply")
-    };
     let _ = run_op(
         &mut session,
         1,
@@ -530,8 +543,12 @@ fn layer_color_swap_bands_are_discovered_and_remapped_atomically() {
             intent_version: wire::VERSION as u64,
         }),
     );
-    let wire::SessionResult::Acknowledged(query_ack) =
-        run_op(&mut session, 2, wire::SessionOperation::Query(wire::Empty {})).result
+    let wire::SessionResult::Acknowledged(query_ack) = run_op(
+        &mut session,
+        2,
+        wire::SessionOperation::Query(wire::Empty {}),
+    )
+    .result
     else {
         panic!("expected query ack");
     };
@@ -567,16 +584,35 @@ fn layer_color_swap_bands_are_discovered_and_remapped_atomically() {
     let after = session.snapshot();
     let ev0 = after.state().custom_gcode[0].layer_event.as_ref().unwrap();
     let ev1 = after.state().custom_gcode[1].layer_event.as_ref().unwrap();
-    assert_eq!(ev0.filament_id.as_ref().map(|f| f.as_utf16()), Some(u("import:filament:3").as_slice()));
+    assert_eq!(
+        ev0.filament_id.as_ref().map(|f| f.as_utf16()),
+        Some(u("import:filament:3").as_slice())
+    );
     assert_eq!(ev0.tool_index.map(|n| n.get()), Some(4.0));
-    assert_eq!(ev0.color.as_ref().map(|t| t.units()), Some(u("#0000ff").as_slice()));
-    assert_eq!(ev1.filament_id.as_ref().map(|f| f.as_utf16()), Some(u("import:filament:1").as_slice()));
+    assert_eq!(
+        ev0.color.as_ref().map(|t| t.units()),
+        Some(u("#0000ff").as_slice())
+    );
+    assert_eq!(
+        ev1.filament_id.as_ref().map(|f| f.as_utf16()),
+        Some(u("import:filament:1").as_slice())
+    );
     assert_eq!(ev1.tool_index.map(|n| n.get()), Some(2.0));
-    assert_eq!(ev1.color.as_ref().map(|t| t.units()), Some(u("#ff9016").as_slice()));
+    assert_eq!(
+        ev1.color.as_ref().map(|t| t.units()),
+        Some(u("#ff9016").as_slice())
+    );
 
     // Undo restores exact hash.
-    let undo_reply = run_op(&mut session, 4, wire::SessionOperation::Undo(exec_ack.guard));
-    assert!(matches!(undo_reply.result, wire::SessionResult::Acknowledged(_)));
+    let undo_reply = run_op(
+        &mut session,
+        4,
+        wire::SessionOperation::Undo(exec_ack.guard),
+    );
+    assert!(matches!(
+        undo_reply.result,
+        wire::SessionResult::Acknowledged(_)
+    ));
     assert_eq!(session.snapshot().hash(), before_hash);
 }
 
@@ -686,7 +722,10 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
     let project = ValidatedProject::new(ProjectData::new(state).unwrap(), &mut utc()).unwrap();
     let mut assets = AssetRepository::new();
     assets
-        .put(&parse(&asset_descriptor_json(&bytes).to_string()).unwrap(), &bytes)
+        .put(
+            &parse(&asset_descriptor_json(&bytes).to_string()).unwrap(),
+            &bytes,
+        )
         .unwrap();
     let mut session = ProjectSession::new(
         project,
@@ -697,22 +736,23 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
         [9, 10, 11, 12],
     )
     .unwrap();
-    let run_op = |session: &mut ProjectSession<_>, req_id: u64, operation: wire::SessionOperation| {
-        let req = wire::SessionRequest {
-            protocol_version: wire::SESSION_VERSION as u64,
-            generation: vec![9, 10, 11, 12],
-            request_id: req_id,
-            operation,
+    let run_op =
+        |session: &mut ProjectSession<_>, req_id: u64, operation: wire::SessionOperation| {
+            let req = wire::SessionRequest {
+                protocol_version: wire::SESSION_VERSION as u64,
+                generation: vec![9, 10, 11, 12],
+                request_id: req_id,
+                operation,
+            };
+            let wire_req = wire::encode_session_request(&req).expect("encode");
+            let response = match session.submit(&wire_req) {
+                orcaxr_project::session::Submission::Ready(r) => r,
+                orcaxr_project::session::Submission::Queued { .. } => {
+                    session.run_next().expect("run queued")
+                }
+            };
+            wire::decode_session_reply(response.wire()).expect("decode")
         };
-        let wire_req = wire::encode_session_request(&req).expect("encode");
-        let response = match session.submit(&wire_req) {
-            orcaxr_project::session::Submission::Ready(r) => r,
-            orcaxr_project::session::Submission::Queued { .. } => {
-                session.run_next().expect("run queued")
-            }
-        };
-        wire::decode_session_reply(response.wire()).expect("decode")
-    };
     let _ = run_op(
         &mut session,
         1,
@@ -723,8 +763,12 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
             intent_version: wire::VERSION as u64,
         }),
     );
-    let wire::SessionResult::Acknowledged(q0) =
-        run_op(&mut session, 2, wire::SessionOperation::Query(wire::Empty {})).result
+    let wire::SessionResult::Acknowledged(q0) = run_op(
+        &mut session,
+        2,
+        wire::SessionOperation::Query(wire::Empty {}),
+    )
+    .result
     else {
         panic!("expected query ack");
     };
@@ -754,9 +798,15 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
     assert!(ack1.changed);
     let snap1 = session.snapshot();
     assert_eq!(snap1.state().filaments.physical.len(), 3);
-    assert_eq!(snap1.state().filaments.physical[1].id.as_utf16(), u("import:filament:2"));
+    assert_eq!(
+        snap1.state().filaments.physical[1].id.as_utf16(),
+        u("import:filament:2")
+    );
     assert_eq!(snap1.state().filaments.physical[1].tool_id.get(), 1.0);
-    assert_eq!(snap1.state().filaments.physical[2].id.as_utf16(), u("import:filament:3"));
+    assert_eq!(
+        snap1.state().filaments.physical[2].id.as_utf16(),
+        u("import:filament:3")
+    );
     assert_eq!(snap1.state().filaments.physical[2].tool_id.get(), 2.0);
     assert_eq!(
         snap1.state().custom_gcode[0]
@@ -788,8 +838,12 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
     assert!(matches!(refused.result, wire::SessionResult::Error(_)));
 
     // 3. Removing in-use filament:3 WITH replacement filament:0 reassigns Plate 2 atomically.
-    let wire::SessionResult::Acknowledged(q1) =
-        run_op(&mut session, 5, wire::SessionOperation::Query(wire::Empty {})).result
+    let wire::SessionResult::Acknowledged(q1) = run_op(
+        &mut session,
+        5,
+        wire::SessionOperation::Query(wire::Empty {}),
+    )
+    .result
     else {
         panic!("expected query after refusal");
     };

@@ -23,7 +23,14 @@ object PrintJobArtifacts {
         filename: String,
         plateName: String,
         isCurrent: () -> Boolean,
-        shortPrimeTowerVerification: ProjectIntents.ShortPrimeTowerVerification? = null,
+    ): PrintJobArtifact = open(file, filename, plateName, isCurrent, null)
+
+    fun open(
+        file: File,
+        filename: String,
+        plateName: String,
+        isCurrent: () -> Boolean,
+        shortPrimeTowerVerification: ProjectIntents.ShortPrimeTowerVerification?,
     ): PrintJobArtifact {
         val channel = FileInputStream(file).channel
         try {

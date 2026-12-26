@@ -3,7 +3,7 @@
   "sources": {
     "tools/cross-platform/canonical-complete-vectors.mjs": "c095ab1fb186aa57eaa8b3f75e29cde1caa9635ad0e3d9a956b83f5848b6a390",
     "testdata/cross-platform/canonical-archive-vectors.json": "5ecf9fb4e2bf5dd9f89e8988d646589c8f89717dd2fb5f5e1e9f582aebe305b4",
-    "testdata/cross-platform/bbs-metadata-vectors.json": "f4c4bed163dadc4704be6d523cc9b1b19a8e5f80a60669b4046a252edc03d8ff",
+    "testdata/cross-platform/bbs-metadata-vectors.json": "10e06a082a0c749e597278bd2c9af20aa6759c894a18245cd85233a49b923e33",
     "testdata/cross-platform/bbs-settings-vectors.json": "8b92b1578cfcb137895928a3d189c987274c54aa2633bf361c29190869245964",
     "web/src/project/serialization/Bbs3mfProjectSerializer.ts": "b56884973e5900f00614e9b47a4f964d997a3b4d67834a2c7958d426e1ecd56c",
     "web/src/project/serialization/bbsCore.ts": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33",

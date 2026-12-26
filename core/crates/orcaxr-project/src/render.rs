@@ -212,7 +212,9 @@ pub fn plate_layer_color_bands(state: &ProjectState, plate: &ProjectPlate) -> Ve
             event
                 .tool_index
                 .map(|n| n.get())
-                .filter(|&v| v.is_finite() && v >= 1.0 && v.fract() == 0.0 && v <= usize::MAX as f64)
+                .filter(|&v| {
+                    v.is_finite() && v >= 1.0 && v.fract() == 0.0 && v <= usize::MAX as f64
+                })
                 .and_then(|v| filament_color_by_slot(state, v as usize))
                 .filter(|c| is_hex_color(c))
         } else {

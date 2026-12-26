@@ -20,15 +20,15 @@
     },
     {
       "path": "testdata/cross-platform/project-captured-command-vectors.json",
-      "sha256": "ed1eda00c1fcf76da297555a9aa61213591e1b643ec98a8f3c1c7408ad0c439f"
+      "sha256": "87f852286bfb21de6cf813a27f03de16f1c6c8c0f0dfb628d66c36b9a668731f"
     },
     {
       "path": "testdata/cross-platform/project-asset-command-vectors.json",
-      "sha256": "1faeb7704e63c36bfdb610f7aa87c8727a1c8bd31642253905b02ce3fe70a49f"
+      "sha256": "0c33ca37650ccd8b5160b2174eddb5b0fb2584d3172ae7631865ad8359b68ea4"
     },
     {
       "path": "testdata/cross-platform/project-clipboard-vectors.json",
-      "sha256": "536c70081f4fd8d950293a0db93246fa0d7d0e6d6ffd52cc1bc7824260687635"
+      "sha256": "be7c32e07d84804867354ee6fdbcda97730abb88ab5c1a9285d171be85d13304"
     },
     {
       "path": "web/src/project/StagedProjectCommands.ts",
@@ -52,7 +52,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "d2dd714098b896d04a5d6244fce449b71dd06a36f4c770dd6e649e033a218951"
+      "sha256": "d4a18eeb2183abb9220aee86e3bcc8eb6fe20e277bd5735d80d5d07d87aa13d5"
     },
     {
       "path": "web/src/project/objects/commands.ts",
@@ -80,7 +80,7 @@
     },
     {
       "path": "web/src/project/domain/model.ts",
-      "sha256": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7"
+      "sha256": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287"
     },
     {
       "path": "web/src/project/domain/validation.ts",
@@ -88,11 +88,11 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
+      "sha256": "05e875294da5ac889aa0bfdc82ce62f7fc3a4a6113aa8677fedac3d86a3993d3"
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "91647a0d25d6cd501d11039222ffefa3bfce0f7214471ea793a0a57db0d05e44"
+      "sha256": "966b35330323acd7685fd71689b5ecef1ae05fe287bbd79b9182f5b81ae375b6"
     },
     {
       "path": "contracts/runtime/project-intents.ts",

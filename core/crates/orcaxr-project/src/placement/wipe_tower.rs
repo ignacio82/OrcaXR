@@ -604,12 +604,18 @@ pub fn ghost(
     let stand_in = top.is_nan() || top <= 0.0;
     let [x, y] = tower.position_mm.map(|n| n.get());
     let width_mm = js_max(GHOST_MIN_WIDTH_MM, width);
-    let (bx_min, by_min, _, _) =
-        crate::slicing::preflight::rotated_tower_body_aabb(x, y, width_mm, width_mm, tower.rotation_deg.get());
-    let short_tower_envelope = match super::short_tower::short_tower_envelope_for_ghost(state, plate) {
-        Some(env) => wire::OptionalShortTowerEnvelope::Value(env),
-        None => wire::OptionalShortTowerEnvelope::Absent(wire::Empty {}),
-    };
+    let (bx_min, by_min, _, _) = crate::slicing::preflight::rotated_tower_body_aabb(
+        x,
+        y,
+        width_mm,
+        width_mm,
+        tower.rotation_deg.get(),
+    );
+    let short_tower_envelope =
+        match super::short_tower::short_tower_envelope_for_ghost(state, plate) {
+            Some(env) => wire::OptionalShortTowerEnvelope::Value(env),
+            None => wire::OptionalShortTowerEnvelope::Absent(wire::Empty {}),
+        };
     let ghost = wire::WipeTowerGhost {
         position_mm: vec![bx_min, by_min],
         width_mm,

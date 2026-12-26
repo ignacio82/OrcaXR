@@ -1,7 +1,7 @@
 //! Cross-platform golden vector replay for `orcaxr_gcode::short_tower_verify::ShortTowerVerifier`.
 
-use orcaxr_gcode::short_tower_verify::ShortTowerVerifier;
 use orcaxr_gcode::Cancellation;
+use orcaxr_gcode::short_tower_verify::ShortTowerVerifier;
 use serde_json::Value;
 
 #[test]
@@ -22,12 +22,8 @@ fn replays_golden_adversarial_and_negative_control_vectors() {
         let expected_status = case["expectedStatus"].as_str().unwrap();
         let expected_mode = case["expectedMode"].as_str().unwrap();
 
-        let mut verifier = ShortTowerVerifier::from_json(
-            &env_json,
-            None,
-            Cancellation::default(),
-        )
-        .unwrap_or_else(|e| panic!("case {name}: invalid envelope: {e}"));
+        let mut verifier = ShortTowerVerifier::from_json(&env_json, None, Cancellation::default())
+            .unwrap_or_else(|e| panic!("case {name}: invalid envelope: {e}"));
         // Push in tiny odd chunks to stress streaming UTF-8 line boundaries.
         for chunk in gcode.as_bytes().chunks(13) {
             verifier.push_utf8(chunk);
@@ -46,19 +42,18 @@ fn replays_golden_adversarial_and_negative_control_vectors() {
         );
     }
 
-    for case in doc["negativeControls"].as_array().expect("negativeControls") {
+    for case in doc["negativeControls"]
+        .as_array()
+        .expect("negativeControls")
+    {
         let name = case["name"].as_str().unwrap();
         let env_name = case["envelope"].as_str().unwrap();
         let env_json = serde_json::to_string(&envelopes[env_name]).unwrap();
         let gcode = case["gcode"].as_str().unwrap();
         let expected_status = case["expectedStatus"].as_str().unwrap();
 
-        let mut verifier = ShortTowerVerifier::from_json(
-            &env_json,
-            None,
-            Cancellation::default(),
-        )
-        .unwrap_or_else(|e| panic!("case {name}: invalid envelope: {e}"));
+        let mut verifier = ShortTowerVerifier::from_json(&env_json, None, Cancellation::default())
+            .unwrap_or_else(|e| panic!("case {name}: invalid envelope: {e}"));
         for chunk in gcode.as_bytes().chunks(19) {
             verifier.push_utf8(chunk);
         }

@@ -5,8 +5,8 @@ use orcaxr_project::assets::AssetRepository;
 use orcaxr_project::model::{Decode, ProjectData, ProjectState};
 use orcaxr_project::placement::short_tower::short_prime_tower_wire;
 use orcaxr_project::slicing::preflight::{self, Constraints, Limits};
-use orcaxr_project::validation::{timestamp, TimestampPolicy, V8Timestamps};
-use serde_json::{json, Value};
+use orcaxr_project::validation::{TimestampPolicy, V8Timestamps, timestamp};
+use serde_json::{Value, json};
 
 fn u16s(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
@@ -261,16 +261,20 @@ fn u1_clear_corner_available_and_plan_enable_produces_atomic_batch() {
         "unexpected status: {:?}",
         eval.status
     );
-    assert!(matches!(eval.envelope, wire::OptionalClearanceEnvelope::Value(_)));
+    assert!(matches!(
+        eval.envelope,
+        wire::OptionalClearanceEnvelope::Value(_)
+    ));
 
-    let plan_req = wire::ShortPrimeTowerRequest::PlanEnable(wire::ShortPrimeTowerPlanEnableRequest {
-        plate_id: u16s("import:plate:1"),
-        excluded_corners: vec![],
-        guard: wire::SettingsGuard {
-            source_revision: 1,
-            source_hash: u16s("hash"),
-        },
-    });
+    let plan_req =
+        wire::ShortPrimeTowerRequest::PlanEnable(wire::ShortPrimeTowerPlanEnableRequest {
+            plate_id: u16s("import:plate:1"),
+            excluded_corners: vec![],
+            guard: wire::SettingsGuard {
+                source_revision: 1,
+                source_hash: u16s("hash"),
+            },
+        });
     match short_prime_tower_wire(&state, &assets, &plan_req) {
         wire::ShortPrimeTowerReply::Plan(plan) => {
             assert!(!plan.commands.is_empty());

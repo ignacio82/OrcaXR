@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "507c5245157b0a3dfc3f2a213bad63d1aece00c2",
+  "sourceCommit": "d1a2240d601d885d19e851cd1f095daae9c3fa13",
   "sources": {
-    "docs/parity/release-report.json": "726891307ef24792fa5581b59c78e58620bf9287977af5528dd7ec65180e79b6",
+    "docs/parity/release-report.json": "98b7fff6d1cf7bd4cafd5cf576eb5f30bc795daa2b4e7f2c9e02a5b15111f285",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
-    "web/src/actions/ActionContext.ts": "48786632686ddd49f7afc4e1885c18e9d062d8c17d840ecf6ab0ade894b40606",
-    "web/src/actions/ActionRegistry.ts": "913e4959b1066ded73b9d6ebcde6d18270c301b78314245f6f1dbb81e4260749",
-    "web/src/actions/CapabilityEvidence.ts": "0c042d364ecdc4c83fb03dc57bd8301cba12bcefb3826b6ffc0eb8d302462de0",
+    "web/src/actions/ActionContext.ts": "ed5312bfb83af631af1756943724b07d177545c5a1d0ea70b794272987d64207",
+    "web/src/actions/ActionRegistry.ts": "7d8c0427e64ff6483f75df78ea07800e27d9a4e98597ba1dc3b3a0e39bcec639",
+    "web/src/actions/CapabilityEvidence.ts": "d34f8e47b678bdb637c19dc218d5150c9944503d73bb7a2df86ec3933b66ad14",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
     "web/src/actions/UiState.ts": "d569041f8f2bc27ce7b87d2595644442b20cd5205f7bda2833b3ffa1bf4a7429",
     "web/src/actions/canonicalUiFacts.ts": "c03cda577a6606496e3f4cce8f85e0c73501b3c6d8de391247ce1df5f64b3893",
@@ -23,18 +23,18 @@
     "web/src/actions/groups/painting.ts": "6469c4b93643cd34300d64a745d9b02df1ad800caba5cb3c9f5a9d21f881cccd",
     "web/src/actions/groups/presets.ts": "a312478fe985703bb7c6266597d11dc7c11eb13e5a382130259ebcb1803bb469",
     "web/src/actions/groups/scene.ts": "d5bb6a36fe7e518da86f3267e0c6ec2273bf353c3a428775edef2bedef2ad68f",
-    "web/src/actions/groups/slice.ts": "15964d4ccbf1aad78a6ddad90dbc7be656d3c07e769d792a09dfbda9197538c9",
+    "web/src/actions/groups/slice.ts": "7bf995cafc5ca5f3a4e884c660d53dc6c8a5705e53748ee82e4d2b8b6de9ccca",
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "3f1618f4b97be61a2abd7c9a9bdf43ebb3b0eaf5103df7d8dd5671b93d6e2aed",
+    "web/src/l10n/generated/catalog-manifest.json": "4c9b8edd0b92ff80010abcf57c454aef16bf87bbcf42775f0304ecd9bbe1b87a",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 234,
+  "actionCount": 238,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 229,
+    "partial": 233,
     "blocked": 0,
     "unavailable": 5
   },
@@ -5186,6 +5186,126 @@
         ],
         "parityTaskId": "P7.4",
         "helpHref": "docs/parity.md#13-p7--slicing-validation-preview-and-output-inspection"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "support_interface_apply",
+      "label": "Easy-Release Support Interface",
+      "group": "slice",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P6.2.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p6.2.support_interface_apply"
+        ],
+        "parityTaskId": "P6.2",
+        "helpHref": "docs/parity.md#12-p6--engine-derived-settings-profiles-and-preferences"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "support_interface_clear",
+      "label": "Clear Support Interface",
+      "group": "slice",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P6.2.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p6.2.support_interface_clear"
+        ],
+        "parityTaskId": "P6.2",
+        "helpHref": "docs/parity.md#12-p6--engine-derived-settings-profiles-and-preferences"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "short_prime_tower_apply",
+      "label": "Short Prime Tower (No Sparse Layers)",
+      "group": "slice",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P5.5.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p5.5.short_prime_tower_apply"
+        ],
+        "parityTaskId": "P5.5",
+        "helpHref": "docs/parity.md#11-p5--prepare-tools-geometry-plates-and-file-interchange"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "short_prime_tower_disable",
+      "label": "Use Full-Height Prime Tower",
+      "group": "slice",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P5.5.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p5.5.short_prime_tower_disable"
+        ],
+        "parityTaskId": "P5.5",
+        "helpHref": "docs/parity.md#11-p5--prepare-tools-geometry-plates-and-file-interchange"
       },
       "nativeFlat": {
         "status": "unavailable",

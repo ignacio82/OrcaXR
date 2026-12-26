@@ -757,9 +757,7 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyOpen(
             .get_string(&envelope_json)
             .map_err(|_| "invalid_options")?
             .into();
-        let mut map = short_tower_owners()
-            .lock()
-            .map_err(|_| "invalid_state")?;
+        let mut map = short_tower_owners().lock().map_err(|_| "invalid_state")?;
         if map.len() >= MAX_SHORT_TOWER_VERIFIERS {
             return Err("resource_limit");
         }
@@ -805,6 +803,8 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyPush(
             env.get_byte_array_region(&bytes, 0, &mut buf)
                 .map_err(|_| "invalid_range")?;
         }
+        // SAFETY: `buf` is a live `Vec<i8>` of length `len`, and `i8` and `u8` have identical
+        // size and alignment with all bit patterns valid for `u8`.
         let slice = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, len) };
         let mut guard = owner.verifier.lock().map_err(|_| "invalid_state")?;
         let Some(verifier) = guard.as_mut() else {

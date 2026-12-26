@@ -27,7 +27,7 @@
     },
     {
       "path": "web/src/ui/dom/mountSettingsEditors.ts",
-      "sha256": "7814977f2f3c2b651c2dba66c54fc3c516b4a21bc9e08ad2d186485a2935fcc9"
+      "sha256": "1ca81dd6c26c019d818a99ea2ed27716da365001ac101501ccccdb0636028812"
     },
     {
       "path": "web/src/project/painting/paintPalette.ts",
@@ -35,7 +35,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
+      "sha256": "05e875294da5ac889aa0bfdc82ce62f7fc3a4a6113aa8677fedac3d86a3993d3"
     }
   ],
   "keys": [

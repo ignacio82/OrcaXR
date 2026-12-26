@@ -38,10 +38,9 @@ irreversible action or a specification ambiguity the code cannot
 resolve. The user wants OrcaXR to be the best it can be, period —
 asking for permission to do less work wastes their time.
 
-**For overnight / async work:** ship verified end-to-end commits. Build and
-run relevant tests before calling work done. Keep the implementation plan's
-checkboxes, evidence and next steps current so another AI can resume after a
-token/context handoff; leave incomplete integration and device gates unchecked.
+**For overnight / async work:** ship verified end-to-end commits. Build and run relevant tests before calling work done. Keep implementation plan checkboxes, evidence and next steps current for handoff; leave incomplete integration and device gates unchecked.
+
+**Pre-push CI parity:** Before pushing `main`, run `scripts/verify-ci.sh` (covers `npm --prefix web run quality` including `parity:report:check`, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`, every check in `.github/workflows/native-core.yml`'s `contracts` job, and the full CI Android Gradle suite including `:app:assembleRelease`, `*assembleDebugAndroidTest`, and `*lintDebug`). Whenever `web/src/actions/`, `web/src/l10n/`, `web/public/profiles/`, `web/src/settings/generated/`, or `docs/parity/release-report.json` changes, commit them first, then run `inventory.mjs --write` and rebuild/repackage the browser WASM sets (`build-wasm.py` + `package-browser-core.mjs --write`) in a follow-up commit so `inventory.mjs` and WASM provenance match `HEAD`.
 
 ## Mission
 

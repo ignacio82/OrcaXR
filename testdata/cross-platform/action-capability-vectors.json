@@ -7,7 +7,7 @@
   },
   {
    "path": "web/src/actions/ActionRegistry.ts",
-   "sha256": "7b290847b403a4f55027bd3fc68c293b35760ff3318c6c5de688ed0cbb748f20"
+   "sha256": "7d8c0427e64ff6483f75df78ea07800e27d9a4e98597ba1dc3b3a0e39bcec639"
   },
   {
    "path": "web/src/actions/UiState.ts",

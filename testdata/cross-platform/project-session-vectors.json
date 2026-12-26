@@ -13,7 +13,7 @@
     },
     {
       "path": "testdata/cross-platform/project-command-vectors.json",
-      "sha256": "6822cb4751f2215b80578ece0fe5becc447cc18fa6006f9d1da69b7a379e4a0a"
+      "sha256": "867c4d428eb5ef54a2bffc8937fda377de0e20503203fca2e6dc14edc9a40afd"
     },
     {
       "path": "web/src/project/session.ts",
@@ -41,7 +41,7 @@
     },
     {
       "path": "web/src/project/commands.ts",
-      "sha256": "5d746eef1b52b76f90a76bdb8deb4519cfd496c93c4f06f4691cd10e6e0ef26c"
+      "sha256": "47732533c984a9d23119e8261985c9de8ce9fd383431947af9aaa2035a4fac22"
     },
     {
       "path": "web/src/project/history/commandBus.ts",

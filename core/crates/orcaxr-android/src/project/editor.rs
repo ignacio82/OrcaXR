@@ -953,10 +953,7 @@ pub(super) fn session_short_prime_tower(
     string(env, json)
 }
 /// Support-aware filament preset matcher shared across Android and Web.
-pub(super) fn match_filament_preset(
-    env: &mut JNIEnv<'_>,
-    request: JString<'_>,
-) -> Result<jstring> {
+pub(super) fn match_filament_preset(env: &mut JNIEnv<'_>, request: JString<'_>) -> Result<jstring> {
     let request = decoded_bulk(env, &request, wire::decode_filament_preset_match_request)?;
     let reply = orcaxr_project::settings::catalog::match_filament_preset_wire(&request);
     let json = encoded(&reply, wire::encode_filament_preset_match_reply)?;

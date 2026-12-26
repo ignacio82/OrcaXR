@@ -752,20 +752,17 @@ impl ProfileCatalog {
         let mut seen = std::collections::BTreeSet::new();
         let mut profiles: Vec<&Profile> = Vec::new();
         for profile in &self.profiles {
-            let machine_matches = target_machine_id
-                .as_deref()
-                .is_some_and(|id| {
-                    !id.is_empty()
-                        && (profile.machine_preset_id == id
-                            || String::from_utf16_lossy(&profile.machine_name) == id
-                            || String::from_utf16_lossy(&profile.id) == id)
-                })
-                || target_model.as_deref().is_some_and(|model| {
-                    !model.is_empty()
-                        && profile
-                            .config_value("printer_model")
-                            .is_some_and(|pm| String::from_utf16_lossy(trim_utf16(pm)) == model)
-                });
+            let machine_matches = target_machine_id.as_deref().is_some_and(|id| {
+                !id.is_empty()
+                    && (profile.machine_preset_id == id
+                        || String::from_utf16_lossy(&profile.machine_name) == id
+                        || String::from_utf16_lossy(&profile.id) == id)
+            }) || target_model.as_deref().is_some_and(|model| {
+                !model.is_empty()
+                    && profile
+                        .config_value("printer_model")
+                        .is_some_and(|pm| String::from_utf16_lossy(trim_utf16(pm)) == model)
+            });
             if !machine_matches {
                 continue;
             }
@@ -836,10 +833,7 @@ impl ProfileCatalog {
         }
         let config_value = Value::Object(config_map);
         let config_json = json_stringify(&config_value);
-        let preset_hash = format!(
-            "fnv1a64:{}",
-            super::library::fnv1a64_text(&config_json)
-        );
+        let preset_hash = format!("fnv1a64:{}", super::library::fnv1a64_text(&config_json));
         let config = crate::model::JsonObject::new(config_value).ok()?;
         let nozzle_diameter_mm = profile
             .config_value("nozzle_diameter")
@@ -918,18 +912,32 @@ fn preset_head(preset_name: &str) -> &str {
 pub fn contains_word_phrase_ci(haystack: &str, phrase: &str) -> bool {
     let h: Vec<u8> = haystack
         .bytes()
-        .map(|b| if b.is_ascii_alphanumeric() { b.to_ascii_lowercase() } else { b' ' })
+        .map(|b| {
+            if b.is_ascii_alphanumeric() {
+                b.to_ascii_lowercase()
+            } else {
+                b' '
+            }
+        })
         .collect();
     let p: Vec<u8> = phrase
         .bytes()
-        .map(|b| if b.is_ascii_alphanumeric() { b.to_ascii_lowercase() } else { b' ' })
+        .map(|b| {
+            if b.is_ascii_alphanumeric() {
+                b.to_ascii_lowercase()
+            } else {
+                b' '
+            }
+        })
         .collect();
     let h_words: Vec<&[u8]> = h.split(|&b| b == b' ').filter(|w| !w.is_empty()).collect();
     let p_words: Vec<&[u8]> = p.split(|&b| b == b' ').filter(|w| !w.is_empty()).collect();
     if p_words.is_empty() || p_words.len() > h_words.len() {
         return false;
     }
-    h_words.windows(p_words.len()).any(|win| win == p_words.as_slice())
+    h_words
+        .windows(p_words.len())
+        .any(|win| win == p_words.as_slice())
 }
 
 /// Whether `text` explicitly names a breakaway/dedicated PLA support grade.
@@ -955,9 +963,7 @@ pub fn is_support_slot_tagged(
             || contains_word_phrase_ci(s, "support")
             || contains_word_phrase_ci(s, "soluble")
     };
-    check(material)
-        || sub_type.is_some_and(check)
-        || material_raw.is_some_and(check)
+    check(material) || sub_type.is_some_and(check) || material_raw.is_some_and(check)
 }
 
 fn canonical_support_grade(text: &str) -> Option<&'static str> {
@@ -1019,7 +1025,10 @@ fn candidate_is_support(candidate: &FilamentPresetCandidate) -> bool {
     candidate.is_support
         || candidate.is_soluble
         || is_breakaway_support_text(&candidate.preset_name)
-        || matches!(fold_alnum(&candidate.material).as_str(), "pva" | "bvoh" | "hips")
+        || matches!(
+            fold_alnum(&candidate.material).as_str(),
+            "pva" | "bvoh" | "hips"
+        )
 }
 
 fn material_and_support_compatible(
@@ -1094,8 +1103,8 @@ pub fn match_filament_preset(
         if !material_and_support_compatible(candidate, slot) {
             continue;
         }
-        let vendor_matched =
-            !wanted_vendor.is_empty() && fold_alnum(&filament_preset_vendor(candidate)) == wanted_vendor;
+        let vendor_matched = !wanted_vendor.is_empty()
+            && fold_alnum(&filament_preset_vendor(candidate)) == wanted_vendor;
         let preset_grade_raw = filament_preset_grade(candidate);
         let preset_grade = fold_alnum(&preset_grade_raw);
         let grade_matched = if wanted_grade.is_empty() {
@@ -1110,18 +1119,21 @@ pub fn match_filament_preset(
             None => true,
             Some((prev, prev_score, _, _)) => {
                 score > prev_score
-                    || (score == prev_score && shorter_name(&candidate.preset_name, &prev.preset_name))
+                    || (score == prev_score
+                        && shorter_name(&candidate.preset_name, &prev.preset_name))
             }
         };
         if better {
             best = Some((candidate, score, vendor_matched, grade_matched));
         }
     }
-    best.map(|(candidate, _, vendor_matched, grade_matched)| FilamentPresetMatch {
-        preset_id: candidate.preset_id.clone(),
-        vendor_matched,
-        grade_matched,
-    })
+    best.map(
+        |(candidate, _, vendor_matched, grade_matched)| FilamentPresetMatch {
+            preset_id: candidate.preset_id.clone(),
+            vendor_matched,
+            grade_matched,
+        },
+    )
 }
 
 fn shorter_name(left: &str, right: &str) -> bool {
@@ -1168,11 +1180,13 @@ pub fn match_filament_preset_wire(
                 material_raw: material_raw.as_deref(),
             };
             match match_filament_preset(&candidates, &slot) {
-                Some(m) => wire::FilamentPresetMatchReply::Matched(wire::FilamentPresetMatchResult {
-                    preset_id: m.preset_id.encode_utf16().collect(),
-                    vendor_matched: m.vendor_matched,
-                    grade_matched: m.grade_matched,
-                }),
+                Some(m) => {
+                    wire::FilamentPresetMatchReply::Matched(wire::FilamentPresetMatchResult {
+                        preset_id: m.preset_id.encode_utf16().collect(),
+                        vendor_matched: m.vendor_matched,
+                        grade_matched: m.grade_matched,
+                    })
+                }
                 None => wire::FilamentPresetMatchReply::Unmatched(wire::Empty {}),
             }
         }
@@ -1188,7 +1202,9 @@ pub fn match_filament_preset_wire(
                 vendor: vendor.as_deref(),
                 material_raw: material_raw.as_deref(),
             };
-            wire::FilamentPresetMatchReply::Agrees(filament_preset_agrees_with_slot(&candidate, &slot))
+            wire::FilamentPresetMatchReply::Agrees(filament_preset_agrees_with_slot(
+                &candidate, &slot,
+            ))
         }
     }
 }

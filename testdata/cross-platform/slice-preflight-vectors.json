@@ -19,7 +19,7 @@
     },
     {
       "path": "web/src/project/objects/wipeTowerPlacement.ts",
-      "sha256": "86f5f12ba08c11c3ac68035d52e25528d7c0e4115cb1e2a4eadd6d044c5b4965"
+      "sha256": "c12fc925ff0f5ae62382de89d1ce747fda6e1b7013221e6861819d7b7f6dc337"
     },
     {
       "path": "web/src/project/objects/bounds.ts",
@@ -31,7 +31,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8"
+      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
     },
     {
       "path": "web/src/project/domain/selectors.ts",

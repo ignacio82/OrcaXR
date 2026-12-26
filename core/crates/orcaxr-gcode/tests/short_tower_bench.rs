@@ -2,11 +2,11 @@
 //! Run with:
 //! `cargo test --release --manifest-path core/Cargo.toml -p orcaxr-gcode --test short_tower_bench -- --ignored --nocapture`
 
+use orcaxr_gcode::Cancellation;
 use orcaxr_gcode::short_tower_verify::{
     ClearanceEnvelopeDto, GantryYBandDto, RectDto, ShortTowerVerifier, ShortTowerVerifyLimits,
     ShroudExtentsDto, VerificationStatus,
 };
-use orcaxr_gcode::Cancellation;
 use std::time::Instant;
 
 fn u1_envelope() -> ClearanceEnvelopeDto {
@@ -47,7 +47,8 @@ fn bench_100_mib_stream_under_budget() {
     // Build a repeatable ~64 KiB chunk of realistic safe short-tower G-code and stream 100 MiB.
     let header = b"G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.25 F3000\nG1 X160 Y200\nG1 X180 Y200 E0.5\n;TYPE:Prime tower\nG1 X20 Y20\nG1 X40 Y20 E0.5\n; WIPE_TOWER_END\n";
     let mut layer_chunk = Vec::with_capacity(65_536);
-    layer_chunk.extend_from_slice(b";LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z20.0 F3000\nG1 X160 Y200\n");
+    layer_chunk
+        .extend_from_slice(b";LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z20.0 F3000\nG1 X160 Y200\n");
     let line = b"G1 X180.000 Y200.000 E0.12345\nG1 X160.000 Y200.000 E0.12345\n";
     while layer_chunk.len() + line.len() < 64_000 {
         layer_chunk.extend_from_slice(line);

@@ -16,7 +16,7 @@
     },
     {
       "path": "web/src/project/domain/model.ts",
-      "sha256": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7"
+      "sha256": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287"
     },
     {
       "path": "web/src/project/domain/facetRefinement.ts",
@@ -28,11 +28,11 @@
     },
     {
       "path": "testdata/cross-platform/project-model-vectors.json",
-      "sha256": "675b2b9b273c64bf856f590fa371abcbee55f1e38bce01facaa42bce2bf2acd6"
+      "sha256": "c4ab47b5b14ecac50c23feca081f0dd1a42243c9617f1d5947ab19c59fd320e5"
     },
     {
       "path": "testdata/cross-platform/facet-refinement-vectors.json",
-      "sha256": "29f4214dd70e1d2dd271d812082207a2fe3357e013a9d8ab991f411f594ff99e"
+      "sha256": "ed96dd205d9d59aaea1214704031566c69a349948a8d51362882cfd43c471dfd"
     }
   ],
   "sourceCodes": [

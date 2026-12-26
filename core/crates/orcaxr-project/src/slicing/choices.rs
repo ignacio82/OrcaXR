@@ -482,7 +482,7 @@ pub fn project_slots(
     let mut max_tool: usize = 0;
     for (idx, f) in sorted.iter().enumerate() {
         let t = f.tool_id.get();
-        if !t.is_finite() || t.fract() != 0.0 || t < 0.0 || t >= 64.0 {
+        if !t.is_finite() || t.fract() != 0.0 || !(0.0..64.0).contains(&t) {
             all_valid = false;
             break;
         }

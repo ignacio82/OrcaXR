@@ -289,7 +289,11 @@ pub fn layer_event_filament_id<'a>(
         .physical
         .iter()
         .find(|f| (f.tool_id.get() + 1.0 - tool).abs() < 1e-9)
-        .or_else(|| (!is_sparse).then(|| state.filaments.physical.get(slot - 1)).flatten())
+        .or_else(|| {
+            (!is_sparse)
+                .then(|| state.filaments.physical.get(slot - 1))
+                .flatten()
+        })
     {
         return Some(physical.id.as_utf16());
     }

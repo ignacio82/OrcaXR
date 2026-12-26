@@ -156,9 +156,13 @@ pub(super) fn truthy_config_flag(v: Option<&Value>) -> bool {
     }
 }
 
-pub(super) fn build_physical_export_layout<'a>(state: &'a ProjectState) -> PhysicalExportLayout<'a> {
-    let is_single_extruder_mm =
-        truthy_config_flag(field(state.config.value(), "single_extruder_multi_material"));
+pub(super) fn build_physical_export_layout<'a>(
+    state: &'a ProjectState,
+) -> PhysicalExportLayout<'a> {
+    let is_single_extruder_mm = truthy_config_flag(field(
+        state.config.value(),
+        "single_extruder_multi_material",
+    ));
     let base_nozzle_len = match field(state.config.value(), "nozzle_diameter") {
         Some(Value::Array(items)) => items.len(),
         Some(Value::Null) | None => 0,
@@ -172,7 +176,7 @@ pub(super) fn build_physical_export_layout<'a>(state: &'a ProjectState) -> Physi
     let mut max_tool: usize = 0;
     for f in physical.iter() {
         let t = f.tool_id.get();
-        if !t.is_finite() || t.fract() != 0.0 || t < 0.0 || t >= 64.0 {
+        if !t.is_finite() || t.fract() != 0.0 || !(0.0..64.0).contains(&t) {
             all_valid_tools = false;
             break;
         }
@@ -199,10 +203,7 @@ pub(super) fn build_physical_export_layout<'a>(state: &'a ProjectState) -> Physi
             slot_by_id.insert(f.id.as_utf16(), idx + 1);
         }
     } else {
-        let fallback = physical
-            .iter()
-            .find(|f| f.enabled)
-            .unwrap_or(&physical[0]);
+        let fallback = physical.iter().find(|f| f.enabled).unwrap_or(&physical[0]);
         for slot in 0..=max_tool {
             if let Some(matched) = physical
                 .iter()

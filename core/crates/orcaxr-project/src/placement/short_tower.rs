@@ -24,9 +24,7 @@ use crate::js_math::{
     convert::{is_space, value_to_number, value_to_string},
 };
 use crate::mesh::{Limits as MeshLimits, Mesh};
-use crate::model::{
-    ConfigMap, ProjectPlate, ProjectState, Transform, VolumeRole, find_plate,
-};
+use crate::model::{ConfigMap, ProjectPlate, ProjectState, Transform, VolumeRole, find_plate};
 use orcaxr_contracts::{canonical::Value, project_intent_types as wire};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -196,12 +194,18 @@ fn u16_key(name: &str) -> Vec<u16> {
 
 fn config_lookup<'a>(config: &'a ConfigMap, key: &str) -> Option<&'a Value> {
     match config.value() {
-        Value::Object(fields) => fields.get(&u16_key(key)).filter(|v| !matches!(v, Value::Null)),
+        Value::Object(fields) => fields
+            .get(&u16_key(key))
+            .filter(|v| !matches!(v, Value::Null)),
         _ => None,
     }
 }
 
-fn merged_config<'a>(state: &'a ProjectState, plate: &'a ProjectPlate, key: &str) -> Option<&'a Value> {
+fn merged_config<'a>(
+    state: &'a ProjectState,
+    plate: &'a ProjectPlate,
+    key: &str,
+) -> Option<&'a Value> {
     config_lookup(&plate.config, key).or_else(|| config_lookup(&state.config, key))
 }
 
@@ -243,7 +247,8 @@ fn config_number(value: Option<&Value>) -> Option<f64> {
 /// `plate.wipe_tower.no_sparse_layers.unwrap_or(truthy(state.config["wipe_tower_no_sparse_layers"]))`.
 pub fn effective_no_sparse_layers(state: &ProjectState, plate: &ProjectPlate) -> bool {
     let plate_override = plate.wipe_tower.as_deref().and_then(|t| t.no_sparse_layers);
-    plate_override.unwrap_or_else(|| truthy_flag(config_lookup(&state.config, "wipe_tower_no_sparse_layers")))
+    plate_override
+        .unwrap_or_else(|| truthy_flag(config_lookup(&state.config, "wipe_tower_no_sparse_layers")))
 }
 
 fn parse_printable_area(value: Option<&Value>) -> Option<Rect> {
@@ -310,15 +315,15 @@ pub fn resolve_hardware_profile(
     if !flavor.is_empty() && flavor != "klipper" {
         return Err("unverified_printer_flavor");
     }
-    if let Some(area) = parse_printable_area(merged_config(state, plate, "printable_area")) {
-        if !area.contained_in(profile.bed_rect_mm, 1.5) {
-            return Err("unverified_printer_area");
-        }
+    if let Some(area) = parse_printable_area(merged_config(state, plate, "printable_area"))
+        && !area.contained_in(profile.bed_rect_mm, 1.5)
+    {
+        return Err("unverified_printer_area");
     }
-    if let Some(h) = config_number(merged_config(state, plate, "printable_height")) {
-        if h > profile.printable_height_mm + 1.0 || h <= 0.0 {
-            return Err("unverified_printer_height");
-        }
+    if let Some(h) = config_number(merged_config(state, plate, "printable_height"))
+        && (h > profile.printable_height_mm + 1.0 || h <= 0.0)
+    {
+        return Err("unverified_printer_height");
     }
     Ok(profile)
 }
@@ -455,9 +460,11 @@ fn count_active_physical_filaments(state: &ProjectState, plate: &ProjectPlate) -
             if let Some(fid) = &vol.filament_id {
                 ids.insert(fid.as_utf16().to_vec());
             }
-            vol.annotations.color.for_each_text_value(|_, text_units, _| {
-                ids.insert(text_units.to_vec());
-            });
+            vol.annotations
+                .color
+                .for_each_text_value(|_, text_units, _| {
+                    ids.insert(text_units.to_vec());
+                });
         }
         for range in obj.layer_ranges.iter() {
             if let Some(fid) = &range.filament_id {
@@ -469,19 +476,19 @@ fn count_active_physical_filaments(state: &ProjectState, plate: &ProjectPlate) -
     for key in ["support_filament", "support_interface_filament"] {
         if let Some(slot) = config_number(merged_config(state, plate, key)) {
             let idx = slot as isize;
-            if idx >= 1 {
-                if let Some(f) = state.filaments.physical.get((idx - 1) as usize) {
-                    ids.insert(f.id.as_utf16().to_vec());
-                }
+            if idx >= 1
+                && let Some(f) = state.filaments.physical.get((idx - 1) as usize)
+            {
+                ids.insert(f.id.as_utf16().to_vec());
             }
         }
         for obj in plate.objects.iter() {
             if let Some(slot) = config_number(config_lookup(&obj.config, key)) {
                 let idx = slot as isize;
-                if idx >= 1 {
-                    if let Some(f) = state.filaments.physical.get((idx - 1) as usize) {
-                        ids.insert(f.id.as_utf16().to_vec());
-                    }
+                if idx >= 1
+                    && let Some(f) = state.filaments.physical.get((idx - 1) as usize)
+                {
+                    ids.insert(f.id.as_utf16().to_vec());
                 }
             }
         }
@@ -526,14 +533,18 @@ pub fn check_shared_wipe_tower_preconditions(
                     })
             });
         if uses_mixed {
-            return Err(PreconditionFailure::IncompatibleMode("fullspectrum_mixed_filament"));
+            return Err(PreconditionFailure::IncompatibleMode(
+                "fullspectrum_mixed_filament",
+            ));
         }
     }
 
     if config_string(merged_config(state, plate, "print_sequence"))
         .eq_ignore_ascii_case("by object")
     {
-        return Err(PreconditionFailure::IncompatibleMode("print_sequence_by_object"));
+        return Err(PreconditionFailure::IncompatibleMode(
+            "print_sequence_by_object",
+        ));
     }
     if truthy_flag(merged_config(state, plate, "spiral_mode"))
         || truthy_flag(merged_config(state, plate, "spiral_vase"))
@@ -544,17 +555,22 @@ pub fn check_shared_wipe_tower_preconditions(
         return Err(PreconditionFailure::IncompatibleMode("timelapse_smooth"));
     }
     if truthy_flag(merged_config(state, plate, "adaptive_layer_height"))
-        || plate
-            .objects
-            .iter()
-            .any(|o| o.layer_height_profile.as_ref().is_some_and(|p| !p.is_empty()))
+        || plate.objects.iter().any(|o| {
+            o.layer_height_profile
+                .as_ref()
+                .is_some_and(|p| !p.is_empty())
+        })
     {
-        return Err(PreconditionFailure::IncompatibleMode("variable_layer_height"));
+        return Err(PreconditionFailure::IncompatibleMode(
+            "variable_layer_height",
+        ));
     }
-    if let Some(rel_e) = merged_config(state, plate, "use_relative_e_distances") {
-        if !truthy_flag(Some(rel_e)) {
-            return Err(PreconditionFailure::IncompatibleMode("absolute_e_distances"));
-        }
+    if let Some(rel_e) = merged_config(state, plate, "use_relative_e_distances")
+        && !truthy_flag(Some(rel_e))
+    {
+        return Err(PreconditionFailure::IncompatibleMode(
+            "absolute_e_distances",
+        ));
     }
     if truthy_flag(merged_config(
         state,
@@ -564,7 +580,9 @@ pub fn check_shared_wipe_tower_preconditions(
         return Err(PreconditionFailure::IncompatibleMode("semm_priming"));
     }
     if has_nonzero_extruder_offset(state, plate) {
-        return Err(PreconditionFailure::IncompatibleMode("nonzero_extruder_offset"));
+        return Err(PreconditionFailure::IncompatibleMode(
+            "nonzero_extruder_offset",
+        ));
     }
     if config_number(merged_config(state, plate, "raft_layers")).unwrap_or(0.0) > 0.0 {
         return Err(PreconditionFailure::IncompatibleMode("raft_layers"));
@@ -578,7 +596,9 @@ pub fn check_shared_wipe_tower_preconditions(
     if !draft_shield.is_empty() && !draft_shield.eq_ignore_ascii_case("disabled") {
         return Err(PreconditionFailure::IncompatibleMode("draft_shield"));
     }
-    if !allow_auto_fix_support_layer_height && needs_independent_support_layer_height_fix(state, plate) {
+    if !allow_auto_fix_support_layer_height
+        && needs_independent_support_layer_height_fix(state, plate)
+    {
         return Err(PreconditionFailure::IndependentSupportLayerHeight);
     }
     if count_active_physical_filaments(state, plate) < 2 {
@@ -613,10 +633,12 @@ pub fn conservative_tower_footprint(
     let active_tools = count_active_physical_filaments(state, plate).max(2) as f64;
     let est_depth = js_math::max(
         15.0,
-        (prime_vol * (active_tools - 1.0)) / js_math::max(1.0, base_width * layer_h) + 4.0 * perim_w,
+        (prime_vol * (active_tools - 1.0)) / js_math::max(1.0, base_width * layer_h)
+            + 4.0 * perim_w,
     );
 
-    let wall_type = config_string(merged_config(state, plate, "wipe_tower_wall_type")).to_ascii_lowercase();
+    let wall_type =
+        config_string(merged_config(state, plate, "wipe_tower_wall_type")).to_ascii_lowercase();
     let is_rib = wall_type.is_empty() || wall_type == "rib";
     let (body_w, body_d) = if is_rib {
         let sq = ((est_depth * base_width).sqrt() / perim_w).ceil() * perim_w;
@@ -637,7 +659,8 @@ pub fn conservative_tower_footprint(
         );
         let extra_rib = js_math::max(
             0.0,
-            config_number(merged_config(state, plate, "wipe_tower_extra_rib_length")).unwrap_or(0.0),
+            config_number(merged_config(state, plate, "wipe_tower_extra_rib_length"))
+                .unwrap_or(0.0),
         );
         rib_w / 2.0 + extra_rib / 2.0
     } else {
@@ -768,7 +791,8 @@ impl PlateHeightfield {
                 )
                 .unwrap_or(0.1),
             );
-            let skirt_loops = config_number(merged_config(state, plate, "skirt_loops")).unwrap_or(0.0);
+            let skirt_loops =
+                config_number(merged_config(state, plate, "skirt_loops")).unwrap_or(0.0);
             let skirt_dist = js_math::max(
                 0.0,
                 config_number(merged_config(state, plate, "skirt_distance")).unwrap_or(2.0),
@@ -805,7 +829,9 @@ impl PlateHeightfield {
                             .clamp(0, rows as isize - 1) as usize;
                         let cy1 = (((wp[1] + r - bed.y_min) / CELL_MM).floor() as isize)
                             .clamp(0, rows as isize - 1) as usize;
-                        for cy in cy0..=cy1 {
+                        for (cy, row_max) in
+                            row_max_z.iter_mut().enumerate().take(cy1 + 1).skip(cy0)
+                        {
                             for cx in cx0..=cx1 {
                                 let idx = cy * cols + cx;
                                 let h = init_layer_h as f32;
@@ -813,15 +839,19 @@ impl PlateHeightfield {
                                     max_z[idx] = h;
                                     cell_owner[idx] = owner_idx;
                                 }
-                                if h > row_max_z[cy] {
-                                    row_max_z[cy] = h;
+                                if h > *row_max {
+                                    *row_max = h;
                                 }
                             }
                         }
                     }
                 }
 
-                for volume in object.volumes.iter().filter(|v| v.role == VolumeRole::Model) {
+                for volume in object
+                    .volumes
+                    .iter()
+                    .filter(|v| v.role == VolumeRole::Model)
+                {
                     let asset_key = volume.source.asset_id.as_utf16().to_vec();
                     if !decoded_meshes.contains_key(&asset_key) {
                         let lease = assets
@@ -908,9 +938,11 @@ impl PlateHeightfield {
                             false
                         };
 
-                        for cy in cy0..=cy1 {
-                            if hz > row_max_z[cy] {
-                                row_max_z[cy] = hz;
+                        for (cy, row_max) in
+                            row_max_z.iter_mut().enumerate().take(cy1 + 1).skip(cy0)
+                        {
+                            if hz > *row_max {
+                                *row_max = hz;
                             }
                             let base = cy * cols;
                             for cx in cx0..=cx1 {
@@ -945,7 +977,7 @@ impl PlateHeightfield {
                     let x1 = (cx as isize + rad_cells).min(cols as isize - 1) as usize;
                     let y0 = (cy as isize - rad_cells).max(0) as usize;
                     let y1 = (cy as isize + rad_cells).min(rows as isize - 1) as usize;
-                    for ny in y0..=y1 {
+                    for (ny, row_max) in row_max_z.iter_mut().enumerate().take(y1 + 1).skip(y0) {
                         for nx in x0..=x1 {
                             if dilated.insert(ny * cols + nx) {
                                 let idx = ny * cols + nx;
@@ -953,8 +985,8 @@ impl PlateHeightfield {
                                     max_z[idx] = h;
                                     cell_owner[idx] = owner_idx;
                                 }
-                                if h > row_max_z[ny] {
-                                    row_max_z[ny] = h;
+                                if h > *row_max {
+                                    *row_max = h;
                                 }
                             }
                         }
@@ -1228,10 +1260,15 @@ pub fn plan_best_placement(
 ) -> Option<PlacementPick> {
     let z_offset = config_number(merged_config(state, plate, "z_offset")).unwrap_or(0.0);
     let current_corner = plate.wipe_tower.as_deref().map(|t| {
-        corner_of_point(profile.bed_rect_mm, t.position_mm[0].get(), t.position_mm[1].get())
+        corner_of_point(
+            profile.bed_rect_mm,
+            t.position_mm[0].get(),
+            t.position_mm[1].get(),
+        )
     });
 
-    let mut best: Option<(PlacementPick, (i64, i64, i64, u8, u8))> = None;
+    type PlacementScore = (i64, i64, i64, u8, u8);
+    let mut best: Option<(PlacementPick, PlacementScore)> = None;
 
     for rot in [0.0, 90.0] {
         // Measure local AABB offset at origin (0,0) for this rotation.
@@ -1370,22 +1407,23 @@ pub fn evaluate_plate(
     plate_id: &[u16],
     excluded_corners: &[wire::WipeTowerBiasName],
 ) -> wire::ShortPrimeTowerEvaluation {
-    let empty_eval = |status, reason: Option<&str>, hw: Option<&str>, env: Option<wire::ClearanceEnvelope>| {
-        wire::ShortPrimeTowerEvaluation {
-            status,
-            reason_code: opt_text(reason),
-            plate_id: plate_id.to_vec(),
-            blocking_object_ids: Vec::new(),
-            clearance_deficit_mm: wire::OptionalFinite::Absent(wire::Empty {}),
-            suggested_position_mm: wire::OptionalPlanarPosition::Absent(wire::Empty {}),
-            suggested_rotation_deg: wire::OptionalFinite::Absent(wire::Empty {}),
-            hardware_profile_label: opt_text(hw),
-            envelope: match env {
-                Some(e) => wire::OptionalClearanceEnvelope::Value(e),
-                None => wire::OptionalClearanceEnvelope::Absent(wire::Empty {}),
-            },
-        }
-    };
+    let empty_eval =
+        |status, reason: Option<&str>, hw: Option<&str>, env: Option<wire::ClearanceEnvelope>| {
+            wire::ShortPrimeTowerEvaluation {
+                status,
+                reason_code: opt_text(reason),
+                plate_id: plate_id.to_vec(),
+                blocking_object_ids: Vec::new(),
+                clearance_deficit_mm: wire::OptionalFinite::Absent(wire::Empty {}),
+                suggested_position_mm: wire::OptionalPlanarPosition::Absent(wire::Empty {}),
+                suggested_rotation_deg: wire::OptionalFinite::Absent(wire::Empty {}),
+                hardware_profile_label: opt_text(hw),
+                envelope: match env {
+                    Some(e) => wire::OptionalClearanceEnvelope::Value(e),
+                    None => wire::OptionalClearanceEnvelope::Absent(wire::Empty {}),
+                },
+            }
+        };
 
     let Some(plate) = crate::ids::PlateId::try_from_utf16(plate_id.to_vec())
         .ok()
@@ -1473,30 +1511,31 @@ pub fn evaluate_plate(
         (fp, excluded, evaluate_candidate(&hf, profile, fp, z_offset))
     });
 
-    if let Some((fp, excluded, ref check)) = current_check {
-        if check.clear && !excluded {
-            let status = if currently_enabled {
-                wire::ShortPrimeTowerStatus::EnabledSafe
-            } else {
-                wire::ShortPrimeTowerStatus::Available
-            };
-            return wire::ShortPrimeTowerEvaluation {
-                status,
-                reason_code: opt_text(None),
-                plate_id: plate_id.to_vec(),
-                blocking_object_ids: Vec::new(),
-                clearance_deficit_mm: wire::OptionalFinite::Absent(wire::Empty {}),
-                suggested_position_mm: wire::OptionalPlanarPosition::Value(vec![
-                    plate.wipe_tower.as_ref().unwrap().position_mm[0].get(),
-                    plate.wipe_tower.as_ref().unwrap().position_mm[1].get(),
-                ]),
-                suggested_rotation_deg: wire::OptionalFinite::Value(
-                    plate.wipe_tower.as_ref().unwrap().rotation_deg.get(),
-                ),
-                hardware_profile_label: opt_text(Some(profile.label)),
-                envelope: wire::OptionalClearanceEnvelope::Value(profile.to_wire(Some(fp))),
-            };
-        }
+    if let Some((fp, excluded, ref check)) = current_check
+        && check.clear
+        && !excluded
+    {
+        let status = if currently_enabled {
+            wire::ShortPrimeTowerStatus::EnabledSafe
+        } else {
+            wire::ShortPrimeTowerStatus::Available
+        };
+        return wire::ShortPrimeTowerEvaluation {
+            status,
+            reason_code: opt_text(None),
+            plate_id: plate_id.to_vec(),
+            blocking_object_ids: Vec::new(),
+            clearance_deficit_mm: wire::OptionalFinite::Absent(wire::Empty {}),
+            suggested_position_mm: wire::OptionalPlanarPosition::Value(vec![
+                plate.wipe_tower.as_ref().unwrap().position_mm[0].get(),
+                plate.wipe_tower.as_ref().unwrap().position_mm[1].get(),
+            ]),
+            suggested_rotation_deg: wire::OptionalFinite::Value(
+                plate.wipe_tower.as_ref().unwrap().rotation_deg.get(),
+            ),
+            hardware_profile_label: opt_text(Some(profile.label)),
+            envelope: wire::OptionalClearanceEnvelope::Value(profile.to_wire(Some(fp))),
+        };
     }
 
     // Current placement is blocked, disabled, or excluded — search for a clear edge placement.
@@ -1734,34 +1773,32 @@ pub(crate) fn find_mesh_clear_wipe_tower_position(
     assets: &AssetSnapshot,
     plate: &ProjectPlate,
 ) -> Option<([f64; 2], f64)> {
-    let bed_arr = super::wipe_tower::printable_area(
-        merged_config(state, plate, "printable_area"),
-    )
-    .or_else(|| {
-        resolve_hardware_profile(state, plate).ok().map(|p| {
-            [
-                p.bed_rect_mm.x_min,
-                p.bed_rect_mm.y_min,
-                p.bed_rect_mm.x_max,
-                p.bed_rect_mm.y_max,
-            ]
-        })
-    })?;
+    let bed_arr = super::wipe_tower::printable_area(merged_config(state, plate, "printable_area"))
+        .or_else(|| {
+            resolve_hardware_profile(state, plate).ok().map(|p| {
+                [
+                    p.bed_rect_mm.x_min,
+                    p.bed_rect_mm.y_min,
+                    p.bed_rect_mm.x_max,
+                    p.bed_rect_mm.y_max,
+                ]
+            })
+        })?;
     let bed = Rect {
         x_min: bed_arr[0],
         y_min: bed_arr[1],
         x_max: bed_arr[2],
         y_max: bed_arr[3],
     };
-    let exclude_rect = super::wipe_tower::printable_area(
-        merged_config(state, plate, "bed_exclude_area"),
-    )
-    .map(|r| Rect {
-        x_min: r[0],
-        y_min: r[1],
-        x_max: r[2],
-        y_max: r[3],
-    });
+    let exclude_rect =
+        super::wipe_tower::printable_area(merged_config(state, plate, "bed_exclude_area")).map(
+            |r| Rect {
+                x_min: r[0],
+                y_min: r[1],
+                x_max: r[2],
+                y_max: r[3],
+            },
+        );
     let (width_mm, margin_mm) = crate::slicing::preflight::wipe_tower_footprint(state, plate);
     let tower_w = width_mm.max(1.0);
     let tower_d = tower_w;

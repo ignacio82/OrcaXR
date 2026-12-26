@@ -212,9 +212,6 @@ function computeProjectStateIssues(state: ProjectState): ValidationIssue[] {
       if (plate.wipeTower.filamentId && !filamentIds.has(plate.wipeTower.filamentId)) {
         add('dangling-filament', `${platePath}.wipeTower.filamentId`, 'Unknown filament reference');
       }
-      if (plate.wipeTower.noSparseLayers !== undefined && typeof plate.wipeTower.noSparseLayers !== 'boolean') {
-        add('invalid-wipe-tower', `${platePath}.wipeTower.noSparseLayers`, 'noSparseLayers must be a boolean');
-      }
     }
 
     plate.objects.forEach((object, objectIndex) => {
