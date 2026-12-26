@@ -1,9 +1,9 @@
 {
   "version": 1,
   "sources": {
-    "web/src/project/serialization/bbsCore.ts": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194",
+    "web/src/project/serialization/bbsCore.ts": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
-    "testdata/cross-platform/bbs-model-vectors.json": "b5598206d339c306ac398266436ff22fab3c6c5f9a25e427efab25f53c8da981"
+    "testdata/cross-platform/bbs-model-vectors.json": "05301690cbd4ec9dd40021a5563fb7494861843b211e13665518e750e5a684cb"
   },
   "cases": [
     {

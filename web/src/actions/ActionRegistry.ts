@@ -177,6 +177,17 @@ export interface ActionInvocation {
   };
   /** Optional wave-overhang calibration coupon preset (`screening` default). */
   readonly waveCouponPreset?: 'screening' | 'cantilever';
+  /** Optional parameters for `support_interface_apply` and `support_interface_clear`. */
+  readonly supportInterface?: {
+    readonly candidateSlot?: number;
+    readonly polymerFamily?: string;
+    readonly targetObjectId?: string;
+    readonly keepStandardSupports?: boolean;
+  };
+  /** Optional parameters for `short_prime_tower_apply` and `short_prime_tower_disable`. */
+  readonly shortPrimeTower?: {
+    readonly excludedCorners?: readonly ('backLeft' | 'backRight' | 'frontLeft' | 'frontRight' | 'largestClearance')[];
+  };
   /** Complete raw engine-wire settings maps guarded by their canonical source. */
   projectSettingsApply?: {
     readonly inheritedConfig: Readonly<ConfigMap>;

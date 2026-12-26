@@ -45,9 +45,9 @@ if (typeof module !== 'undefined' && module.exports) {
 } else if (typeof window === 'undefined') {
   // ---------- service worker context ----------
   const CACHE_PREFIX = 'orcaxr-coi-';
-  const SHELL_CACHE = `${CACHE_PREFIX}shell-v4`;
-  const SLICER_CACHE = `${CACHE_PREFIX}slicer-v1`;
-  const PROJECT_CORE_CACHE = `${CACHE_PREFIX}project-core-v1`;
+  const SHELL_CACHE = `${CACHE_PREFIX}shell-v5`;
+  const SLICER_CACHE = `${CACHE_PREFIX}slicer-v2`;
+  const PROJECT_CORE_CACHE = `${CACHE_PREFIX}project-core-v2`;
   const CAD_CORE_CACHE = `${CACHE_PREFIX}cad-core-v1`;
 
   const withIsolationHeaders = (res) => {

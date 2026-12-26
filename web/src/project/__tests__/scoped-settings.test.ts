@@ -12,11 +12,14 @@ import {
   InMemoryAssetRepository,
   ProjectStore,
   SelectionStore,
+  SetPlateWipeTowerCommand,
   SetProjectSettingsOverridesCommand,
   SetScopedOverridesCommand,
   SettingScopeError,
   StaleScopedOverrideError,
+  SyncPhysicalFilamentsFromPrinterCommand,
   UnknownScopedOverrideTargetError,
+  UuidIdSource,
   canonicalStringify,
   entityId,
   explainScopedSetting,
@@ -28,6 +31,7 @@ import {
   scopedConfigBytes,
   scopedOverrideSnapshot,
   scopesForSetting,
+  seededRandom,
   settingScopeAllows,
   validateScopedOverrides,
   SETTING_SCOPE_KEYS,
@@ -331,6 +335,79 @@ test('routes the project scope to its own base/override/effective triple', () =>
     () => projectScopeUpdate(project.getSnapshot(), { not_a_setting: 1 }),
     (error: unknown) => error instanceof SettingScopeError,
   );
+});
+
+test('composes SyncPhysicalFilaments, SetProjectSettingsOverrides, SetScopedOverrides, and SetPlateWipeTower in one atomic transaction with single-step undo and redo', () => {
+  const { fixture, project, bus } = harness();
+  const entry = project.getSnapshot();
+  const beforeBytes = canonicalStringify(entry.state);
+  const beforeHash = entry.hash;
+  const guard = { sourceRevision: entry.revision, sourceHash: entry.hash };
+  const projectUpdate = projectScopeUpdate(entry, {
+    independent_support_layer_height: '0',
+  });
+  const ids = new UuidIdSource(seededRandom(0x55aa));
+
+  bus.transaction('Apply easy-release support interface', () => {
+    bus.execute(
+      new SyncPhysicalFilamentsFromPrinterCommand(
+        [
+          {
+            toolId: 2,
+            color: '#f5f5f5',
+            material: 'PLA',
+            subType: 'Breakaway',
+            vendor: 'Snapmaker',
+            presetId: 'filament:Snapmaker Breakaway Support For PLA @U1',
+            config: { filament_is_support: '1', nozzle_temperature: '210' },
+          },
+        ],
+        ids,
+      ),
+    );
+    bus.execute(
+      new SetProjectSettingsOverridesCommand(guard, {
+        inheritedConfig: projectUpdate.inheritedConfig,
+        overrides: projectUpdate.overrides,
+      }),
+    );
+    bus.execute(
+      new SetScopedOverridesCommand(
+        guard,
+        { scope: 'object', objectId: fixture.object.id },
+        {
+          enable_support: '1',
+          support_interface_filament: '3',
+          support_top_z_distance: '0',
+        },
+      ),
+    );
+    bus.execute(
+      new SetPlateWipeTowerCommand(fixture.state.plates[0].id, {
+        enabled: true,
+        positionMm: [20, 200],
+        rotationDeg: 0,
+        filamentId: fixture.ids.physical0,
+      }),
+    );
+  });
+
+  assert.equal(bus.getHistorySnapshot().undoCount, 1);
+  const after = project.getSnapshot();
+  const afterHash = after.hash;
+  assert.equal(
+    after.state.filaments.physical.some((f) => f.toolId === 2),
+    true,
+  );
+  assert.equal(after.state.config.independent_support_layer_height, '0');
+  assert.equal(after.state.plates[0].objects[0].config.support_interface_filament, '3');
+  assert.equal(after.state.plates[0].wipeTower?.enabled, true);
+
+  assert.equal(bus.undo(), true);
+  assert.equal(project.getSnapshot().hash, beforeHash);
+  assert.equal(canonicalStringify(project.getSnapshot().state), beforeBytes);
+  assert.equal(bus.redo(), true);
+  assert.equal(project.getSnapshot().hash, afterHash);
 });
 
 console.log(`\nScoped setting overrides: ${passed} tests passed.`);

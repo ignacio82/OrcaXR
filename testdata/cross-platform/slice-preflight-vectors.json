@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/slicing/preflight.ts",
-      "sha256": "f7e04820d4ae60d9a33238ea17f1497b0cc6be57a5eb20babf3528ed056a2800"
+      "sha256": "82d8144a7429e82b06a355fd35c0a479b0c74d35976a1961246dab3d911c7efd"
     },
     {
       "path": "web/src/project/slicing/sparseRemap.ts",
@@ -19,7 +19,7 @@
     },
     {
       "path": "web/src/project/objects/wipeTowerPlacement.ts",
-      "sha256": "828661cfc5ce1d68d511405269c90bd7c46cfdecb0e8aaa90888d8aaeea04f0b"
+      "sha256": "86f5f12ba08c11c3ac68035d52e25528d7c0e4115cb1e2a4eadd6d044c5b4965"
     },
     {
       "path": "web/src/project/objects/bounds.ts",
@@ -31,7 +31,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
+      "sha256": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8"
     },
     {
       "path": "web/src/project/domain/selectors.ts",

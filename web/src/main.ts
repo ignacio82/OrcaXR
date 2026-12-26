@@ -658,12 +658,13 @@ function setupDomUI(
     }
   });
 
-  surfaces.bind(workspace, 'onRequestPrinterFilamentQuery', async () => {
+  surfaces.bind(workspace, 'onRequestPrinterFilamentQuery', async (signal?: AbortSignal) => {
     if (!printerCfg.host.trim()) return null;
     try {
-      const { transport, handshake } = await connectConfiguredPrinter();
+      const { transport, handshake } = await connectConfiguredPrinter(signal);
       if (!handshake.capabilities.klippyConnected) return null;
-      const slots = await queryMoonrakerFilamentSlots(transport);
+      const slots = await queryMoonrakerFilamentSlots(transport, signal);
+      if (slots.length > 0) workspace.setPassivePrinterFilamentSlots(slots);
       return slots.length > 0 ? slots : null;
     } catch {
       return null;
@@ -2626,6 +2627,16 @@ function setupDomUI(
         if (!invoked) throw new Error('Reveal is unavailable for this preflight entity.');
         return;
       }
+      if (action.id === 'auto-place-short-tower') {
+        const invoked = await registry.invoke('short_prime_tower_apply', 'dom-inspector', actionCtx, uiState.get());
+        if (!invoked) throw new Error('Auto-moving the short prime tower is unavailable.');
+        return;
+      }
+      if (action.id === 'disable-short-tower') {
+        const invoked = await registry.invoke('short_prime_tower_disable', 'dom-inspector', actionCtx, uiState.get());
+        if (!invoked) throw new Error('Disabling Short Prime Tower is unavailable.');
+        return;
+      }
       const selected = await registry.invoke('objects_select', 'dom-inspector', actionCtx, uiState.get(), {
         objectsSelection: { refs: [action.entity], primary: action.entity },
       });
@@ -4447,7 +4458,11 @@ function setupDomUI(
     const { mountSettingsEditors } = await scope.import(import('./ui/dom/mountSettingsEditors'));
     const settingsHost = document.getElementById('settings-inspector-host');
     if (!settingsHost) throw new Error('The settings surface is missing. Reload the application.');
-    await mountSettingsEditors({ workspace, registry, actionCtx, uiState, settingsHost, statusText }, scope);
+    const supportInterfaceHost = document.getElementById('support-interface-host');
+    await mountSettingsEditors(
+      { workspace, registry, actionCtx, uiState, settingsHost, supportInterfaceHost, statusText },
+      scope,
+    );
   });
   // One port serves the flat card and the headset panel: the same read, the
   // same canonical commit, the same error line. The headset needs it even
@@ -4719,6 +4734,9 @@ function setupDomUI(
   // registered so they are struck from every entry as it is recorded, not on
   // the way out.
   const diagnostics = new DiagnosticsRecorder();
+  surfaces.bind(workspace, 'onDiagnosticEvent', (level, scope, message, data) =>
+    diagnostics.record(level, scope, message, data),
+  );
   surfaces.listen(window, 'error', (event) => diagnostics.recordError('window', event.error ?? event.message));
   surfaces.listen(window, 'unhandledrejection', (event) => diagnostics.recordError('promise', event.reason));
 

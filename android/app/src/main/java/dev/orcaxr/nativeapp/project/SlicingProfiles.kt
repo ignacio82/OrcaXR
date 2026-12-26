@@ -54,6 +54,7 @@ class SlicingProfiles(context: Context, private val publish: (ProfilesView) -> U
     private val preferences = context.getSharedPreferences("orcaxr.profiles", Context.MODE_PRIVATE)
     // Written on the project worker; the preflight target reads them on the project's authority.
     @Volatile private var catalog: ProfileCatalog? = null
+    val loadedCatalog: ProfileCatalog? get() = catalog
     @Volatile private var live = LiveSlicingChoice.EMPTY
     @Volatile private var authored = false
     private var feedback: Pair<List<String>, Boolean> = emptyList<String>() to false
@@ -200,11 +201,17 @@ class SlicingProfiles(context: Context, private val publish: (ProfilesView) -> U
                         is ProjectIntents.OptionalText.Value -> text(v.value).trim().ifEmpty { null }
                         is ProjectIntents.OptionalText.Absent -> null
                     }
+                    fun flag(key: String): Boolean {
+                        val raw = cfg.entries.firstOrNull { text(it.key) == key }?.let { text(it.value).trim().lowercase() }
+                        return raw == "1" || raw == "true"
+                    }
                     candidates += FilamentPresetCandidate(
                         presetId = text(entry.filamentPresetId),
                         presetName = text(entry.filamentPresetName).ifEmpty { text(entry.filamentName) },
                         material = material,
                         vendor = vendor,
+                        isSupport = flag("filament_is_support"),
+                        isSoluble = flag("filament_soluble"),
                     )
                 }
             }
@@ -239,6 +246,10 @@ class SlicingProfiles(context: Context, private val publish: (ProfilesView) -> U
             val toolId = slot.slotIndex.toInt()
             if (toolId < 0 || toolId >= nextPresetIds.size) continue
             val material = text(slot.material).trim()
+            val materialRaw = when (val r = slot.materialRaw) {
+                is ProjectIntents.OptionalText.Value -> text(r.value).trim().ifEmpty { null }
+                is ProjectIntents.OptionalText.Absent -> null
+            }
             val subType = when (val s = slot.subType) {
                 is ProjectIntents.OptionalText.Value -> text(s.value).trim().ifEmpty { null }
                 is ProjectIntents.OptionalText.Absent -> null
@@ -246,7 +257,12 @@ class SlicingProfiles(context: Context, private val publish: (ProfilesView) -> U
             val vendor = text(slot.vendor).trim().ifEmpty { null }
             if (material.isEmpty()) continue
 
-            val reported = ReportedFilamentSlot(material = material, subType = subType, vendor = vendor)
+            val reported = ReportedFilamentSlot(
+                material = material,
+                subType = subType,
+                vendor = vendor,
+                materialRaw = materialRaw,
+            )
             val currentPresetId = nextPresetIds[toolId]
             val bound = candidates.find { it.presetId == currentPresetId }
             if (bound != null && FilamentPresetMatching.filamentPresetAgreesWithSlot(bound, reported)) {

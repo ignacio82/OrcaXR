@@ -132,3 +132,39 @@ impl GcodeSession {
         Ok(out)
     }
 }
+
+/// Standalone streaming UTF-8 causal 2.5D heightmap & 3-bucket macro verifier
+/// for Short Prime Tower (No Sparse Layers). Callers push <= 64 KiB UTF-8 chunks.
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+pub struct ShortTowerVerifier {
+    inner: Option<orcaxr_gcode::short_tower_verify::ShortTowerVerifier>,
+}
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+impl ShortTowerVerifier {
+    #[wasm_bindgen(constructor)]
+    pub fn new(envelope_json: &str) -> Result<ShortTowerVerifier, JsValue> {
+        let inner = orcaxr_gcode::short_tower_verify::ShortTowerVerifier::from_json(
+            envelope_json,
+            None,
+            Default::default(),
+        )
+        .map_err(|e| JsValue::from_str(&e))?;
+        Ok(Self { inner: Some(inner) })
+    }
+    #[wasm_bindgen(js_name = pushUtf8)]
+    pub fn push_utf8(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        let Some(verifier) = self.inner.as_mut() else {
+            return Err(JsValue::from_str("closed"));
+        };
+        verifier.push_utf8(bytes);
+        Ok(())
+    }
+    pub fn finish(&mut self) -> Result<String, JsValue> {
+        let Some(verifier) = self.inner.take() else {
+            return Err(JsValue::from_str("closed"));
+        };
+        Ok(verifier.finish_json())
+    }
+}

@@ -162,7 +162,37 @@ const overflow = plate(
 const unlit = plate("unlit", 11, {}, [copy(first.objects[0], "unlit")], {
   wipeTower: { enabled: false, positionMm: [40, 40], rotationDeg: 0 },
 });
-state.plates.push(towered, stacked, ribbedOn, thin, negative, endless, overflow, unlit);
+const coned = plate(
+  "coned",
+  12,
+  {
+    printable_area: ["0x0", "250x0", "250x250", "0x250"],
+    prime_tower_width: 35,
+    wipe_tower_cone_angle: 30,
+  },
+  [copy(stackedObject, "coned")],
+);
+const excluded = plate(
+  "excluded",
+  13,
+  {
+    printable_area: ["0x0", "250x0", "250x250", "0x250"],
+    prime_tower_width: 35,
+    bed_exclude_area: ["0x200", "80x200", "80x250", "0x250"],
+  },
+  [],
+);
+const fullyExcluded = plate(
+  "fully-excluded",
+  14,
+  {
+    printable_area: ["0x0", "250x0", "250x250", "0x250"],
+    prime_tower_width: 35,
+    bed_exclude_area: ["0x0", "250x0", "250x250", "0x250"],
+  },
+  [],
+);
+state.plates.push(towered, stacked, ribbedOn, thin, negative, endless, overflow, unlit, coned, excluded, fullyExcluded);
 assertValidProjectState(state);
 const assets = new InMemoryAssetRepository();
 for (const payload of fixture.assets)
@@ -237,6 +267,9 @@ place("bare plate with a negative size", bare.id, {
 place("unknown plate", "import:plate:missing", {
   bedSizeMm: { value: [250, 250] },
 });
+place("coned plate with tall model", coned.id);
+place("excluded back-left corner", excluded.id, { bias: { value: "backLeft" } });
+place("fully excluded bed gives negative clearance", fullyExcluded.id);
 
 // --- Ghosts -----------------------------------------------------------------------
 const ghostCases = [];

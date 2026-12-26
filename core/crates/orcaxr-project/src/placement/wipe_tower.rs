@@ -7,6 +7,7 @@
 //! exactly as the browser reads them.
 use super::{bounds_with, text};
 use crate::assets::AssetRepository;
+use crate::js_math;
 use crate::js_math::convert::{is_space, number, value_to_number, value_to_string};
 use crate::model::{ProjectPlate, ProjectState, VolumeRole};
 use orcaxr_contracts::{canonical::Value, project_intent_types as wire};
@@ -209,6 +210,49 @@ fn printable_area_rect(value: Option<&Value>) -> Option<Rect> {
     .valid()
 }
 
+/// Extra outward footprint margin from `wipe_tower_cone_angle` (`WipeTower2::get_wipe_tower_cone_base`).
+fn cone_angle_margin(
+    state: &ProjectState,
+    plate: &ProjectPlate,
+    max_model_height_mm: f64,
+    tower_w: f64,
+    tower_d: f64,
+) -> f64 {
+    if !max_model_height_mm.is_finite() || max_model_height_mm <= 0.0 {
+        return 0.0;
+    }
+    let merged = |name: &str| -> Option<Value> {
+        let lookup = |config: &Value| match config {
+            Value::Object(fields) => fields.get(&key(name)).cloned(),
+            _ => None,
+        };
+        lookup(plate.config.value()).or_else(|| lookup(state.config.value()))
+    };
+    let wall = match merged("wipe_tower_wall_type") {
+        None | Some(Value::Null) => String::new(),
+        Some(value) => String::from_utf16_lossy(&value_to_string(&value)),
+    };
+    let wall: String = wall
+        .trim_matches(is_space)
+        .chars()
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if wall != "cone" {
+        return 0.0;
+    }
+    let Some(angle_deg) = numeric(merged("wipe_tower_cone_angle").as_ref()) else {
+        return 0.0;
+    };
+    if angle_deg <= 0.0 {
+        return 0.0;
+    }
+    let clamped = js_min(angle_deg, 89.0);
+    let rad = (clamped / 2.0) * std::f64::consts::PI / 180.0;
+    let cone_r = js_math::tan(rad) * max_model_height_mm;
+    let half_min_side = js_min(tower_w, tower_d) / 2.0;
+    js_max(0.0, cone_r - half_min_side)
+}
+
 /// `printableAreaRect` as `[xMin, yMin, xMax, yMax]`, for the workspace bed.
 pub(super) fn printable_area(value: Option<&Value>) -> Option<[f64; 4]> {
     printable_area_rect(value).map(|r| [r.x_min, r.y_min, r.x_max, r.y_max])
@@ -357,6 +401,7 @@ pub fn plan(
     };
     let snapshot = assets.capture_internal();
     let mut parts = Vec::new();
+    let mut max_model_height_mm = 0.0f64;
     for object in plate.objects.iter() {
         for instance in object.instances.iter() {
             if !instance.printable {
@@ -370,6 +415,9 @@ pub fn plan(
                 None,
                 &roles,
             ) {
+                if b.max[2].is_finite() && b.max[2] > max_model_height_mm {
+                    max_model_height_mm = b.max[2];
+                }
                 parts.push(Rect {
                     x_min: b.min[0],
                     y_min: b.min[1],
@@ -379,7 +427,13 @@ pub fn plan(
             }
         }
     }
-    let margin = optional(&request.margin_mm).unwrap_or_else(|| footprint_margin(state, plate));
+    let margin = optional(&request.margin_mm).unwrap_or_else(|| {
+        footprint_margin(state, plate)
+            + cone_angle_margin(state, plate, max_model_height_mm, tower_w, tower_d)
+    });
+    let exclude_area = present(plate.config.value(), "bed_exclude_area")
+        .or_else(|| present(state.config.value(), "bed_exclude_area"));
+    let exclude_rect = printable_area_rect(exclude_area);
     let safety = optional(&request.safety_mm).unwrap_or(5.0);
     let bias = match &request.bias {
         wire::OptionalWipeTowerBias::Value(bias) => *bias,
@@ -427,16 +481,22 @@ pub fn plan(
                 y_max: y + foot_d,
             };
             let guard = footprint.expand(safety);
-            let clearance = parts
+            let mut clearance_mm = parts
                 .iter()
                 .map(|p| clearance(&guard, p))
                 .reduce(js_min)
                 .unwrap_or(f64::INFINITY);
+            if let Some(exclude) = exclude_rect.as_ref() {
+                let exclude_clearance = clearance(&footprint, exclude);
+                if exclude_clearance < 0.0 {
+                    clearance_mm = js_min(clearance_mm, exclude_clearance);
+                }
+            }
             Ranked {
                 label,
                 x,
                 y,
-                clearance,
+                clearance: clearance_mm,
                 footprint,
             }
         })
@@ -481,6 +541,7 @@ pub fn plan(
                 Some(id) => wire::OptionalId::Value(id.as_utf16().to_vec()),
                 None => wire::OptionalId::Absent(wire::Empty {}),
             },
+            no_sparse_layers: wire::PatchFlag::Keep(wire::Empty {}),
         },
     })
 }
@@ -542,12 +603,20 @@ pub fn ghost(
     // `!(top > 0)`: no part, or none above the bed.
     let stand_in = top.is_nan() || top <= 0.0;
     let [x, y] = tower.position_mm.map(|n| n.get());
+    let width_mm = js_max(GHOST_MIN_WIDTH_MM, width);
+    let (bx_min, by_min, _, _) =
+        crate::slicing::preflight::rotated_tower_body_aabb(x, y, width_mm, width_mm, tower.rotation_deg.get());
+    let short_tower_envelope = match super::short_tower::short_tower_envelope_for_ghost(state, plate) {
+        Some(env) => wire::OptionalShortTowerEnvelope::Value(env),
+        None => wire::OptionalShortTowerEnvelope::Absent(wire::Empty {}),
+    };
     let ghost = wire::WipeTowerGhost {
-        position_mm: vec![x, y],
-        width_mm: js_max(GHOST_MIN_WIDTH_MM, width),
+        position_mm: vec![bx_min, by_min],
+        width_mm,
         height_mm: if stand_in { GHOST_STAND_IN_MM } else { top },
         stand_in,
         margin_mm: margin,
+        short_tower_envelope,
     };
     if ![x, y, ghost.width_mm, ghost.height_mm, ghost.margin_mm]
         .iter()

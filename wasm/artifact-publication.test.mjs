@@ -348,3 +348,38 @@ test("simultaneous first publishers leave one complete readable deployment", asy
     await f.close();
   }
 });
+
+test("publishing newer sets retains current plus one previous set and prunes older ones", async () => {
+  const f = await fixture();
+  const sourceDir = path.join(f.root, "wasm/dist");
+  const destination = path.join(f.root, "server/wasm-artifacts");
+  try {
+    const publishVersion = async (payload, mtimeOffsetSec) => {
+      const next = structuredClone(f.manifest);
+      next.outputs["slic3r.wasm"] = sha256(payload);
+      await fs.writeFile(path.join(sourceDir, "slic3r.wasm"), payload);
+      await fs.writeFile(
+        path.join(sourceDir, "artifact-provenance.json"),
+        JSON.stringify(next),
+      );
+      const published = await publishArtifactSet(sourceDir, destination, next);
+      const stamp = new Date(Date.now() + mtimeOffsetSec * 1000);
+      await fs.chmod(published.directory, 0o755);
+      await fs.utimes(published.directory, stamp, stamp);
+      await fs.chmod(published.directory, 0o555);
+      return published;
+    };
+    const first = await publishVersion("engine-v1", -30);
+    const second = await publishVersion("engine-v2", -20);
+    const third = await publishVersion("engine-v3", -10);
+    const sets = (await fs.readdir(path.join(destination, "sets"))).sort();
+    assert.deepEqual(sets, [second.identity, third.identity].sort());
+    assert.equal(
+      verifyArtifactSet(path.join(destination, "current")).identity,
+      third.identity,
+    );
+    await assert.rejects(fs.lstat(first.directory), { code: "ENOENT" });
+  } finally {
+    await f.close();
+  }
+});

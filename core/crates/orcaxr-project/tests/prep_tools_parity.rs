@@ -531,6 +531,7 @@ fn variable_layer_height_conflict_diagnostics_detect_all_three_cases() {
         position_mm: [Number::new(100.0).unwrap(), Number::new(100.0).unwrap()],
         rotation_deg: Number::new(0.0).unwrap(),
         filament_id: None,
+        no_sparse_layers: None,
         extra: ExtraFields::default(),
     }));
     let mut objects = plate.objects.to_vec();

@@ -1,8 +1,11 @@
 import { compareCanonicalText } from '../project/domain/canonical';
-import type { FilamentId, PlateId } from '../project/domain/ids';
+import type { FilamentId, ObjectId, PlateId } from '../project/domain/ids';
+import { effectivePlateNoSparseLayers, type ShortPrimeTowerEvaluation } from '../project/objects/shortPrimeTower';
 import type {
   CanonicalSlicePreflightPort,
   CanonicalSlicePreflightResult,
+  SlicePreflightAction,
+  SlicePreflightCode,
   SlicePreflightConstraints,
   SlicePreflightIssue,
   ToolFilamentConstraints,
@@ -237,19 +240,25 @@ export function deriveLiveProfilePreflightConstraints(
 export class LiveProfileSlicePreflight implements CanonicalSlicePreflightPort {
   private readonly validator: CanonicalSlicePreflightValidator;
 
-  constructor(readonly derivation: LiveProfileConstraintDerivation) {
+  constructor(
+    readonly derivation: LiveProfileConstraintDerivation,
+    private readonly shortTowerForPlate?: (plateId: PlateId) => ShortPrimeTowerEvaluation | undefined,
+  ) {
     this.validator = new CanonicalSlicePreflightValidator(derivation.constraints);
   }
 
   evaluate(snapshot: CanonicalProjectSliceSnapshot, plateId: PlateId): CanonicalSlicePreflightResult {
     const canonical = this.validator.evaluate(snapshot, plateId);
-    if (this.derivation.blockingDiagnostics.length === 0) return canonical;
+    const extra: SlicePreflightIssue[] = [];
+    for (const diagnostic of this.derivation.blockingDiagnostics) {
+      extra.push(profileDiagnosticIssue(diagnostic, snapshot));
+    }
+    const shortTowerIssue = shortPrimeTowerPreflightIssue(snapshot, plateId, this.shortTowerForPlate?.(plateId));
+    if (shortTowerIssue) extra.push(shortTowerIssue);
+    if (extra.length === 0) return canonical;
 
-    const profileIssues = this.derivation.blockingDiagnostics.map((diagnostic) =>
-      profileDiagnosticIssue(diagnostic, snapshot),
-    );
     const issues = Object.freeze(
-      [...canonical.issues, ...profileIssues].sort(
+      [...canonical.issues, ...extra].sort(
         (left, right) =>
           severityRank(left.severity) - severityRank(right.severity) ||
           compareCanonicalText(left.code, right.code) ||
@@ -264,6 +273,108 @@ export class LiveProfileSlicePreflight implements CanonicalSlicePreflightPort {
       issues,
     });
   }
+}
+
+function shortPrimeTowerPreflightIssue(
+  snapshot: CanonicalProjectSliceSnapshot,
+  plateId: PlateId,
+  evaluation: ShortPrimeTowerEvaluation | undefined,
+): SlicePreflightIssue | undefined {
+  const plate = snapshot.state.plates.find((candidate) => candidate.id === plateId);
+  if (!plate?.wipeTower?.enabled || !effectivePlateNoSparseLayers(snapshot.state, plate)) {
+    return undefined;
+  }
+  const plateEntity = { kind: 'plate' as const, id: plateId };
+  const disableAction: SlicePreflightAction = {
+    id: 'disable-short-tower',
+    label: 'Use Full-Height Prime Tower',
+    entity: plateEntity,
+  };
+  if (!evaluation || evaluation.status === 'unavailableTypescriptFallback') {
+    return Object.freeze({
+      id: `error:wipe-tower-short-engine-unsupported:${plateId}:fallback`,
+      code: 'wipe-tower-short-engine-unsupported' as SlicePreflightCode,
+      severity: 'error' as const,
+      message:
+        'Short Prime Tower requires the Rust project core for clearance verification; slicing is blocked in TypeScript fallback mode.',
+      help: 'Reload with the Rust project core enabled, or switch back to a full-height prime tower.',
+      path: `plates.${plateId}.wipeTower.noSparseLayers`,
+      entities: Object.freeze([plateEntity]),
+      actions: Object.freeze([disableAction]),
+    });
+  }
+  if (
+    evaluation.status === 'enabledSafe' ||
+    evaluation.status === 'available' ||
+    evaluation.status === 'notNeededSingleMaterial'
+  ) {
+    return undefined;
+  }
+  let code: SlicePreflightCode;
+  let message: string;
+  let help: string;
+  const actions: SlicePreflightAction[] = [];
+  if (evaluation.status === 'unavailableUnverifiedPrinter') {
+    code = 'wipe-tower-short-unverified-printer';
+    message = 'Short Prime Tower is only verified for Snapmaker U1 and Elegoo Centauri Carbon.';
+    help = 'Switch to a verified printer profile or use a full-height prime tower.';
+  } else if (evaluation.status === 'unavailableCustomToolchangeGcode') {
+    code = 'wipe-tower-short-custom-gcode';
+    message =
+      'Custom machine or filament G-code hooks are active, so safe short-tower toolchange Z lifts cannot be guaranteed.';
+    help = 'Restore bundled G-code hooks or switch to a full-height prime tower.';
+  } else if (evaluation.status === 'unavailableIncompatibleMode') {
+    code = 'wipe-tower-short-incompatible-mode';
+    message = `Current print settings (${evaluation.reasonCode ?? 'incompatible'}) conflict with Short Prime Tower.`;
+    help = 'Adjust the conflicting print setting or switch to a full-height prime tower.';
+  } else if (evaluation.reasonCode === 'modelHeightExceedsSafeZCeiling') {
+    code = 'wipe-tower-short-clearance-conflict';
+    message = 'A model on this plate exceeds the safe printhead lift ceiling for Short Prime Tower.';
+    help = 'Lower or scale the tall model, or switch to a full-height prime tower.';
+  } else {
+    code = 'wipe-tower-short-clearance-conflict';
+    const deficit =
+      evaluation.clearanceDeficitMm !== undefined ? ` (deficit ${evaluation.clearanceDeficitMm.toFixed(1)} mm)` : '';
+    message =
+      evaluation.status === 'enabledNeedsRelocation'
+        ? `The current prime tower position lacks printhead or gantry clearance${deficit}.`
+        : `No corner on this plate has sufficient printhead and gantry clearance for Short Prime Tower${deficit}.`;
+    help =
+      evaluation.status === 'enabledNeedsRelocation'
+        ? 'Move the prime tower to the suggested clear corner, or use a full-height prime tower.'
+        : 'Move or scale blocking parts, or use a full-height prime tower.';
+    if (evaluation.status === 'enabledNeedsRelocation' && evaluation.suggestedPositionMm) {
+      actions.push({
+        id: 'auto-place-short-tower',
+        label: 'Auto-Move Tower',
+        entity: plateEntity,
+      });
+    }
+  }
+  const entities: Array<
+    { readonly kind: 'plate'; readonly id: PlateId } | { readonly kind: 'object'; readonly id: ObjectId }
+  > = [plateEntity];
+  for (const id of evaluation.blockingObjectIds) {
+    entities.push({ kind: 'object', id: id as ObjectId });
+  }
+  if (evaluation.blockingObjectIds.length > 0) {
+    actions.push({
+      id: 'reveal',
+      label: 'Reveal blocking part',
+      entity: { kind: 'object', id: evaluation.blockingObjectIds[0] as ObjectId },
+    });
+  }
+  actions.push(disableAction);
+  return Object.freeze({
+    id: `error:${code}:${plateId}`,
+    code,
+    severity: 'error' as const,
+    message,
+    help,
+    path: `plates.${plateId}.wipeTower.noSparseLayers`,
+    entities: Object.freeze(entities),
+    actions: Object.freeze(actions),
+  });
 }
 
 function profileDiagnosticIssue(

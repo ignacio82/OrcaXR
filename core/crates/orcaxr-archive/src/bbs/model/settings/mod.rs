@@ -7,7 +7,10 @@ mod json;
 mod mixed;
 mod reset;
 mod write;
-use super::{Authoring as Model, eq, field, layout};
+use super::{
+    Authoring as Model, PhysicalExportLayout, build_physical_export_layout, eq, field, layout,
+    truthy_config_flag,
+};
 use crate::bbs::numbers;
 use orcaxr_contracts::canonical::Value;
 use orcaxr_project::model::*;
@@ -50,6 +53,8 @@ pub enum Warning {
     RelativeExtruderReset,
     WipeTowerRotations,
     WipeTowerEnabledStates,
+    WipeTowerFilaments,
+    WipeTowerNoSparseLayers,
     ApproximateGradient { mixed: usize },
     ApproximateCycle { mixed: usize },
     ApproximateMatch { mixed: usize },
@@ -156,8 +161,8 @@ impl<'m, 'a> Authoring<'m, 'a> {
             budget.derived(1)?;
             fields.insert(Cow::Borrowed(k.as_slice()), Projection::Source(v));
         }
-        let mut physical = BTreeMap::new();
-        for (i, f) in model.state.filaments.physical.iter().enumerate() {
+        let export_layout = build_physical_export_layout(model.state);
+        for f in model.state.filaments.physical.iter() {
             check(&mut cancelled)?;
             budget.record()?;
             for text in [
@@ -175,8 +180,8 @@ impl<'m, 'a> Authoring<'m, 'a> {
                 budget.text(text.units())?;
             }
             budget.config(f.config.value(), 0, &mut cancelled)?;
-            physical.insert(f.id.as_utf16(), i + 1);
         }
+        let physical = export_layout.slot_by_id.clone();
         let mut s = Self {
             model,
             fields,
@@ -210,10 +215,11 @@ impl<'m, 'a> Authoring<'m, 'a> {
             "filament_type",
             "filament_vendor",
         ] {
-            budget.derived(model.state.filaments.physical.len())?;
+            budget.derived(export_layout.entries.len())?;
             let mut rows = Vec::new();
-            for f in model.state.filaments.physical.iter() {
+            for entry in &export_layout.entries {
                 check(&mut cancelled)?;
+                let f = entry.filament;
                 rows.push(match key {
                     "filament_colour" => {
                         Atom::Color(layout::color(f.color.units())[..7].try_into().unwrap())
@@ -245,19 +251,55 @@ impl<'m, 'a> Authoring<'m, 'a> {
         }
         let filaments = &model.state.filaments.physical;
         if !filaments.is_empty() && filaments.iter().all(|f| f.nozzle_diameter_mm.is_some()) {
-            budget.derived(filaments.len())?;
-            s.set(
-                "nozzle_diameter",
-                Projection::Vector(
-                    filaments
-                        .iter()
-                        .map(|f| Atom::Number(f.nozzle_diameter_mm.unwrap().get()))
-                        .collect(),
-                ),
-                &mut budget,
-            )?;
+            let nozzles = if export_layout.is_single_extruder_mm {
+                budget.derived(1)?;
+                vec![Atom::Number(filaments[0].nozzle_diameter_mm.unwrap().get())]
+            } else if export_layout.is_multi_head_toolchanger {
+                let target_len = export_layout
+                    .base_nozzle_len
+                    .max(export_layout.entries.len());
+                budget.derived(target_len)?;
+                let raw_nozzle = match field(model.state.config.value(), "nozzle_diameter") {
+                    Some(Value::Array(items)) => items.as_slice(),
+                    _ => &[],
+                };
+                let fallback_nozzle = filaments
+                    .iter()
+                    .find(|f| f.enabled)
+                    .unwrap_or(&filaments[0])
+                    .nozzle_diameter_mm
+                    .unwrap()
+                    .get();
+                let mut out = Vec::with_capacity(target_len);
+                for idx in 0..target_len {
+                    if idx < export_layout.entries.len() {
+                        out.push(Atom::Number(
+                            export_layout.entries[idx]
+                                .filament
+                                .nozzle_diameter_mm
+                                .unwrap()
+                                .get(),
+                        ));
+                    } else if let Some(existing) =
+                        raw_nozzle.get(idx).filter(|v| !matches!(v, Value::Null))
+                    {
+                        out.push(Atom::Value(existing));
+                    } else {
+                        out.push(Atom::Number(fallback_nozzle));
+                    }
+                }
+                out
+            } else {
+                budget.derived(export_layout.entries.len())?;
+                export_layout
+                    .entries
+                    .iter()
+                    .map(|e| Atom::Number(e.filament.nozzle_diameter_mm.unwrap().get()))
+                    .collect()
+            };
+            s.set("nozzle_diameter", Projection::Vector(nozzles), &mut budget)?;
         }
-        s.filament_vectors(&mut budget, &mut cancelled)?;
+        s.filament_vectors(&export_layout, &mut budget, &mut cancelled)?;
         s.reset(&mut budget, &mut cancelled)?;
         s.wipe_towers(&mut budget, &mut cancelled)?;
         s.rows = mixed::prepare(
@@ -305,16 +347,22 @@ impl<'m, 'a> Authoring<'m, 'a> {
     }
     fn filament_vectors(
         &mut self,
+        export_layout: &PhysicalExportLayout<'a>,
         budget: &mut Budget,
         c: &mut impl FnMut() -> bool,
     ) -> Result<(), Error> {
-        let physical = &self.model.state.filaments.physical;
-        if physical.is_empty() {
+        let entries = &export_layout.entries;
+        if entries.is_empty() {
             return Ok(());
         }
         for key in filament_keys::KEYS {
             check(c)?;
-            if self.get(key).and_then(Projection::array_len) == Some(physical.len()) {
+            let any_filament_override = entries
+                .iter()
+                .any(|e| field(e.filament.config.value(), key).is_some());
+            if !any_filament_override
+                && self.get(key).and_then(Projection::array_len) == Some(entries.len())
+            {
                 continue;
             }
             let base = field(self.model.state.config.value(), key);
@@ -332,9 +380,9 @@ impl<'m, 'a> Authoring<'m, 'a> {
                 }
             };
             let mut fallback = None;
-            for (i, f) in physical.iter().enumerate() {
+            for (i, e) in entries.iter().enumerate() {
                 check(c)?;
-                if let Some(v) = pick(i, f) {
+                if let Some(v) = pick(i, e.filament) {
                     fallback = Some(v);
                     break;
                 }
@@ -342,12 +390,12 @@ impl<'m, 'a> Authoring<'m, 'a> {
             let Some(fallback) = fallback else {
                 continue;
             };
-            budget.derived(physical.len())?;
+            budget.derived(entries.len())?;
             let mut values = Vec::new();
-            for (i, f) in physical.iter().enumerate() {
+            for (i, e) in entries.iter().enumerate() {
                 check(c)?;
                 values.push(Atom::Value(
-                    pick(i, f)
+                    pick(i, e.filament)
                         .filter(|v| !matches!(v, Value::Null))
                         .unwrap_or(fallback),
                 ));
@@ -365,10 +413,18 @@ impl<'m, 'a> Authoring<'m, 'a> {
         let mut mixed_rotation = false;
         let mut enabled = 0;
         let mut filament = None;
+        let mut mixed_filament = false;
+        let project_no_sparse = truthy_config_flag(self.source("wipe_tower_no_sparse_layers"));
+        let mut no_sparse_true = 0usize;
+        let mut no_sparse_false = 0usize;
+        let mut any_explicit_no_sparse = false;
         for p in &self.model.plates {
             check(c)?;
             budget.record()?;
             if let Some(t) = &p.wipe_tower {
+                if t.no_sparse_layers.is_some() {
+                    any_explicit_no_sparse = true;
+                }
                 if let Some(id) = &t.filament_id {
                     budget.text(id.as_utf16())?;
                 }
@@ -376,17 +432,42 @@ impl<'m, 'a> Authoring<'m, 'a> {
                     continue;
                 }
                 enabled += 1;
+                if t.no_sparse_layers.unwrap_or(project_no_sparse) {
+                    no_sparse_true += 1;
+                } else {
+                    no_sparse_false += 1;
+                }
                 if rotation.is_some_and(|r| r != t.rotation_deg.get()) {
                     mixed_rotation = true;
                 } else if rotation.is_none() {
                     rotation = Some(t.rotation_deg.get());
                 }
-                if filament.is_none() {
-                    filament = t.filament_id.as_ref();
+                if let Some(id) = t.filament_id.as_ref() {
+                    if let Some(first) = filament {
+                        if first != id {
+                            mixed_filament = true;
+                        }
+                    } else {
+                        filament = Some(id);
+                    }
                 }
             }
         }
         if enabled == 0 {
+            if truthy_config_flag(self.source("enable_prime_tower")) {
+                self.set(
+                    "enable_prime_tower",
+                    Projection::Scalar(Atom::Bool(false)),
+                    budget,
+                )?;
+            }
+            if project_no_sparse || any_explicit_no_sparse {
+                self.set(
+                    "wipe_tower_no_sparse_layers",
+                    Projection::Scalar(Atom::Bool(false)),
+                    budget,
+                )?;
+            }
             return Ok(());
         }
         self.set(
@@ -394,6 +475,23 @@ impl<'m, 'a> Authoring<'m, 'a> {
             Projection::Scalar(Atom::Bool(true)),
             budget,
         )?;
+        let all_no_sparse = no_sparse_true == enabled && no_sparse_false == 0;
+        if no_sparse_true > 0 && no_sparse_false > 0 {
+            self.warnings.push(Warning::WipeTowerNoSparseLayers);
+        }
+        if all_no_sparse {
+            self.set(
+                "wipe_tower_no_sparse_layers",
+                Projection::Scalar(Atom::Bool(true)),
+                budget,
+            )?;
+        } else if project_no_sparse || any_explicit_no_sparse {
+            self.set(
+                "wipe_tower_no_sparse_layers",
+                Projection::Scalar(Atom::Bool(false)),
+                budget,
+            )?;
+        }
         for (axis, key) in ["wipe_tower_x", "wipe_tower_y"].into_iter().enumerate() {
             budget.derived(self.model.plates.len())?;
             let values = self
@@ -420,6 +518,9 @@ impl<'m, 'a> Authoring<'m, 'a> {
         }
         if enabled < self.model.plates.len() {
             self.warnings.push(Warning::WipeTowerEnabledStates);
+        }
+        if mixed_filament {
+            self.warnings.push(Warning::WipeTowerFilaments);
         }
         if let Some(slot) = filament.and_then(|id| self.model.slots.get(id.as_utf16())) {
             self.set(

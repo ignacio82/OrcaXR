@@ -201,6 +201,8 @@ class MainActivity : ComponentActivity() {
     private var palette by mutableStateOf(false)
     /** Whether the floating 2D/Foldable Workspace Printer Drawer is open. */
     private var printerDrawerOpen by mutableStateOf(false)
+    /** Pending host-enforced confirmation handoff for Voice/AI Easy-Release spool adoption. */
+    private var pendingSupportInterfaceHandoff by mutableStateOf<dev.orcaxr.nativeapp.ai.VoiceHandoff.SupportInterface?>(null)
     /** Whether the keyboard opened it: someone typing on keys needs no on-screen keyboard over it. */
     private var paletteFromKeys = false
     /** Whether the window's arrangement shows the Workspace's 3D view now. */
@@ -444,6 +446,20 @@ class MainActivity : ComponentActivity() {
                     capturedGuard = handoff.capturedGuard,
                 )
             }
+        }
+        voiceModel.onSupportInterfaceHandoff = { handoff ->
+            runOnUiThread {
+                pendingSupportInterfaceHandoff = handoff
+            }
+        }
+        device.onFilamentSlotsObserved = { slots ->
+            project.updatePassivePrinterSlots(slots)
+        }
+        device.onConnectionSessionChanged = {
+            project.bumpPrinterSessionGeneration()
+        }
+        project.fetchPrinterFilamentSlots = {
+            device.queryFilamentSlots()
         }
         McpManager.initialize(
             appContext = applicationContext,
@@ -1040,7 +1056,53 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 }
-                if (project.showAiAssistantDialog) AiAssistantDialog(project::dismissAiAssistantDialog)
+                if (project.showAiAssistantDialog) {
+                    AiAssistantDialog(
+                        onDismiss = project::dismissAiAssistantDialog,
+                        onSupportInterfaceHandoff = { pendingSupportInterfaceHandoff = it },
+                    )
+                }
+                pendingSupportInterfaceHandoff?.let { handoff ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { pendingSupportInterfaceHandoff = null },
+                        title = {
+                            androidx.compose.material3.Text(
+                                androidx.compose.ui.res.stringResource(R.string.support_interface_voice_confirm_title),
+                            )
+                        },
+                        text = {
+                            androidx.compose.material3.Text(
+                                androidx.compose.ui.res.stringResource(
+                                    R.string.support_interface_voice_confirm_detail,
+                                    handoff.confirmSlot.toString(),
+                                    handoff.safePresetName,
+                                ),
+                            )
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    val slot = handoff.confirmSlot
+                                    pendingSupportInterfaceHandoff = null
+                                    project.applySupportInterface(candidateSlot = slot)
+                                },
+                            ) {
+                                androidx.compose.material3.Text(
+                                    androidx.compose.ui.res.stringResource(R.string.support_interface_voice_confirm_apply),
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = { pendingSupportInterfaceHandoff = null },
+                            ) {
+                                androidx.compose.material3.Text(
+                                    androidx.compose.ui.res.stringResource(R.string.parametric_override_cancel),
+                                )
+                            }
+                        },
+                    )
+                }
                 if (project.showLanguageDialog) LanguageDialog(project::dismissLanguageDialog)
                 if (project.showTutorialDialog) TutorialDialog(project::dismissTutorialDialog)
                 if (project.showTipOfTheDayDialog) TipOfTheDayDialog(project::dismissTipOfTheDayDialog)

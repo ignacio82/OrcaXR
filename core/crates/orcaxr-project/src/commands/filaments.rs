@@ -27,17 +27,52 @@ pub(super) struct Slot {
     material: Vec<u16>,
     sub_type: Option<Vec<u16>>,
     vendor: Option<Vec<u16>>,
+    preset_id: Option<Vec<u16>>,
+    preset_hash: Option<Vec<u16>>,
+    nozzle_diameter_mm: Option<f64>,
+    config: Option<ConfigMap>,
 }
 impl Slot {
-    fn from_wire(slot: wire::PrinterSlot) -> Self {
-        Self {
+    fn from_wire(slot: wire::PrinterSlot) -> Result<Self, PreparationError> {
+        let config = match slot.config {
+            wire::OptionalJsonText::Absent(_) => None,
+            wire::OptionalJsonText::Value(units) => Some(
+                parse_config_object(&units)
+                    .map_err(|_| PreparationError::Domain(Text::from_utf8("Printer slot config must be a JSON object")))?,
+            ),
+        };
+        let nozzle_diameter_mm = match slot.nozzle_diameter_mm {
+            wire::OptionalFinite::Absent(_) => None,
+            wire::OptionalFinite::Value(v) => Some(v),
+        };
+        Ok(Self {
             tool: slot.tool_id,
             color: slot.color,
             material: slot.material,
             sub_type: optional_text(slot.sub_type),
             vendor: optional_text(slot.vendor),
-        }
+            preset_id: optional_text(slot.preset_id),
+            preset_hash: optional_text(slot.preset_hash),
+            nozzle_diameter_mm,
+            config,
+        })
     }
+}
+fn parse_config_object(units: &[u16]) -> Result<ConfigMap, ()> {
+    let text = String::from_utf16(units).map_err(|_| ())?;
+    let parsed = orcaxr_contracts::canonical::parse_javascript(
+        &text,
+        orcaxr_contracts::canonical::JsonLimits {
+            bytes: 256 * 1024,
+            nodes: 4096,
+            depth: 32,
+        },
+    )
+    .map_err(|_| ())?;
+    if !matches!(parsed, Value::Object(_)) {
+        return Err(());
+    }
+    JsonObject::new(parsed).map_err(|_| ())
 }
 /// The material in `config.filament_type`, where the 3MF and preflight read it.
 fn with_filament_type<E>(
@@ -45,6 +80,20 @@ fn with_filament_type<E>(
     material: &[u16],
 ) -> Result<ConfigMap, CommandError<E>> {
     let mut map = fields(&Some(config.clone()));
+    map.insert(u("filament_type"), Value::String(material.to_vec()));
+    json_object(map)
+}
+fn merge_slot_config<E>(
+    base: &ConfigMap,
+    overlay: Option<&ConfigMap>,
+    material: &[u16],
+) -> Result<ConfigMap, CommandError<E>> {
+    let mut map = fields(&Some(base.clone()));
+    if let Some(extra) = overlay {
+        for (k, v) in fields(&Some(extra.clone())) {
+            map.insert(k, v);
+        }
+    }
     map.insert(u("filament_type"), Value::String(material.to_vec()));
     json_object(map)
 }
@@ -76,6 +125,7 @@ pub(super) enum Op {
     RemovePhysical {
         filament_id: PhysicalFilamentId,
         replacement_filament_id: Option<FilamentId>,
+        clear_support_references: bool,
     },
 }
 #[derive(Clone)]
@@ -450,7 +500,7 @@ impl FilamentCommand {
                     &u(" reported no material"),
                 ])));
             }
-            slots.push(Slot::from_wire(slot));
+            slots.push(Slot::from_wire(slot)?);
         }
         Ok(Self::new(
             Op::Sync {
@@ -562,6 +612,7 @@ impl FilamentCommand {
             Op::RemovePhysical {
                 filament_id,
                 replacement_filament_id,
+                clear_support_references: v.clear_support_references,
             },
             Text::from_utf8("Remove filament"),
         ))
@@ -626,7 +677,13 @@ impl FilamentCommand {
             Op::RemovePhysical {
                 filament_id,
                 replacement_filament_id,
-            } => remove_physical(state, filament_id, replacement_filament_id.as_ref()),
+                clear_support_references,
+            } => remove_physical(
+                state,
+                filament_id,
+                replacement_filament_id.as_ref(),
+                *clear_support_references,
+            ),
         }
     }
     /// `buildNext`: mutate a copy and validate it like `assertValidProjectState`.
@@ -1139,10 +1196,172 @@ fn trim_config_slot(config: &ConfigMap, removed_index: usize, old_len: usize) ->
     }
 }
 
+fn parse_support_slot_val(v: Option<&Value>) -> Option<usize> {
+    match v {
+        Some(Value::Number(n))
+            if n.is_finite() && *n >= 1.0 && n.fract() == 0.0 && *n <= 64.0 =>
+        {
+            Some(*n as usize)
+        }
+        Some(Value::String(s)) => {
+            let trimmed = trim(s);
+            let text = String::from_utf16_lossy(trimmed);
+            let parsed = text.parse::<usize>().ok()?;
+            (parsed >= 1).then_some(parsed)
+        }
+        _ => None,
+    }
+}
+
+fn config_has_support_slot(config: &ConfigMap, target_slot: usize) -> bool {
+    let Value::Object(map) = config.value() else {
+        return false;
+    };
+    ["support_filament", "support_interface_filament"]
+        .into_iter()
+        .any(|key| parse_support_slot_val(map.get(&u(key))) == Some(target_slot))
+}
+
+fn has_support_slot_reference(state: &ProjectState, target_slot: usize) -> bool {
+    if config_has_support_slot(&state.config, target_slot)
+        || state
+            .settings_overrides
+            .as_ref()
+            .is_some_and(|c| config_has_support_slot(c, target_slot))
+        || state
+            .settings_base_config
+            .as_ref()
+            .is_some_and(|c| config_has_support_slot(c, target_slot))
+    {
+        return true;
+    }
+    state.plates.iter().any(|plate| {
+        if config_has_support_slot(&plate.config, target_slot) {
+            return true;
+        }
+        plate.objects.iter().any(|object| {
+            config_has_support_slot(&object.config, target_slot)
+                || object
+                    .volumes
+                    .iter()
+                    .any(|v| config_has_support_slot(&v.config, target_slot))
+                || object
+                    .layer_ranges
+                    .iter()
+                    .any(|r| config_has_support_slot(&r.config, target_slot))
+        })
+    })
+}
+
+fn rewrite_support_slot_config(
+    config: &ConfigMap,
+    removed_slot: usize,
+    old_len: usize,
+    replacement_slot: usize,
+) -> Option<ConfigMap> {
+    let Value::Object(map) = config.value() else {
+        return None;
+    };
+    let mut updated = map.clone();
+    let mut changed = false;
+    for key_str in ["support_filament", "support_interface_filament"] {
+        let key = u(key_str);
+        let Some(current) = parse_support_slot_val(updated.get(&key)) else {
+            continue;
+        };
+        if current == removed_slot {
+            updated.insert(key, Value::String(u(&replacement_slot.to_string())));
+            changed = true;
+        } else if current > removed_slot && current <= old_len {
+            updated.insert(key, Value::String(u(&(current - 1).to_string())));
+            changed = true;
+        }
+    }
+    changed.then(|| ConfigMap::from_value(Value::Object(updated)).expect("config map stays object"))
+}
+
+fn remap_support_slot_references(
+    state: &mut ProjectState,
+    removed_slot: usize,
+    old_len: usize,
+    replacement_slot: usize,
+) {
+    if let Some(next) = rewrite_support_slot_config(&state.config, removed_slot, old_len, replacement_slot) {
+        state.config = next;
+    }
+    if let Some(ov) = &state.settings_overrides
+        && let Some(next) = rewrite_support_slot_config(ov, removed_slot, old_len, replacement_slot)
+    {
+        state.settings_overrides = Some(next);
+    }
+    if let Some(base) = &state.settings_base_config
+        && let Some(next) = rewrite_support_slot_config(base, removed_slot, old_len, replacement_slot)
+    {
+        state.settings_base_config = Some(next);
+    }
+    let mut plates = state.plates.to_vec();
+    let mut plates_changed = false;
+    for plate_arc in plates.iter_mut() {
+        let plate_cfg = rewrite_support_slot_config(&plate_arc.config, removed_slot, old_len, replacement_slot);
+        let mut objects_changed = false;
+        let mut objects = plate_arc.objects.to_vec();
+        for obj_arc in objects.iter_mut() {
+            let obj_cfg = rewrite_support_slot_config(&obj_arc.config, removed_slot, old_len, replacement_slot);
+            let mut vols_changed = false;
+            let mut volumes = obj_arc.volumes.to_vec();
+            for v_arc in volumes.iter_mut() {
+                if let Some(v_cfg) =
+                    rewrite_support_slot_config(&v_arc.config, removed_slot, old_len, replacement_slot)
+                {
+                    Arc::make_mut(v_arc).config = v_cfg;
+                    vols_changed = true;
+                }
+            }
+            let mut ranges_changed = false;
+            let mut ranges = obj_arc.layer_ranges.to_vec();
+            for r_arc in ranges.iter_mut() {
+                if let Some(r_cfg) =
+                    rewrite_support_slot_config(&r_arc.config, removed_slot, old_len, replacement_slot)
+                {
+                    Arc::make_mut(r_arc).config = r_cfg;
+                    ranges_changed = true;
+                }
+            }
+            if obj_cfg.is_some() || vols_changed || ranges_changed {
+                let obj = Arc::make_mut(obj_arc);
+                if let Some(c) = obj_cfg {
+                    obj.config = c;
+                }
+                if vols_changed {
+                    obj.volumes = volumes.into();
+                }
+                if ranges_changed {
+                    obj.layer_ranges = ranges.into();
+                }
+                objects_changed = true;
+            }
+        }
+        if plate_cfg.is_some() || objects_changed {
+            let plate = Arc::make_mut(plate_arc);
+            if let Some(c) = plate_cfg {
+                plate.config = c;
+            }
+            if objects_changed {
+                plate.objects = objects.into();
+            }
+            plates_changed = true;
+        }
+    }
+    if plates_changed {
+        state.plates = plates.into();
+    }
+}
+
 fn remove_physical<E>(
     state: &mut ProjectState,
     filament_id: &PhysicalFilamentId,
     replacement: Option<&FilamentId>,
+    clear_support_references: bool,
 ) -> Result<(), CommandError<E>> {
     use crate::filaments::usage::{layer_event_filament_id, paint_color_has_match};
 
@@ -1155,6 +1374,7 @@ fn remove_physical<E>(
     else {
         return Err(domain(&[&u("Unknown filament "), target_u16]));
     };
+    let removed_slot = state.filaments.physical[removed_index].tool_id.get().trunc() as usize + 1;
     let old_len = state.filaments.physical.len();
     if old_len <= 1 {
         return Err(CommandError::domain(
@@ -1230,6 +1450,13 @@ fn remove_physical<E>(
             })
         })
     });
+
+    let used_by_supports = has_support_slot_reference(state, removed_slot);
+    if used_by_supports && !clear_support_references && replacement.is_none() {
+        return Err(CommandError::domain(
+            "Filament is still used by support settings; choose a replacement filament or clear support references first",
+        ));
+    }
 
     let mut collapsed_mixed: Vec<MixedFilamentId> = Vec::new();
     if used_by_mixed || used_by_events || used_by_plates {
@@ -1400,6 +1627,20 @@ fn remove_physical<E>(
         printer.tool_count = number(new_len.max(1) as f64)?;
         state.printer = printer;
     }
+    let replacement_physical_slot = if !clear_support_references
+        && let Some(rep) = replacement
+    {
+        state
+            .filaments
+            .physical
+            .iter()
+            .find(|f| f.id.as_utf16() == rep.as_utf16())
+            .map(|f| f.tool_id.get().trunc() as usize + 1)
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    remap_support_slot_references(state, removed_slot, old_len, replacement_physical_slot);
     state.config = trim_config_slot(&state.config, removed_index, old_len);
     if let Some(base) = &state.settings_base_config {
         state.settings_base_config = Some(trim_config_slot(base, removed_index, old_len));
@@ -1753,17 +1994,36 @@ fn sync<E>(
     for slot in slots {
         let name = slot_name(slot);
         let vendor = slot.vendor.as_deref().map(trim).filter(|v| !v.is_empty());
+        let preset_id = slot.preset_id.as_deref().map(trim).filter(|v| !v.is_empty());
+        let preset_hash = slot
+            .preset_hash
+            .as_deref()
+            .map(trim)
+            .filter(|v| !v.is_empty());
+        let nozzle_diameter_mm = slot
+            .nozzle_diameter_mm
+            .filter(|n| n.is_finite() && *n > 0.0);
         match by_tool.get(&(slot.tool as f64).to_bits()) {
             Some(&i) => {
                 let filament = Arc::make_mut(&mut physical[i]);
                 filament.color = Text::new(slot.color.clone());
                 filament.material = Text::new(slot.material.clone());
-                filament.config = with_filament_type(&filament.config, &slot.material)?;
+                filament.config =
+                    merge_slot_config(&filament.config, slot.config.as_ref(), &slot.material)?;
                 if let Some(name) = &name {
                     filament.name = Text::new(name.clone());
                 }
                 if let Some(vendor) = vendor {
                     filament.vendor = Some(Text::new(vendor.to_vec()));
+                }
+                if let Some(preset_id) = preset_id {
+                    filament.preset_id = Some(Text::new(preset_id.to_vec()));
+                }
+                if let Some(preset_hash) = preset_hash {
+                    filament.preset_hash = Some(Text::new(preset_hash.to_vec()));
+                }
+                if let Some(d) = nozzle_diameter_mm {
+                    filament.nozzle_diameter_mm = Some(number(d)?);
                 }
             }
             None => {
@@ -1787,13 +2047,16 @@ fn sync<E>(
                             .unwrap_or_else(|| u(&format!("Tool {}", slot.tool + 1))),
                     ),
                     tool_id: number(slot.tool as f64)?,
-                    preset_id: None,
-                    preset_hash: None,
+                    preset_id: preset_id.map(|v| Text::new(v.to_vec())),
+                    preset_hash: preset_hash.map(|v| Text::new(v.to_vec())),
                     material: Text::new(slot.material.clone()),
                     vendor: vendor.map(|v| Text::new(v.to_vec())),
                     color: Text::new(slot.color.clone()),
-                    nozzle_diameter_mm: None,
-                    config: with_filament_type(&empty, &slot.material)?,
+                    nozzle_diameter_mm: match nozzle_diameter_mm {
+                        Some(d) => Some(number(d)?),
+                        None => None,
+                    },
+                    config: merge_slot_config(&empty, slot.config.as_ref(), &slot.material)?,
                     enabled: true,
                     extension_data: None,
                     extra: ExtraFields::default(),
@@ -1890,7 +2153,11 @@ impl Recreate {
             .into_iter()
             .map(super::mixed::mixed_filament)
             .collect::<Result<Vec<_>, _>>()?;
-        let slots = v.printer_slots.into_iter().map(Slot::from_wire).collect();
+        let slots = v
+            .printer_slots
+            .into_iter()
+            .map(Slot::from_wire)
+            .collect::<Result<Vec<_>, _>>()?;
         let candidates = v
             .candidate_tools
             .into_iter()

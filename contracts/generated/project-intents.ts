@@ -381,6 +381,14 @@ const shapes = {
       "value": "EditText"
     }
   },
+  "PatchFlag": {
+    "kind": "union",
+    "variants": {
+      "keep": "Empty",
+      "clear": "Empty",
+      "value": "Flag"
+    }
+  },
   "AddLayerEvent": {
     "kind": "object",
     "fields": {
@@ -616,6 +624,19 @@ const shapes = {
     "min": 0,
     "max": 9007199254740991
   },
+  "JsonText": {
+    "kind": "array",
+    "items": "Unit",
+    "min": 0,
+    "max": 131072
+  },
+  "OptionalJsonText": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "JsonText"
+    }
+  },
   "PrinterSlot": {
     "kind": "object",
     "fields": {
@@ -623,7 +644,11 @@ const shapes = {
       "color": "EditText",
       "material": "EditText",
       "subType": "OptionalText",
-      "vendor": "OptionalText"
+      "vendor": "OptionalText",
+      "presetId": "OptionalText",
+      "presetHash": "OptionalText",
+      "nozzleDiameterMm": "OptionalFinite",
+      "config": "OptionalJsonText"
     }
   },
   "PrinterSlots": {
@@ -637,19 +662,6 @@ const shapes = {
     "fields": {
       "slots": "PrinterSlots",
       "newFilamentIds": "OptionalIds"
-    }
-  },
-  "JsonText": {
-    "kind": "array",
-    "items": "Unit",
-    "min": 0,
-    "max": 131072
-  },
-  "OptionalJsonText": {
-    "kind": "union",
-    "variants": {
-      "absent": "Empty",
-      "value": "JsonText"
     }
   },
   "Weights": {
@@ -835,7 +847,8 @@ const shapes = {
     "kind": "object",
     "fields": {
       "filamentId": "Id",
-      "replacementFilamentId": "OptionalId"
+      "replacementFilamentId": "OptionalId",
+      "clearSupportReferences": "Flag"
     }
   },
   "SourceRevision": {
@@ -1009,7 +1022,8 @@ const shapes = {
       "enabled": "Flag",
       "positionMm": "PlanarPosition",
       "rotationDeg": "Finite",
-      "filamentId": "OptionalId"
+      "filamentId": "OptionalId",
+      "noSparseLayers": "PatchFlag"
     }
   },
   "OptionalWipeTower": {
@@ -1554,7 +1568,12 @@ const shapes = {
       "wipeTowerRequiresRelativeE",
       "wipeTowerOozePreventionConflict",
       "wipeTowerMixedExtruderDiameters",
-      "unsafeCustomGcode"
+      "unsafeCustomGcode",
+      "wipeTowerShortClearanceConflict",
+      "wipeTowerShortUnverifiedPrinter",
+      "wipeTowerShortIncompatibleMode",
+      "wipeTowerShortCustomGcode",
+      "wipeTowerShortEngineUnsupported"
     ]
   },
   "PreflightSeverity": {
@@ -1573,7 +1592,9 @@ const shapes = {
       "chooseFilament",
       "chooseProfile",
       "editCustomGcode",
-      "disableWipeTower"
+      "disableWipeTower",
+      "autoPlaceShortTower",
+      "disableShortTower"
     ]
   },
   "PreflightEntity": {
@@ -3726,6 +3747,97 @@ const shapes = {
       "plateId": "Id"
     }
   },
+  "ShortTowerExtents": {
+    "kind": "object",
+    "fields": {
+      "negX": "Finite",
+      "posX": "Finite",
+      "negY": "Finite",
+      "posY": "Finite"
+    }
+  },
+  "GantryYBand": {
+    "kind": "object",
+    "fields": {
+      "negY": "Finite",
+      "posY": "Finite"
+    }
+  },
+  "WipeTowerRectList": {
+    "kind": "array",
+    "items": "WipeTowerRect",
+    "min": 0,
+    "max": 8
+  },
+  "ClearanceEnvelope": {
+    "kind": "object",
+    "fields": {
+      "bedRectMm": "WipeTowerRect",
+      "maxSafeZMm": "Finite",
+      "shroudExtentsMm": "ShortTowerExtents",
+      "gantryRodClearanceMm": "Finite",
+      "gantryYBandMm": "GantryYBand",
+      "dockMacroSafeZMarginMm": "Finite",
+      "startPurgeKeepoutsMm": "WipeTowerRectList",
+      "bedExcludeRectsMm": "WipeTowerRectList",
+      "expectedTowerRectMm": "OptionalWipeTowerRect"
+    }
+  },
+  "OptionalClearanceEnvelope": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ClearanceEnvelope"
+    }
+  },
+  "ShortTowerFailureMode": {
+    "kind": "enum",
+    "values": [
+      "toolheadShroud",
+      "gantryRodBand",
+      "opaqueMacroLowZ",
+      "unknownOpaqueMacro",
+      "lowZUnknownXy",
+      "missingLayerMarkers",
+      "unclosedPrimeTower",
+      "layerZeroFootprintOverlap",
+      "budgetExceeded"
+    ]
+  },
+  "ShortTowerWitness": {
+    "kind": "object",
+    "fields": {
+      "lineNumber": "Counter",
+      "failureMode": "ShortTowerFailureMode",
+      "nozzleXyzMm": "Vector",
+      "obstacleXyzMm": "Vector",
+      "requiredClearanceMm": "Finite",
+      "actualClearanceMm": "Finite"
+    }
+  },
+  "OptionalShortTowerWitness": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ShortTowerWitness"
+    }
+  },
+  "ShortTowerEnvelope": {
+    "kind": "object",
+    "fields": {
+      "shroudBoxMm": "WipeTowerRect",
+      "gantryBandBoxMm": "WipeTowerRect",
+      "safeHeightCeilingMm": "Finite",
+      "witness": "OptionalShortTowerWitness"
+    }
+  },
+  "OptionalShortTowerEnvelope": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ShortTowerEnvelope"
+    }
+  },
   "WipeTowerGhost": {
     "kind": "object",
     "fields": {
@@ -3733,7 +3845,8 @@ const shapes = {
       "widthMm": "Finite",
       "heightMm": "Finite",
       "standIn": "Flag",
-      "marginMm": "Finite"
+      "marginMm": "Finite",
+      "shortTowerEnvelope": "OptionalShortTowerEnvelope"
     }
   },
   "WipeTowerGhostRefusalCode": {
@@ -5364,7 +5477,8 @@ const shapes = {
       "tools": "ToolIndices",
       "multiMaterial": "Flag",
       "declaredColors": "TextList",
-      "declaredMaterials": "TextList"
+      "declaredMaterials": "TextList",
+      "declaredSupportFlags": "TextList"
     }
   },
   "MoonrakerFilamentSlot": {
@@ -5373,6 +5487,7 @@ const shapes = {
       "slotIndex": "Counter",
       "colorHex": "EditText",
       "material": "EditText",
+      "materialRaw": "OptionalText",
       "subType": "OptionalText",
       "vendor": "EditText"
     }
@@ -5601,6 +5716,31 @@ const shapes = {
       "value": "PrintFileIdentity"
     }
   },
+  "ShortTowerVerificationStatus": {
+    "kind": "enum",
+    "values": [
+      "passed",
+      "blocked",
+      "unverifiable"
+    ]
+  },
+  "ShortPrimeTowerVerification": {
+    "kind": "object",
+    "fields": {
+      "enabled": "Flag",
+      "status": "ShortTowerVerificationStatus",
+      "gcodeOutputHash": "EditText",
+      "hardwareProfileId": "OptionalText",
+      "witness": "OptionalShortTowerWitness"
+    }
+  },
+  "OptionalShortPrimeTowerVerification": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ShortPrimeTowerVerification"
+    }
+  },
   "PrintWorkflowIntent": {
     "kind": "object",
     "fields": {
@@ -5608,7 +5748,8 @@ const shapes = {
       "byteLength": "Counter",
       "plateName": "EditText",
       "usage": "GcodeToolUsage",
-      "outputHash": "EditText"
+      "outputHash": "EditText",
+      "shortPrimeTowerVerification": "OptionalShortPrimeTowerVerification"
     }
   },
   "PrinterUpload": {
@@ -5745,7 +5886,8 @@ const shapes = {
       "preparationUncertain",
       "startUncertain",
       "staleContext",
-      "invalidTarget"
+      "invalidTarget",
+      "shortPrimeTowerBlocked"
     ]
   },
   "PrintWorkflowFailure": {
@@ -7759,7 +7901,8 @@ const shapes = {
   "PrintabilityAuditRequest": {
     "kind": "object",
     "fields": {
-      "plateId": "OptionalId"
+      "plateId": "OptionalId",
+      "externalSlots": "MoonrakerFilamentSlots"
     }
   },
   "PrintabilityRemediationKind": {
@@ -8155,6 +8298,385 @@ const shapes = {
       "entries": "ModelColorUsageEntries",
       "remainingFilamentBudget": "Counter"
     }
+  },
+  "SupportInterfaceStatus": {
+    "kind": "enum",
+    "values": [
+      "emptyPlate",
+      "unavailable",
+      "off",
+      "active",
+      "partial",
+      "conflict"
+    ]
+  },
+  "MachineSupportCapability": {
+    "kind": "enum",
+    "values": [
+      "multiHeadToolchanger",
+      "unsupportedHardware"
+    ]
+  },
+  "SupportInterfaceScope": {
+    "kind": "enum",
+    "values": [
+      "project",
+      "perObject"
+    ]
+  },
+  "OptionalSupportInterfaceScope": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "SupportInterfaceScope"
+    }
+  },
+  "SupportRemovalMethod": {
+    "kind": "enum",
+    "values": [
+      "peelOff",
+      "waterSoluble",
+      "solventSoluble"
+    ]
+  },
+  "SupportCandidateSource": {
+    "kind": "enum",
+    "values": [
+      "inProject",
+      "printerUnsynced"
+    ]
+  },
+  "SupportInterfaceCandidate": {
+    "kind": "object",
+    "fields": {
+      "slot": "Counter",
+      "filamentId": "OptionalId",
+      "source": "SupportCandidateSource",
+      "adoptable": "Flag",
+      "matchedPresetId": "OptionalText",
+      "materialFamily": "EditText",
+      "displayName": "EditText",
+      "removalMethod": "SupportRemovalMethod",
+      "priority": "Counter",
+      "blockedReasonCode": "OptionalText"
+    }
+  },
+  "SupportInterfaceCandidateList": {
+    "kind": "array",
+    "items": "SupportInterfaceCandidate",
+    "min": 0,
+    "max": 64
+  },
+  "SupportInterfaceObjectIds": {
+    "kind": "array",
+    "items": "Id",
+    "min": 0,
+    "max": 2048
+  },
+  "SupportInterfacePolymerGroup": {
+    "kind": "object",
+    "fields": {
+      "polymerFamily": "EditText",
+      "activeSlot": "OptionalCounter",
+      "objectIds": "SupportInterfaceObjectIds",
+      "candidates": "SupportInterfaceCandidateList"
+    }
+  },
+  "SupportInterfacePolymerGroupList": {
+    "kind": "array",
+    "items": "SupportInterfacePolymerGroup",
+    "min": 0,
+    "max": 16
+  },
+  "SupportInterfaceLabels": {
+    "kind": "array",
+    "items": "Label",
+    "min": 0,
+    "max": 16
+  },
+  "SupportInterfaceSkippedObject": {
+    "kind": "object",
+    "fields": {
+      "objectId": "Id",
+      "reasonCode": "EditText",
+      "polymers": "SupportInterfaceLabels"
+    }
+  },
+  "SupportInterfaceSkippedObjectList": {
+    "kind": "array",
+    "items": "SupportInterfaceSkippedObject",
+    "min": 0,
+    "max": 2048
+  },
+  "SupportInterfaceDiagnostic": {
+    "kind": "object",
+    "fields": {
+      "code": "EditText",
+      "severity": "EditText",
+      "targetSlot": "OptionalCounter",
+      "objectIds": "SupportInterfaceObjectIds"
+    }
+  },
+  "SupportInterfaceDiagnosticList": {
+    "kind": "array",
+    "items": "SupportInterfaceDiagnostic",
+    "min": 0,
+    "max": 64
+  },
+  "SupportInterfaceImpactCodes": {
+    "kind": "array",
+    "items": "Label",
+    "min": 0,
+    "max": 32
+  },
+  "SupportInterfacePlanReport": {
+    "kind": "object",
+    "fields": {
+      "status": "SupportInterfaceStatus",
+      "customized": "Flag",
+      "scope": "OptionalSupportInterfaceScope",
+      "hardwareClass": "MachineSupportCapability",
+      "groups": "SupportInterfacePolymerGroupList",
+      "skippedObjects": "SupportInterfaceSkippedObjectList",
+      "eligibleUncoveredCount": "Counter",
+      "warnings": "SupportInterfaceDiagnosticList",
+      "conflicts": "SupportInterfaceDiagnosticList",
+      "impactCodes": "SupportInterfaceImpactCodes",
+      "wipeTowerClearanceMm": "OptionalFinite"
+    }
+  },
+  "SupportInterfaceBatchCommands": {
+    "kind": "array",
+    "items": "Command",
+    "min": 0,
+    "max": 2048
+  },
+  "SupportInterfaceEvaluateRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "OptionalId",
+      "externalSlots": "MoonrakerFilamentSlots"
+    }
+  },
+  "SupportInterfacePlanApplyRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "OptionalId",
+      "externalSlots": "MoonrakerFilamentSlots",
+      "candidateSlot": "OptionalCounter",
+      "polymerFamily": "OptionalText",
+      "targetObjectId": "OptionalId"
+    }
+  },
+  "SupportInterfacePlanClearRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "OptionalId",
+      "keepStandardSupports": "Flag"
+    }
+  },
+  "SupportInterfaceRequest": {
+    "kind": "union",
+    "variants": {
+      "evaluate": "SupportInterfaceEvaluateRequest",
+      "planApply": "SupportInterfacePlanApplyRequest",
+      "planClear": "SupportInterfacePlanClearRequest"
+    }
+  },
+  "SupportInterfaceEvaluatedReply": {
+    "kind": "object",
+    "fields": {
+      "report": "SupportInterfacePlanReport"
+    }
+  },
+  "SupportInterfacePlannedReply": {
+    "kind": "object",
+    "fields": {
+      "report": "SupportInterfacePlanReport",
+      "commands": "SupportInterfaceBatchCommands",
+      "undoLabel": "Label",
+      "requiresPrinterConfirm": "Flag",
+      "confirmSlot": "OptionalCounter",
+      "confirmPresetName": "OptionalText"
+    }
+  },
+  "SupportInterfaceRefusedReply": {
+    "kind": "object",
+    "fields": {
+      "report": "SupportInterfacePlanReport",
+      "reasonCode": "EditText"
+    }
+  },
+  "SupportInterfaceReply": {
+    "kind": "union",
+    "variants": {
+      "evaluated": "SupportInterfaceEvaluatedReply",
+      "planned": "SupportInterfacePlannedReply",
+      "refused": "SupportInterfaceRefusedReply"
+    }
+  },
+  "WipeTowerBiasList": {
+    "kind": "array",
+    "items": "WipeTowerBiasName",
+    "min": 0,
+    "max": 4
+  },
+  "ShortPrimeTowerBlockingIds": {
+    "kind": "array",
+    "items": "Id",
+    "min": 0,
+    "max": 64
+  },
+  "ShortPrimeTowerBatchCommands": {
+    "kind": "array",
+    "items": "Command",
+    "min": 1,
+    "max": 8
+  },
+  "ShortPrimeTowerStatus": {
+    "kind": "enum",
+    "values": [
+      "available",
+      "availableWithRelocation",
+      "enabledSafe",
+      "enabledNeedsRelocation",
+      "enabledBlocked",
+      "blocked",
+      "notNeededSingleMaterial",
+      "unavailableUnverifiedPrinter",
+      "unavailableCustomToolchangeGcode",
+      "unavailableIncompatibleMode"
+    ]
+  },
+  "ShortPrimeTowerEvaluateRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "excludedCorners": "WipeTowerBiasList"
+    }
+  },
+  "ShortPrimeTowerPlanEnableRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "excludedCorners": "WipeTowerBiasList",
+      "guard": "SettingsGuard"
+    }
+  },
+  "ShortPrimeTowerPlanDisableRequest": {
+    "kind": "object",
+    "fields": {
+      "plateId": "Id",
+      "guard": "SettingsGuard"
+    }
+  },
+  "ShortPrimeTowerRequest": {
+    "kind": "union",
+    "variants": {
+      "evaluate": "ShortPrimeTowerEvaluateRequest",
+      "planEnable": "ShortPrimeTowerPlanEnableRequest",
+      "planDisable": "ShortPrimeTowerPlanDisableRequest"
+    }
+  },
+  "ShortPrimeTowerEvaluation": {
+    "kind": "object",
+    "fields": {
+      "status": "ShortPrimeTowerStatus",
+      "reasonCode": "OptionalText",
+      "plateId": "Id",
+      "blockingObjectIds": "ShortPrimeTowerBlockingIds",
+      "clearanceDeficitMm": "OptionalFinite",
+      "suggestedPositionMm": "OptionalPlanarPosition",
+      "suggestedRotationDeg": "OptionalFinite",
+      "hardwareProfileLabel": "OptionalText",
+      "envelope": "OptionalClearanceEnvelope"
+    }
+  },
+  "ShortPrimeTowerPlannedReply": {
+    "kind": "object",
+    "fields": {
+      "evaluation": "ShortPrimeTowerEvaluation",
+      "commands": "ShortPrimeTowerBatchCommands",
+      "undoLabel": "Label"
+    }
+  },
+  "ShortPrimeTowerRefusedReply": {
+    "kind": "object",
+    "fields": {
+      "code": "EditText",
+      "evaluation": "ShortPrimeTowerEvaluation"
+    }
+  },
+  "ShortPrimeTowerReply": {
+    "kind": "union",
+    "variants": {
+      "evaluation": "ShortPrimeTowerEvaluation",
+      "plan": "ShortPrimeTowerPlannedReply",
+      "refused": "ShortPrimeTowerRefusedReply"
+    }
+  },
+  "FilamentPresetMatchCandidate": {
+    "kind": "object",
+    "fields": {
+      "presetId": "EditText",
+      "presetName": "EditText",
+      "material": "EditText",
+      "vendor": "OptionalText",
+      "isSupport": "Flag",
+      "isSoluble": "Flag"
+    }
+  },
+  "FilamentPresetMatchCandidates": {
+    "kind": "array",
+    "items": "FilamentPresetMatchCandidate",
+    "min": 0,
+    "max": 2048
+  },
+  "FilamentPresetMatchSlot": {
+    "kind": "object",
+    "fields": {
+      "material": "EditText",
+      "subType": "OptionalText",
+      "vendor": "OptionalText",
+      "materialRaw": "OptionalText"
+    }
+  },
+  "FilamentPresetMatchLookup": {
+    "kind": "object",
+    "fields": {
+      "candidates": "FilamentPresetMatchCandidates",
+      "slot": "FilamentPresetMatchSlot"
+    }
+  },
+  "FilamentPresetAgreesLookup": {
+    "kind": "object",
+    "fields": {
+      "candidate": "FilamentPresetMatchCandidate",
+      "slot": "FilamentPresetMatchSlot"
+    }
+  },
+  "FilamentPresetMatchRequest": {
+    "kind": "union",
+    "variants": {
+      "match": "FilamentPresetMatchLookup",
+      "agrees": "FilamentPresetAgreesLookup"
+    }
+  },
+  "FilamentPresetMatchResult": {
+    "kind": "object",
+    "fields": {
+      "presetId": "EditText",
+      "vendorMatched": "Flag",
+      "gradeMatched": "Flag"
+    }
+  },
+  "FilamentPresetMatchReply": {
+    "kind": "union",
+    "variants": {
+      "matched": "FilamentPresetMatchResult",
+      "unmatched": "Empty",
+      "agrees": "Flag"
+    }
   }
 } as const satisfies Readonly<Record<string,IntentShape>>;
 export type ProjectUnitWire = number;
@@ -8211,6 +8733,7 @@ export type ProjectOptionalIdWire = {readonly absent:ProjectEmptyWire} | {readon
 export type ProjectPatchFiniteWire = {readonly keep:ProjectEmptyWire} | {readonly clear:ProjectEmptyWire} | {readonly value:ProjectFiniteWire};
 export type ProjectPatchIdWire = {readonly keep:ProjectEmptyWire} | {readonly clear:ProjectEmptyWire} | {readonly value:ProjectIdWire};
 export type ProjectPatchTextWire = {readonly keep:ProjectEmptyWire} | {readonly clear:ProjectEmptyWire} | {readonly value:ProjectEditTextWire};
+export type ProjectPatchFlagWire = {readonly keep:ProjectEmptyWire} | {readonly clear:ProjectEmptyWire} | {readonly value:ProjectFlagWire};
 export interface ProjectAddLayerEventWire {readonly customGcodeId: ProjectIdWire;readonly plateId: ProjectIdWire;readonly eventType: ProjectLayerEventTypeWire;readonly topZMm: ProjectFiniteWire;readonly toolIndex: ProjectOptionalFiniteWire;readonly filamentId: ProjectOptionalIdWire;readonly color: ProjectOptionalTextWire;readonly message: ProjectOptionalTextWire;readonly code: ProjectOptionalTextWire;}
 export interface ProjectEditLayerEventWire {readonly customGcodeId: ProjectIdWire;readonly eventType: ProjectOptionalLayerEventTypeWire;readonly topZMm: ProjectOptionalFiniteWire;readonly toolIndex: ProjectPatchFiniteWire;readonly filamentId: ProjectPatchIdWire;readonly color: ProjectPatchTextWire;readonly message: ProjectPatchTextWire;readonly code: ProjectOptionalTextWire;}
 export interface ProjectDeleteLayerEventWire {readonly customGcodeId: ProjectIdWire;}
@@ -8242,11 +8765,11 @@ export interface ProjectSetLayerRangeFilamentWire {readonly objectId: ProjectIdW
 export interface ProjectRemapFilamentsWire {readonly sourceIds: ProjectIdsWire;readonly destinationId: ProjectIdWire;}
 export interface ProjectSetFilamentEnabledWire {readonly filamentId: ProjectIdWire;readonly enabled: ProjectFlagWire;readonly reason: ProjectOptionalTextWire;}
 export type ProjectToolSlotWire = number;
-export interface ProjectPrinterSlotWire {readonly toolId: ProjectToolSlotWire;readonly color: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly subType: ProjectOptionalTextWire;readonly vendor: ProjectOptionalTextWire;}
-export type ProjectPrinterSlotsWire = readonly ProjectPrinterSlotWire[];
-export interface ProjectSyncPhysicalFilamentsWire {readonly slots: ProjectPrinterSlotsWire;readonly newFilamentIds: ProjectOptionalIdsWire;}
 export type ProjectJsonTextWire = readonly ProjectUnitWire[];
 export type ProjectOptionalJsonTextWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectJsonTextWire};
+export interface ProjectPrinterSlotWire {readonly toolId: ProjectToolSlotWire;readonly color: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly subType: ProjectOptionalTextWire;readonly vendor: ProjectOptionalTextWire;readonly presetId: ProjectOptionalTextWire;readonly presetHash: ProjectOptionalTextWire;readonly nozzleDiameterMm: ProjectOptionalFiniteWire;readonly config: ProjectOptionalJsonTextWire;}
+export type ProjectPrinterSlotsWire = readonly ProjectPrinterSlotWire[];
+export interface ProjectSyncPhysicalFilamentsWire {readonly slots: ProjectPrinterSlotsWire;readonly newFilamentIds: ProjectOptionalIdsWire;}
 export type ProjectWeightsWire = readonly ProjectFiniteWire[];
 export interface ProjectMixedComponentInputWire {readonly filamentId: ProjectIdWire;readonly weight: ProjectFiniteWire;}
 export type ProjectMixedComponentInputsWire = readonly ProjectMixedComponentInputWire[];
@@ -8268,7 +8791,7 @@ export interface ProjectDuplicateMixedFilamentWire {readonly sourceId: ProjectId
 export interface ProjectSetMixedFilamentEnabledWire {readonly mixedFilamentId: ProjectIdWire;readonly enabled: ProjectFlagWire;readonly reason: ProjectOptionalTextWire;}
 export interface ProjectTombstoneMixedFilamentWire {readonly mixedFilamentId: ProjectIdWire;readonly reason: ProjectOptionalTextWire;}
 export interface ProjectRemoveMixedFilamentWire {readonly mixedFilamentId: ProjectIdWire;}
-export interface ProjectRemovePhysicalFilamentWire {readonly filamentId: ProjectIdWire;readonly replacementFilamentId: ProjectOptionalIdWire;}
+export interface ProjectRemovePhysicalFilamentWire {readonly filamentId: ProjectIdWire;readonly replacementFilamentId: ProjectOptionalIdWire;readonly clearSupportReferences: ProjectFlagWire;}
 export type ProjectSourceRevisionWire = number;
 export type ProjectSourceHashWire = readonly ProjectUnitWire[];
 export interface ProjectSettingsGuardWire {readonly sourceRevision: ProjectSourceRevisionWire;readonly sourceHash: ProjectSourceHashWire;}
@@ -8292,7 +8815,7 @@ export interface ProjectFacetGuardWire {readonly revision: ProjectSourceRevision
 export interface ProjectFacetStrokeWire {readonly guard: ProjectFacetGuardWire;readonly channel: ProjectFacetChannelNameWire;readonly operation: ProjectFacetStrokeOperationInputWire;readonly label: ProjectOptionalTextWire;}
 export interface ProjectRenameProjectWire {readonly name: ProjectEditTextWire;}
 export type ProjectPlanarPositionWire = readonly ProjectFiniteWire[];
-export interface ProjectWipeTowerInputWire {readonly enabled: ProjectFlagWire;readonly positionMm: ProjectPlanarPositionWire;readonly rotationDeg: ProjectFiniteWire;readonly filamentId: ProjectOptionalIdWire;}
+export interface ProjectWipeTowerInputWire {readonly enabled: ProjectFlagWire;readonly positionMm: ProjectPlanarPositionWire;readonly rotationDeg: ProjectFiniteWire;readonly filamentId: ProjectOptionalIdWire;readonly noSparseLayers: ProjectPatchFlagWire;}
 export type ProjectOptionalWipeTowerWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectWipeTowerInputWire};
 export interface ProjectSetPlateWipeTowerWire {readonly plateId: ProjectIdWire;readonly wipeTower: ProjectOptionalWipeTowerWire;readonly label: ProjectOptionalTextWire;}
 export type ProjectMixedFilamentInputsWire = readonly ProjectMixedFilamentInputWire[];
@@ -8351,9 +8874,9 @@ export type ProjectPreflightTargetWire = {readonly authored:ProjectEmptyWire} | 
 export interface ProjectPreflightBudgetWire {readonly assetBytes: ProjectCounterWire;readonly vertices: ProjectCounterWire;readonly indices: ProjectCounterWire;readonly assets: ProjectCounterWire;readonly vertexVisits: ProjectCounterWire;readonly tools: ProjectCounterWire;}
 export interface ProjectPreflightRequestWire {readonly version: ProjectVersionWire;readonly plateId: ProjectIdWire;readonly target: ProjectPreflightTargetWire;readonly budget: ProjectPreflightBudgetWire;}
 export interface ProjectPreflightSummaryWire {readonly plateId: ProjectIdWire;readonly canSlice: ProjectFlagWire;readonly blockingCount: ProjectCounterWire;readonly issueCount: ProjectCounterWire;readonly omissionCount: ProjectCounterWire;readonly printableInstanceCount: ProjectCounterWire;readonly usedFilamentCount: ProjectCounterWire;}
-export type ProjectPreflightCodeWire = "invalidProjectState" | "unknownPlate" | "plateNotPrintable" | "noPrintableInstance" | "emptyModelMesh" | "unreadableModelMesh" | "instanceOutsideBuildVolume" | "instanceBelowBuildPlate" | "instanceAabbOverlap" | "disabledFilamentAssignment" | "deletedMixedFilamentAssignment" | "disabledMixedComponent" | "incompatibleMixedComponents" | "mixedFilamentUnsupportedPrinter" | "filamentToolOutOfRange" | "filamentCountExceedsEngineLimit" | "gradientRecipeOutOfBounds" | "filamentNozzleMismatch" | "unsupportedFilamentMaterial" | "invalidFilamentTemperature" | "filamentTemperatureOutOfRange" | "missingProfileAttestation" | "wipeTowerOutsideBuildVolume" | "wipeTowerRequiresPhysicalFilament" | "wipeTowerRequiresRelativeE" | "wipeTowerOozePreventionConflict" | "wipeTowerMixedExtruderDiameters" | "unsafeCustomGcode";
+export type ProjectPreflightCodeWire = "invalidProjectState" | "unknownPlate" | "plateNotPrintable" | "noPrintableInstance" | "emptyModelMesh" | "unreadableModelMesh" | "instanceOutsideBuildVolume" | "instanceBelowBuildPlate" | "instanceAabbOverlap" | "disabledFilamentAssignment" | "deletedMixedFilamentAssignment" | "disabledMixedComponent" | "incompatibleMixedComponents" | "mixedFilamentUnsupportedPrinter" | "filamentToolOutOfRange" | "filamentCountExceedsEngineLimit" | "gradientRecipeOutOfBounds" | "filamentNozzleMismatch" | "unsupportedFilamentMaterial" | "invalidFilamentTemperature" | "filamentTemperatureOutOfRange" | "missingProfileAttestation" | "wipeTowerOutsideBuildVolume" | "wipeTowerRequiresPhysicalFilament" | "wipeTowerRequiresRelativeE" | "wipeTowerOozePreventionConflict" | "wipeTowerMixedExtruderDiameters" | "unsafeCustomGcode" | "wipeTowerShortClearanceConflict" | "wipeTowerShortUnverifiedPrinter" | "wipeTowerShortIncompatibleMode" | "wipeTowerShortCustomGcode" | "wipeTowerShortEngineUnsupported";
 export type ProjectPreflightSeverityWire = "error" | "warning";
-export type ProjectPreflightActionIdWire = "reveal" | "dropToBed" | "moveInsideBuildVolume" | "chooseFilament" | "chooseProfile" | "editCustomGcode" | "disableWipeTower";
+export type ProjectPreflightActionIdWire = "reveal" | "dropToBed" | "moveInsideBuildVolume" | "chooseFilament" | "chooseProfile" | "editCustomGcode" | "disableWipeTower" | "autoPlaceShortTower" | "disableShortTower";
 export type ProjectPreflightEntityWire = {readonly project:ProjectEmptyWire} | {readonly plate:ProjectIdWire} | {readonly object:ProjectIdWire} | {readonly volume:ProjectIdWire} | {readonly instance:ProjectIdWire} | {readonly layerRange:ProjectIdWire} | {readonly filament:ProjectIdWire};
 export type ProjectPreflightEntitiesWire = readonly ProjectPreflightEntityWire[];
 export type ProjectOptionalPreflightEntityWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPreflightEntityWire};
@@ -8604,7 +9127,17 @@ export type ProjectWipeTowerRefusalCodeWire = "unknownPlate" | "invalidBed";
 export interface ProjectWipeTowerRefusalWire {readonly code: ProjectWipeTowerRefusalCodeWire;readonly message: ProjectEditTextWire;}
 export type ProjectWipeTowerReplyWire = {readonly plan:ProjectWipeTowerPlanWire} | {readonly refused:ProjectWipeTowerRefusalWire};
 export interface ProjectWipeTowerGhostRequestWire {readonly plateId: ProjectIdWire;}
-export interface ProjectWipeTowerGhostWire {readonly positionMm: ProjectPlanarPositionWire;readonly widthMm: ProjectFiniteWire;readonly heightMm: ProjectFiniteWire;readonly standIn: ProjectFlagWire;readonly marginMm: ProjectFiniteWire;}
+export interface ProjectShortTowerExtentsWire {readonly negX: ProjectFiniteWire;readonly posX: ProjectFiniteWire;readonly negY: ProjectFiniteWire;readonly posY: ProjectFiniteWire;}
+export interface ProjectGantryYBandWire {readonly negY: ProjectFiniteWire;readonly posY: ProjectFiniteWire;}
+export type ProjectWipeTowerRectListWire = readonly ProjectWipeTowerRectWire[];
+export interface ProjectClearanceEnvelopeWire {readonly bedRectMm: ProjectWipeTowerRectWire;readonly maxSafeZMm: ProjectFiniteWire;readonly shroudExtentsMm: ProjectShortTowerExtentsWire;readonly gantryRodClearanceMm: ProjectFiniteWire;readonly gantryYBandMm: ProjectGantryYBandWire;readonly dockMacroSafeZMarginMm: ProjectFiniteWire;readonly startPurgeKeepoutsMm: ProjectWipeTowerRectListWire;readonly bedExcludeRectsMm: ProjectWipeTowerRectListWire;readonly expectedTowerRectMm: ProjectOptionalWipeTowerRectWire;}
+export type ProjectOptionalClearanceEnvelopeWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectClearanceEnvelopeWire};
+export type ProjectShortTowerFailureModeWire = "toolheadShroud" | "gantryRodBand" | "opaqueMacroLowZ" | "unknownOpaqueMacro" | "lowZUnknownXy" | "missingLayerMarkers" | "unclosedPrimeTower" | "layerZeroFootprintOverlap" | "budgetExceeded";
+export interface ProjectShortTowerWitnessWire {readonly lineNumber: ProjectCounterWire;readonly failureMode: ProjectShortTowerFailureModeWire;readonly nozzleXyzMm: ProjectVectorWire;readonly obstacleXyzMm: ProjectVectorWire;readonly requiredClearanceMm: ProjectFiniteWire;readonly actualClearanceMm: ProjectFiniteWire;}
+export type ProjectOptionalShortTowerWitnessWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectShortTowerWitnessWire};
+export interface ProjectShortTowerEnvelopeWire {readonly shroudBoxMm: ProjectWipeTowerRectWire;readonly gantryBandBoxMm: ProjectWipeTowerRectWire;readonly safeHeightCeilingMm: ProjectFiniteWire;readonly witness: ProjectOptionalShortTowerWitnessWire;}
+export type ProjectOptionalShortTowerEnvelopeWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectShortTowerEnvelopeWire};
+export interface ProjectWipeTowerGhostWire {readonly positionMm: ProjectPlanarPositionWire;readonly widthMm: ProjectFiniteWire;readonly heightMm: ProjectFiniteWire;readonly standIn: ProjectFlagWire;readonly marginMm: ProjectFiniteWire;readonly shortTowerEnvelope: ProjectOptionalShortTowerEnvelopeWire;}
 export type ProjectWipeTowerGhostRefusalCodeWire = "unknownPlate" | "nonFinite";
 export interface ProjectWipeTowerGhostRefusalWire {readonly code: ProjectWipeTowerGhostRefusalCodeWire;readonly message: ProjectEditTextWire;}
 export type ProjectWipeTowerGhostReplyWire = {readonly ghost:ProjectWipeTowerGhostWire} | {readonly none:ProjectEmptyWire} | {readonly refused:ProjectWipeTowerGhostRefusalWire};
@@ -8804,8 +9337,8 @@ export type ProjectHoldToConfirmPhaseWire = "idle" | "holding" | "fired";
 export interface ProjectHoldToConfirmStateWire {readonly phase: ProjectHoldToConfirmPhaseWire;readonly progress: ProjectFiniteWire;readonly command: ProjectOptionalPrintJobCommandWire;}
 export interface ProjectHoldToConfirmReleaseWire {readonly command: ProjectOptionalPrintJobCommandWire;readonly state: ProjectHoldToConfirmStateWire;}
 export type ProjectToolIndicesWire = readonly ProjectCounterWire[];
-export interface ProjectGcodeToolUsageWire {readonly tools: ProjectToolIndicesWire;readonly multiMaterial: ProjectFlagWire;readonly declaredColors: ProjectTextListWire;readonly declaredMaterials: ProjectTextListWire;}
-export interface ProjectMoonrakerFilamentSlotWire {readonly slotIndex: ProjectCounterWire;readonly colorHex: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly subType: ProjectOptionalTextWire;readonly vendor: ProjectEditTextWire;}
+export interface ProjectGcodeToolUsageWire {readonly tools: ProjectToolIndicesWire;readonly multiMaterial: ProjectFlagWire;readonly declaredColors: ProjectTextListWire;readonly declaredMaterials: ProjectTextListWire;readonly declaredSupportFlags: ProjectTextListWire;}
+export interface ProjectMoonrakerFilamentSlotWire {readonly slotIndex: ProjectCounterWire;readonly colorHex: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly materialRaw: ProjectOptionalTextWire;readonly subType: ProjectOptionalTextWire;readonly vendor: ProjectEditTextWire;}
 export type ProjectMoonrakerFilamentSlotsWire = readonly ProjectMoonrakerFilamentSlotWire[];
 export type ProjectOptionalMoonrakerFilamentSlotsWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectMoonrakerFilamentSlotsWire};
 export type ProjectFilamentSlotsReplyWire = {readonly slots:ProjectMoonrakerFilamentSlotsWire} | {readonly invalidResponse:ProjectEmptyWire};
@@ -8836,7 +9369,10 @@ export interface ProjectTransportFailureWire {readonly code: ProjectOptionalMoon
 export interface ProjectPrintFileIdentityWire {readonly filename: ProjectEditTextWire;readonly size: ProjectFiniteWire;readonly modified: ProjectFiniteWire;}
 export type ProjectPrintFileIdentityReplyWire = {readonly identity:ProjectPrintFileIdentityWire} | {readonly unreliable:ProjectPrinterTextWire};
 export type ProjectOptionalPrintFileIdentityWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintFileIdentityWire};
-export interface ProjectPrintWorkflowIntentWire {readonly filename: ProjectEditTextWire;readonly byteLength: ProjectCounterWire;readonly plateName: ProjectEditTextWire;readonly usage: ProjectGcodeToolUsageWire;readonly outputHash: ProjectEditTextWire;}
+export type ProjectShortTowerVerificationStatusWire = "passed" | "blocked" | "unverifiable";
+export interface ProjectShortPrimeTowerVerificationWire {readonly enabled: ProjectFlagWire;readonly status: ProjectShortTowerVerificationStatusWire;readonly gcodeOutputHash: ProjectEditTextWire;readonly hardwareProfileId: ProjectOptionalTextWire;readonly witness: ProjectOptionalShortTowerWitnessWire;}
+export type ProjectOptionalShortPrimeTowerVerificationWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectShortPrimeTowerVerificationWire};
+export interface ProjectPrintWorkflowIntentWire {readonly filename: ProjectEditTextWire;readonly byteLength: ProjectCounterWire;readonly plateName: ProjectEditTextWire;readonly usage: ProjectGcodeToolUsageWire;readonly outputHash: ProjectEditTextWire;readonly shortPrimeTowerVerification: ProjectOptionalShortPrimeTowerVerificationWire;}
 export interface ProjectPrinterUploadWire {readonly path: ProjectEditTextWire;readonly operation: ProjectEditTextWire;readonly root: ProjectEditTextWire;readonly directory: ProjectEditTextWire;readonly print: ProjectFlagWire;readonly checksum: ProjectOptionalTextWire;readonly filename: ProjectEditTextWire;readonly size: ProjectCounterWire;}
 export interface ProjectPrintOverwriteWire {readonly allowed: ProjectFlagWire;readonly existing: ProjectOptionalPrintFileIdentityWire;readonly reason: ProjectOptionalTextWire;readonly filename: ProjectEditTextWire;}
 export interface ProjectPrintWorkflowConfirmationWire {readonly stored: ProjectFlagWire;readonly filename: ProjectEditTextWire;readonly plateName: ProjectEditTextWire;readonly byteLength: ProjectCounterWire;readonly endpointLabel: ProjectEditTextWire;readonly printerStateLabel: ProjectEditTextWire;readonly toolSummary: ProjectEditTextWire;readonly blockers: ProjectTextListWire;readonly warnings: ProjectTextListWire;readonly startOptions: ProjectPrintStartOptionsWire;readonly overwrite: ProjectPrintOverwriteWire;}
@@ -8850,7 +9386,7 @@ export type ProjectRandomBytesWire = readonly ProjectByteWire[];
 export type ProjectPrintWorkflowOutcomeWire = {readonly session:ProjectPrinterTextWire} | {readonly sessionFailed:ProjectPrinterTextWire} | {readonly current:ProjectFlagWire} | {readonly failed:ProjectTransportFailureWire} | {readonly random:ProjectRandomBytesWire} | {readonly decision:ProjectPrintWorkflowDecisionWire};
 export type ProjectPrintSubmissionPhaseWire = "checking" | "confirming" | "uploading" | "verifying" | "preparing" | "starting" | "completed";
 export type ProjectPrintSubmissionPhasesWire = readonly ProjectPrintSubmissionPhaseWire[];
-export type ProjectPrintSubmissionErrorCodeWire = "notReady" | "emptyArtifact" | "uploadFailed" | "verificationFailed" | "startFailed" | "cancelled" | "listingFailed" | "targetChanged" | "preparationUncertain" | "startUncertain" | "staleContext" | "invalidTarget";
+export type ProjectPrintSubmissionErrorCodeWire = "notReady" | "emptyArtifact" | "uploadFailed" | "verificationFailed" | "startFailed" | "cancelled" | "listingFailed" | "targetChanged" | "preparationUncertain" | "startUncertain" | "staleContext" | "invalidTarget" | "shortPrimeTowerBlocked";
 export interface ProjectPrintWorkflowFailureWire {readonly code: ProjectPrintSubmissionErrorCodeWire;readonly message: ProjectEditTextWire;}
 export interface ProjectPrintSubmissionResultWire {readonly path: ProjectEditTextWire;readonly root: ProjectEditTextWire;readonly uploadedBytes: ProjectCounterWire;readonly verifiedBytes: ProjectCounterWire;readonly startedPrint: ProjectFlagWire;readonly renamedFrom: ProjectOptionalTextWire;}
 export type ProjectPrintWorkflowPhaseWire = "idle" | "checking" | "confirming" | "uploading" | "verifying" | "preparing" | "starting" | "completed" | "cancelled" | "failed" | "uncertain";
@@ -9100,7 +9636,7 @@ export interface ProjectAuxiliaryStageRequestWire {readonly path: ProjectEditTex
 export interface ProjectAuxiliaryExportRequestWire {readonly path: ProjectEditTextWire;}
 export type ProjectOptionalTransformWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectTransformWire};
 export interface ProjectEmbossSessionTextRequestWire {readonly objectId: ProjectOptionalIdWire;readonly excludeVolumeId: ProjectOptionalIdWire;readonly transform: ProjectOptionalTransformWire;readonly configuration: ProjectEmbossConfigurationWire;}
-export interface ProjectPrintabilityAuditRequestWire {readonly plateId: ProjectOptionalIdWire;}
+export interface ProjectPrintabilityAuditRequestWire {readonly plateId: ProjectOptionalIdWire;readonly externalSlots: ProjectMoonrakerFilamentSlotsWire;}
 export type ProjectPrintabilityRemediationKindWire = "enableSupports" | "enableBrim" | "adjustSupportAngle" | "reduceLayerHeight" | "configureSupportInterface";
 export interface ProjectPrintabilitySettingOverrideWire {readonly settingKey: ProjectEditTextWire;readonly value: ProjectEditTextWire;}
 export type ProjectPrintabilitySettingOverridesWire = readonly ProjectPrintabilitySettingOverrideWire[];
@@ -9145,6 +9681,53 @@ export interface ProjectModelColorUsageRequestWire {readonly scope: ProjectModel
 export interface ProjectModelColorUsageEntryWire {readonly filamentId: ProjectOptionalIdWire;readonly objectCount: ProjectCounterWire;readonly volumeCount: ProjectCounterWire;readonly layerRangeCount: ProjectCounterWire;readonly layerEventCount: ProjectCounterWire;readonly paintedFacetCount: ProjectCounterWire;readonly referencedByWipeTower: ProjectFlagWire;readonly referencedByLayerEventCount: ProjectCounterWire;}
 export type ProjectModelColorUsageEntriesWire = readonly ProjectModelColorUsageEntryWire[];
 export interface ProjectModelColorUsageReplyWire {readonly revision: ProjectSourceRevisionWire;readonly hash: ProjectFingerprintWire;readonly scopeObjectCount: ProjectCounterWire;readonly affectedInstanceCount: ProjectCounterWire;readonly entries: ProjectModelColorUsageEntriesWire;readonly remainingFilamentBudget: ProjectCounterWire;}
+export type ProjectSupportInterfaceStatusWire = "emptyPlate" | "unavailable" | "off" | "active" | "partial" | "conflict";
+export type ProjectMachineSupportCapabilityWire = "multiHeadToolchanger" | "unsupportedHardware";
+export type ProjectSupportInterfaceScopeWire = "project" | "perObject";
+export type ProjectOptionalSupportInterfaceScopeWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectSupportInterfaceScopeWire};
+export type ProjectSupportRemovalMethodWire = "peelOff" | "waterSoluble" | "solventSoluble";
+export type ProjectSupportCandidateSourceWire = "inProject" | "printerUnsynced";
+export interface ProjectSupportInterfaceCandidateWire {readonly slot: ProjectCounterWire;readonly filamentId: ProjectOptionalIdWire;readonly source: ProjectSupportCandidateSourceWire;readonly adoptable: ProjectFlagWire;readonly matchedPresetId: ProjectOptionalTextWire;readonly materialFamily: ProjectEditTextWire;readonly displayName: ProjectEditTextWire;readonly removalMethod: ProjectSupportRemovalMethodWire;readonly priority: ProjectCounterWire;readonly blockedReasonCode: ProjectOptionalTextWire;}
+export type ProjectSupportInterfaceCandidateListWire = readonly ProjectSupportInterfaceCandidateWire[];
+export type ProjectSupportInterfaceObjectIdsWire = readonly ProjectIdWire[];
+export interface ProjectSupportInterfacePolymerGroupWire {readonly polymerFamily: ProjectEditTextWire;readonly activeSlot: ProjectOptionalCounterWire;readonly objectIds: ProjectSupportInterfaceObjectIdsWire;readonly candidates: ProjectSupportInterfaceCandidateListWire;}
+export type ProjectSupportInterfacePolymerGroupListWire = readonly ProjectSupportInterfacePolymerGroupWire[];
+export type ProjectSupportInterfaceLabelsWire = readonly ProjectLabelWire[];
+export interface ProjectSupportInterfaceSkippedObjectWire {readonly objectId: ProjectIdWire;readonly reasonCode: ProjectEditTextWire;readonly polymers: ProjectSupportInterfaceLabelsWire;}
+export type ProjectSupportInterfaceSkippedObjectListWire = readonly ProjectSupportInterfaceSkippedObjectWire[];
+export interface ProjectSupportInterfaceDiagnosticWire {readonly code: ProjectEditTextWire;readonly severity: ProjectEditTextWire;readonly targetSlot: ProjectOptionalCounterWire;readonly objectIds: ProjectSupportInterfaceObjectIdsWire;}
+export type ProjectSupportInterfaceDiagnosticListWire = readonly ProjectSupportInterfaceDiagnosticWire[];
+export type ProjectSupportInterfaceImpactCodesWire = readonly ProjectLabelWire[];
+export interface ProjectSupportInterfacePlanReportWire {readonly status: ProjectSupportInterfaceStatusWire;readonly customized: ProjectFlagWire;readonly scope: ProjectOptionalSupportInterfaceScopeWire;readonly hardwareClass: ProjectMachineSupportCapabilityWire;readonly groups: ProjectSupportInterfacePolymerGroupListWire;readonly skippedObjects: ProjectSupportInterfaceSkippedObjectListWire;readonly eligibleUncoveredCount: ProjectCounterWire;readonly warnings: ProjectSupportInterfaceDiagnosticListWire;readonly conflicts: ProjectSupportInterfaceDiagnosticListWire;readonly impactCodes: ProjectSupportInterfaceImpactCodesWire;readonly wipeTowerClearanceMm: ProjectOptionalFiniteWire;}
+export type ProjectSupportInterfaceBatchCommandsWire = readonly ProjectCommandWire[];
+export interface ProjectSupportInterfaceEvaluateRequestWire {readonly plateId: ProjectOptionalIdWire;readonly externalSlots: ProjectMoonrakerFilamentSlotsWire;}
+export interface ProjectSupportInterfacePlanApplyRequestWire {readonly plateId: ProjectOptionalIdWire;readonly externalSlots: ProjectMoonrakerFilamentSlotsWire;readonly candidateSlot: ProjectOptionalCounterWire;readonly polymerFamily: ProjectOptionalTextWire;readonly targetObjectId: ProjectOptionalIdWire;}
+export interface ProjectSupportInterfacePlanClearRequestWire {readonly plateId: ProjectOptionalIdWire;readonly keepStandardSupports: ProjectFlagWire;}
+export type ProjectSupportInterfaceRequestWire = {readonly evaluate:ProjectSupportInterfaceEvaluateRequestWire} | {readonly planApply:ProjectSupportInterfacePlanApplyRequestWire} | {readonly planClear:ProjectSupportInterfacePlanClearRequestWire};
+export interface ProjectSupportInterfaceEvaluatedReplyWire {readonly report: ProjectSupportInterfacePlanReportWire;}
+export interface ProjectSupportInterfacePlannedReplyWire {readonly report: ProjectSupportInterfacePlanReportWire;readonly commands: ProjectSupportInterfaceBatchCommandsWire;readonly undoLabel: ProjectLabelWire;readonly requiresPrinterConfirm: ProjectFlagWire;readonly confirmSlot: ProjectOptionalCounterWire;readonly confirmPresetName: ProjectOptionalTextWire;}
+export interface ProjectSupportInterfaceRefusedReplyWire {readonly report: ProjectSupportInterfacePlanReportWire;readonly reasonCode: ProjectEditTextWire;}
+export type ProjectSupportInterfaceReplyWire = {readonly evaluated:ProjectSupportInterfaceEvaluatedReplyWire} | {readonly planned:ProjectSupportInterfacePlannedReplyWire} | {readonly refused:ProjectSupportInterfaceRefusedReplyWire};
+export type ProjectWipeTowerBiasListWire = readonly ProjectWipeTowerBiasNameWire[];
+export type ProjectShortPrimeTowerBlockingIdsWire = readonly ProjectIdWire[];
+export type ProjectShortPrimeTowerBatchCommandsWire = readonly ProjectCommandWire[];
+export type ProjectShortPrimeTowerStatusWire = "available" | "availableWithRelocation" | "enabledSafe" | "enabledNeedsRelocation" | "enabledBlocked" | "blocked" | "notNeededSingleMaterial" | "unavailableUnverifiedPrinter" | "unavailableCustomToolchangeGcode" | "unavailableIncompatibleMode";
+export interface ProjectShortPrimeTowerEvaluateRequestWire {readonly plateId: ProjectIdWire;readonly excludedCorners: ProjectWipeTowerBiasListWire;}
+export interface ProjectShortPrimeTowerPlanEnableRequestWire {readonly plateId: ProjectIdWire;readonly excludedCorners: ProjectWipeTowerBiasListWire;readonly guard: ProjectSettingsGuardWire;}
+export interface ProjectShortPrimeTowerPlanDisableRequestWire {readonly plateId: ProjectIdWire;readonly guard: ProjectSettingsGuardWire;}
+export type ProjectShortPrimeTowerRequestWire = {readonly evaluate:ProjectShortPrimeTowerEvaluateRequestWire} | {readonly planEnable:ProjectShortPrimeTowerPlanEnableRequestWire} | {readonly planDisable:ProjectShortPrimeTowerPlanDisableRequestWire};
+export interface ProjectShortPrimeTowerEvaluationWire {readonly status: ProjectShortPrimeTowerStatusWire;readonly reasonCode: ProjectOptionalTextWire;readonly plateId: ProjectIdWire;readonly blockingObjectIds: ProjectShortPrimeTowerBlockingIdsWire;readonly clearanceDeficitMm: ProjectOptionalFiniteWire;readonly suggestedPositionMm: ProjectOptionalPlanarPositionWire;readonly suggestedRotationDeg: ProjectOptionalFiniteWire;readonly hardwareProfileLabel: ProjectOptionalTextWire;readonly envelope: ProjectOptionalClearanceEnvelopeWire;}
+export interface ProjectShortPrimeTowerPlannedReplyWire {readonly evaluation: ProjectShortPrimeTowerEvaluationWire;readonly commands: ProjectShortPrimeTowerBatchCommandsWire;readonly undoLabel: ProjectLabelWire;}
+export interface ProjectShortPrimeTowerRefusedReplyWire {readonly code: ProjectEditTextWire;readonly evaluation: ProjectShortPrimeTowerEvaluationWire;}
+export type ProjectShortPrimeTowerReplyWire = {readonly evaluation:ProjectShortPrimeTowerEvaluationWire} | {readonly plan:ProjectShortPrimeTowerPlannedReplyWire} | {readonly refused:ProjectShortPrimeTowerRefusedReplyWire};
+export interface ProjectFilamentPresetMatchCandidateWire {readonly presetId: ProjectEditTextWire;readonly presetName: ProjectEditTextWire;readonly material: ProjectEditTextWire;readonly vendor: ProjectOptionalTextWire;readonly isSupport: ProjectFlagWire;readonly isSoluble: ProjectFlagWire;}
+export type ProjectFilamentPresetMatchCandidatesWire = readonly ProjectFilamentPresetMatchCandidateWire[];
+export interface ProjectFilamentPresetMatchSlotWire {readonly material: ProjectEditTextWire;readonly subType: ProjectOptionalTextWire;readonly vendor: ProjectOptionalTextWire;readonly materialRaw: ProjectOptionalTextWire;}
+export interface ProjectFilamentPresetMatchLookupWire {readonly candidates: ProjectFilamentPresetMatchCandidatesWire;readonly slot: ProjectFilamentPresetMatchSlotWire;}
+export interface ProjectFilamentPresetAgreesLookupWire {readonly candidate: ProjectFilamentPresetMatchCandidateWire;readonly slot: ProjectFilamentPresetMatchSlotWire;}
+export type ProjectFilamentPresetMatchRequestWire = {readonly match:ProjectFilamentPresetMatchLookupWire} | {readonly agrees:ProjectFilamentPresetAgreesLookupWire};
+export interface ProjectFilamentPresetMatchResultWire {readonly presetId: ProjectEditTextWire;readonly vendorMatched: ProjectFlagWire;readonly gradeMatched: ProjectFlagWire;}
+export type ProjectFilamentPresetMatchReplyWire = {readonly matched:ProjectFilamentPresetMatchResultWire} | {readonly unmatched:ProjectEmptyWire} | {readonly agrees:ProjectFlagWire};
 export function captureProjectIntent(value:unknown):ProjectIntentWire { return captureIntent("Intent",value,shapes,limits) as ProjectIntentWire; }
 export function decodeProjectIntent(text:string):ProjectIntentWire { return captureProjectIntent(parseIntentJson(text,limits)); }
 export function encodeProjectIntent(value:ProjectIntentWire):string { return JSON.stringify(captureProjectIntent(value)); }
@@ -10027,3 +10610,21 @@ export function encodeProjectModelColorUsageRequest(value:ProjectModelColorUsage
 export function captureProjectModelColorUsageReply(value:unknown):ProjectModelColorUsageReplyWire { return captureIntent("ModelColorUsageReply",value,shapes,limits) as ProjectModelColorUsageReplyWire; }
 export function decodeProjectModelColorUsageReply(text:string):ProjectModelColorUsageReplyWire { return captureProjectModelColorUsageReply(parseIntentJson(text,limits)); }
 export function encodeProjectModelColorUsageReply(value:ProjectModelColorUsageReplyWire):string { return JSON.stringify(captureProjectModelColorUsageReply(value)); }
+export function captureProjectSupportInterfaceRequest(value:unknown):ProjectSupportInterfaceRequestWire { return captureIntent("SupportInterfaceRequest",value,shapes,bulkLimits) as ProjectSupportInterfaceRequestWire; }
+export function decodeProjectSupportInterfaceRequest(text:string):ProjectSupportInterfaceRequestWire { return captureProjectSupportInterfaceRequest(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectSupportInterfaceRequest(value:ProjectSupportInterfaceRequestWire):string { return JSON.stringify(captureProjectSupportInterfaceRequest(value)); }
+export function captureProjectSupportInterfaceReply(value:unknown):ProjectSupportInterfaceReplyWire { return captureIntent("SupportInterfaceReply",value,shapes,bulkLimits) as ProjectSupportInterfaceReplyWire; }
+export function decodeProjectSupportInterfaceReply(text:string):ProjectSupportInterfaceReplyWire { return captureProjectSupportInterfaceReply(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectSupportInterfaceReply(value:ProjectSupportInterfaceReplyWire):string { return JSON.stringify(captureProjectSupportInterfaceReply(value)); }
+export function captureProjectFilamentPresetMatchRequest(value:unknown):ProjectFilamentPresetMatchRequestWire { return captureIntent("FilamentPresetMatchRequest",value,shapes,bulkLimits) as ProjectFilamentPresetMatchRequestWire; }
+export function decodeProjectFilamentPresetMatchRequest(text:string):ProjectFilamentPresetMatchRequestWire { return captureProjectFilamentPresetMatchRequest(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectFilamentPresetMatchRequest(value:ProjectFilamentPresetMatchRequestWire):string { return JSON.stringify(captureProjectFilamentPresetMatchRequest(value)); }
+export function captureProjectFilamentPresetMatchReply(value:unknown):ProjectFilamentPresetMatchReplyWire { return captureIntent("FilamentPresetMatchReply",value,shapes,bulkLimits) as ProjectFilamentPresetMatchReplyWire; }
+export function decodeProjectFilamentPresetMatchReply(text:string):ProjectFilamentPresetMatchReplyWire { return captureProjectFilamentPresetMatchReply(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectFilamentPresetMatchReply(value:ProjectFilamentPresetMatchReplyWire):string { return JSON.stringify(captureProjectFilamentPresetMatchReply(value)); }
+export function captureProjectShortPrimeTowerRequest(value:unknown):ProjectShortPrimeTowerRequestWire { return captureIntent("ShortPrimeTowerRequest",value,shapes,bulkLimits) as ProjectShortPrimeTowerRequestWire; }
+export function decodeProjectShortPrimeTowerRequest(text:string):ProjectShortPrimeTowerRequestWire { return captureProjectShortPrimeTowerRequest(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectShortPrimeTowerRequest(value:ProjectShortPrimeTowerRequestWire):string { return JSON.stringify(captureProjectShortPrimeTowerRequest(value)); }
+export function captureProjectShortPrimeTowerReply(value:unknown):ProjectShortPrimeTowerReplyWire { return captureIntent("ShortPrimeTowerReply",value,shapes,bulkLimits) as ProjectShortPrimeTowerReplyWire; }
+export function decodeProjectShortPrimeTowerReply(text:string):ProjectShortPrimeTowerReplyWire { return captureProjectShortPrimeTowerReply(parseIntentJson(text,bulkLimits)); }
+export function encodeProjectShortPrimeTowerReply(value:ProjectShortPrimeTowerReplyWire):string { return JSON.stringify(captureProjectShortPrimeTowerReply(value)); }

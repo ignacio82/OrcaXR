@@ -1973,4 +1973,74 @@ await test('deduplicates identical leaf meshes across parent objects without col
   assert.equal(reopened.state.plates[0].objects[19].name, 'Alt Slot');
 });
 
+await test('projects sparse toolchanger [T0, T2] slots, preserves filament.config precedence, keeps U1 nozzle_diameter length, and isolates enable_prime_tower', async () => {
+  const snapshot = archiveFixture();
+  snapshot.state.filaments.mixed = [];
+  snapshot.state.printer.toolCount = 4;
+  snapshot.state.config = {
+    ...snapshot.state.config,
+    single_extruder_multi_material: '0',
+    nozzle_diameter: ['0.4', '0.4', '0.4', '0.4'],
+    enable_prime_tower: '1',
+    filament_type: ['PLA', 'PLA', 'PLA', 'PLA'],
+    nozzle_temperature: ['220', '220', '220', '220'],
+    filament_is_support: ['0', '0', '0', '0'],
+  };
+  snapshot.state.filaments.physical = [
+    {
+      ...snapshot.state.filaments.physical[0],
+      toolId: 0,
+      material: 'PLA',
+      config: { filament_type: 'PLA', nozzle_temperature: '215', filament_is_support: '0' },
+    },
+    {
+      ...snapshot.state.filaments.physical[1],
+      toolId: 2,
+      material: 'PETG',
+      config: { filament_type: 'PETG', nozzle_temperature: '250', filament_is_support: '1' },
+    },
+  ];
+  snapshot.state.plates[0].wipeTower = { enabled: false, positionMm: [10, 10], rotationDeg: 0 };
+  snapshot.state.plates[0].objects[0].filamentId = snapshot.state.filaments.physical[1].id;
+  snapshot.state.plates[0].objects[0].volumes[0].filamentId = snapshot.state.filaments.physical[1].id;
+  snapshot.state.plates[0].objects[0].volumes[0].annotations.color = [];
+  snapshot.state.plates[0].objects[0].layerRanges = [];
+  snapshot.sourceHash = projectFingerprint(snapshot.state);
+
+  const serializer = new Bbs3mfProjectSerializer();
+  const saved = await serializer.serialize(snapshot);
+  const files = readSafeZip(saved.bytes);
+  const projectConfig = JSON.parse(text(files.get('Metadata/project_settings.config')!)) as Record<string, unknown>;
+  const modelSettings = text(files.get('Metadata/model_settings.config')!);
+
+  // Sparse [T0, T2] expands to 3 dense slots so T2 maps to 1-based extruder 3
+  assert.deepEqual(projectConfig.filament_type, ['PLA', 'PLA', 'PETG']);
+  assert.deepEqual(projectConfig.nozzle_temperature, ['215', '215', '250']);
+  assert.deepEqual(projectConfig.filament_is_support, ['0', '0', '1']);
+  assert.deepEqual(projectConfig.nozzle_diameter, ['0.4', '0.4', '0.4', '0.4']);
+  assert.equal(projectConfig.enable_prime_tower, '0');
+  assert.match(modelSettings, /key="extruder" value="3"/);
+
+  // 1-filament Snapmaker U1 export preserves 4-head nozzle_diameter length
+  const singleFilament = archiveFixture();
+  singleFilament.state.filaments.mixed = [];
+  singleFilament.state.printer.toolCount = 4;
+  singleFilament.state.config = {
+    ...singleFilament.state.config,
+    single_extruder_multi_material: '0',
+    nozzle_diameter: ['0.4', '0.4', '0.4', '0.4'],
+  };
+  singleFilament.state.filaments.physical = [singleFilament.state.filaments.physical[0]];
+  singleFilament.state.plates[0].objects[0].filamentId = singleFilament.state.filaments.physical[0].id;
+  singleFilament.state.plates[0].objects[0].volumes[0].filamentId = singleFilament.state.filaments.physical[0].id;
+  singleFilament.state.plates[0].objects[0].volumes[0].annotations.color = [];
+  singleFilament.state.plates[0].objects[0].layerRanges = [];
+  singleFilament.sourceHash = projectFingerprint(singleFilament.state);
+  const savedSingle = await serializer.serialize(singleFilament);
+  const singleConfig = JSON.parse(
+    text(readSafeZip(savedSingle.bytes).get('Metadata/project_settings.config')!),
+  ) as Record<string, unknown>;
+  assert.deepEqual(singleConfig.nozzle_diameter, ['0.4', '0.4', '0.4', '0.4']);
+});
+
 console.log(`\nBBS-compatible 3MF serializer: ${passed} tests passed.`);

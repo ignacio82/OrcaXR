@@ -102,6 +102,15 @@ object ProcessSettings {
     const val KEY_SUPPORT_ON_BUILD_PLATE_ONLY = "support_on_build_plate_only"
     const val KEY_SUPPORT_THRESHOLD_ANGLE = "support_threshold_angle"
     const val KEY_SUPPORT_TOP_Z_DISTANCE = "support_top_z_distance"
+    const val KEY_SUPPORT_BOTTOM_Z_DISTANCE = "support_bottom_z_distance"
+    const val KEY_SUPPORT_FILAMENT = "support_filament"
+    const val KEY_SUPPORT_INTERFACE_FILAMENT = "support_interface_filament"
+    const val KEY_SUPPORT_INTERFACE_TOP_LAYERS = "support_interface_top_layers"
+    const val KEY_SUPPORT_INTERFACE_BOTTOM_LAYERS = "support_interface_bottom_layers"
+    const val KEY_SUPPORT_INTERFACE_PATTERN = "support_interface_pattern"
+    const val KEY_SUPPORT_INTERFACE_SPACING = "support_interface_spacing"
+    const val KEY_ENABLE_PRIME_TOWER = "enable_prime_tower"
+    const val KEY_WIPE_TOWER_FILAMENT = "wipe_tower_filament"
     const val KEY_LAYER_HEIGHT = "layer_height"
     const val KEY_SPARSE_INFILL_DENSITY = "sparse_infill_density"
     const val KEY_WALL_LOOPS = "wall_loops"
@@ -116,6 +125,15 @@ object ProcessSettings {
         KEY_SUPPORT_ON_BUILD_PLATE_ONLY,
         KEY_SUPPORT_THRESHOLD_ANGLE,
         KEY_SUPPORT_TOP_Z_DISTANCE,
+        KEY_SUPPORT_BOTTOM_Z_DISTANCE,
+        KEY_SUPPORT_FILAMENT,
+        KEY_SUPPORT_INTERFACE_FILAMENT,
+        KEY_SUPPORT_INTERFACE_TOP_LAYERS,
+        KEY_SUPPORT_INTERFACE_BOTTOM_LAYERS,
+        KEY_SUPPORT_INTERFACE_PATTERN,
+        KEY_SUPPORT_INTERFACE_SPACING,
+        KEY_ENABLE_PRIME_TOWER,
+        KEY_WIPE_TOWER_FILAMENT,
         KEY_LAYER_HEIGHT,
         KEY_SPARSE_INFILL_DENSITY,
         KEY_WALL_LOOPS,

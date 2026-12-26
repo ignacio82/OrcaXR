@@ -18,6 +18,8 @@ pub mod arrange;
 pub mod bed;
 pub mod fields;
 pub mod gizmo;
+pub mod short_tower;
+mod short_tower_hooks_generated;
 pub mod wipe_tower;
 
 pub type Vec3 = [f64; 3];

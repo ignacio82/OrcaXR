@@ -27,7 +27,19 @@
  * revision guard would make typing feel broken.
  */
 import type { ScopedStepperRow, ScopedStepperView } from '../../settings/editor/scopedStepper';
+import type { ShortPrimeTowerPort } from '../../project/objects/shortPrimeTower';
+import type { SupportInterfacePort } from '../../project/supports/supportInterface';
 import { t } from '../../l10n/t';
+import { describeShortTowerWitness, summarizeShortPrimeTowerUi } from '../shortPrimeTowerCopy';
+import {
+  hasActionableSupportCandidate,
+  supportInterfaceActiveMode,
+  supportInterfaceConflictActionLabel,
+  supportInterfaceDiagnosticText,
+  supportInterfaceRemovalLabel,
+  supportInterfaceSourceBadge,
+  supportInterfaceSubtitle,
+} from '../supportInterfaceCopy';
 import { tokens } from '../tokens';
 import {
   XR_TYPE,
@@ -46,6 +58,10 @@ const C = tokens.color;
 export interface XrSettingsPanelContext {
   readonly view: ScopedStepperView | null;
   readonly search: string;
+  /** Quick Supports Easy-Release Support Interface port; optional in legacy test fixtures. */
+  readonly supportInterface?: SupportInterfacePort | null;
+  /** Clearance-checked Short Prime Tower port; optional in legacy test fixtures. */
+  readonly shortPrimeTower?: ShortPrimeTowerPort | null;
   /** Rows drawn before the list is cut off; the rest are reached by searching. */
   readonly limit?: number;
   onCycleTarget(direction: 1 | -1): void;
@@ -155,6 +171,13 @@ export function renderXrSettingsPanel<PanelNode, ImageNode, TextNode>(
   // ---- The tree ----------------------------------------------------------
   const list = createXrColumn(ui, { gap: 4, flexGrow: 1, flexShrink: 1, overflow: 'scroll' });
   ui.appendChild(body, list);
+
+  if (ctx.supportInterface) {
+    ui.appendChild(list, renderXrSupportInterfaceSection(ui, ctx.supportInterface));
+  }
+  if (ctx.shortPrimeTower) {
+    ui.appendChild(list, renderXrShortPrimeTowerSection(ui, ctx.shortPrimeTower));
+  }
 
   const fieldIds: string[] = [];
   const limit = ctx.limit ?? DEFAULT_LIMIT;
@@ -322,4 +345,326 @@ function settingRow<PanelNode, ImageNode, TextNode>(
     }
   }
   return line;
+}
+
+/** Quick Supports — Easy-Release Support Interface section rendered inside the headset Settings panel. */
+function renderXrSupportInterfaceSection<PanelNode, ImageNode, TextNode>(
+  ui: XrUiAdapter<PanelNode, ImageNode, TextNode>,
+  port: SupportInterfacePort,
+): PanelNode {
+  const report = port.getReport();
+  const busy = port.isBusy();
+  const mode = supportInterfaceActiveMode(report, port.isStandardSupportsEnabled());
+  const canApply =
+    !busy &&
+    report.status !== 'emptyPlate' &&
+    report.status !== 'unavailable' &&
+    (mode === 'interface' || hasActionableSupportCandidate(report));
+
+  const card = createXrColumn(ui, {
+    gap: 6,
+    paddingLeft: tokens.space.sm,
+    paddingRight: tokens.space.sm,
+    paddingTop: 8,
+    paddingBottom: 8,
+    cornerRadius: tokens.radius.sm,
+    fillColor: C.surface,
+    flexShrink: 0,
+  });
+
+  const headRow = createXrRow(ui, { gap: 6, flexShrink: 0 });
+  ui.appendChild(headRow, createXrHeading(ui, t('ui.supportInterface.title', 'Quick Supports')));
+  if (report.customized) {
+    ui.appendChild(
+      headRow,
+      ui.createText(t('ui.supportInterface.customized', 'Customized'), {
+        fontSize: XR_TYPE.micro,
+        color: C.accentSoft,
+      }),
+    );
+  }
+  ui.appendChild(card, headRow);
+
+  const modes = createXrSegmented(
+    ui,
+    [
+      { id: 'off', label: t('ui.supportInterface.modeOff', 'Off') },
+      { id: 'standard', label: t('ui.supportInterface.modeStandard', 'Standard') },
+      { id: 'interface', label: t('ui.supportInterface.modeEasyRelease', 'Easy-Release') },
+    ],
+    mode,
+    (next) => {
+      if (busy) return;
+      if (next === 'off') void port.setSupportsOff();
+      else if (next === 'standard') void port.setStandardSupports();
+      else if (next === 'interface' && canApply) void port.applyEasyRelease();
+    },
+  );
+  ui.appendChild(card, modes.root);
+
+  ui.appendChild(
+    card,
+    ui.createText(supportInterfaceSubtitle(report, mode), {
+      fontSize: XR_TYPE.micro,
+      color: C.textMuted,
+    }),
+  );
+
+  // Candidate spool chips (grouped on mixed-polymer plates)
+  if (report.groups.length > 0 && report.status !== 'emptyPlate') {
+    const showHeaders = report.groups.length > 1;
+    for (const group of report.groups) {
+      if (showHeaders) {
+        ui.appendChild(
+          card,
+          ui.createText(
+            t('ui.supportInterface.polymerGroupHeader', '{material} parts ({count})', {
+              material: group.polymerFamily,
+              count: String(group.objectIds.length),
+            }),
+            { fontSize: XR_TYPE.micro, color: C.textMuted },
+          ),
+        );
+      }
+      const chipRow = createXrRow(ui, { gap: 6, flexShrink: 0 });
+      for (const candidate of group.candidates) {
+        const blocked =
+          Boolean(candidate.blockedReasonCode) || (candidate.source === 'printerUnsynced' && !candidate.adoptable);
+        const selected = group.activeSlot === candidate.slot;
+        const label = `${t('ui.supportInterface.candidateLabel', 'Head {head} - {name}', {
+          head: String(candidate.slot),
+          name: candidate.displayName,
+        })} - ${supportInterfaceRemovalLabel(candidate.removalMethod)} - ${supportInterfaceSourceBadge(candidate)}`;
+        const btn = createXrTextButton(ui, {
+          label,
+          fontSize: XR_TYPE.micro,
+          height: 36,
+          paddingX: 10,
+          enabled: !busy && !blocked,
+          onClick: () => {
+            if (!busy && !blocked) {
+              void port.applyEasyRelease({
+                candidateSlot: candidate.slot,
+                polymerFamily: group.polymerFamily,
+              });
+            }
+          },
+        });
+        if (selected) {
+          ui.setPanelProperties(btn.root, { fillColor: C.warnSurface });
+        }
+        ui.appendChild(chipRow, btn.root);
+      }
+      ui.appendChild(card, chipRow);
+    }
+  }
+
+  // Partial coverage action
+  if (report.status === 'partial' && report.eligibleUncoveredCount > 0) {
+    const applyRemaining = createXrTextButton(ui, {
+      label: t('ui.supportInterface.applyRemaining', 'Apply to remaining parts'),
+      fontSize: XR_TYPE.caption,
+      height: 36,
+      paddingX: 10,
+      enabled: !busy,
+      onClick: () => {
+        if (!busy) void port.applyEasyRelease();
+      },
+    });
+    ui.appendChild(card, applyRemaining.root);
+  }
+
+  // Conflicts with repair buttons
+  for (const conflict of report.conflicts) {
+    ui.appendChild(
+      card,
+      ui.createText(supportInterfaceDiagnosticText(conflict), {
+        fontSize: XR_TYPE.micro,
+        color: C.warn,
+      }),
+    );
+    const fixRow = createXrRow(ui, { gap: 6, flexShrink: 0 });
+    ui.appendChild(
+      fixRow,
+      createXrTextButton(ui, {
+        label: supportInterfaceConflictActionLabel(conflict.code),
+        fontSize: XR_TYPE.caption,
+        height: 36,
+        paddingX: 10,
+        enabled: !busy,
+        onClick: () => {
+          if (!busy) void port.fixConflict(conflict.code);
+        },
+      }).root,
+    );
+    if (conflict.code !== 'UnsupportedHardwareConflict') {
+      ui.appendChild(
+        fixRow,
+        createXrTextButton(ui, {
+          label: t('ui.supportInterface.actionSwitchStandard', 'Switch to Standard'),
+          fontSize: XR_TYPE.caption,
+          height: 36,
+          paddingX: 10,
+          enabled: !busy,
+          onClick: () => {
+            if (!busy) void port.setStandardSupports();
+          },
+        }).root,
+      );
+    }
+    ui.appendChild(card, fixRow);
+  }
+
+  // Warnings / advisories
+  for (const warning of report.warnings) {
+    ui.appendChild(
+      card,
+      ui.createText(supportInterfaceDiagnosticText(warning), {
+        fontSize: XR_TYPE.micro,
+        color: C.textMuted,
+      }),
+    );
+  }
+
+  return card;
+}
+
+function renderXrShortPrimeTowerSection<PanelNode, ImageNode, TextNode>(
+  ui: XrUiAdapter<PanelNode, ImageNode, TextNode>,
+  port: ShortPrimeTowerPort,
+): PanelNode {
+  const evaluation = port.getEvaluation();
+  const failure = port.getLastVerificationFailure();
+  const busy = port.isBusy();
+
+  const card = createXrColumn(ui, {
+    gap: 6,
+    paddingLeft: tokens.space.sm,
+    paddingRight: tokens.space.sm,
+    paddingTop: 8,
+    paddingBottom: 8,
+    cornerRadius: tokens.radius.sm,
+    fillColor: C.surface,
+    flexShrink: 0,
+  });
+
+  const headRow = createXrRow(ui, {
+    gap: 6,
+    flexShrink: 0,
+  });
+  ui.appendChild(headRow, createXrHeading(ui, t('ui.shortPrimeTower.title', 'Short Prime Tower (No Sparse Layers)')));
+
+  if (!evaluation) {
+    ui.appendChild(card, headRow);
+    ui.appendChild(
+      card,
+      ui.createText(t('ui.shortPrimeTower.checking', 'Checking build-plate clearance...'), {
+        fontSize: XR_TYPE.micro,
+        color: C.textMuted,
+      }),
+    );
+    return card;
+  }
+
+  const blockingId = evaluation.blockingObjectIds[0];
+  const blockingLabel = blockingId ? port.getBlockingObjectLabel(blockingId) : undefined;
+  const summary = summarizeShortPrimeTowerUi(evaluation, blockingLabel);
+
+  const toggleDisabled = busy || (!summary.isEnabled && !summary.canToggleOn);
+  ui.appendChild(
+    headRow,
+    createXrTextButton(ui, {
+      label: summary.isEnabled ? t('ui.shortPrimeTower.toggleOn', 'On') : t('ui.shortPrimeTower.toggleOff', 'Off'),
+      fontSize: XR_TYPE.caption,
+      height: 36,
+      paddingX: 12,
+      enabled: !toggleDisabled,
+      onClick: () => {
+        if (toggleDisabled) return;
+        if (summary.isEnabled) {
+          void port.disable();
+        } else {
+          void port.enable();
+        }
+      },
+    }).root,
+  );
+  ui.appendChild(card, headRow);
+
+  ui.appendChild(
+    card,
+    ui.createText(`${summary.headline}: ${summary.cause}`, {
+      fontSize: XR_TYPE.micro,
+      color: summary.needsAction ? C.warn : C.textMuted,
+    }),
+  );
+
+  if (summary.actionKind !== 'none' && summary.actionLabel) {
+    const actionRow = createXrRow(ui, { gap: 6, flexShrink: 0 });
+    ui.appendChild(
+      actionRow,
+      createXrTextButton(ui, {
+        label: summary.actionLabel,
+        fontSize: XR_TYPE.caption,
+        height: 36,
+        paddingX: 10,
+        enabled: !busy,
+        onClick: () => {
+          if (busy) return;
+          if (summary.actionKind === 'disable') {
+            void port.disable();
+          } else {
+            void port.enable();
+          }
+        },
+      }).root,
+    );
+    ui.appendChild(card, actionRow);
+  }
+
+  if (failure && failure.status !== 'passed') {
+    const reason = failure.witness
+      ? describeShortTowerWitness(failure.witness)
+      : t(
+          'ui.shortPrimeTower.verifyBlockedUnverifiable',
+          'The generated toolpaths could not be verified clear of models during low-Z tower moves.',
+        );
+    ui.appendChild(
+      card,
+      ui.createText(reason, {
+        fontSize: XR_TYPE.micro,
+        color: C.warn,
+      }),
+    );
+    const failRow = createXrRow(ui, { gap: 6, flexShrink: 0 });
+    ui.appendChild(
+      failRow,
+      createXrTextButton(ui, {
+        label: t('ui.shortPrimeTower.actionRetryCorner', 'Try Another Corner & Re-Slice'),
+        fontSize: XR_TYPE.caption,
+        height: 36,
+        paddingX: 10,
+        enabled: !busy,
+        onClick: () => {
+          if (!busy) void port.retryAnotherCornerAndReslice();
+        },
+      }).root,
+    );
+    ui.appendChild(
+      failRow,
+      createXrTextButton(ui, {
+        label: t('ui.shortPrimeTower.actionUseFullHeight', 'Use Full-Height Prime Tower'),
+        fontSize: XR_TYPE.caption,
+        height: 36,
+        paddingX: 10,
+        enabled: !busy,
+        onClick: () => {
+          if (!busy) void port.disable();
+        },
+      }).root,
+    );
+    ui.appendChild(card, failRow);
+  }
+
+  return card;
 }

@@ -242,6 +242,8 @@ export const SAFE_KEYS = new Set<string>([
   'pressure_advance',
   'reduce_fan_stop_start_freq',
   'filament_is_high_temperature',
+  'filament_is_support',
+  'filament_soluble',
   'requires_top_cover',
   'filament_loading_speed',
   'filament_loading_speed_start',

@@ -293,6 +293,7 @@ export interface WipeTowerState {
   positionMm: readonly [number, number];
   rotationDeg: number;
   filamentId?: FilamentId;
+  noSparseLayers?: boolean;
 }
 
 export interface ProjectPlate {

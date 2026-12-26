@@ -174,7 +174,12 @@ def main():
             report = json.loads(report_path.read_text())
             if report != dict(identity, install=inspect_install(prefix, abi, llvm)):
                 raise RuntimeError("Geometry dependency build identity mismatch")
+            if not args.verify_only:
+                # Installed libraries/headers in destdir/ are attested; drop multi-GB dep_*-prefix build trees.
+                base.prune_dep_build_prefixes(build)
             print(f"Verified geometry dependency subset: {abi} {','.join(targets)} {report_path}", flush=True)
+        if not args.verify_only:
+            base.prune_stale_recipes(base.BUILD / "geometry", recipe)
 
 
 if __name__ == "__main__":

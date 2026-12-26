@@ -265,6 +265,10 @@ object ActionTexts {
         "printer_view_history" to R.string.action_printer_view_history,
         "view_webcam" to R.string.action_view_webcam,
         "help_startup_recovery" to R.string.action_help_startup_recovery,
+        "support_interface_apply" to R.string.action_support_interface_apply_label,
+        "support_interface_clear" to R.string.action_support_interface_clear_label,
+        "short_prime_tower_apply" to R.string.action_short_prime_tower_apply_label,
+        "short_prime_tower_disable" to R.string.action_short_prime_tower_disable_label,
     )
 
     /** Each action the app performs, by catalogue id, with its hint. */
@@ -501,6 +505,10 @@ object ActionTexts {
         "printer_view_history" to R.string.action_hint_printer_view_history,
         "view_webcam" to R.string.action_hint_view_webcam,
         "help_startup_recovery" to R.string.action_hint_help_startup_recovery,
+        "support_interface_apply" to R.string.action_support_interface_apply_hint,
+        "support_interface_clear" to R.string.action_support_interface_clear_hint,
+        "short_prime_tower_apply" to R.string.action_short_prime_tower_apply_hint,
+        "short_prime_tower_disable" to R.string.action_short_prime_tower_disable_hint,
     )
 
     /** [action]'s label in the app's language; the core's English one for an action the app has no words for. */

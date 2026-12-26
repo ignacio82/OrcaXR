@@ -114,6 +114,7 @@
   "ui.selectionFilamentBar.selectedScopes": "선택됨",
   "ui.semanticObjectEditor.heightRanges": "높이 범위",
   "ui.slicePreflightPanel.show": "보이기",
+  "ui.supportInterface.modeStandard": "표준",
   "ui.waveOverhangs.advanced": "고급",
   "ui.waveOverhangs.modeCustom": "사용자 정의",
   "ui.waveOverhangs.reset": "초기화",

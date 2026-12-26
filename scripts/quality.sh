@@ -29,6 +29,8 @@ npm --prefix wasm run test:painted
 npm --prefix wasm run test:painted-prime-tower
 npm --prefix wasm run test:fullspectrum
 npm --prefix wasm run test:wave
+npm --prefix wasm run test:support-interface
+npm --prefix wasm run test:short-prime-tower
 
 python3 -m unittest scripts/test_maintenance_security.py
 npm --prefix web audit --include=dev --audit-level=moderate

@@ -115,6 +115,7 @@
   "ui.selectionFilamentBar.selectedScopes": "выбрано",
   "ui.semanticObjectEditor.heightRanges": "Диапазон высот слоёв",
   "ui.slicePreflightPanel.show": "Показать",
+  "ui.supportInterface.modeStandard": "Стандартный",
   "ui.waveOverhangs.advanced": "Дополнительно",
   "ui.waveOverhangs.modeCustom": "Пользовательский",
   "ui.waveOverhangs.reset": "Сброс",

@@ -10,6 +10,7 @@ import {
   type SliceRouteResponse,
 } from '../project/slicing/types';
 import { encodeThumbnailBlock, injectGcodeThumbnails, type GcodeThumbnailRequest } from './GcodeThumbnails';
+import { engineSupports, type EngineKind } from './pinnedEngineProvenance';
 import {
   SlicerClient,
   SlicerClientCancellationError,
@@ -68,6 +69,8 @@ export interface CanonicalSlicerClientRouteOptions {
   readonly route?: SlicerClientProjectRoute;
   /** External servers must supply an independently obtained engine attestation. */
   readonly externalEngine?: SliceEngineMetadata;
+  /** Verified engine kind ('wasm' | 'cli') for capability checks. */
+  readonly engineKind?: EngineKind;
   readonly maxThreads?: number;
   readonly overrides?: Readonly<Record<string, string>>;
   readonly onProgress?: (progress: CanonicalSlicerRouteProgress) => void;
@@ -135,6 +138,16 @@ export class CanonicalSlicerClientRoute implements SliceRouteAdapterPort {
     onProgress?: (progress: SliceRouteProgress) => void,
   ): Promise<SliceRouteResponse> {
     assertRequestMatchesRoute(request, this.metadata);
+    const engineKind: EngineKind = this.options.engineKind ?? (this.route.kind === 'browser-wasm' ? 'wasm' : 'cli');
+    if (
+      request.plateOverrides?.wipe_tower_no_sparse_layers === '1' &&
+      !engineSupports(engineKind, 'safe-no-sparse-tower')
+    ) {
+      throw new SliceRouteError(
+        'This slicer engine does not advertise the safe short prime tower patch (0005). Disable Short Prime Tower or switch to the verified browser engine.',
+        false,
+      );
+    }
     if (signal.aborted) {
       const reason = signalReason(signal);
       throw new SliceRouteCancellationError('Canonical slice route cancelled before submission', true, reason, {

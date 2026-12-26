@@ -87,8 +87,8 @@ class FullWorkflowDeviceTest {
                         ProjectIntents.Command.SyncPhysicalFilaments(
                             ProjectIntents.SyncPhysicalFilaments(
                                 listOf(
-                                    ProjectIntents.PrinterSlot(0, "#FF0000".map { it.code }, "PLA".map { it.code }, ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)),
-                                    ProjectIntents.PrinterSlot(1, "#0000FF".map { it.code }, "PETG".map { it.code }, ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)),
+                                    ProjectIntents.PrinterSlot(0, "#FF0000".map { it.code }, "PLA".map { it.code }, ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
+                                    ProjectIntents.PrinterSlot(1, "#0000FF".map { it.code }, "PETG".map { it.code }, ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
                                 ),
                                 ProjectIntents.OptionalIds.Value(listOf("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e".map { it.code }, "1089f201-ff94-437e-a01f-1aa18f170be0".map { it.code })),
                             ),

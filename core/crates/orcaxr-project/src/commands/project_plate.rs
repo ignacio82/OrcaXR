@@ -54,29 +54,39 @@ impl RenameProject {
 pub(super) struct PlateWipeTower {
     plate: PlateId,
     next: Option<Arc<WipeTowerState>>,
+    no_sparse_patch: wire::PatchFlag,
     label: Text,
     previous: Option<Arc<WipeTowerState>>,
 }
 impl PlateWipeTower {
     pub(super) fn new(v: wire::SetPlateWipeTower) -> Result<Self, PreparationError> {
         let plate = id(v.plate_id)?;
-        let next = match v.wipe_tower {
-            wire::OptionalWipeTower::Absent(_) => None,
+        let (next, no_sparse_patch) = match v.wipe_tower {
+            wire::OptionalWipeTower::Absent(_) => (None, wire::PatchFlag::Keep(wire::Empty {})),
             wire::OptionalWipeTower::Value(w) => {
                 let number = |n: f64| Number::new(n).map_err(|_| PreparationError::InvalidIntent);
                 let [x, y] = w.position_mm[..] else {
                     return Err(PreparationError::InvalidIntent);
                 };
-                Some(Arc::new(WipeTowerState {
-                    enabled: w.enabled,
-                    position_mm: [number(x)?, number(y)?],
-                    rotation_deg: number(w.rotation_deg)?,
-                    filament_id: match w.filament_id {
-                        wire::OptionalId::Absent(_) => None,
-                        wire::OptionalId::Value(units) => Some(id(units)?),
-                    },
-                    extra: ExtraFields::default(),
-                }))
+                let patch = w.no_sparse_layers;
+                let initial_flag = match &patch {
+                    wire::PatchFlag::Keep(_) | wire::PatchFlag::Clear(_) => None,
+                    wire::PatchFlag::Value(flag) => Some(*flag),
+                };
+                (
+                    Some(Arc::new(WipeTowerState {
+                        enabled: w.enabled,
+                        position_mm: [number(x)?, number(y)?],
+                        rotation_deg: number(w.rotation_deg)?,
+                        filament_id: match w.filament_id {
+                            wire::OptionalId::Absent(_) => None,
+                            wire::OptionalId::Value(units) => Some(id(units)?),
+                        },
+                        no_sparse_layers: initial_flag,
+                        extra: ExtraFields::default(),
+                    })),
+                    patch,
+                )
             }
         };
         let label = match v.label {
@@ -92,6 +102,7 @@ impl PlateWipeTower {
         Ok(Self {
             plate,
             next,
+            no_sparse_patch,
             label,
             previous: None,
         })
@@ -106,9 +117,22 @@ impl PlateWipeTower {
             .position(|p| p.id == self.plate)
             .ok_or_else(|| unknown(&self.plate))
     }
+    fn resolved_next(&self, current: Option<&Arc<WipeTowerState>>) -> Option<Arc<WipeTowerState>> {
+        let mut next = self.next.clone()?;
+        let resolved_flag = match &self.no_sparse_patch {
+            wire::PatchFlag::Keep(_) => current.and_then(|t| t.no_sparse_layers),
+            wire::PatchFlag::Clear(_) => None,
+            wire::PatchFlag::Value(flag) => Some(*flag),
+        };
+        if next.no_sparse_layers != resolved_flag {
+            Arc::make_mut(&mut next).no_sparse_layers = resolved_flag;
+        }
+        Some(next)
+    }
     pub(super) fn is_noop<E>(&self, state: &ProjectState) -> Result<bool, CommandError<E>> {
         let index = self.locate(state)?;
-        Ok(state.plates[index].wipe_tower == self.next)
+        let current = state.plates[index].wipe_tower.as_ref();
+        Ok(state.plates[index].wipe_tower == self.resolved_next(current))
     }
     fn write<P: TimestampPolicy>(
         &self,
@@ -129,7 +153,13 @@ impl PlateWipeTower {
         context: &mut CommandContext<'_, P>,
         reason: Text,
     ) -> Result<(), CommandError<P::Error>> {
-        self.previous = self.write(context, self.next.clone(), reason)?;
+        let next = {
+            let snap = context.snapshot();
+            let state = snap.state();
+            let index = self.locate(state)?;
+            self.resolved_next(state.plates[index].wipe_tower.as_ref())
+        };
+        self.previous = self.write(context, next, reason)?;
         Ok(())
     }
     pub(super) fn revert<P: TimestampPolicy>(

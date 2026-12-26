@@ -46,6 +46,8 @@ class LocalSliceJob internal constructor(
     val warningTexts: List<String> = emptyList(),
     /** The profile snapshot the plate is sliced with, of the capture the archive was written from. */
     val profiles: SliceProfiles? = null,
+    /** The canonical slicer overrides map captured when staging this job. */
+    val overrideMap: Map<String, String> = emptyMap(),
 )
 
 /** One repair job's private inputs and output. */
@@ -207,7 +209,7 @@ object LocalSlicing {
             val overridesInput = sealed(overridesFile, MAX_OVERRIDES_BYTES)
             return LocalSliceJob(id, directory, archiveInput, overridesInput, File(directory, "output.gcode"),
                 archive.sourceHash, archive.revision, archive.warnings.size, archive.thumbnails, archive.warnings.map { String(it) },
-                archive.profiles)
+                archive.profiles, archive.overrides)
         } catch (failure: Throwable) {
             deleteTree(directory.toPath())
             throw failure

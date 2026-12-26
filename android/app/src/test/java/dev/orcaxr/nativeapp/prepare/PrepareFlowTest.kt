@@ -137,6 +137,9 @@ class PrepareFlowTest {
             "unsupported-filament-material", "invalid-filament-temperature", "filament-temperature-out-of-range",
             "missing-profile-attestation", "wipe-tower-outside-build-volume", "wipe-tower-requires-physical-filament",
             "wipe-tower-requires-relative-e", "wipe-tower-ooze-prevention-conflict", "wipe-tower-mixed-extruder-diameters",
+            "wipe-tower-short-clearance-conflict", "wipe-tower-short-unverified-printer",
+            "wipe-tower-short-incompatible-mode", "wipe-tower-short-custom-gcode",
+            "wipe-tower-short-engine-unsupported",
             "unsafe-custom-gcode",
         )
         assertEquals(browser, ProjectIntents.PreflightCode.entries.map(PrepareWords::code).toSet())

@@ -94,6 +94,14 @@ pub(super) fn decoded<T>(
     let text = intent_text(env, text)?;
     decode(&text).map_err(|_| "invalid_request")
 }
+pub(super) fn decoded_bulk<T>(
+    env: &mut JNIEnv<'_>,
+    text: &JString<'_>,
+    decode: fn(&str) -> std::result::Result<T, InvalidIntent>,
+) -> Result<T> {
+    let text = bounded_text(env, text, wire::BULK.bytes)?;
+    decode(&text).map_err(|_| "invalid_request")
+}
 fn with_editor<R>(
     env: &mut JNIEnv<'_>,
     handle: jlong,
@@ -901,6 +909,57 @@ pub(super) fn session_audit_printability(
         let reply = s.audit_printability(&request).map_err(|_| "disposed")?;
         encoded(&reply, wire::encode_printability_report)
     })?;
+    string(env, json)
+}
+/// Single tagged Easy-Release Support Interface RPC over the active session
+/// with optional ProfileCatalog handle (`catalog == 0` when absent).
+pub(super) fn session_support_interface(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    catalog: jlong,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let request = decoded_bulk(env, &request, wire::decode_support_interface_request)?;
+    let json = if catalog == 0 {
+        with_session(handle, |s| {
+            let reply = s
+                .support_interface(None, &request)
+                .map_err(|_| "disposed")?;
+            encoded(&reply, wire::encode_support_interface_reply)
+        })?
+    } else {
+        with_catalog(catalog, |c| {
+            with_session(handle, |s| {
+                let reply = s
+                    .support_interface(c.catalog(), &request)
+                    .map_err(|_| "disposed")?;
+                encoded(&reply, wire::encode_support_interface_reply)
+            })
+        })?
+    };
+    string(env, json)
+}
+/// Clearance-checked Short Prime Tower (No Sparse Layers) query and planner.
+pub(super) fn session_short_prime_tower(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let request = decoded_bulk(env, &request, wire::decode_short_prime_tower_request)?;
+    let json = with_session(handle, |s| {
+        let reply = s.short_prime_tower(&request).map_err(|_| "disposed")?;
+        encoded(&reply, wire::encode_short_prime_tower_reply)
+    })?;
+    string(env, json)
+}
+/// Support-aware filament preset matcher shared across Android and Web.
+pub(super) fn match_filament_preset(
+    env: &mut JNIEnv<'_>,
+    request: JString<'_>,
+) -> Result<jstring> {
+    let request = decoded_bulk(env, &request, wire::decode_filament_preset_match_request)?;
+    let reply = orcaxr_project::settings::catalog::match_filament_preset_wire(&request);
+    let json = encoded(&reply, wire::encode_filament_preset_match_reply)?;
     string(env, json)
 }
 /// Per-instance, per-volume exact 1:1 facet risk bitmasks for 3D heat-map rendering.

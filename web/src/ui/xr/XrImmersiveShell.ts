@@ -112,6 +112,8 @@ export interface XrShellHost {
   selectionActions(): readonly { readonly id: string; readonly label: string; readonly enabled: boolean }[];
 
   settingsView(): ScopedStepperView | null;
+  supportInterface?(): import('../../project/supports/supportInterface').SupportInterfacePort | null;
+  shortPrimeTower?(): import('../../project/objects/shortPrimeTower').ShortPrimeTowerPort | null;
   cycleSettingsTarget(direction: 1 | -1): void;
   stepSetting(fieldId: string, direction: 1 | -1): void;
   setSettingValue(fieldId: string, raw: string): void;
@@ -488,6 +490,8 @@ export class XrImmersiveShell<PanelNode, ImageNode, TextNode> {
   private drawSettings(body: PanelNode): void {
     renderXrSettingsPanel(this.ui, body, {
       view: this.host.settingsView(),
+      supportInterface: this.host.supportInterface?.() ?? null,
+      shortPrimeTower: this.host.shortPrimeTower?.() ?? null,
       search: this.state.settingsSearch,
       onCycleTarget: (direction) => this.host.cycleSettingsTarget(direction),
       onEditSearch: () =>

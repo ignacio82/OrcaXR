@@ -161,6 +161,8 @@ def main():
                 (package / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             verify_package(package, identity, abi, llvm, expected_resources)
             print(f"Verified native fixture engine package: {abi} {package}", flush=True)
+        if not args.verify_only:
+            base.prune_stale_recipes(base.BUILD / "engine", recipe)
 
 
 if __name__ == "__main__":

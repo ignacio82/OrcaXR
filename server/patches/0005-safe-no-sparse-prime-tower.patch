@@ -1,0 +1,424 @@
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index adfcc0d..2277140 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -736,6 +736,156 @@ std::string WipeTowerIntegration::append_tcr2(GCode& gcodegen, const WipeTower::
+     if (z == -1.) // in case no specific z was provided, print at current_z pos
+         z = current_z;
+ 
++    // OrcaXR: helper to detect actual pre-toolchange extrusion (E > 0) before [change_filament_gcode]
++    // and to parse absolute Z moves while ignoring relative (G91) Z lifts under wipe_tower_no_sparse_layers.
++    auto has_pre_toolchange_extrusion = [](const std::string& gcode_text) -> bool {
++        const size_t tc_pos = gcode_text.find("[change_filament_gcode]");
++        if (tc_pos == std::string::npos)
++            return false;
++        size_t pos = 0;
++        while (pos < tc_pos) {
++            size_t nl = gcode_text.find('\n', pos);
++            if (nl == std::string::npos || nl > tc_pos)
++                nl = tc_pos;
++            std::string_view line(gcode_text.data() + pos, nl - pos);
++            while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
++                line.remove_prefix(1);
++            const size_t semi = line.find(';');
++            if (semi != std::string_view::npos)
++                line = line.substr(0, semi);
++            if (line.size() > 3 &&
++                (line.rfind("G0 ", 0) == 0 || line.rfind("G1 ", 0) == 0 ||
++                 line.rfind("G2 ", 0) == 0 || line.rfind("G3 ", 0) == 0)) {
++                size_t e_pos = line.find(" E");
++                if (e_pos != std::string_view::npos && e_pos + 2 < line.size()) {
++                    std::string e_str(line.substr(e_pos + 2));
++                    char* pend = nullptr;
++                    const double e_val = std::strtod(e_str.c_str(), &pend);
++                    if (pend != e_str.c_str() && e_val > EPSILON)
++                        return true;
++                }
++            }
++            pos = nl + 1;
++        }
++        return false;
++    };
++
++    const bool no_sparse = gcodegen.config().wipe_tower_no_sparse_layers.value;
++    if (no_sparse) {
++        const double safe_z = std::max(current_z, double(gcodegen.m_max_layer_z)) + 2.0;
++        gcodegen.m_need_change_layer_lift_z = false;
++
++        const bool needs_toolchange    = (new_extruder_id >= 0) && gcodegen.writer().need_toolchange(new_extruder_id);
++        const bool has_pre_tc_extrude  = needs_toolchange && has_pre_toolchange_extrusion(tcr_rotated_gcode);
++        const bool is_ramming_override = (gcodegen.config().single_extruder_multi_material) ||
++                                         (!gcodegen.config().single_extruder_multi_material &&
++                                          gcodegen.config().filament_multitool_ramming.get_at(tcr.initial_tool));
++
++        auto lift_to_safe_z = [&](const char* comment) {
++            gcode += gcodegen.writer().retract();
++            if (gcodegen.writer().get_position().z() < safe_z - EPSILON)
++                gcode += gcodegen.writer().travel_to_z(safe_z, comment, true);
++        };
++
++        auto travel_xy_at_safe_z = [&](const Vec2f& target_wt_pos, const char* comment) {
++            gcodegen.m_avoid_crossing_perimeters.use_external_mp_once();
++            gcode += gcodegen.writer().travel_to_xy((target_wt_pos + plate_origin_2d).cast<double>(), comment);
++            gcodegen.set_last_pos(wipe_tower_point_to_object_point(gcodegen, target_wt_pos + plate_origin_2d));
++        };
++
++        std::string toolchange_gcode_str;
++        std::string deretraction_str;
++
++        if (!needs_toolchange || new_extruder_id < 0) {
++            // Branch 1: no toolchange or final purge.
++            lift_to_safe_z("Lift to safe Z before wipe tower");
++            if (!tcr.priming)
++                travel_xy_at_safe_z(start_pos, "Travel to a Wipe Tower");
++            gcode += gcodegen.writer().travel_to_z(z, "Travel down to the last wipe tower layer.", true);
++            gcode += gcodegen.writer().unretract();
++        } else if (!has_pre_tc_extrude) {
++            // Branch 2: toolchange without pre-toolchange tower extrusion.
++            lift_to_safe_z("Lift to safe Z before toolchange");
++            if (is_ramming_override)
++                gcodegen.m_wipe.reset_path();
++            toolchange_gcode_str = gcodegen.set_extruder(new_extruder_id, safe_z);
++            check_add_eol(toolchange_gcode_str);
++            toolchange_gcode_str += "G90\n";
++            toolchange_gcode_str += gcodegen.writer().travel_to_z(safe_z, "Force safe Z after toolchange", true);
++            if (gcodegen.config().enable_prime_tower) {
++                deretraction_str += gcodegen.writer().travel_to_z(z, "Force restore wipe tower Z", true);
++                Vec3d position{gcodegen.writer().get_position()};
++                position.z() = z;
++                gcodegen.writer().set_position(position);
++                deretraction_str += gcodegen.unretract();
++            }
++        } else {
++            // Branch 3: toolchange with pre-toolchange tower extrusion (ramming or soluble PVA/BVOH merge).
++            lift_to_safe_z("Lift to safe Z before wipe tower");
++            if (!tcr.priming)
++                travel_xy_at_safe_z(start_pos, "Travel to a Wipe Tower");
++            gcode += gcodegen.writer().travel_to_z(z, "Travel down to the last wipe tower layer.", true);
++            gcode += gcodegen.writer().unretract();
++            if (is_ramming_override)
++                gcodegen.m_wipe.reset_path();
++            toolchange_gcode_str += gcodegen.writer().retract();
++            toolchange_gcode_str += gcodegen.writer().travel_to_z(safe_z, "Lift to safe Z before toolchange", true);
++            toolchange_gcode_str += gcodegen.set_extruder(new_extruder_id, safe_z);
++            check_add_eol(toolchange_gcode_str);
++            toolchange_gcode_str += "G90\n";
++            toolchange_gcode_str += gcodegen.writer().travel_to_z(safe_z, "Force safe Z after toolchange", true);
++            if (gcodegen.config().enable_prime_tower) {
++                deretraction_str += gcodegen.writer().travel_to_z(z, "Force restore wipe tower Z", true);
++                Vec3d position{gcodegen.writer().get_position()};
++                position.z() = z;
++                gcodegen.writer().set_position(position);
++                deretraction_str += gcodegen.unretract();
++            }
++        }
++
++        DynamicConfig config;
++        config.set_key_value("change_filament_gcode", new ConfigOptionString(toolchange_gcode_str));
++        config.set_key_value("deretraction_from_wipe_tower_generator", new ConfigOptionString(deretraction_str));
++        config.set_key_value("layer_num", new ConfigOptionInt(gcodegen.m_layer_index));
++        config.set_key_value("layer_z", new ConfigOptionFloat(tcr.print_z));
++        config.set_key_value("toolchange_z", new ConfigOptionFloat(safe_z));
++
++        std::string tcr_gcode,
++            tcr_escaped_gcode = gcodegen.placeholder_parser_process("tcr_rotated_gcode", tcr_rotated_gcode, new_extruder_id, &config);
++        unescape_string_cstyle(tcr_escaped_gcode, tcr_gcode);
++        gcode += tcr_gcode;
++
++        if (new_extruder_id != -1 && gcodegen.config().enable_pressure_advance.get_at(new_extruder_id)) {
++            gcode += gcodegen.writer().set_pressure_advance(gcodegen.config().pressure_advance.get_at(new_extruder_id));
++            gcodegen.m_pa_processor->resetPreviousPA(gcodegen.config().pressure_advance.get_at(new_extruder_id));
++        }
++
++        // Update writer XY to tower end position (suppress emission — tower gcode already placed nozzle there).
++        gcodegen.writer().travel_to_xy((end_pos + plate_origin_2d).cast<double>());
++        gcodegen.set_last_pos(wipe_tower_point_to_object_point(gcodegen, end_pos + plate_origin_2d));
++
++        // Wipe then retract on tower top before climbing vertically to safe_z (no mid-air unretract).
++        gcodegen.m_wipe.reset_path();
++        for (const Vec2f& wipe_pt : tcr.wipe_path)
++            gcodegen.m_wipe.path.points.emplace_back(wipe_tower_point_to_object_point(gcodegen, transform_wt_pt(wipe_pt)));
++        const Extruder* active_extruder = gcodegen.writer().extruder();
++        const bool can_wipe = active_extruder != nullptr &&
++                              gcodegen.config().wipe.get_at(active_extruder->id()) &&
++                              gcodegen.m_wipe.has_path() &&
++                              scale_(gcodegen.config().wipe_distance.get_at(active_extruder->id())) > SCALED_EPSILON;
++        if (can_wipe) {
++            Wipe::RetractionValues wipe_retractions = gcodegen.m_wipe.calculateWipeRetractionLengths(gcodegen, false);
++            gcode += gcodegen.writer().retract(true, wipe_retractions.retractLengthBeforeWipe);
++            gcode += gcodegen.m_wipe.wipe(gcodegen, wipe_retractions.retractLengthDuringWipe, false, false);
++        }
++        gcode += gcodegen.writer().retract();
++        gcodegen.m_wipe.reset_path();
++        gcode += gcodegen.writer().travel_to_z(safe_z, "Travel back up to safe Z.", true);
++
++        gcodegen.m_avoid_crossing_perimeters.use_external_mp_once();
++        return gcode;
++    }
++
+     const bool needs_toolchange = gcodegen.writer().need_toolchange(new_extruder_id);
+     const bool will_go_down     = !is_approx(z, current_z);
+     const bool is_ramming       = (gcodegen.config().single_extruder_multi_material) ||
+@@ -1222,14 +1372,21 @@ std::string WipeTowerIntegration::tool_change(GCode& gcodegen, int extruder_id,
+                     ignore_sparse = (m_tool_changes[m_layer_idx].size() == 1 &&
+                                      m_tool_changes[m_layer_idx].front().initial_tool == m_tool_changes[m_layer_idx].front().new_tool &&
+                                      m_layer_idx != 0);
+-                    if (m_tool_change_idx == 0 && !ignore_sparse)
+-                        wipe_tower_z = m_last_wipe_tower_print_z + m_tool_changes[m_layer_idx].front().layer_height;
++                    if (!ignore_sparse && m_last_compacted_layer_idx != m_layer_idx) {
++                        const double base_z = (m_last_compacted_layer_idx == -1)
++                                                  ? gcodegen.config().z_offset.value
++                                                  : m_last_wipe_tower_print_z;
++                        wipe_tower_z = base_z + m_tool_changes[m_layer_idx].front().layer_height;
++                        m_last_compacted_layer_idx = m_layer_idx;
++                    }
+                 }
+ 
+                 if (!ignore_sparse) {
+                     realign_nominal_toolchange_idx(extruder_id);
+                     gcode += append_tcr2(gcodegen, m_tool_changes[m_layer_idx][m_tool_change_idx++], extruder_id, wipe_tower_z);
+                     m_last_wipe_tower_print_z = wipe_tower_z;
++                    if (gcodegen.config().wipe_tower_no_sparse_layers.value)
++                        ++m_compacted_transitions;
+                 }
+             }
+         }
+@@ -1278,7 +1435,8 @@ bool WipeTowerIntegration::is_empty_wipe_tower_gcode(GCode& gcodegen, int extrud
+     bool ignore_sparse = false;
+     if (gcodegen.config().wipe_tower_no_sparse_layers.value) {
+         ignore_sparse = (m_tool_changes[m_layer_idx].size() == 1 &&
+-                         m_tool_changes[m_layer_idx].front().initial_tool == m_tool_changes[m_layer_idx].front().new_tool);
++                         m_tool_changes[m_layer_idx].front().initial_tool == m_tool_changes[m_layer_idx].front().new_tool &&
++                         (!gcodegen.is_BBL_Printer() ? m_layer_idx != 0 : true));
+     }
+ 
+     if (m_enable_timelapse_print && m_is_first_print) {
+@@ -1302,6 +1460,22 @@ std::string WipeTowerIntegration::finalize(GCode& gcodegen)
+ {
+     std::string gcode;
+     if (!gcodegen.is_BBL_Printer()) {
++        if (gcodegen.config().wipe_tower_no_sparse_layers.value) {
++            const double safe_z = std::max(gcodegen.writer().get_position().z(), double(gcodegen.m_max_layer_z)) + 2.0;
++            const bool has_final_moves = m_final_purge.gcode.find("G1 ") != std::string::npos ||
++                                         m_final_purge.gcode.find("G0 ") != std::string::npos ||
++                                         m_final_purge.gcode.find("G2 ") != std::string::npos ||
++                                         m_final_purge.gcode.find("G3 ") != std::string::npos;
++            if (has_final_moves) {
++                const double target_z = m_last_wipe_tower_print_z > EPSILON ? m_last_wipe_tower_print_z : m_final_purge.print_z;
++                gcode += append_tcr2(gcodegen, m_final_purge, -1, target_z);
++            }
++            if (gcodegen.writer().get_position().z() < safe_z - EPSILON) {
++                gcode += gcodegen.writer().retract();
++                gcode += gcodegen.writer().travel_to_z(safe_z, "Lift to safe Z before end gcode", true);
++            }
++            return gcode;
++        }
+         if (std::abs(gcodegen.writer().get_position().z() - m_final_purge.print_z) > EPSILON)
+             gcode += gcodegen.change_layer(m_final_purge.print_z);
+         gcode += append_tcr2(gcodegen, m_final_purge, -1);
+@@ -3076,6 +3250,11 @@ void GCode::_do_export(Print& print, GCodeOutputStream& file, ThumbnailsGenerato
+         file.write_format("; total layers count = %i\n", m_layer_count);
+         file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Estimated_Printing_Time_Placeholder).c_str());
+         file.write("\n");
++        if (m_config.wipe_tower_no_sparse_layers.value && m_wipe_tower) {
++            file.write_format("; ORCAXR_SHORT_PRIME_TOWER_V1 transitions=%u compacted_z=%.3f\n",
++                              m_wipe_tower->compacted_transitions(),
++                              m_wipe_tower->last_wipe_tower_print_z());
++        }
+         file.write("; CONFIG_BLOCK_START\n");
+         std::string full_config;
+         append_full_config(print, full_config);
+@@ -8609,7 +8788,50 @@ std::string GCode::set_extruder(unsigned int extruder_id, double print_z, bool b
+             m_writer.set_current_position_clear(false);
+             // BBS: check whether custom gcode changes the z position. Update if changed
+             double temp_z_after_tool_change;
+-            if (GCodeProcessor::get_last_z_from_gcode(toolchange_gcode_parsed, temp_z_after_tool_change)) {
++            if (m_config.wipe_tower_no_sparse_layers.value) {
++                // OrcaXR: track G90/G91 so relative lifts (e.g. U1's G91; G1 Z1.5; G90)
++                // never overwrite absolute Z tracking in m_writer.
++                bool relative_mode = false;
++                bool abs_z_changed = false;
++                size_t lpos = 0;
++                while (lpos < toolchange_gcode_parsed.size()) {
++                    size_t nl = toolchange_gcode_parsed.find('\n', lpos);
++                    if (nl == std::string::npos)
++                        nl = toolchange_gcode_parsed.size();
++                    std::string_view lview(toolchange_gcode_parsed.data() + lpos, nl - lpos);
++                    while (!lview.empty() && (lview.front() == ' ' || lview.front() == '\t'))
++                        lview.remove_prefix(1);
++                    size_t semi = lview.find(';');
++                    if (semi != std::string_view::npos)
++                        lview = lview.substr(0, semi);
++                    while (!lview.empty() && (lview.back() == ' ' || lview.back() == '\t' || lview.back() == '\r'))
++                        lview.remove_suffix(1);
++                    if (lview == "G91" || lview.rfind("G91 ", 0) == 0) {
++                        relative_mode = true;
++                    } else if (lview == "G90" || lview.rfind("G90 ", 0) == 0) {
++                        relative_mode = false;
++                    } else if (!relative_mode && lview.size() > 3 &&
++                               (lview.rfind("G0 ", 0) == 0 || lview.rfind("G1 ", 0) == 0 ||
++                                lview.rfind("G2 ", 0) == 0 || lview.rfind("G3 ", 0) == 0)) {
++                        size_t z_pos = lview.find(" Z");
++                        if (z_pos != std::string_view::npos && z_pos + 2 < lview.size()) {
++                            std::string z_str(lview.substr(z_pos + 2));
++                            char* pend = nullptr;
++                            const double parsed_z = std::strtod(z_str.c_str(), &pend);
++                            if (pend != z_str.c_str() && (*pend == '\0' || *pend == ' ' || *pend == '\t' || *pend == '\r')) {
++                                temp_z_after_tool_change = parsed_z;
++                                abs_z_changed            = true;
++                            }
++                        }
++                    }
++                    lpos = nl + 1;
++                }
++                if (abs_z_changed) {
++                    Vec3d pos = m_writer.get_position();
++                    pos(2)    = temp_z_after_tool_change;
++                    m_writer.set_position(pos);
++                }
++            } else if (GCodeProcessor::get_last_z_from_gcode(toolchange_gcode_parsed, temp_z_after_tool_change)) {
+                 Vec3d pos = m_writer.get_position();
+                 pos(2)    = temp_z_after_tool_change;
+                 m_writer.set_position(pos);
+diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
+index 940bebf..884d554 100644
+--- a/src/libslic3r/GCode.hpp
++++ b/src/libslic3r/GCode.hpp
+@@ -122,6 +122,8 @@ public:
+     void set_is_first_print(bool is) { m_is_first_print = is; }
+ 
+     bool enable_timelapse_print() const { return m_enable_timelapse_print; }
++    unsigned int compacted_transitions() const { return m_compacted_transitions; }
++    double last_wipe_tower_print_z() const { return m_last_wipe_tower_print_z; }
+ 
+ private:
+     WipeTowerIntegration& operator=(const WipeTowerIntegration&);
+@@ -153,6 +155,8 @@ private:
+     std::vector<size_t>                                          m_local_z_tool_change_idx;
+     std::vector<size_t>                                          m_local_z_reserve_slot_idx;
+     double                                                       m_last_wipe_tower_print_z = 0.f;
++    int                                                          m_last_compacted_layer_idx = -1;
++    unsigned int                                                 m_compacted_transitions = 0;
+ 
+     // BBS
+     Vec3d                                                        m_plate_origin;
+diff --git a/src/libslic3r/GCode/WipeTower2.cpp b/src/libslic3r/GCode/WipeTower2.cpp
+index 6a06416..63c69d2 100644
+--- a/src/libslic3r/GCode/WipeTower2.cpp
++++ b/src/libslic3r/GCode/WipeTower2.cpp
+@@ -2083,8 +2083,8 @@ void WipeTower2::toolchange_Wipe(WipeTowerWriter2& writer, const WipeTower::box_
+                m_perimeter_width; // Don't use the extra spacing for the first layer, but do use the spacing resulting from increased flow.
+     // All the calculations in all other places take the spacing into account for all the layers.
+ 
+-    // If spare layers are excluded->if 1 or less toolchange has been done, it must be sill the first layer, too.So slow down.
+-    const float target_speed = is_first_layer() || (m_num_tool_changes <= 1 && m_no_sparse_layers) ?
++    // OrcaXR: when no_sparse_layers is active, Layer 0 is preserved on the bed so only is_first_layer() is layer 0.
++    const float target_speed = is_first_layer() ?
+                                    m_first_layer_speed * 60.f :
+                                    std::min(m_wipe_tower_max_purge_speed * 60.f, m_infill_speed * 60.f);
+     float       wipe_speed   = 0.33f * target_speed;
+@@ -2211,8 +2211,8 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
+     writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start) + "\n");
+ 
+     // Slow down on the 1st layer.
+-    // If spare layers are excluded -> if 1 or less toolchange has been done, it must be still the first layer, too. So slow down.
+-    bool  first_layer   = is_first_layer() || (m_num_tool_changes <= 1 && m_no_sparse_layers);
++    // OrcaXR: only actual Layer 0 gets the first-layer brim/speed; never print a second mid-air brim on layer 1.
++    bool  first_layer   = is_first_layer();
+     float feedrate      = first_layer ? m_first_layer_speed * 60.f : std::min(m_wipe_tower_max_purge_speed * 60.f, m_infill_speed * 60.f);
+     float reserve_depth = m_layer_info->local_z_reserve_depth();
+     float current_depth = std::max(0.f, m_layer_info->depth - m_layer_info->toolchanges_depth() - reserve_depth);
+@@ -2311,7 +2311,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
+             // Non-first layer + chamfer enabled: apply gradual reduction
+             // Calculate distance from first layer with tool changes
+             size_t current_idx = m_layer_info - m_plan.begin();
+-            int    dist_to_1st = (int) current_idx - (int) m_first_layer_idx;
++            int    dist_to_1st = m_no_sparse_layers ? m_compacted_layer_idx : ((int) current_idx - (int) m_first_layer_idx);
+ 
+             // Validate m_first_layer_idx to prevent invalid index access
+             if (m_first_layer_idx == size_t(-1) || m_first_layer_idx >= m_plan.size()) {
+@@ -2375,6 +2375,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
+         if (m_current_tool < m_used_filament_length.size())
+             m_used_filament_length[m_current_tool] += writer.get_and_reset_used_filament_length();
+         m_current_height += m_layer_info->height;
++        ++m_compacted_layer_idx;
+     }
+ 
+     return construct_tcr(writer, false, old_tool, true);
+@@ -2559,7 +2560,17 @@ void WipeTower2::plan_tower()
+     for (auto& layer : m_plan)
+         layer.depth = 0.f;
+     m_wipe_tower_height = m_plan.empty() ? 0.f : m_plan.back().z;
+-    m_current_height    = 0.f;
++    m_compacted_wipe_tower_height = m_wipe_tower_height;
++    if (m_no_sparse_layers) {
++        float compacted_h = 0.f;
++        for (size_t idx = 0; idx < m_plan.size(); ++idx) {
++            if (idx == 0 || !m_plan[idx].tool_changes.empty() || !m_plan[idx].local_z_tool_changes.empty())
++                compacted_h += m_plan[idx].height;
++        }
++        m_compacted_wipe_tower_height = compacted_h;
++    }
++    m_current_height      = 0.f;
++    m_compacted_layer_idx = 0;
+ 
+     for (int layer_index = int(m_plan.size()) - 1; layer_index >= 0; --layer_index) {
+         float this_layer_depth    = std::max(m_plan[layer_index].depth, m_plan[layer_index].planned_depth());
+@@ -2743,8 +2754,9 @@ void WipeTower2::generate(std::vector<std::vector<WipeTower::ToolChangeResult>>&
+     if (m_use_gap_wall)
+         get_all_wall_skip_points();
+ 
+-    m_layer_info     = m_plan.begin();
+-    m_current_height = 0.f;
++    m_layer_info          = m_plan.begin();
++    m_current_height      = 0.f;
++    m_compacted_layer_idx = 0;
+ 
+     // We don't know which extruder to start with, so take the first actual toolchange on the tower.
+     for (const auto& layer : m_plan) {
+@@ -2900,7 +2912,13 @@ Polygon WipeTower2::generate_rib_polygon(const WipeTower::box_coordinates& wt_bo
+     Line    line_1(Point::new_scale(Vec2f{0, 0}), Point::new_scale(Vec2f{a, b}));
+     Line    line_2(Point::new_scale(Vec2f{a, 0}), Point::new_scale(Vec2f{0, b}));
+     float   diagonal_extra_length = std::max(0.f, m_rib_length - (float) unscaled(line_1.length())) / 2.f;
+-    diagonal_extra_length         = scaled(get_current_layer_rib_len(this->m_z_pos, this->m_wipe_tower_height, diagonal_extra_length));
++    if (m_no_sparse_layers) {
++        const float max_h = std::max(this->m_compacted_wipe_tower_height, WT_EPSILON);
++        const float cur_h = this->m_current_height + (m_layer_info != m_plan.end() ? m_layer_info->height : 0.f);
++        diagonal_extra_length = scaled(std::max(0.f, max_h - cur_h) / max_h * diagonal_extra_length);
++    } else {
++        diagonal_extra_length = scaled(get_current_layer_rib_len(this->m_z_pos, this->m_wipe_tower_height, diagonal_extra_length));
++    }
+     Point y_shift{0, scaled(this->m_y_shift)};
+ 
+     line_1.extend(double(diagonal_extra_length));
+@@ -2996,14 +3014,15 @@ Polygon WipeTower2::generate_support_rib_wall(WipeTowerWriter2&
+ Polygon WipeTower2::generate_support_cone_wall(
+     WipeTowerWriter2& writer, const WipeTower::box_coordinates& wt_box, double feedrate, bool infill_cone, float spacing, const std::vector<Vec2f>& skip_points)
+ {
+-    const auto [R, support_scale] = get_wipe_tower_cone_base(m_wipe_tower_width, m_wipe_tower_height, m_wipe_tower_depth,
++    const float cone_height = m_no_sparse_layers ? std::max(m_compacted_wipe_tower_height, WT_EPSILON) : m_wipe_tower_height;
++    const auto [R, support_scale] = get_wipe_tower_cone_base(m_wipe_tower_width, cone_height, m_wipe_tower_depth,
+                                                              m_wipe_tower_cone_angle);
+ 
+     double z = m_no_sparse_layers ?
+                    (m_current_height + m_layer_info->height) :
+                    m_layer_info->z; // the former should actually work in both cases, but let's stay on the safe side (the 2.6.0 is close)
+ 
+-    double r      = std::tan(Geometry::deg2rad(m_wipe_tower_cone_angle / 2.f)) * (m_wipe_tower_height - z);
++    double r      = std::tan(Geometry::deg2rad(m_wipe_tower_cone_angle / 2.f)) * std::max(0.0, double(cone_height) - z);
+     Vec2f  center = (wt_box.lu + wt_box.rd) / 2.;
+     double w      = wt_box.lu.y() - wt_box.ld.y();
+     enum Type { Arc, Corner, ArcStart, ArcEnd };
+diff --git a/src/libslic3r/GCode/WipeTower2.hpp b/src/libslic3r/GCode/WipeTower2.hpp
+index 459bedd..c2ecf9a 100644
+--- a/src/libslic3r/GCode/WipeTower2.hpp
++++ b/src/libslic3r/GCode/WipeTower2.hpp
+@@ -197,6 +197,8 @@ private:
+ 	float  m_wipe_tower_width; 			// Width of the wipe tower.
+ 	float  m_wipe_tower_depth 	= 0.f; 	// Depth of the wipe tower
+ 	float  m_wipe_tower_height  = 0.f;
++	float  m_compacted_wipe_tower_height = 0.f;
++	int    m_compacted_layer_idx = 0;
+ 	float  m_wipe_tower_cone_angle = 0.f;
+     float  m_wipe_tower_brim_width      = 0.f; 	// Width of brim (mm) from config
+     float  m_wipe_tower_brim_width_real = 0.f; 	// Width of brim (mm) after generation

@@ -188,6 +188,46 @@ export function registerWorkspaceTools(
       };
     },
   );
+
+  mcp.registerTool(
+    'set_short_prime_tower',
+    'Enable or disable clearance-checked Short Prime Tower (No Sparse Layers) on the active plate. Returns structured clearance diagnostics when blocked.',
+    {
+      type: 'object',
+      properties: {
+        enabled: {
+          type: 'boolean',
+          description:
+            'True to enable clearance-checked Short Prime Tower (auto-moving tower if needed), false to restore full-height prime tower.',
+        },
+      },
+      required: ['enabled'],
+      additionalProperties: false,
+    },
+    async function (args: McpToolArguments) {
+      const enabled = args.enabled;
+      if (typeof enabled !== 'boolean') {
+        return {
+          content: [{ type: 'text', text: 'Error: enabled must be a boolean.' }],
+          isError: true,
+        };
+      }
+      const outcome = enabled ? await workspace.applyShortPrimeTower() : await workspace.disableShortPrimeTower();
+      const payload = {
+        ok: outcome.ok,
+        status: outcome.evaluation.status,
+        reasonCode: outcome.reasonCode ?? outcome.evaluation.reasonCode ?? null,
+        plateId: outcome.evaluation.plateId,
+        blockingObjectIds: outcome.evaluation.blockingObjectIds,
+        clearanceDeficitMm: outcome.evaluation.clearanceDeficitMm ?? null,
+        suggestedPositionMm: outcome.evaluation.suggestedPositionMm ?? null,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+        ...(outcome.ok ? {} : { isError: true }),
+      };
+    },
+  );
 }
 
 /**

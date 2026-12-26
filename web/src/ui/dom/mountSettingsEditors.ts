@@ -17,12 +17,13 @@ export interface SettingsEditorsOptions {
   readonly actionCtx: ActionContext;
   readonly uiState: UiState;
   readonly settingsHost: HTMLElement;
+  readonly supportInterfaceHost?: HTMLElement | null;
   readonly statusText: HTMLElement;
 }
 
 /** A fresh schema and both shared editors live and fail as one owned feature. */
 export async function mountSettingsEditors(options: SettingsEditorsOptions, scope: InitializationScope): Promise<void> {
-  const { workspace, registry, actionCtx, uiState, settingsHost, statusText } = options;
+  const { workspace, registry, actionCtx, uiState, settingsHost, supportInterfaceHost, statusText } = options;
   let mounting = true;
   let mountFailure: unknown;
   const catalog = await scope.load(
@@ -216,6 +217,16 @@ export async function mountSettingsEditors(options: SettingsEditorsOptions, scop
     { panel: { loadCatalog: () => catalogPromise } },
   );
   scope.own(settingsPanel);
+  if (supportInterfaceHost) {
+    const { SupportInterfacePanel } = await scope.import(import('./SupportInterfacePanel'));
+    const supportPanel = new SupportInterfacePanel(
+      supportInterfaceHost,
+      workspace.getSupportInterfacePort(),
+      workspace.getShortPrimeTowerPort(),
+    );
+    scope.own(supportPanel);
+    supportPanel.mount();
+  }
   await scope.load(settingsPanel.mount());
   stepper.getView();
   await scope.load(stepper.whenIdle());

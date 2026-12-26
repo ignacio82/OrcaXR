@@ -7,7 +7,7 @@ import {
   remapFacetChannelValues,
   visitFacetRefinementAssignedValues,
 } from '../domain/facetRefinement';
-import { entityId, type CustomGcodeId, type FilamentId, type PlateId } from '../domain/ids';
+import { entityId, type CustomGcodeId, type FilamentId, type PhysicalFilamentId, type PlateId } from '../domain/ids';
 import type { AssetPayload } from '../assets';
 import { contentDigest } from '../assets';
 import type {
@@ -399,11 +399,12 @@ export function buildBbsCore(state: ProjectState, assets: ReadonlyMap<string, As
       }
     }
   }
+  const physicalLayout = buildPhysicalExportLayout(state);
   const filamentSlots = new Map<FilamentId, number>();
   const materialRows: Array<{ name: string; color: string }> = [];
-  for (const filament of state.filaments.physical) {
-    filamentSlots.set(filament.id, materialRows.length + 1);
-    materialRows.push({ name: filament.name, color: normalizeColor(filament.color) });
+  for (const [slotIndex, entry] of physicalLayout.entries.entries()) {
+    if (!entry.inert) filamentSlots.set(entry.filament.id, slotIndex + 1);
+    materialRows.push({ name: entry.filament.name, color: normalizeColor(entry.filament.color) });
   }
   for (const filament of state.filaments.mixed.filter((candidate) => candidate.enabled)) {
     filamentSlots.set(filament.id, materialRows.length + 1);
@@ -835,22 +836,83 @@ function applyRelativeExtruderReset(config: Record<string, JsonValue>, warnings:
   );
 }
 
+interface PhysicalExportEntry {
+  readonly filament: PhysicalFilament;
+  readonly inert: boolean;
+}
+
+interface PhysicalExportLayout {
+  readonly isSingleExtruderMm: boolean;
+  readonly isMultiHeadToolchanger: boolean;
+  readonly baseNozzleLen: number;
+  readonly entries: readonly PhysicalExportEntry[];
+  readonly slotById: ReadonlyMap<PhysicalFilamentId, number>;
+}
+
+function truthyConfigFlag(value: JsonValue | undefined): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+function buildPhysicalExportLayout(state: ProjectState): PhysicalExportLayout {
+  const isSingleExtruderMm = truthyConfigFlag(state.config.single_extruder_multi_material);
+  const rawNozzle = state.config.nozzle_diameter;
+  const baseNozzleLen = Array.isArray(rawNozzle)
+    ? rawNozzle.length
+    : rawNozzle !== undefined && rawNozzle !== null
+      ? 1
+      : 0;
+  const isMultiHeadToolchanger = !isSingleExtruderMm && (baseNozzleLen >= 2 || state.printer.toolCount >= 2);
+  const physical = state.filaments.physical;
+  const uniqueTools = new Set(physical.map((filament) => filament.toolId));
+  const maxToolId = physical.reduce((max, filament) => Math.max(max, filament.toolId), -1);
+  const sparse =
+    isMultiHeadToolchanger &&
+    physical.length > 0 &&
+    uniqueTools.size === physical.length &&
+    physical.every((filament) => Number.isInteger(filament.toolId) && filament.toolId >= 0 && filament.toolId < 64) &&
+    maxToolId + 1 > physical.length;
+
+  const slotById = new Map<PhysicalFilamentId, number>();
+  const entries: PhysicalExportEntry[] = [];
+  if (!sparse) {
+    for (let index = 0; index < physical.length; index += 1) {
+      entries.push({ filament: physical[index], inert: false });
+      slotById.set(physical[index].id, index + 1);
+    }
+  } else {
+    const byTool = new Map(physical.map((filament) => [filament.toolId, filament]));
+    const maxToolId = physical.reduce((max, filament) => Math.max(max, filament.toolId), 0);
+    const fallback = physical.find((filament) => filament.enabled) ?? physical[0];
+    for (let slot = 0; slot <= maxToolId; slot += 1) {
+      const matched = byTool.get(slot);
+      if (matched) {
+        entries.push({ filament: matched, inert: false });
+        slotById.set(matched.id, slot + 1);
+      } else {
+        entries.push({ filament: fallback, inert: true });
+      }
+    }
+  }
+  return { isSingleExtruderMm, isMultiHeadToolchanger, baseNozzleLen, entries, slotById };
+}
+
 function buildProjectSettings(
   state: ProjectState,
   filamentSlots: ReadonlyMap<FilamentId, number>,
   warnings: string[],
 ): string {
+  const layout = buildPhysicalExportLayout(state);
   const config: Record<string, JsonValue> = {
     ...cloneJson(state.config),
     type: 'project_settings',
     name: 'project_settings',
     from: 'project',
     version: '2.3.5',
-    filament_colour: state.filaments.physical.map((filament) => normalizeColor(filament.color).slice(0, 7)),
-    filament_settings_id: state.filaments.physical.map((filament) => filament.presetId ?? filament.name),
-    filament_ids: state.filaments.physical.map((filament) => filament.presetHash ?? filament.presetId ?? ''),
-    filament_type: state.filaments.physical.map((filament) => filament.material),
-    filament_vendor: state.filaments.physical.map((filament) => filament.vendor ?? ''),
+    filament_colour: layout.entries.map(({ filament }) => normalizeColor(filament.color).slice(0, 7)),
+    filament_settings_id: layout.entries.map(({ filament }) => filament.presetId ?? filament.name),
+    filament_ids: layout.entries.map(({ filament }) => filament.presetHash ?? filament.presetId ?? ''),
+    filament_type: layout.entries.map(({ filament }) => filament.material),
+    filament_vendor: layout.entries.map(({ filament }) => filament.vendor ?? ''),
   };
   if (state.printer.profileId) config.printer_settings_id = state.printer.profileId;
   if (
@@ -864,17 +926,52 @@ function buildProjectSettings(
     state.filaments.physical.length > 0 &&
     state.filaments.physical.every((filament) => filament.nozzleDiameterMm !== undefined)
   ) {
-    config.nozzle_diameter = state.filaments.physical.map((filament) => filament.nozzleDiameterMm!);
+    if (layout.isSingleExtruderMm) {
+      config.nozzle_diameter = [state.filaments.physical[0].nozzleDiameterMm!];
+    } else if (layout.isMultiHeadToolchanger) {
+      const targetLen = Math.max(layout.baseNozzleLen, layout.entries.length);
+      const rawNozzle = Array.isArray(state.config.nozzle_diameter) ? state.config.nozzle_diameter : [];
+      const fallbackNozzle = (state.filaments.physical.find((f) => f.enabled) ?? state.filaments.physical[0])
+        .nozzleDiameterMm!;
+      const nozzles: JsonValue[] = [];
+      for (let index = 0; index < targetLen; index += 1) {
+        if (index < layout.entries.length) {
+          nozzles.push(layout.entries[index].filament.nozzleDiameterMm!);
+        } else {
+          const existing = rawNozzle[index];
+          nozzles.push(existing !== undefined && existing !== null ? cloneJson(existing) : fallbackNozzle);
+        }
+      }
+      config.nozzle_diameter = nozzles;
+    } else {
+      config.nozzle_diameter = layout.entries.map(({ filament }) => filament.nozzleDiameterMm!);
+    }
   }
-  applyFilamentVectors(config, state);
+  applyFilamentVectors(config, state, layout);
   applyRelativeExtruderReset(config, warnings);
   const orderedPlates = [...state.plates].sort((left, right) => left.order - right.order);
   const wipeTowers = orderedPlates.map((plate) => plate.wipeTower);
+  const projectNoSparse = truthyConfigFlag(config.wipe_tower_no_sparse_layers);
+  const anyExplicitNoSparse = wipeTowers.some((tower) => tower?.noSparseLayers !== undefined);
   if (wipeTowers.some((tower) => tower?.enabled)) {
     config.enable_prime_tower = true;
+    const enabledTowers = wipeTowers.filter((tower): tower is NonNullable<typeof tower> => Boolean(tower?.enabled));
+    const effectiveNoSparse = enabledTowers.map((tower) => tower.noSparseLayers ?? projectNoSparse);
+    const hasNoSparseTrue = effectiveNoSparse.some(Boolean);
+    const hasNoSparseFalse = effectiveNoSparse.some((v) => !v);
+    if (hasNoSparseTrue && hasNoSparseFalse) {
+      warnings.push(
+        'Per-plate short prime tower overrides are retained in the OrcaXR extension; BBS project settings write 0 because enabled plates disagree',
+      );
+    }
+    if (hasNoSparseTrue && !hasNoSparseFalse) {
+      config.wipe_tower_no_sparse_layers = true;
+    } else if (projectNoSparse || anyExplicitNoSparse) {
+      config.wipe_tower_no_sparse_layers = false;
+    }
     config.wipe_tower_x = wipeTowers.map((tower) => tower?.positionMm[0] ?? 0);
     config.wipe_tower_y = wipeTowers.map((tower) => tower?.positionMm[1] ?? 0);
-    const rotations = wipeTowers.filter((tower) => tower?.enabled).map((tower) => tower!.rotationDeg);
+    const rotations = enabledTowers.map((tower) => tower.rotationDeg);
     config.wipe_tower_rotation_angle = rotations[0] ?? 0;
     if (new Set(rotations).size > 1) {
       warnings.push(
@@ -887,11 +984,26 @@ function buildProjectSettings(
         'Per-plate wipe-tower enabled states are retained in the OrcaXR extension; BBS exposes one project-level enable flag',
       );
     }
-    const wipeFilament = wipeTowers.find((tower) => tower?.enabled && tower.filamentId)?.filamentId;
+    const enabledWipeFilaments = wipeTowers
+      .filter((tower) => tower?.enabled && tower.filamentId)
+      .map((tower) => tower!.filamentId!);
+    if (new Set(enabledWipeFilaments).size > 1) {
+      warnings.push(
+        'Per-plate wipe-tower filaments are retained in the OrcaXR extension; BBS project settings carry the first enabled filament',
+      );
+    }
+    const wipeFilament = enabledWipeFilaments[0];
     const slot = wipeFilament ? filamentSlots.get(wipeFilament) : undefined;
     if (slot) config.wipe_tower_filament = slot;
+  } else {
+    if (truthyConfigFlag(config.enable_prime_tower)) {
+      config.enable_prime_tower = false;
+    }
+    if (projectNoSparse || anyExplicitNoSparse) {
+      config.wipe_tower_no_sparse_layers = false;
+    }
   }
-  const definitions = serializeMixedDefinitions(state, warnings);
+  const definitions = serializeMixedDefinitions(state, layout.slotById, warnings);
   if (definitions) config.mixed_filament_definitions = definitions;
   for (const [key, value] of Object.entries(config)) config[key] = bbsConfigValue(value);
   return `${canonicalStringify(config)}\n`;
@@ -1017,13 +1129,20 @@ const FILAMENT_VECTOR_KEYS: readonly string[] = [
  * (already a vector when the project was imported, a scalar when it came from a
  * flattened profile).
  */
-function applyFilamentVectors(config: Record<string, JsonValue>, state: ProjectState): void {
-  const physical = state.filaments.physical;
-  if (physical.length === 0) return;
+function applyFilamentVectors(
+  config: Record<string, JsonValue>,
+  state: ProjectState,
+  layout: PhysicalExportLayout,
+): void {
+  const entries = layout.entries;
+  if (entries.length === 0) return;
   for (const key of FILAMENT_VECTOR_KEYS) {
-    if (Array.isArray(config[key]) && (config[key] as JsonValue[]).length === physical.length) continue;
+    const anyFilamentOverride = entries.some(({ filament }) => Object.hasOwn(filament.config, key));
+    if (!anyFilamentOverride && Array.isArray(config[key]) && (config[key] as JsonValue[]).length === entries.length) {
+      continue;
+    }
     const base = state.config[key];
-    const values = physical.map((filament, index) => {
+    const values = entries.map(({ filament }, index) => {
       if (Object.hasOwn(filament.config, key)) return filament.config[key];
       if (Array.isArray(base)) return base[index] ?? base[base.length - 1];
       return base;
@@ -1387,15 +1506,18 @@ function readFacetExtensionAttributes(
   return result;
 }
 
-function serializeMixedDefinitions(state: ProjectState, warnings: string[]): string {
-  const physical = new Map<FilamentId, number>(state.filaments.physical.map((entry, index) => [entry.id, index + 1]));
+function serializeMixedDefinitions(
+  state: ProjectState,
+  physical: ReadonlyMap<PhysicalFilamentId, number>,
+  warnings: string[],
+): string {
   const rows: string[] = [];
   state.filaments.mixed.forEach((mixed) => {
     if (mixed.fullSpectrum) {
-      rows.push(serializeFullSpectrumDefinition(mixed, state.filaments.physical));
+      rows.push(serializeFullSpectrumDefinition(mixed, state.filaments.physical, physical));
       return;
     }
-    const ids = mixed.components.map((component) => physical.get(component.filamentId));
+    const ids = mixed.components.map((component) => physical.get(component.filamentId as PhysicalFilamentId));
     if (ids.some((id) => id === undefined) || ids.length < 2) {
       warnings.push(
         `Mixed filament ${mixed.id} uses a nested or missing component and is preserved only in the OrcaXR extension`,

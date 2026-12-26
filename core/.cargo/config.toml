@@ -1,0 +1,7 @@
+# Keep host dev/test target directories bounded without altering release/WASM/Android builds.
+# Preserves file/line backtraces while omitting heavy DWARF variable info.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"

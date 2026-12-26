@@ -100,6 +100,7 @@ pub const SAFE_KEYS: &[&str] = &[
     "filament_end_gcode",
     "filament_flow_ratio",
     "filament_is_high_temperature",
+    "filament_is_support",
     "filament_loading_speed",
     "filament_loading_speed_start",
     "filament_map",
@@ -109,6 +110,7 @@ pub const SAFE_KEYS: &[&str] = &[
     "filament_multitool_ramming",
     "filament_multitool_ramming_flow",
     "filament_multitool_ramming_volume",
+    "filament_soluble",
     "filament_start_gcode",
     "filament_toolchange_delay",
     "filament_type",
@@ -721,5 +723,472 @@ impl ProfileCatalog {
             tool_count,
             source: Source::Catalog,
         })
+    }
+
+    /// Resolve an attested bundled filament preset for a Moonraker slot against
+    /// the current project's printer profile and nozzle diameter.
+    pub fn match_filament_for_project(
+        &self,
+        state: &crate::model::ProjectState,
+        slot: &orcaxr_contracts::project_intent_types::MoonrakerFilamentSlot,
+    ) -> Option<MatchedCatalogFilament> {
+        let target_machine_id = state
+            .printer
+            .profile_id
+            .as_ref()
+            .map(|t| String::from_utf16_lossy(t.units()));
+        let target_model = match state.config.value() {
+            Value::Object(entries) => entries.get(&units("printer_model")).and_then(|v| match v {
+                Value::String(s) => Some(String::from_utf16_lossy(trim_utf16(s))),
+                Value::Array(a) => a.first().and_then(|x| match x {
+                    Value::String(s) => Some(String::from_utf16_lossy(trim_utf16(s))),
+                    _ => None,
+                }),
+                _ => None,
+            }),
+            _ => None,
+        };
+
+        let mut seen = std::collections::BTreeSet::new();
+        let mut profiles: Vec<&Profile> = Vec::new();
+        for profile in &self.profiles {
+            let machine_matches = target_machine_id
+                .as_deref()
+                .is_some_and(|id| {
+                    !id.is_empty()
+                        && (profile.machine_preset_id == id
+                            || String::from_utf16_lossy(&profile.machine_name) == id
+                            || String::from_utf16_lossy(&profile.id) == id)
+                })
+                || target_model.as_deref().is_some_and(|model| {
+                    !model.is_empty()
+                        && profile
+                            .config_value("printer_model")
+                            .is_some_and(|pm| String::from_utf16_lossy(trim_utf16(pm)) == model)
+                });
+            if !machine_matches {
+                continue;
+            }
+            if seen.insert(profile.filament_preset_id.clone()) {
+                profiles.push(profile);
+            }
+        }
+        if profiles.is_empty() {
+            return None;
+        }
+
+        let candidates: Vec<FilamentPresetCandidate> = profiles
+            .iter()
+            .map(|profile| {
+                let filament_part = &profile.parts()[2];
+                let get = |k: &str| {
+                    filament_part
+                        .get(&units(k))
+                        .map(|v| String::from_utf16_lossy(trim_utf16(v)))
+                };
+                let material = get("filament_type").unwrap_or_default();
+                let is_support = get("filament_is_support")
+                    .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+                let is_soluble = get("filament_soluble")
+                    .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+                FilamentPresetCandidate {
+                    preset_id: profile.filament_preset_id.clone(),
+                    preset_name: String::from_utf16_lossy(&profile.filament_preset_name),
+                    material,
+                    vendor: profile
+                        .filament_vendor
+                        .as_ref()
+                        .map(|v| String::from_utf16_lossy(v)),
+                    is_support,
+                    is_soluble,
+                }
+            })
+            .collect();
+
+        let material_str = String::from_utf16_lossy(&slot.material);
+        let sub_type_str = match &slot.sub_type {
+            orcaxr_contracts::project_intent_types::OptionalText::Value(v) => {
+                Some(String::from_utf16_lossy(v))
+            }
+            orcaxr_contracts::project_intent_types::OptionalText::Absent(_) => None,
+        };
+        let vendor_owned = String::from_utf16_lossy(&slot.vendor);
+        let vendor_str = (!vendor_owned.trim().is_empty()).then_some(vendor_owned);
+        let material_raw_str = match &slot.material_raw {
+            orcaxr_contracts::project_intent_types::OptionalText::Value(v) => {
+                Some(String::from_utf16_lossy(v))
+            }
+            orcaxr_contracts::project_intent_types::OptionalText::Absent(_) => None,
+        };
+        let reported = ReportedFilamentSlot {
+            material: &material_str,
+            sub_type: sub_type_str.as_deref(),
+            vendor: vendor_str.as_deref(),
+            material_raw: material_raw_str.as_deref(),
+        };
+        let matched = match_filament_preset(&candidates, &reported)?;
+        let profile = profiles
+            .into_iter()
+            .find(|p| p.filament_preset_id == matched.preset_id)?;
+        let mut config_map = std::collections::BTreeMap::new();
+        for (k, v) in profile.parts()[2].iter() {
+            config_map.insert(k.clone(), Value::String(v.clone()));
+        }
+        let config_value = Value::Object(config_map);
+        let config_json = json_stringify(&config_value);
+        let preset_hash = format!(
+            "fnv1a64:{}",
+            super::library::fnv1a64_text(&config_json)
+        );
+        let config = crate::model::JsonObject::new(config_value).ok()?;
+        let nozzle_diameter_mm = profile
+            .config_value("nozzle_diameter")
+            .and_then(|v| {
+                let s = String::from_utf16_lossy(trim_utf16(v));
+                s.split([',', ';']).next()?.trim().parse::<f64>().ok()
+            })
+            .filter(|v| v.is_finite() && *v > 0.0);
+
+        Some(MatchedCatalogFilament {
+            preset_id: profile.filament_preset_id.clone(),
+            preset_name: String::from_utf16_lossy(&profile.filament_preset_name),
+            vendor: profile
+                .filament_vendor
+                .as_ref()
+                .map(|v| String::from_utf16_lossy(v)),
+            preset_hash,
+            nozzle_diameter_mm,
+            config,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct MatchedCatalogFilament {
+    pub preset_id: String,
+    pub preset_name: String,
+    pub vendor: Option<String>,
+    pub preset_hash: String,
+    pub nozzle_diameter_mm: Option<f64>,
+    pub config: crate::model::ConfigMap,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReportedFilamentSlot<'a> {
+    pub material: &'a str,
+    pub sub_type: Option<&'a str>,
+    pub vendor: Option<&'a str>,
+    pub material_raw: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilamentPresetCandidate {
+    pub preset_id: String,
+    pub preset_name: String,
+    pub material: String,
+    pub vendor: Option<String>,
+    pub is_support: bool,
+    pub is_soluble: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FilamentPresetMatch {
+    pub preset_id: String,
+    pub vendor_matched: bool,
+    pub grade_matched: bool,
+}
+
+fn fold_alnum(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn split_words(value: &str) -> Vec<&str> {
+    value.split_whitespace().filter(|w| !w.is_empty()).collect()
+}
+
+fn preset_head(preset_name: &str) -> &str {
+    preset_name.split('@').next().unwrap_or("").trim()
+}
+
+/// Word-boundary ASCII case-insensitive token/phrase check.
+pub fn contains_word_phrase_ci(haystack: &str, phrase: &str) -> bool {
+    let h: Vec<u8> = haystack
+        .bytes()
+        .map(|b| if b.is_ascii_alphanumeric() { b.to_ascii_lowercase() } else { b' ' })
+        .collect();
+    let p: Vec<u8> = phrase
+        .bytes()
+        .map(|b| if b.is_ascii_alphanumeric() { b.to_ascii_lowercase() } else { b' ' })
+        .collect();
+    let h_words: Vec<&[u8]> = h.split(|&b| b == b' ').filter(|w| !w.is_empty()).collect();
+    let p_words: Vec<&[u8]> = p.split(|&b| b == b' ').filter(|w| !w.is_empty()).collect();
+    if p_words.is_empty() || p_words.len() > h_words.len() {
+        return false;
+    }
+    h_words.windows(p_words.len()).any(|win| win == p_words.as_slice())
+}
+
+/// Whether `text` explicitly names a breakaway/dedicated PLA support grade.
+pub fn is_breakaway_support_text(text: &str) -> bool {
+    contains_word_phrase_ci(text, "breakaway")
+        || contains_word_phrase_ci(text, "support for pla")
+        || contains_word_phrase_ci(text, "pla s")
+        || contains_word_phrase_ci(text, "pla-s")
+}
+
+/// Whether a reported slot carries a support-material grade/tag.
+pub fn is_support_slot_tagged(
+    material: &str,
+    sub_type: Option<&str>,
+    material_raw: Option<&str>,
+) -> bool {
+    let mat = fold_alnum(material);
+    if matches!(mat.as_str(), "pva" | "bvoh" | "hips") {
+        return true;
+    }
+    let check = |s: &str| {
+        is_breakaway_support_text(s)
+            || contains_word_phrase_ci(s, "support")
+            || contains_word_phrase_ci(s, "soluble")
+    };
+    check(material)
+        || sub_type.is_some_and(check)
+        || material_raw.is_some_and(check)
+}
+
+fn canonical_support_grade(text: &str) -> Option<&'static str> {
+    let f = fold_alnum(text);
+    if f.is_empty() {
+        return None;
+    }
+    if f == "breakaway"
+        || f == "breakawaysupport"
+        || f == "breakawaysupportforpla"
+        || f == "supportforpla"
+        || f == "plas"
+        || f == "support"
+        || f == "supportw"
+        || f == "supportg"
+    {
+        return Some("breakaway");
+    }
+    if f == "soluble" || f == "watersoluble" {
+        return Some("soluble");
+    }
+    None
+}
+
+pub fn filament_preset_vendor(candidate: &FilamentPresetCandidate) -> String {
+    if let Some(vendor) = candidate.vendor.as_deref() {
+        let trimmed = vendor.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_owned();
+        }
+    }
+    split_words(preset_head(&candidate.preset_name))
+        .first()
+        .copied()
+        .unwrap_or("")
+        .to_owned()
+}
+
+pub fn filament_preset_grade(candidate: &FilamentPresetCandidate) -> String {
+    let mut remaining = split_words(preset_head(&candidate.preset_name));
+    let vendor_str = filament_preset_vendor(candidate);
+    let vendor_words = split_words(&vendor_str);
+    if !vendor_words.is_empty()
+        && remaining.len() >= vendor_words.len()
+        && vendor_words
+            .iter()
+            .enumerate()
+            .all(|(i, w)| fold_alnum(remaining[i]) == fold_alnum(w))
+    {
+        remaining = remaining[vendor_words.len()..].to_vec();
+    }
+    if !remaining.is_empty() && fold_alnum(remaining[0]) == fold_alnum(&candidate.material) {
+        remaining = remaining[1..].to_vec();
+    }
+    remaining.join(" ")
+}
+
+fn candidate_is_support(candidate: &FilamentPresetCandidate) -> bool {
+    candidate.is_support
+        || candidate.is_soluble
+        || is_breakaway_support_text(&candidate.preset_name)
+        || matches!(fold_alnum(&candidate.material).as_str(), "pva" | "bvoh" | "hips")
+}
+
+fn material_and_support_compatible(
+    candidate: &FilamentPresetCandidate,
+    slot: &ReportedFilamentSlot<'_>,
+) -> bool {
+    let wanted = fold_alnum(slot.material);
+    if wanted.is_empty() || fold_alnum(&candidate.material) != wanted {
+        return false;
+    }
+    let slot_support = is_support_slot_tagged(slot.material, slot.sub_type, slot.material_raw);
+    let cand_support = candidate_is_support(candidate);
+    // Support-tagged slots must NEVER fall back to plain non-support presets,
+    // and plain non-support slots must NEVER pick dedicated support presets.
+    slot_support == cand_support
+}
+
+fn grades_match(preset_grade: &str, wanted_grade: &str, support_tagged: bool) -> bool {
+    let fp = fold_alnum(preset_grade);
+    let fw = fold_alnum(wanted_grade);
+    if fp == fw {
+        return true;
+    }
+    if support_tagged
+        && let (Some(cp), Some(cw)) = (
+            canonical_support_grade(preset_grade),
+            canonical_support_grade(wanted_grade),
+        )
+    {
+        return cp == cw;
+    }
+    false
+}
+
+/// Support-aware preset agreement check matching `filamentPresetAgreesWithSlot`.
+pub fn filament_preset_agrees_with_slot(
+    candidate: &FilamentPresetCandidate,
+    slot: &ReportedFilamentSlot<'_>,
+) -> bool {
+    if !material_and_support_compatible(candidate, slot) {
+        return false;
+    }
+    let vendor = fold_alnum(slot.vendor.unwrap_or(""));
+    if !vendor.is_empty() && fold_alnum(&filament_preset_vendor(candidate)) != vendor {
+        return false;
+    }
+    let grade = slot.sub_type.unwrap_or("");
+    let folded_grade = fold_alnum(grade);
+    if !folded_grade.is_empty() {
+        let preset_grade = filament_preset_grade(candidate);
+        let support_tagged =
+            is_support_slot_tagged(slot.material, slot.sub_type, slot.material_raw);
+        if !grades_match(&preset_grade, grade, support_tagged) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Support-aware preset matcher (`matchFilamentPreset`), prohibiting fallback
+/// from support-tagged slots to plain non-support presets.
+pub fn match_filament_preset(
+    candidates: &[FilamentPresetCandidate],
+    slot: &ReportedFilamentSlot<'_>,
+) -> Option<FilamentPresetMatch> {
+    let wanted_vendor = fold_alnum(slot.vendor.unwrap_or(""));
+    let wanted_grade_raw = slot.sub_type.unwrap_or("");
+    let wanted_grade = fold_alnum(wanted_grade_raw);
+    let support_tagged = is_support_slot_tagged(slot.material, slot.sub_type, slot.material_raw);
+    let mut best: Option<(&FilamentPresetCandidate, u32, bool, bool)> = None;
+    for candidate in candidates {
+        if !material_and_support_compatible(candidate, slot) {
+            continue;
+        }
+        let vendor_matched =
+            !wanted_vendor.is_empty() && fold_alnum(&filament_preset_vendor(candidate)) == wanted_vendor;
+        let preset_grade_raw = filament_preset_grade(candidate);
+        let preset_grade = fold_alnum(&preset_grade_raw);
+        let grade_matched = if wanted_grade.is_empty() {
+            preset_grade.is_empty()
+        } else {
+            grades_match(&preset_grade_raw, wanted_grade_raw, support_tagged)
+        };
+        let score = (if vendor_matched { 8 } else { 0 })
+            + (if grade_matched { 4 } else { 0 })
+            + (if preset_grade.is_empty() { 1 } else { 0 });
+        let better = match best {
+            None => true,
+            Some((prev, prev_score, _, _)) => {
+                score > prev_score
+                    || (score == prev_score && shorter_name(&candidate.preset_name, &prev.preset_name))
+            }
+        };
+        if better {
+            best = Some((candidate, score, vendor_matched, grade_matched));
+        }
+    }
+    best.map(|(candidate, _, vendor_matched, grade_matched)| FilamentPresetMatch {
+        preset_id: candidate.preset_id.clone(),
+        vendor_matched,
+        grade_matched,
+    })
+}
+
+fn shorter_name(left: &str, right: &str) -> bool {
+    let l_len = left.encode_utf16().count();
+    let r_len = right.encode_utf16().count();
+    if l_len != r_len {
+        return l_len < r_len;
+    }
+    left.to_ascii_lowercase()
+        .cmp(&right.to_ascii_lowercase())
+        .then_with(|| left.cmp(right))
+        .is_lt()
+}
+
+/// Wire entrypoint for `FilamentPresetMatchRequest` → `FilamentPresetMatchReply`.
+pub fn match_filament_preset_wire(
+    request: &orcaxr_contracts::project_intent_types::FilamentPresetMatchRequest,
+) -> orcaxr_contracts::project_intent_types::FilamentPresetMatchReply {
+    use orcaxr_contracts::project_intent_types as wire;
+    let opt = |v: &wire::OptionalText| match v {
+        wire::OptionalText::Value(u) => Some(String::from_utf16_lossy(u)),
+        wire::OptionalText::Absent(_) => None,
+    };
+    let to_candidate = |c: &wire::FilamentPresetMatchCandidate| FilamentPresetCandidate {
+        preset_id: String::from_utf16_lossy(&c.preset_id),
+        preset_name: String::from_utf16_lossy(&c.preset_name),
+        material: String::from_utf16_lossy(&c.material),
+        vendor: opt(&c.vendor),
+        is_support: c.is_support,
+        is_soluble: c.is_soluble,
+    };
+    match request {
+        wire::FilamentPresetMatchRequest::Match(lookup) => {
+            let candidates: Vec<FilamentPresetCandidate> =
+                lookup.candidates.iter().map(to_candidate).collect();
+            let material = String::from_utf16_lossy(&lookup.slot.material);
+            let sub_type = opt(&lookup.slot.sub_type);
+            let vendor = opt(&lookup.slot.vendor);
+            let material_raw = opt(&lookup.slot.material_raw);
+            let slot = ReportedFilamentSlot {
+                material: &material,
+                sub_type: sub_type.as_deref(),
+                vendor: vendor.as_deref(),
+                material_raw: material_raw.as_deref(),
+            };
+            match match_filament_preset(&candidates, &slot) {
+                Some(m) => wire::FilamentPresetMatchReply::Matched(wire::FilamentPresetMatchResult {
+                    preset_id: m.preset_id.encode_utf16().collect(),
+                    vendor_matched: m.vendor_matched,
+                    grade_matched: m.grade_matched,
+                }),
+                None => wire::FilamentPresetMatchReply::Unmatched(wire::Empty {}),
+            }
+        }
+        wire::FilamentPresetMatchRequest::Agrees(lookup) => {
+            let candidate = to_candidate(&lookup.candidate);
+            let material = String::from_utf16_lossy(&lookup.slot.material);
+            let sub_type = opt(&lookup.slot.sub_type);
+            let vendor = opt(&lookup.slot.vendor);
+            let material_raw = opt(&lookup.slot.material_raw);
+            let slot = ReportedFilamentSlot {
+                material: &material,
+                sub_type: sub_type.as_deref(),
+                vendor: vendor.as_deref(),
+                material_raw: material_raw.as_deref(),
+            };
+            wire::FilamentPresetMatchReply::Agrees(filament_preset_agrees_with_slot(&candidate, &slot))
+        }
     }
 }

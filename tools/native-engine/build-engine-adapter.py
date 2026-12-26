@@ -267,6 +267,8 @@ def main():
                 print(f"Verified engine adapter package: {abi} {package}", flush=True)
         if engine.inputs() != engine_inputs or inputs() != source_inputs:
             raise RuntimeError("Engine or adapter inputs changed during verification")
+        if not (args.verify_only or args.export):
+            base.prune_stale_recipes(base.BUILD / "adapter", recipe)
         if args.export:
             export(args.export, packages, recipe, engine_recipe)
             print(f"Exported verified engine adapter {recipe[:12]} for {', '.join(selected)}", flush=True)

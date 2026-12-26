@@ -657,6 +657,23 @@ fn read_patch_text(v: &Value) -> Result<PatchText, InvalidIntent> {
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum PatchFlag {
+    Keep(Empty),
+    Clear(Empty),
+    Value(Flag),
+}
+fn read_patch_flag(v: &Value) -> Result<PatchFlag, InvalidIntent> {
+    let object = fields(v, &["keep", "clear", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "keep" => Ok(PatchFlag::Keep(read_empty(value)?)),
+        "clear" => Ok(PatchFlag::Clear(read_empty(value)?)),
+        "value" => Ok(PatchFlag::Value(read_flag(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AddLayerEvent {
     pub custom_gcode_id: Id,
     pub plate_id: Id,
@@ -1129,46 +1146,6 @@ pub type ToolSlot = u64;
 fn read_tool_slot(v: &Value) -> Result<ToolSlot, InvalidIntent> {
     Ok(integer(v, 0, 9007199254740991)? as ToolSlot)
 }
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PrinterSlot {
-    pub tool_id: ToolSlot,
-    pub color: EditText,
-    pub material: EditText,
-    pub sub_type: OptionalText,
-    pub vendor: OptionalText,
-}
-fn read_printer_slot(v: &Value) -> Result<PrinterSlot, InvalidIntent> {
-    let object = fields(
-        v,
-        &["toolId", "color", "material", "subType", "vendor"],
-        false,
-    )?;
-    Ok(PrinterSlot {
-        tool_id: read_tool_slot(&object["toolId"])?,
-        color: read_edit_text(&object["color"])?,
-        material: read_edit_text(&object["material"])?,
-        sub_type: read_optional_text(&object["subType"])?,
-        vendor: read_optional_text(&object["vendor"])?,
-    })
-}
-pub type PrinterSlots = Vec<PrinterSlot>;
-fn read_printer_slots(v: &Value) -> Result<PrinterSlots, InvalidIntent> {
-    list(v, 0, 1024)?.iter().map(read_printer_slot).collect()
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SyncPhysicalFilaments {
-    pub slots: PrinterSlots,
-    pub new_filament_ids: OptionalIds,
-}
-fn read_sync_physical_filaments(v: &Value) -> Result<SyncPhysicalFilaments, InvalidIntent> {
-    let object = fields(v, &["slots", "newFilamentIds"], false)?;
-    Ok(SyncPhysicalFilaments {
-        slots: read_printer_slots(&object["slots"])?,
-        new_filament_ids: read_optional_ids(&object["newFilamentIds"])?,
-    })
-}
 pub type JsonText = Vec<Unit>;
 fn read_json_text(v: &Value) -> Result<JsonText, InvalidIntent> {
     list(v, 0, 131072)?.iter().map(read_unit).collect()
@@ -1187,6 +1164,64 @@ fn read_optional_json_text(v: &Value) -> Result<OptionalJsonText, InvalidIntent>
         "value" => Ok(OptionalJsonText::Value(read_json_text(value)?)),
         _ => Err(InvalidIntent),
     }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrinterSlot {
+    pub tool_id: ToolSlot,
+    pub color: EditText,
+    pub material: EditText,
+    pub sub_type: OptionalText,
+    pub vendor: OptionalText,
+    pub preset_id: OptionalText,
+    pub preset_hash: OptionalText,
+    pub nozzle_diameter_mm: OptionalFinite,
+    pub config: OptionalJsonText,
+}
+fn read_printer_slot(v: &Value) -> Result<PrinterSlot, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "toolId",
+            "color",
+            "material",
+            "subType",
+            "vendor",
+            "presetId",
+            "presetHash",
+            "nozzleDiameterMm",
+            "config",
+        ],
+        false,
+    )?;
+    Ok(PrinterSlot {
+        tool_id: read_tool_slot(&object["toolId"])?,
+        color: read_edit_text(&object["color"])?,
+        material: read_edit_text(&object["material"])?,
+        sub_type: read_optional_text(&object["subType"])?,
+        vendor: read_optional_text(&object["vendor"])?,
+        preset_id: read_optional_text(&object["presetId"])?,
+        preset_hash: read_optional_text(&object["presetHash"])?,
+        nozzle_diameter_mm: read_optional_finite(&object["nozzleDiameterMm"])?,
+        config: read_optional_json_text(&object["config"])?,
+    })
+}
+pub type PrinterSlots = Vec<PrinterSlot>;
+fn read_printer_slots(v: &Value) -> Result<PrinterSlots, InvalidIntent> {
+    list(v, 0, 1024)?.iter().map(read_printer_slot).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncPhysicalFilaments {
+    pub slots: PrinterSlots,
+    pub new_filament_ids: OptionalIds,
+}
+fn read_sync_physical_filaments(v: &Value) -> Result<SyncPhysicalFilaments, InvalidIntent> {
+    let object = fields(v, &["slots", "newFilamentIds"], false)?;
+    Ok(SyncPhysicalFilaments {
+        slots: read_printer_slots(&object["slots"])?,
+        new_filament_ids: read_optional_ids(&object["newFilamentIds"])?,
+    })
 }
 pub type Weights = Vec<Finite>;
 fn read_weights(v: &Value) -> Result<Weights, InvalidIntent> {
@@ -1589,12 +1624,22 @@ fn read_remove_mixed_filament(v: &Value) -> Result<RemoveMixedFilament, InvalidI
 pub struct RemovePhysicalFilament {
     pub filament_id: Id,
     pub replacement_filament_id: OptionalId,
+    pub clear_support_references: Flag,
 }
 fn read_remove_physical_filament(v: &Value) -> Result<RemovePhysicalFilament, InvalidIntent> {
-    let object = fields(v, &["filamentId", "replacementFilamentId"], false)?;
+    let object = fields(
+        v,
+        &[
+            "filamentId",
+            "replacementFilamentId",
+            "clearSupportReferences",
+        ],
+        false,
+    )?;
     Ok(RemovePhysicalFilament {
         filament_id: read_id(&object["filamentId"])?,
         replacement_filament_id: read_optional_id(&object["replacementFilamentId"])?,
+        clear_support_references: read_flag(&object["clearSupportReferences"])?,
     })
 }
 pub type SourceRevision = u64;
@@ -1907,11 +1952,18 @@ pub struct WipeTowerInput {
     pub position_mm: PlanarPosition,
     pub rotation_deg: Finite,
     pub filament_id: OptionalId,
+    pub no_sparse_layers: PatchFlag,
 }
 fn read_wipe_tower_input(v: &Value) -> Result<WipeTowerInput, InvalidIntent> {
     let object = fields(
         v,
-        &["enabled", "positionMm", "rotationDeg", "filamentId"],
+        &[
+            "enabled",
+            "positionMm",
+            "rotationDeg",
+            "filamentId",
+            "noSparseLayers",
+        ],
         false,
     )?;
     Ok(WipeTowerInput {
@@ -1919,6 +1971,7 @@ fn read_wipe_tower_input(v: &Value) -> Result<WipeTowerInput, InvalidIntent> {
         position_mm: read_planar_position(&object["positionMm"])?,
         rotation_deg: read_finite(&object["rotationDeg"])?,
         filament_id: read_optional_id(&object["filamentId"])?,
+        no_sparse_layers: read_patch_flag(&object["noSparseLayers"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -3097,6 +3150,11 @@ pub enum PreflightCode {
     WipeTowerOozePreventionConflict,
     WipeTowerMixedExtruderDiameters,
     UnsafeCustomGcode,
+    WipeTowerShortClearanceConflict,
+    WipeTowerShortUnverifiedPrinter,
+    WipeTowerShortIncompatibleMode,
+    WipeTowerShortCustomGcode,
+    WipeTowerShortEngineUnsupported,
 }
 fn read_preflight_code(v: &Value) -> Result<PreflightCode, InvalidIntent> {
     match v.as_str() {
@@ -3138,6 +3196,17 @@ fn read_preflight_code(v: &Value) -> Result<PreflightCode, InvalidIntent> {
             Ok(PreflightCode::WipeTowerMixedExtruderDiameters)
         }
         Some("unsafeCustomGcode") => Ok(PreflightCode::UnsafeCustomGcode),
+        Some("wipeTowerShortClearanceConflict") => {
+            Ok(PreflightCode::WipeTowerShortClearanceConflict)
+        }
+        Some("wipeTowerShortUnverifiedPrinter") => {
+            Ok(PreflightCode::WipeTowerShortUnverifiedPrinter)
+        }
+        Some("wipeTowerShortIncompatibleMode") => Ok(PreflightCode::WipeTowerShortIncompatibleMode),
+        Some("wipeTowerShortCustomGcode") => Ok(PreflightCode::WipeTowerShortCustomGcode),
+        Some("wipeTowerShortEngineUnsupported") => {
+            Ok(PreflightCode::WipeTowerShortEngineUnsupported)
+        }
         _ => Err(InvalidIntent),
     }
 }
@@ -3164,6 +3233,8 @@ pub enum PreflightActionId {
     ChooseProfile,
     EditCustomGcode,
     DisableWipeTower,
+    AutoPlaceShortTower,
+    DisableShortTower,
 }
 fn read_preflight_action_id(v: &Value) -> Result<PreflightActionId, InvalidIntent> {
     match v.as_str() {
@@ -3174,6 +3245,8 @@ fn read_preflight_action_id(v: &Value) -> Result<PreflightActionId, InvalidInten
         Some("chooseProfile") => Ok(PreflightActionId::ChooseProfile),
         Some("editCustomGcode") => Ok(PreflightActionId::EditCustomGcode),
         Some("disableWipeTower") => Ok(PreflightActionId::DisableWipeTower),
+        Some("autoPlaceShortTower") => Ok(PreflightActionId::AutoPlaceShortTower),
+        Some("disableShortTower") => Ok(PreflightActionId::DisableShortTower),
         _ => Err(InvalidIntent),
     }
 }
@@ -7755,17 +7828,240 @@ fn read_wipe_tower_ghost_request(v: &Value) -> Result<WipeTowerGhostRequest, Inv
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ShortTowerExtents {
+    pub neg_x: Finite,
+    pub pos_x: Finite,
+    pub neg_y: Finite,
+    pub pos_y: Finite,
+}
+fn read_short_tower_extents(v: &Value) -> Result<ShortTowerExtents, InvalidIntent> {
+    let object = fields(v, &["negX", "posX", "negY", "posY"], false)?;
+    Ok(ShortTowerExtents {
+        neg_x: read_finite(&object["negX"])?,
+        pos_x: read_finite(&object["posX"])?,
+        neg_y: read_finite(&object["negY"])?,
+        pos_y: read_finite(&object["posY"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GantryYBand {
+    pub neg_y: Finite,
+    pub pos_y: Finite,
+}
+fn read_gantry_y_band(v: &Value) -> Result<GantryYBand, InvalidIntent> {
+    let object = fields(v, &["negY", "posY"], false)?;
+    Ok(GantryYBand {
+        neg_y: read_finite(&object["negY"])?,
+        pos_y: read_finite(&object["posY"])?,
+    })
+}
+pub type WipeTowerRectList = Vec<WipeTowerRect>;
+fn read_wipe_tower_rect_list(v: &Value) -> Result<WipeTowerRectList, InvalidIntent> {
+    list(v, 0, 8)?.iter().map(read_wipe_tower_rect).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearanceEnvelope {
+    pub bed_rect_mm: WipeTowerRect,
+    pub max_safe_z_mm: Finite,
+    pub shroud_extents_mm: ShortTowerExtents,
+    pub gantry_rod_clearance_mm: Finite,
+    pub gantry_y_band_mm: GantryYBand,
+    pub dock_macro_safe_z_margin_mm: Finite,
+    pub start_purge_keepouts_mm: WipeTowerRectList,
+    pub bed_exclude_rects_mm: WipeTowerRectList,
+    pub expected_tower_rect_mm: OptionalWipeTowerRect,
+}
+fn read_clearance_envelope(v: &Value) -> Result<ClearanceEnvelope, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "bedRectMm",
+            "maxSafeZMm",
+            "shroudExtentsMm",
+            "gantryRodClearanceMm",
+            "gantryYBandMm",
+            "dockMacroSafeZMarginMm",
+            "startPurgeKeepoutsMm",
+            "bedExcludeRectsMm",
+            "expectedTowerRectMm",
+        ],
+        false,
+    )?;
+    Ok(ClearanceEnvelope {
+        bed_rect_mm: read_wipe_tower_rect(&object["bedRectMm"])?,
+        max_safe_z_mm: read_finite(&object["maxSafeZMm"])?,
+        shroud_extents_mm: read_short_tower_extents(&object["shroudExtentsMm"])?,
+        gantry_rod_clearance_mm: read_finite(&object["gantryRodClearanceMm"])?,
+        gantry_y_band_mm: read_gantry_y_band(&object["gantryYBandMm"])?,
+        dock_macro_safe_z_margin_mm: read_finite(&object["dockMacroSafeZMarginMm"])?,
+        start_purge_keepouts_mm: read_wipe_tower_rect_list(&object["startPurgeKeepoutsMm"])?,
+        bed_exclude_rects_mm: read_wipe_tower_rect_list(&object["bedExcludeRectsMm"])?,
+        expected_tower_rect_mm: read_optional_wipe_tower_rect(&object["expectedTowerRectMm"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalClearanceEnvelope {
+    Absent(Empty),
+    Value(ClearanceEnvelope),
+}
+fn read_optional_clearance_envelope(v: &Value) -> Result<OptionalClearanceEnvelope, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalClearanceEnvelope::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalClearanceEnvelope::Value(read_clearance_envelope(
+            value,
+        )?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortTowerFailureMode {
+    ToolheadShroud,
+    GantryRodBand,
+    OpaqueMacroLowZ,
+    UnknownOpaqueMacro,
+    LowZUnknownXy,
+    MissingLayerMarkers,
+    UnclosedPrimeTower,
+    LayerZeroFootprintOverlap,
+    BudgetExceeded,
+}
+fn read_short_tower_failure_mode(v: &Value) -> Result<ShortTowerFailureMode, InvalidIntent> {
+    match v.as_str() {
+        Some("toolheadShroud") => Ok(ShortTowerFailureMode::ToolheadShroud),
+        Some("gantryRodBand") => Ok(ShortTowerFailureMode::GantryRodBand),
+        Some("opaqueMacroLowZ") => Ok(ShortTowerFailureMode::OpaqueMacroLowZ),
+        Some("unknownOpaqueMacro") => Ok(ShortTowerFailureMode::UnknownOpaqueMacro),
+        Some("lowZUnknownXy") => Ok(ShortTowerFailureMode::LowZUnknownXy),
+        Some("missingLayerMarkers") => Ok(ShortTowerFailureMode::MissingLayerMarkers),
+        Some("unclosedPrimeTower") => Ok(ShortTowerFailureMode::UnclosedPrimeTower),
+        Some("layerZeroFootprintOverlap") => Ok(ShortTowerFailureMode::LayerZeroFootprintOverlap),
+        Some("budgetExceeded") => Ok(ShortTowerFailureMode::BudgetExceeded),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortTowerWitness {
+    pub line_number: Counter,
+    pub failure_mode: ShortTowerFailureMode,
+    pub nozzle_xyz_mm: Vector,
+    pub obstacle_xyz_mm: Vector,
+    pub required_clearance_mm: Finite,
+    pub actual_clearance_mm: Finite,
+}
+fn read_short_tower_witness(v: &Value) -> Result<ShortTowerWitness, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "lineNumber",
+            "failureMode",
+            "nozzleXyzMm",
+            "obstacleXyzMm",
+            "requiredClearanceMm",
+            "actualClearanceMm",
+        ],
+        false,
+    )?;
+    Ok(ShortTowerWitness {
+        line_number: read_counter(&object["lineNumber"])?,
+        failure_mode: read_short_tower_failure_mode(&object["failureMode"])?,
+        nozzle_xyz_mm: read_vector(&object["nozzleXyzMm"])?,
+        obstacle_xyz_mm: read_vector(&object["obstacleXyzMm"])?,
+        required_clearance_mm: read_finite(&object["requiredClearanceMm"])?,
+        actual_clearance_mm: read_finite(&object["actualClearanceMm"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalShortTowerWitness {
+    Absent(Empty),
+    Value(ShortTowerWitness),
+}
+fn read_optional_short_tower_witness(
+    v: &Value,
+) -> Result<OptionalShortTowerWitness, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalShortTowerWitness::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalShortTowerWitness::Value(read_short_tower_witness(
+            value,
+        )?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortTowerEnvelope {
+    pub shroud_box_mm: WipeTowerRect,
+    pub gantry_band_box_mm: WipeTowerRect,
+    pub safe_height_ceiling_mm: Finite,
+    pub witness: OptionalShortTowerWitness,
+}
+fn read_short_tower_envelope(v: &Value) -> Result<ShortTowerEnvelope, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "shroudBoxMm",
+            "gantryBandBoxMm",
+            "safeHeightCeilingMm",
+            "witness",
+        ],
+        false,
+    )?;
+    Ok(ShortTowerEnvelope {
+        shroud_box_mm: read_wipe_tower_rect(&object["shroudBoxMm"])?,
+        gantry_band_box_mm: read_wipe_tower_rect(&object["gantryBandBoxMm"])?,
+        safe_height_ceiling_mm: read_finite(&object["safeHeightCeilingMm"])?,
+        witness: read_optional_short_tower_witness(&object["witness"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalShortTowerEnvelope {
+    Absent(Empty),
+    Value(ShortTowerEnvelope),
+}
+fn read_optional_short_tower_envelope(
+    v: &Value,
+) -> Result<OptionalShortTowerEnvelope, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalShortTowerEnvelope::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalShortTowerEnvelope::Value(
+            read_short_tower_envelope(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WipeTowerGhost {
     pub position_mm: PlanarPosition,
     pub width_mm: Finite,
     pub height_mm: Finite,
     pub stand_in: Flag,
     pub margin_mm: Finite,
+    pub short_tower_envelope: OptionalShortTowerEnvelope,
 }
 fn read_wipe_tower_ghost(v: &Value) -> Result<WipeTowerGhost, InvalidIntent> {
     let object = fields(
         v,
-        &["positionMm", "widthMm", "heightMm", "standIn", "marginMm"],
+        &[
+            "positionMm",
+            "widthMm",
+            "heightMm",
+            "standIn",
+            "marginMm",
+            "shortTowerEnvelope",
+        ],
         false,
     )?;
     Ok(WipeTowerGhost {
@@ -7774,6 +8070,7 @@ fn read_wipe_tower_ghost(v: &Value) -> Result<WipeTowerGhost, InvalidIntent> {
         height_mm: read_finite(&object["heightMm"])?,
         stand_in: read_flag(&object["standIn"])?,
         margin_mm: read_finite(&object["marginMm"])?,
+        short_tower_envelope: read_optional_short_tower_envelope(&object["shortTowerEnvelope"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -11199,6 +11496,7 @@ pub struct GcodeToolUsage {
     pub multi_material: Flag,
     pub declared_colors: TextList,
     pub declared_materials: TextList,
+    pub declared_support_flags: TextList,
 }
 fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
     let object = fields(
@@ -11208,6 +11506,7 @@ fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
             "multiMaterial",
             "declaredColors",
             "declaredMaterials",
+            "declaredSupportFlags",
         ],
         false,
     )?;
@@ -11216,6 +11515,7 @@ fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
         multi_material: read_flag(&object["multiMaterial"])?,
         declared_colors: read_text_list(&object["declaredColors"])?,
         declared_materials: read_text_list(&object["declaredMaterials"])?,
+        declared_support_flags: read_text_list(&object["declaredSupportFlags"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -11224,19 +11524,28 @@ pub struct MoonrakerFilamentSlot {
     pub slot_index: Counter,
     pub color_hex: EditText,
     pub material: EditText,
+    pub material_raw: OptionalText,
     pub sub_type: OptionalText,
     pub vendor: EditText,
 }
 fn read_moonraker_filament_slot(v: &Value) -> Result<MoonrakerFilamentSlot, InvalidIntent> {
     let object = fields(
         v,
-        &["slotIndex", "colorHex", "material", "subType", "vendor"],
+        &[
+            "slotIndex",
+            "colorHex",
+            "material",
+            "materialRaw",
+            "subType",
+            "vendor",
+        ],
         false,
     )?;
     Ok(MoonrakerFilamentSlot {
         slot_index: read_counter(&object["slotIndex"])?,
         color_hex: read_edit_text(&object["colorHex"])?,
         material: read_edit_text(&object["material"])?,
+        material_raw: read_optional_text(&object["materialRaw"])?,
         sub_type: read_optional_text(&object["subType"])?,
         vendor: read_edit_text(&object["vendor"])?,
     })
@@ -11688,6 +11997,75 @@ fn read_optional_print_file_identity(
         _ => Err(InvalidIntent),
     }
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortTowerVerificationStatus {
+    Passed,
+    Blocked,
+    Unverifiable,
+}
+fn read_short_tower_verification_status(
+    v: &Value,
+) -> Result<ShortTowerVerificationStatus, InvalidIntent> {
+    match v.as_str() {
+        Some("passed") => Ok(ShortTowerVerificationStatus::Passed),
+        Some("blocked") => Ok(ShortTowerVerificationStatus::Blocked),
+        Some("unverifiable") => Ok(ShortTowerVerificationStatus::Unverifiable),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerVerification {
+    pub enabled: Flag,
+    pub status: ShortTowerVerificationStatus,
+    pub gcode_output_hash: EditText,
+    pub hardware_profile_id: OptionalText,
+    pub witness: OptionalShortTowerWitness,
+}
+fn read_short_prime_tower_verification(
+    v: &Value,
+) -> Result<ShortPrimeTowerVerification, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "enabled",
+            "status",
+            "gcodeOutputHash",
+            "hardwareProfileId",
+            "witness",
+        ],
+        false,
+    )?;
+    Ok(ShortPrimeTowerVerification {
+        enabled: read_flag(&object["enabled"])?,
+        status: read_short_tower_verification_status(&object["status"])?,
+        gcode_output_hash: read_edit_text(&object["gcodeOutputHash"])?,
+        hardware_profile_id: read_optional_text(&object["hardwareProfileId"])?,
+        witness: read_optional_short_tower_witness(&object["witness"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalShortPrimeTowerVerification {
+    Absent(Empty),
+    Value(ShortPrimeTowerVerification),
+}
+fn read_optional_short_prime_tower_verification(
+    v: &Value,
+) -> Result<OptionalShortPrimeTowerVerification, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalShortPrimeTowerVerification::Absent(read_empty(
+            value,
+        )?)),
+        "value" => Ok(OptionalShortPrimeTowerVerification::Value(
+            read_short_prime_tower_verification(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrintWorkflowIntent {
@@ -11696,11 +12074,19 @@ pub struct PrintWorkflowIntent {
     pub plate_name: EditText,
     pub usage: GcodeToolUsage,
     pub output_hash: EditText,
+    pub short_prime_tower_verification: OptionalShortPrimeTowerVerification,
 }
 fn read_print_workflow_intent(v: &Value) -> Result<PrintWorkflowIntent, InvalidIntent> {
     let object = fields(
         v,
-        &["filename", "byteLength", "plateName", "usage", "outputHash"],
+        &[
+            "filename",
+            "byteLength",
+            "plateName",
+            "usage",
+            "outputHash",
+            "shortPrimeTowerVerification",
+        ],
         false,
     )?;
     Ok(PrintWorkflowIntent {
@@ -11709,6 +12095,9 @@ fn read_print_workflow_intent(v: &Value) -> Result<PrintWorkflowIntent, InvalidI
         plate_name: read_edit_text(&object["plateName"])?,
         usage: read_gcode_tool_usage(&object["usage"])?,
         output_hash: read_edit_text(&object["outputHash"])?,
+        short_prime_tower_verification: read_optional_short_prime_tower_verification(
+            &object["shortPrimeTowerVerification"],
+        )?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12002,6 +12391,7 @@ pub enum PrintSubmissionErrorCode {
     StartUncertain,
     StaleContext,
     InvalidTarget,
+    ShortPrimeTowerBlocked,
 }
 fn read_print_submission_error_code(v: &Value) -> Result<PrintSubmissionErrorCode, InvalidIntent> {
     match v.as_str() {
@@ -12017,6 +12407,7 @@ fn read_print_submission_error_code(v: &Value) -> Result<PrintSubmissionErrorCod
         Some("startUncertain") => Ok(PrintSubmissionErrorCode::StartUncertain),
         Some("staleContext") => Ok(PrintSubmissionErrorCode::StaleContext),
         Some("invalidTarget") => Ok(PrintSubmissionErrorCode::InvalidTarget),
+        Some("shortPrimeTowerBlocked") => Ok(PrintSubmissionErrorCode::ShortPrimeTowerBlocked),
         _ => Err(InvalidIntent),
     }
 }
@@ -16397,11 +16788,13 @@ fn read_emboss_session_text_request(v: &Value) -> Result<EmbossSessionTextReques
 #[serde(rename_all = "camelCase")]
 pub struct PrintabilityAuditRequest {
     pub plate_id: OptionalId,
+    pub external_slots: MoonrakerFilamentSlots,
 }
 fn read_printability_audit_request(v: &Value) -> Result<PrintabilityAuditRequest, InvalidIntent> {
-    let object = fields(v, &["plateId"], false)?;
+    let object = fields(v, &["plateId", "externalSlots"], false)?;
     Ok(PrintabilityAuditRequest {
         plate_id: read_optional_id(&object["plateId"])?,
+        external_slots: read_moonraker_filament_slots(&object["externalSlots"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -17307,6 +17700,848 @@ fn read_model_color_usage_reply(v: &Value) -> Result<ModelColorUsageReply, Inval
         entries: read_model_color_usage_entries(&object["entries"])?,
         remaining_filament_budget: read_counter(&object["remainingFilamentBudget"])?,
     })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportInterfaceStatus {
+    EmptyPlate,
+    Unavailable,
+    Off,
+    Active,
+    Partial,
+    Conflict,
+}
+fn read_support_interface_status(v: &Value) -> Result<SupportInterfaceStatus, InvalidIntent> {
+    match v.as_str() {
+        Some("emptyPlate") => Ok(SupportInterfaceStatus::EmptyPlate),
+        Some("unavailable") => Ok(SupportInterfaceStatus::Unavailable),
+        Some("off") => Ok(SupportInterfaceStatus::Off),
+        Some("active") => Ok(SupportInterfaceStatus::Active),
+        Some("partial") => Ok(SupportInterfaceStatus::Partial),
+        Some("conflict") => Ok(SupportInterfaceStatus::Conflict),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MachineSupportCapability {
+    MultiHeadToolchanger,
+    UnsupportedHardware,
+}
+fn read_machine_support_capability(v: &Value) -> Result<MachineSupportCapability, InvalidIntent> {
+    match v.as_str() {
+        Some("multiHeadToolchanger") => Ok(MachineSupportCapability::MultiHeadToolchanger),
+        Some("unsupportedHardware") => Ok(MachineSupportCapability::UnsupportedHardware),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportInterfaceScope {
+    Project,
+    PerObject,
+}
+fn read_support_interface_scope(v: &Value) -> Result<SupportInterfaceScope, InvalidIntent> {
+    match v.as_str() {
+        Some("project") => Ok(SupportInterfaceScope::Project),
+        Some("perObject") => Ok(SupportInterfaceScope::PerObject),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalSupportInterfaceScope {
+    Absent(Empty),
+    Value(SupportInterfaceScope),
+}
+fn read_optional_support_interface_scope(
+    v: &Value,
+) -> Result<OptionalSupportInterfaceScope, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalSupportInterfaceScope::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalSupportInterfaceScope::Value(
+            read_support_interface_scope(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportRemovalMethod {
+    PeelOff,
+    WaterSoluble,
+    SolventSoluble,
+}
+fn read_support_removal_method(v: &Value) -> Result<SupportRemovalMethod, InvalidIntent> {
+    match v.as_str() {
+        Some("peelOff") => Ok(SupportRemovalMethod::PeelOff),
+        Some("waterSoluble") => Ok(SupportRemovalMethod::WaterSoluble),
+        Some("solventSoluble") => Ok(SupportRemovalMethod::SolventSoluble),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportCandidateSource {
+    InProject,
+    PrinterUnsynced,
+}
+fn read_support_candidate_source(v: &Value) -> Result<SupportCandidateSource, InvalidIntent> {
+    match v.as_str() {
+        Some("inProject") => Ok(SupportCandidateSource::InProject),
+        Some("printerUnsynced") => Ok(SupportCandidateSource::PrinterUnsynced),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceCandidate {
+    pub slot: Counter,
+    pub filament_id: OptionalId,
+    pub source: SupportCandidateSource,
+    pub adoptable: Flag,
+    pub matched_preset_id: OptionalText,
+    pub material_family: EditText,
+    pub display_name: EditText,
+    pub removal_method: SupportRemovalMethod,
+    pub priority: Counter,
+    pub blocked_reason_code: OptionalText,
+}
+fn read_support_interface_candidate(v: &Value) -> Result<SupportInterfaceCandidate, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "slot",
+            "filamentId",
+            "source",
+            "adoptable",
+            "matchedPresetId",
+            "materialFamily",
+            "displayName",
+            "removalMethod",
+            "priority",
+            "blockedReasonCode",
+        ],
+        false,
+    )?;
+    Ok(SupportInterfaceCandidate {
+        slot: read_counter(&object["slot"])?,
+        filament_id: read_optional_id(&object["filamentId"])?,
+        source: read_support_candidate_source(&object["source"])?,
+        adoptable: read_flag(&object["adoptable"])?,
+        matched_preset_id: read_optional_text(&object["matchedPresetId"])?,
+        material_family: read_edit_text(&object["materialFamily"])?,
+        display_name: read_edit_text(&object["displayName"])?,
+        removal_method: read_support_removal_method(&object["removalMethod"])?,
+        priority: read_counter(&object["priority"])?,
+        blocked_reason_code: read_optional_text(&object["blockedReasonCode"])?,
+    })
+}
+pub type SupportInterfaceCandidateList = Vec<SupportInterfaceCandidate>;
+fn read_support_interface_candidate_list(
+    v: &Value,
+) -> Result<SupportInterfaceCandidateList, InvalidIntent> {
+    list(v, 0, 64)?
+        .iter()
+        .map(read_support_interface_candidate)
+        .collect()
+}
+pub type SupportInterfaceObjectIds = Vec<Id>;
+fn read_support_interface_object_ids(
+    v: &Value,
+) -> Result<SupportInterfaceObjectIds, InvalidIntent> {
+    list(v, 0, 2048)?.iter().map(read_id).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfacePolymerGroup {
+    pub polymer_family: EditText,
+    pub active_slot: OptionalCounter,
+    pub object_ids: SupportInterfaceObjectIds,
+    pub candidates: SupportInterfaceCandidateList,
+}
+fn read_support_interface_polymer_group(
+    v: &Value,
+) -> Result<SupportInterfacePolymerGroup, InvalidIntent> {
+    let object = fields(
+        v,
+        &["polymerFamily", "activeSlot", "objectIds", "candidates"],
+        false,
+    )?;
+    Ok(SupportInterfacePolymerGroup {
+        polymer_family: read_edit_text(&object["polymerFamily"])?,
+        active_slot: read_optional_counter(&object["activeSlot"])?,
+        object_ids: read_support_interface_object_ids(&object["objectIds"])?,
+        candidates: read_support_interface_candidate_list(&object["candidates"])?,
+    })
+}
+pub type SupportInterfacePolymerGroupList = Vec<SupportInterfacePolymerGroup>;
+fn read_support_interface_polymer_group_list(
+    v: &Value,
+) -> Result<SupportInterfacePolymerGroupList, InvalidIntent> {
+    list(v, 0, 16)?
+        .iter()
+        .map(read_support_interface_polymer_group)
+        .collect()
+}
+pub type SupportInterfaceLabels = Vec<Label>;
+fn read_support_interface_labels(v: &Value) -> Result<SupportInterfaceLabels, InvalidIntent> {
+    list(v, 0, 16)?.iter().map(read_label).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceSkippedObject {
+    pub object_id: Id,
+    pub reason_code: EditText,
+    pub polymers: SupportInterfaceLabels,
+}
+fn read_support_interface_skipped_object(
+    v: &Value,
+) -> Result<SupportInterfaceSkippedObject, InvalidIntent> {
+    let object = fields(v, &["objectId", "reasonCode", "polymers"], false)?;
+    Ok(SupportInterfaceSkippedObject {
+        object_id: read_id(&object["objectId"])?,
+        reason_code: read_edit_text(&object["reasonCode"])?,
+        polymers: read_support_interface_labels(&object["polymers"])?,
+    })
+}
+pub type SupportInterfaceSkippedObjectList = Vec<SupportInterfaceSkippedObject>;
+fn read_support_interface_skipped_object_list(
+    v: &Value,
+) -> Result<SupportInterfaceSkippedObjectList, InvalidIntent> {
+    list(v, 0, 2048)?
+        .iter()
+        .map(read_support_interface_skipped_object)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceDiagnostic {
+    pub code: EditText,
+    pub severity: EditText,
+    pub target_slot: OptionalCounter,
+    pub object_ids: SupportInterfaceObjectIds,
+}
+fn read_support_interface_diagnostic(
+    v: &Value,
+) -> Result<SupportInterfaceDiagnostic, InvalidIntent> {
+    let object = fields(v, &["code", "severity", "targetSlot", "objectIds"], false)?;
+    Ok(SupportInterfaceDiagnostic {
+        code: read_edit_text(&object["code"])?,
+        severity: read_edit_text(&object["severity"])?,
+        target_slot: read_optional_counter(&object["targetSlot"])?,
+        object_ids: read_support_interface_object_ids(&object["objectIds"])?,
+    })
+}
+pub type SupportInterfaceDiagnosticList = Vec<SupportInterfaceDiagnostic>;
+fn read_support_interface_diagnostic_list(
+    v: &Value,
+) -> Result<SupportInterfaceDiagnosticList, InvalidIntent> {
+    list(v, 0, 64)?
+        .iter()
+        .map(read_support_interface_diagnostic)
+        .collect()
+}
+pub type SupportInterfaceImpactCodes = Vec<Label>;
+fn read_support_interface_impact_codes(
+    v: &Value,
+) -> Result<SupportInterfaceImpactCodes, InvalidIntent> {
+    list(v, 0, 32)?.iter().map(read_label).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfacePlanReport {
+    pub status: SupportInterfaceStatus,
+    pub customized: Flag,
+    pub scope: OptionalSupportInterfaceScope,
+    pub hardware_class: MachineSupportCapability,
+    pub groups: SupportInterfacePolymerGroupList,
+    pub skipped_objects: SupportInterfaceSkippedObjectList,
+    pub eligible_uncovered_count: Counter,
+    pub warnings: SupportInterfaceDiagnosticList,
+    pub conflicts: SupportInterfaceDiagnosticList,
+    pub impact_codes: SupportInterfaceImpactCodes,
+    pub wipe_tower_clearance_mm: OptionalFinite,
+}
+fn read_support_interface_plan_report(
+    v: &Value,
+) -> Result<SupportInterfacePlanReport, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "status",
+            "customized",
+            "scope",
+            "hardwareClass",
+            "groups",
+            "skippedObjects",
+            "eligibleUncoveredCount",
+            "warnings",
+            "conflicts",
+            "impactCodes",
+            "wipeTowerClearanceMm",
+        ],
+        false,
+    )?;
+    Ok(SupportInterfacePlanReport {
+        status: read_support_interface_status(&object["status"])?,
+        customized: read_flag(&object["customized"])?,
+        scope: read_optional_support_interface_scope(&object["scope"])?,
+        hardware_class: read_machine_support_capability(&object["hardwareClass"])?,
+        groups: read_support_interface_polymer_group_list(&object["groups"])?,
+        skipped_objects: read_support_interface_skipped_object_list(&object["skippedObjects"])?,
+        eligible_uncovered_count: read_counter(&object["eligibleUncoveredCount"])?,
+        warnings: read_support_interface_diagnostic_list(&object["warnings"])?,
+        conflicts: read_support_interface_diagnostic_list(&object["conflicts"])?,
+        impact_codes: read_support_interface_impact_codes(&object["impactCodes"])?,
+        wipe_tower_clearance_mm: read_optional_finite(&object["wipeTowerClearanceMm"])?,
+    })
+}
+pub type SupportInterfaceBatchCommands = Vec<Command>;
+fn read_support_interface_batch_commands(
+    v: &Value,
+) -> Result<SupportInterfaceBatchCommands, InvalidIntent> {
+    list(v, 0, 2048)?.iter().map(read_command).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceEvaluateRequest {
+    pub plate_id: OptionalId,
+    pub external_slots: MoonrakerFilamentSlots,
+}
+fn read_support_interface_evaluate_request(
+    v: &Value,
+) -> Result<SupportInterfaceEvaluateRequest, InvalidIntent> {
+    let object = fields(v, &["plateId", "externalSlots"], false)?;
+    Ok(SupportInterfaceEvaluateRequest {
+        plate_id: read_optional_id(&object["plateId"])?,
+        external_slots: read_moonraker_filament_slots(&object["externalSlots"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfacePlanApplyRequest {
+    pub plate_id: OptionalId,
+    pub external_slots: MoonrakerFilamentSlots,
+    pub candidate_slot: OptionalCounter,
+    pub polymer_family: OptionalText,
+    pub target_object_id: OptionalId,
+}
+fn read_support_interface_plan_apply_request(
+    v: &Value,
+) -> Result<SupportInterfacePlanApplyRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "plateId",
+            "externalSlots",
+            "candidateSlot",
+            "polymerFamily",
+            "targetObjectId",
+        ],
+        false,
+    )?;
+    Ok(SupportInterfacePlanApplyRequest {
+        plate_id: read_optional_id(&object["plateId"])?,
+        external_slots: read_moonraker_filament_slots(&object["externalSlots"])?,
+        candidate_slot: read_optional_counter(&object["candidateSlot"])?,
+        polymer_family: read_optional_text(&object["polymerFamily"])?,
+        target_object_id: read_optional_id(&object["targetObjectId"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfacePlanClearRequest {
+    pub plate_id: OptionalId,
+    pub keep_standard_supports: Flag,
+}
+fn read_support_interface_plan_clear_request(
+    v: &Value,
+) -> Result<SupportInterfacePlanClearRequest, InvalidIntent> {
+    let object = fields(v, &["plateId", "keepStandardSupports"], false)?;
+    Ok(SupportInterfacePlanClearRequest {
+        plate_id: read_optional_id(&object["plateId"])?,
+        keep_standard_supports: read_flag(&object["keepStandardSupports"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportInterfaceRequest {
+    Evaluate(SupportInterfaceEvaluateRequest),
+    PlanApply(SupportInterfacePlanApplyRequest),
+    PlanClear(SupportInterfacePlanClearRequest),
+}
+fn read_support_interface_request(v: &Value) -> Result<SupportInterfaceRequest, InvalidIntent> {
+    let object = fields(v, &["evaluate", "planApply", "planClear"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "evaluate" => Ok(SupportInterfaceRequest::Evaluate(
+            read_support_interface_evaluate_request(value)?,
+        )),
+        "planApply" => Ok(SupportInterfaceRequest::PlanApply(
+            read_support_interface_plan_apply_request(value)?,
+        )),
+        "planClear" => Ok(SupportInterfaceRequest::PlanClear(
+            read_support_interface_plan_clear_request(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceEvaluatedReply {
+    pub report: SupportInterfacePlanReport,
+}
+fn read_support_interface_evaluated_reply(
+    v: &Value,
+) -> Result<SupportInterfaceEvaluatedReply, InvalidIntent> {
+    let object = fields(v, &["report"], false)?;
+    Ok(SupportInterfaceEvaluatedReply {
+        report: read_support_interface_plan_report(&object["report"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfacePlannedReply {
+    pub report: SupportInterfacePlanReport,
+    pub commands: SupportInterfaceBatchCommands,
+    pub undo_label: Label,
+    pub requires_printer_confirm: Flag,
+    pub confirm_slot: OptionalCounter,
+    pub confirm_preset_name: OptionalText,
+}
+fn read_support_interface_planned_reply(
+    v: &Value,
+) -> Result<SupportInterfacePlannedReply, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "report",
+            "commands",
+            "undoLabel",
+            "requiresPrinterConfirm",
+            "confirmSlot",
+            "confirmPresetName",
+        ],
+        false,
+    )?;
+    Ok(SupportInterfacePlannedReply {
+        report: read_support_interface_plan_report(&object["report"])?,
+        commands: read_support_interface_batch_commands(&object["commands"])?,
+        undo_label: read_label(&object["undoLabel"])?,
+        requires_printer_confirm: read_flag(&object["requiresPrinterConfirm"])?,
+        confirm_slot: read_optional_counter(&object["confirmSlot"])?,
+        confirm_preset_name: read_optional_text(&object["confirmPresetName"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportInterfaceRefusedReply {
+    pub report: SupportInterfacePlanReport,
+    pub reason_code: EditText,
+}
+fn read_support_interface_refused_reply(
+    v: &Value,
+) -> Result<SupportInterfaceRefusedReply, InvalidIntent> {
+    let object = fields(v, &["report", "reasonCode"], false)?;
+    Ok(SupportInterfaceRefusedReply {
+        report: read_support_interface_plan_report(&object["report"])?,
+        reason_code: read_edit_text(&object["reasonCode"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportInterfaceReply {
+    Evaluated(SupportInterfaceEvaluatedReply),
+    Planned(SupportInterfacePlannedReply),
+    Refused(SupportInterfaceRefusedReply),
+}
+fn read_support_interface_reply(v: &Value) -> Result<SupportInterfaceReply, InvalidIntent> {
+    let object = fields(v, &["evaluated", "planned", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "evaluated" => Ok(SupportInterfaceReply::Evaluated(
+            read_support_interface_evaluated_reply(value)?,
+        )),
+        "planned" => Ok(SupportInterfaceReply::Planned(
+            read_support_interface_planned_reply(value)?,
+        )),
+        "refused" => Ok(SupportInterfaceReply::Refused(
+            read_support_interface_refused_reply(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+pub type WipeTowerBiasList = Vec<WipeTowerBiasName>;
+fn read_wipe_tower_bias_list(v: &Value) -> Result<WipeTowerBiasList, InvalidIntent> {
+    list(v, 0, 4)?
+        .iter()
+        .map(read_wipe_tower_bias_name)
+        .collect()
+}
+pub type ShortPrimeTowerBlockingIds = Vec<Id>;
+fn read_short_prime_tower_blocking_ids(
+    v: &Value,
+) -> Result<ShortPrimeTowerBlockingIds, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_id).collect()
+}
+pub type ShortPrimeTowerBatchCommands = Vec<Command>;
+fn read_short_prime_tower_batch_commands(
+    v: &Value,
+) -> Result<ShortPrimeTowerBatchCommands, InvalidIntent> {
+    list(v, 1, 8)?.iter().map(read_command).collect()
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortPrimeTowerStatus {
+    Available,
+    AvailableWithRelocation,
+    EnabledSafe,
+    EnabledNeedsRelocation,
+    EnabledBlocked,
+    Blocked,
+    NotNeededSingleMaterial,
+    UnavailableUnverifiedPrinter,
+    UnavailableCustomToolchangeGcode,
+    UnavailableIncompatibleMode,
+}
+fn read_short_prime_tower_status(v: &Value) -> Result<ShortPrimeTowerStatus, InvalidIntent> {
+    match v.as_str() {
+        Some("available") => Ok(ShortPrimeTowerStatus::Available),
+        Some("availableWithRelocation") => Ok(ShortPrimeTowerStatus::AvailableWithRelocation),
+        Some("enabledSafe") => Ok(ShortPrimeTowerStatus::EnabledSafe),
+        Some("enabledNeedsRelocation") => Ok(ShortPrimeTowerStatus::EnabledNeedsRelocation),
+        Some("enabledBlocked") => Ok(ShortPrimeTowerStatus::EnabledBlocked),
+        Some("blocked") => Ok(ShortPrimeTowerStatus::Blocked),
+        Some("notNeededSingleMaterial") => Ok(ShortPrimeTowerStatus::NotNeededSingleMaterial),
+        Some("unavailableUnverifiedPrinter") => {
+            Ok(ShortPrimeTowerStatus::UnavailableUnverifiedPrinter)
+        }
+        Some("unavailableCustomToolchangeGcode") => {
+            Ok(ShortPrimeTowerStatus::UnavailableCustomToolchangeGcode)
+        }
+        Some("unavailableIncompatibleMode") => {
+            Ok(ShortPrimeTowerStatus::UnavailableIncompatibleMode)
+        }
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerEvaluateRequest {
+    pub plate_id: Id,
+    pub excluded_corners: WipeTowerBiasList,
+}
+fn read_short_prime_tower_evaluate_request(
+    v: &Value,
+) -> Result<ShortPrimeTowerEvaluateRequest, InvalidIntent> {
+    let object = fields(v, &["plateId", "excludedCorners"], false)?;
+    Ok(ShortPrimeTowerEvaluateRequest {
+        plate_id: read_id(&object["plateId"])?,
+        excluded_corners: read_wipe_tower_bias_list(&object["excludedCorners"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerPlanEnableRequest {
+    pub plate_id: Id,
+    pub excluded_corners: WipeTowerBiasList,
+    pub guard: SettingsGuard,
+}
+fn read_short_prime_tower_plan_enable_request(
+    v: &Value,
+) -> Result<ShortPrimeTowerPlanEnableRequest, InvalidIntent> {
+    let object = fields(v, &["plateId", "excludedCorners", "guard"], false)?;
+    Ok(ShortPrimeTowerPlanEnableRequest {
+        plate_id: read_id(&object["plateId"])?,
+        excluded_corners: read_wipe_tower_bias_list(&object["excludedCorners"])?,
+        guard: read_settings_guard(&object["guard"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerPlanDisableRequest {
+    pub plate_id: Id,
+    pub guard: SettingsGuard,
+}
+fn read_short_prime_tower_plan_disable_request(
+    v: &Value,
+) -> Result<ShortPrimeTowerPlanDisableRequest, InvalidIntent> {
+    let object = fields(v, &["plateId", "guard"], false)?;
+    Ok(ShortPrimeTowerPlanDisableRequest {
+        plate_id: read_id(&object["plateId"])?,
+        guard: read_settings_guard(&object["guard"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortPrimeTowerRequest {
+    Evaluate(ShortPrimeTowerEvaluateRequest),
+    PlanEnable(ShortPrimeTowerPlanEnableRequest),
+    PlanDisable(ShortPrimeTowerPlanDisableRequest),
+}
+fn read_short_prime_tower_request(v: &Value) -> Result<ShortPrimeTowerRequest, InvalidIntent> {
+    let object = fields(v, &["evaluate", "planEnable", "planDisable"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "evaluate" => Ok(ShortPrimeTowerRequest::Evaluate(
+            read_short_prime_tower_evaluate_request(value)?,
+        )),
+        "planEnable" => Ok(ShortPrimeTowerRequest::PlanEnable(
+            read_short_prime_tower_plan_enable_request(value)?,
+        )),
+        "planDisable" => Ok(ShortPrimeTowerRequest::PlanDisable(
+            read_short_prime_tower_plan_disable_request(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerEvaluation {
+    pub status: ShortPrimeTowerStatus,
+    pub reason_code: OptionalText,
+    pub plate_id: Id,
+    pub blocking_object_ids: ShortPrimeTowerBlockingIds,
+    pub clearance_deficit_mm: OptionalFinite,
+    pub suggested_position_mm: OptionalPlanarPosition,
+    pub suggested_rotation_deg: OptionalFinite,
+    pub hardware_profile_label: OptionalText,
+    pub envelope: OptionalClearanceEnvelope,
+}
+fn read_short_prime_tower_evaluation(
+    v: &Value,
+) -> Result<ShortPrimeTowerEvaluation, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "status",
+            "reasonCode",
+            "plateId",
+            "blockingObjectIds",
+            "clearanceDeficitMm",
+            "suggestedPositionMm",
+            "suggestedRotationDeg",
+            "hardwareProfileLabel",
+            "envelope",
+        ],
+        false,
+    )?;
+    Ok(ShortPrimeTowerEvaluation {
+        status: read_short_prime_tower_status(&object["status"])?,
+        reason_code: read_optional_text(&object["reasonCode"])?,
+        plate_id: read_id(&object["plateId"])?,
+        blocking_object_ids: read_short_prime_tower_blocking_ids(&object["blockingObjectIds"])?,
+        clearance_deficit_mm: read_optional_finite(&object["clearanceDeficitMm"])?,
+        suggested_position_mm: read_optional_planar_position(&object["suggestedPositionMm"])?,
+        suggested_rotation_deg: read_optional_finite(&object["suggestedRotationDeg"])?,
+        hardware_profile_label: read_optional_text(&object["hardwareProfileLabel"])?,
+        envelope: read_optional_clearance_envelope(&object["envelope"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerPlannedReply {
+    pub evaluation: ShortPrimeTowerEvaluation,
+    pub commands: ShortPrimeTowerBatchCommands,
+    pub undo_label: Label,
+}
+fn read_short_prime_tower_planned_reply(
+    v: &Value,
+) -> Result<ShortPrimeTowerPlannedReply, InvalidIntent> {
+    let object = fields(v, &["evaluation", "commands", "undoLabel"], false)?;
+    Ok(ShortPrimeTowerPlannedReply {
+        evaluation: read_short_prime_tower_evaluation(&object["evaluation"])?,
+        commands: read_short_prime_tower_batch_commands(&object["commands"])?,
+        undo_label: read_label(&object["undoLabel"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortPrimeTowerRefusedReply {
+    pub code: EditText,
+    pub evaluation: ShortPrimeTowerEvaluation,
+}
+fn read_short_prime_tower_refused_reply(
+    v: &Value,
+) -> Result<ShortPrimeTowerRefusedReply, InvalidIntent> {
+    let object = fields(v, &["code", "evaluation"], false)?;
+    Ok(ShortPrimeTowerRefusedReply {
+        code: read_edit_text(&object["code"])?,
+        evaluation: read_short_prime_tower_evaluation(&object["evaluation"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShortPrimeTowerReply {
+    Evaluation(ShortPrimeTowerEvaluation),
+    Plan(ShortPrimeTowerPlannedReply),
+    Refused(ShortPrimeTowerRefusedReply),
+}
+fn read_short_prime_tower_reply(v: &Value) -> Result<ShortPrimeTowerReply, InvalidIntent> {
+    let object = fields(v, &["evaluation", "plan", "refused"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "evaluation" => Ok(ShortPrimeTowerReply::Evaluation(
+            read_short_prime_tower_evaluation(value)?,
+        )),
+        "plan" => Ok(ShortPrimeTowerReply::Plan(
+            read_short_prime_tower_planned_reply(value)?,
+        )),
+        "refused" => Ok(ShortPrimeTowerReply::Refused(
+            read_short_prime_tower_refused_reply(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilamentPresetMatchCandidate {
+    pub preset_id: EditText,
+    pub preset_name: EditText,
+    pub material: EditText,
+    pub vendor: OptionalText,
+    pub is_support: Flag,
+    pub is_soluble: Flag,
+}
+fn read_filament_preset_match_candidate(
+    v: &Value,
+) -> Result<FilamentPresetMatchCandidate, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "presetId",
+            "presetName",
+            "material",
+            "vendor",
+            "isSupport",
+            "isSoluble",
+        ],
+        false,
+    )?;
+    Ok(FilamentPresetMatchCandidate {
+        preset_id: read_edit_text(&object["presetId"])?,
+        preset_name: read_edit_text(&object["presetName"])?,
+        material: read_edit_text(&object["material"])?,
+        vendor: read_optional_text(&object["vendor"])?,
+        is_support: read_flag(&object["isSupport"])?,
+        is_soluble: read_flag(&object["isSoluble"])?,
+    })
+}
+pub type FilamentPresetMatchCandidates = Vec<FilamentPresetMatchCandidate>;
+fn read_filament_preset_match_candidates(
+    v: &Value,
+) -> Result<FilamentPresetMatchCandidates, InvalidIntent> {
+    list(v, 0, 2048)?
+        .iter()
+        .map(read_filament_preset_match_candidate)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilamentPresetMatchSlot {
+    pub material: EditText,
+    pub sub_type: OptionalText,
+    pub vendor: OptionalText,
+    pub material_raw: OptionalText,
+}
+fn read_filament_preset_match_slot(v: &Value) -> Result<FilamentPresetMatchSlot, InvalidIntent> {
+    let object = fields(v, &["material", "subType", "vendor", "materialRaw"], false)?;
+    Ok(FilamentPresetMatchSlot {
+        material: read_edit_text(&object["material"])?,
+        sub_type: read_optional_text(&object["subType"])?,
+        vendor: read_optional_text(&object["vendor"])?,
+        material_raw: read_optional_text(&object["materialRaw"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilamentPresetMatchLookup {
+    pub candidates: FilamentPresetMatchCandidates,
+    pub slot: FilamentPresetMatchSlot,
+}
+fn read_filament_preset_match_lookup(
+    v: &Value,
+) -> Result<FilamentPresetMatchLookup, InvalidIntent> {
+    let object = fields(v, &["candidates", "slot"], false)?;
+    Ok(FilamentPresetMatchLookup {
+        candidates: read_filament_preset_match_candidates(&object["candidates"])?,
+        slot: read_filament_preset_match_slot(&object["slot"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilamentPresetAgreesLookup {
+    pub candidate: FilamentPresetMatchCandidate,
+    pub slot: FilamentPresetMatchSlot,
+}
+fn read_filament_preset_agrees_lookup(
+    v: &Value,
+) -> Result<FilamentPresetAgreesLookup, InvalidIntent> {
+    let object = fields(v, &["candidate", "slot"], false)?;
+    Ok(FilamentPresetAgreesLookup {
+        candidate: read_filament_preset_match_candidate(&object["candidate"])?,
+        slot: read_filament_preset_match_slot(&object["slot"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FilamentPresetMatchRequest {
+    Match(FilamentPresetMatchLookup),
+    Agrees(FilamentPresetAgreesLookup),
+}
+fn read_filament_preset_match_request(
+    v: &Value,
+) -> Result<FilamentPresetMatchRequest, InvalidIntent> {
+    let object = fields(v, &["match", "agrees"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "match" => Ok(FilamentPresetMatchRequest::Match(
+            read_filament_preset_match_lookup(value)?,
+        )),
+        "agrees" => Ok(FilamentPresetMatchRequest::Agrees(
+            read_filament_preset_agrees_lookup(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilamentPresetMatchResult {
+    pub preset_id: EditText,
+    pub vendor_matched: Flag,
+    pub grade_matched: Flag,
+}
+fn read_filament_preset_match_result(
+    v: &Value,
+) -> Result<FilamentPresetMatchResult, InvalidIntent> {
+    let object = fields(v, &["presetId", "vendorMatched", "gradeMatched"], false)?;
+    Ok(FilamentPresetMatchResult {
+        preset_id: read_edit_text(&object["presetId"])?,
+        vendor_matched: read_flag(&object["vendorMatched"])?,
+        grade_matched: read_flag(&object["gradeMatched"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FilamentPresetMatchReply {
+    Matched(FilamentPresetMatchResult),
+    Unmatched(Empty),
+    Agrees(Flag),
+}
+fn read_filament_preset_match_reply(v: &Value) -> Result<FilamentPresetMatchReply, InvalidIntent> {
+    let object = fields(v, &["matched", "unmatched", "agrees"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "matched" => Ok(FilamentPresetMatchReply::Matched(
+            read_filament_preset_match_result(value)?,
+        )),
+        "unmatched" => Ok(FilamentPresetMatchReply::Unmatched(read_empty(value)?)),
+        "agrees" => Ok(FilamentPresetMatchReply::Agrees(read_flag(value)?)),
+        _ => Err(InvalidIntent),
+    }
 }
 pub fn decode_intent(text: &str) -> Result<Intent, InvalidIntent> {
     read_intent(&super::project_intents::parse(text)?)
@@ -20088,5 +21323,73 @@ pub fn encode_model_color_usage_reply(
 ) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_model_color_usage_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_support_interface_request(
+    text: &str,
+) -> Result<SupportInterfaceRequest, InvalidIntent> {
+    read_support_interface_request(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_support_interface_request(
+    value: &SupportInterfaceRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_support_interface_request(&text)?;
+    Ok(text)
+}
+pub fn decode_support_interface_reply(text: &str) -> Result<SupportInterfaceReply, InvalidIntent> {
+    read_support_interface_reply(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_support_interface_reply(
+    value: &SupportInterfaceReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_support_interface_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_filament_preset_match_request(
+    text: &str,
+) -> Result<FilamentPresetMatchRequest, InvalidIntent> {
+    read_filament_preset_match_request(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_filament_preset_match_request(
+    value: &FilamentPresetMatchRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_filament_preset_match_request(&text)?;
+    Ok(text)
+}
+pub fn decode_filament_preset_match_reply(
+    text: &str,
+) -> Result<FilamentPresetMatchReply, InvalidIntent> {
+    read_filament_preset_match_reply(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_filament_preset_match_reply(
+    value: &FilamentPresetMatchReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_filament_preset_match_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_short_prime_tower_request(
+    text: &str,
+) -> Result<ShortPrimeTowerRequest, InvalidIntent> {
+    read_short_prime_tower_request(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_short_prime_tower_request(
+    value: &ShortPrimeTowerRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_short_prime_tower_request(&text)?;
+    Ok(text)
+}
+pub fn decode_short_prime_tower_reply(text: &str) -> Result<ShortPrimeTowerReply, InvalidIntent> {
+    read_short_prime_tower_reply(&super::project_intents::parse_bounded(text, &BULK)?)
+}
+pub fn encode_short_prime_tower_reply(
+    value: &ShortPrimeTowerReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode_bounded(value, &BULK)?;
+    decode_short_prime_tower_reply(&text)?;
     Ok(text)
 }

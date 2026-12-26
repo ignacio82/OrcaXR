@@ -44,7 +44,7 @@ object ProjectScenePaintChecks {
                 workspace.execute(
                     ProjectIntents.Command.SyncPhysicalFilaments(
                         ProjectIntents.SyncPhysicalFilaments(
-                            listOf(ProjectIntents.PrinterSlot(0, units("#3366cc"), units("PLA"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty))),
+                            listOf(ProjectIntents.PrinterSlot(0, units("#3366cc"), units("PLA"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty))),
                             ProjectIntents.OptionalIds.Value(listOf(units("de8102d0-aadb-4963-b472-d7613233db91"))),
                         ),
                     ),

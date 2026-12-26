@@ -17,7 +17,8 @@ import {
   type SliceThumbnailPort,
 } from '../slicer/CanonicalSlicerClientRoute';
 import type { SlicerClientProjectRoute } from '../slicer/SlicerClient';
-import type { SliceEngineMetadata } from '../project/slicing/types';
+import type { SliceEngineMetadata, SliceOutputVerifierPort } from '../project/slicing/types';
+import type { EngineKind } from '../slicer/pinnedEngineProvenance';
 import type { ProjectSerializerPort } from '../project/ports';
 import type { CanonicalWorkspaceController } from './CanonicalWorkspaceController';
 
@@ -28,10 +29,12 @@ export interface CanonicalWorkspaceSlicerOptions {
   readonly thumbnails?: SliceThumbnailPort;
   readonly route?: SlicerClientProjectRoute;
   readonly externalEngine?: SliceEngineMetadata;
+  readonly engineKind?: EngineKind;
   readonly maxThreads?: number;
   readonly overrides?: Readonly<Record<string, string>>;
   readonly profiles?: SliceProfileResolverPort;
   readonly preflight?: CanonicalSlicePreflightPort;
+  readonly outputVerifier?: SliceOutputVerifierPort;
   readonly publisher?: SliceResultPublisherPort;
   readonly defaults?: SliceJobOptions;
   readonly createJobId?: (sequence: number) => string;
@@ -55,6 +58,7 @@ export class CanonicalWorkspaceSlicer {
       thumbnails: options.thumbnails,
       route: options.route,
       externalEngine: options.externalEngine,
+      engineKind: options.engineKind,
       maxThreads: options.maxThreads,
       overrides: options.overrides,
     });
@@ -67,6 +71,7 @@ export class CanonicalWorkspaceSlicer {
       profiles: options.profiles ?? new CanonicalStateProfileResolver(),
       route,
       preflight: options.preflight,
+      outputVerifier: options.outputVerifier,
       publisher: options.publisher,
       defaults: options.defaults,
       createJobId: options.createJobId,

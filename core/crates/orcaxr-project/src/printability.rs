@@ -12,15 +12,19 @@ use crate::js_math;
 use crate::js_math::convert::{trim_utf16, utf16_number};
 use crate::mesh::{IndexedMesh, decode_indexed};
 use crate::model::{
-    ConfigMap, Number, PhysicalFilament, ProjectObject, ProjectPlate, ProjectState, Transform,
-    VolumeRole,
+    ConfigMap, Number, ProjectObject, ProjectPlate, ProjectState, Transform, VolumeRole,
 };
 use crate::picking::{Matrix, apply, compose, multiply};
 use crate::placement::{
     AutoOrientTriangle, candidate_pose_for_normal, cluster_orientation_normals, rotate_vector,
     score_orientation_normal,
 };
+use crate::settings::catalog::ProfileCatalog;
 use crate::settings::{ConfigResolutionRequest, resolve_config};
+use crate::supports::interface::{
+    MaterialFamily, evaluate_support_interface, object_has_support_interface_configured,
+    object_primary_material_family,
+};
 use orcaxr_contracts::canonical::Value;
 use orcaxr_contracts::project_intent_types as wire;
 use std::collections::{HashMap, VecDeque};
@@ -819,218 +823,8 @@ fn measure_thin_features(
     (min_thickness, thin_count)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum MaterialFamily {
-    Pla,
-    Petg,
-    Abs,
-    Asa,
-    Hips,
-    Pva,
-    Bvoh,
-    Other,
-}
-
-impl MaterialFamily {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Pla => "PLA",
-            Self::Petg => "PETG",
-            Self::Abs => "ABS",
-            Self::Asa => "ASA",
-            Self::Hips => "HIPS",
-            Self::Pva => "PVA",
-            Self::Bvoh => "BVOH",
-            Self::Other => "Other",
-        }
-    }
-
-    fn default_bed_temp_range(self) -> (f64, f64) {
-        match self {
-            Self::Pla => (35.0, 65.0),
-            Self::Petg => (60.0, 85.0),
-            Self::Abs | Self::Asa | Self::Hips => (90.0, 115.0),
-            Self::Pva | Self::Bvoh => (45.0, 65.0),
-            Self::Other => (40.0, 90.0),
-        }
-    }
-}
-
-fn normalize_material_family_str(raw: &str) -> MaterialFamily {
-    let upper = raw.to_ascii_uppercase();
-    if upper.contains("BVOH") {
-        MaterialFamily::Bvoh
-    } else if upper.contains("PVA") {
-        MaterialFamily::Pva
-    } else if upper.contains("HIPS") {
-        MaterialFamily::Hips
-    } else if upper.contains("PETG") || upper.contains("PET-G") {
-        MaterialFamily::Petg
-    } else if upper.contains("PLA") {
-        MaterialFamily::Pla
-    } else if upper.contains("ASA") {
-        MaterialFamily::Asa
-    } else if upper.contains("ABS") {
-        MaterialFamily::Abs
-    } else {
-        MaterialFamily::Other
-    }
-}
-
-fn filament_family(filament: &PhysicalFilament) -> MaterialFamily {
-    let mat = String::from_utf16_lossy(filament.material.units());
-    let fam = normalize_material_family_str(&mat);
-    if fam != MaterialFamily::Other {
-        return fam;
-    }
-    let name = String::from_utf16_lossy(filament.name.units());
-    let fam = normalize_material_family_str(&name);
-    if fam != MaterialFamily::Other {
-        return fam;
-    }
-    if let Some(preset) = filament.preset_id.as_ref() {
-        let p = String::from_utf16_lossy(preset.units());
-        return normalize_material_family_str(&p);
-    }
-    MaterialFamily::Other
-}
-
-fn is_compatible_interface_pair(model: MaterialFamily, interface: MaterialFamily) -> bool {
-    matches!(
-        (model, interface),
-        (
-            MaterialFamily::Pla,
-            MaterialFamily::Petg | MaterialFamily::Pva | MaterialFamily::Bvoh
-        ) | (MaterialFamily::Petg, MaterialFamily::Pla)
-            | (
-                MaterialFamily::Abs | MaterialFamily::Asa,
-                MaterialFamily::Hips
-            )
-    )
-}
-
-fn filament_config_f64(filament: &PhysicalFilament, keys: &[&str]) -> Option<f64> {
-    let Value::Object(entries) = filament.config.value() else {
-        return None;
-    };
-    for key in keys {
-        let u = units(key);
-        if let Some(val) = entries.get(&u).and_then(value_as_f64)
-            && val > 0.0
-        {
-            return Some(val);
-        }
-    }
-    None
-}
-
-fn filament_bed_temp_range(filament: &PhysicalFilament, family: MaterialFamily) -> (f64, f64) {
-    if let Some(t) = filament_config_f64(
-        filament,
-        &[
-            "textured_plate_temp",
-            "hot_plate_temp",
-            "eng_plate_temp",
-            "cool_plate_temp",
-            "bed_temperature",
-        ],
-    ) {
-        return (t - 10.0, t + 10.0);
-    }
-    family.default_bed_temp_range()
-}
-
-fn thermal_ranges_compatible(
-    model: &PhysicalFilament,
-    model_fam: MaterialFamily,
-    interface: &PhysicalFilament,
-    interface_fam: MaterialFamily,
-) -> bool {
-    let (m_lo, m_hi) = filament_bed_temp_range(model, model_fam);
-    let (i_lo, i_hi) = filament_bed_temp_range(interface, interface_fam);
-    if js_math::max(m_lo, i_lo) > js_math::min(m_hi, i_hi) + 15.0 {
-        return false;
-    }
-    if let (Some(m_noz), Some(i_noz)) = (
-        filament_config_f64(
-            model,
-            &["nozzle_temperature", "nozzle_temperature_initial_layer"],
-        ),
-        filament_config_f64(
-            interface,
-            &["nozzle_temperature", "nozzle_temperature_initial_layer"],
-        ),
-    ) && (m_noz - i_noz).abs() > 70.0
-    {
-        return false;
-    }
-    true
-}
-
-fn effective_extruder_count(state: &ProjectState, plate: &ProjectPlate) -> usize {
-    let mut count = state.printer.tool_count.get().round().max(0.0) as usize;
-    let key = units("nozzle_diameter");
-    if let Some(Value::Array(items)) = config_lookup(None, state, plate, None, &key) {
-        count = count.max(items.len());
-    }
-    count
-}
-
-fn object_primary_filament<'a>(
-    state: &'a ProjectState,
-    obj: &ProjectObject,
-) -> Option<&'a PhysicalFilament> {
-    let find_id = |fid: &[u16]| {
-        state
-            .filaments
-            .physical
-            .iter()
-            .find(|f| f.id.as_utf16() == fid)
-            .map(std::sync::Arc::as_ref)
-    };
-    if let Some(fid) = obj.filament_id.as_ref()
-        && let Some(found) = find_id(fid.as_utf16())
-    {
-        return Some(found);
-    }
-    for vol in obj.volumes.iter() {
-        if vol.role == VolumeRole::Model
-            && let Some(fid) = vol.filament_id.as_ref()
-            && let Some(found) = find_id(fid.as_utf16())
-        {
-            return Some(found);
-        }
-    }
-    state
-        .filaments
-        .physical
-        .iter()
-        .filter(|f| f.enabled)
-        .min_by(|a, b| a.tool_id.get().total_cmp(&b.tool_id.get()))
-        .map(std::sync::Arc::as_ref)
-}
-
-fn object_has_support_interface_configured(
-    state: &ProjectState,
-    plate: &ProjectPlate,
-    obj: &ProjectObject,
-) -> bool {
-    let resolved = resolve_config(
-        state,
-        ConfigResolutionRequest {
-            plate_id: &plate.id,
-            object_id: Some(&obj.id),
-            volume_id: None,
-            layer_range_id: None,
-        },
-    )
-    .ok();
-    let view = resolved.as_ref().map(|r| &r.effective);
-    let key = units("support_interface_filament");
-    config_lookup(view, state, plate, Some(obj), &key)
-        .and_then(value_as_f64)
-        .is_some_and(|v| v >= 1.0)
-}
+// Support-interface material classification, thermal checks, hardware capability,
+// and planning live exclusively in `crate::supports::interface`.
 
 struct EvaluatedPlate {
     plate_settings: EffectivePlateSettings,
@@ -1642,6 +1436,15 @@ pub fn audit_wire(
     assets: &AssetRepository,
     request: &wire::PrintabilityAuditRequest,
 ) -> wire::PrintabilityReport {
+    audit_wire_with_catalog(state, assets, None, request)
+}
+
+pub fn audit_wire_with_catalog(
+    state: &ProjectState,
+    assets: &AssetRepository,
+    catalog: Option<&ProfileCatalog>,
+    request: &wire::PrintabilityAuditRequest,
+) -> wire::PrintabilityReport {
     let plate = match &request.plate_id {
         wire::OptionalId::Value(id) => state
             .plates
@@ -1669,10 +1472,8 @@ pub fn audit_wire(
         && eval.floating_part_count == 0
         && eval.object_stats.iter().all(|(plate_obj_idx, _)| {
             let obj = &plate.objects[*plate_obj_idx];
-            match object_primary_filament(state, obj) {
-                Some(fil) => filament_family(fil) == MaterialFamily::Pla,
-                None => true,
-            }
+            let fam = object_primary_material_family(state, plate, obj);
+            fam == MaterialFamily::Pla || fam == MaterialFamily::Other
         });
 
     if !plate_settings.support_enabled
@@ -1777,16 +1578,61 @@ pub fn audit_wire(
         });
     }
 
-    // Track 3C: Object-scoped multi-material support-interface remediation (e.g. Snapmaker U1).
-    let extruder_count = effective_extruder_count(state, plate);
-    let enabled_filaments: Vec<&PhysicalFilament> = state
-        .filaments
-        .physical
-        .iter()
-        .filter(|f| f.enabled)
-        .map(std::sync::Arc::as_ref)
-        .collect();
-    if extruder_count >= 2 && enabled_filaments.len() >= 2 {
+    // Delegate Easy-Release Support Interface evaluation & conflict checks to
+    // the single planner authority (`supports::interface`).
+    let support_report = evaluate_support_interface(
+        state,
+        catalog,
+        Some(plate.id.as_utf16()),
+        &request.external_slots,
+    );
+    let has_support_interface_conflict =
+        support_report.status == wire::SupportInterfaceStatus::Conflict;
+    if has_support_interface_conflict {
+        for conflict in &support_report.conflicts {
+            if remediations.len() >= 32 {
+                break;
+            }
+            let code_str = String::from_utf16_lossy(&conflict.code);
+            let target_obj = conflict
+                .object_ids
+                .first()
+                .map(|id| wire::OptionalId::Value(id.clone()))
+                .unwrap_or(wire::OptionalId::Absent(wire::Empty {}));
+            let recommended = conflict
+                .object_ids
+                .first()
+                .and_then(|oid| {
+                    support_report
+                        .groups
+                        .iter()
+                        .find(|g| g.object_ids.iter().any(|id| id == oid))
+                })
+                .or_else(|| support_report.groups.first())
+                .and_then(|g| g.candidates.iter().find(|c| c.adoptable))
+                .map(|c| c.slot);
+            remediations.push(wire::PrintabilityRemediation {
+                kind: wire::PrintabilityRemediationKind::ConfigureSupportInterface,
+                setting_key: units("support_interface_filament"),
+                recommended_value: units(
+                    &recommended.map(|s| s.to_string()).unwrap_or_else(|| "0".to_owned()),
+                ),
+                title: units("Resolve Support Interface Conflict"),
+                reason: units(&format!(
+                    "Active zero-gap support interface has a conflict ({code_str}) — repair or switch to standard supports before slicing"
+                )),
+                target_object_id: target_obj,
+                extruder_slot: match recommended {
+                    Some(slot) => wire::OptionalCounter::Value(slot),
+                    None => wire::OptionalCounter::Absent(wire::Empty {}),
+                },
+                requires_wipe_tower: recommended.is_some(),
+                overrides: Vec::new(),
+            });
+        }
+    } else if support_report.hardware_class
+        == wire::MachineSupportCapability::MultiHeadToolchanger
+    {
         for (plate_obj_idx, obj_stat) in &eval.object_stats {
             if remediations.len() >= 32 {
                 break;
@@ -1805,96 +1651,49 @@ pub fn audit_wire(
             if object_has_support_interface_configured(state, plate, obj) {
                 continue;
             }
-            let Some(model_fil) = object_primary_filament(state, obj) else {
-                continue;
-            };
-            let model_fam = filament_family(model_fil);
-            if model_fam == MaterialFamily::Other {
-                continue;
-            }
+            let model_fam = object_primary_material_family(state, plate, obj);
             if plate_settings.wave_overhangs_enabled
                 && eval.floating_part_count == 0
                 && model_fam == MaterialFamily::Pla
             {
                 continue;
             }
-            let mut candidates: Vec<&PhysicalFilament> = enabled_filaments
+            let Some(group) = support_report
+                .groups
                 .iter()
-                .copied()
-                .filter(|cand| {
-                    let tool = cand.tool_id.get();
-                    cand.id != model_fil.id
-                        && tool >= 0.0
-                        && (tool.round() as usize) < extruder_count
-                        && {
-                            let cand_fam = filament_family(cand);
-                            is_compatible_interface_pair(model_fam, cand_fam)
-                                && thermal_ranges_compatible(model_fil, model_fam, cand, cand_fam)
-                        }
-                })
-                .collect();
-            candidates.sort_by(|a, b| a.tool_id.get().total_cmp(&b.tool_id.get()));
-            let Some(iface_fil) = candidates.first().copied() else {
+                .find(|g| g.object_ids.iter().any(|id| id.as_slice() == obj.id.as_utf16()))
+            else {
                 continue;
             };
-            let iface_fam = filament_family(iface_fil);
-            let slot = (iface_fil.tool_id.get().round() as u64).saturating_add(1);
+            let Some(best_cand) = group.candidates.iter().find(|c| c.adoptable) else {
+                continue;
+            };
+            let slot = best_cand.slot;
             let slot_str = slot.to_string();
             let obj_name = String::from_utf16_lossy(obj.name.units());
-            let mut overrides = Vec::with_capacity(7);
-            if !plate_settings.support_enabled {
-                overrides.push(wire::PrintabilitySettingOverride {
-                    setting_key: units("enable_support"),
-                    value: units("1"),
-                });
-            }
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_interface_filament"),
-                value: units(&slot_str),
-            });
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_interface_pattern"),
-                value: units("rectilinear"),
-            });
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_top_z_distance"),
-                value: units("0"),
-            });
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_bottom_z_distance"),
-                value: units("0"),
-            });
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_interface_spacing"),
-                value: units("0"),
-            });
-            overrides.push(wire::PrintabilitySettingOverride {
-                setting_key: units("support_interface_top_layers"),
-                value: units("2"),
-            });
+            let cand_mat = String::from_utf16_lossy(&best_cand.material_family);
+            let group_mat = String::from_utf16_lossy(&group.polymer_family);
             remediations.push(wire::PrintabilityRemediation {
                 kind: wire::PrintabilityRemediationKind::ConfigureSupportInterface,
                 setting_key: units("support_interface_filament"),
                 recommended_value: units(&slot_str),
                 title: units(&format!(
-                    "Use {} (Head {slot}) Breakaway Interface",
-                    iface_fam.label()
+                    "Use {cand_mat} (Head {slot}) Easy-Release Interface"
                 )),
                 reason: units(&format!(
-                    "{obj_name} ({}) has {:.1} mm² overhangs and Head {slot} has compatible {} loaded for zero-gap breakaway support interfaces",
-                    model_fam.label(),
+                    "{obj_name} ({group_mat}) has {:.1} mm² overhangs and Head {slot} has compatible {cand_mat} for zero-gap easy-release support interfaces",
                     obj_stat.overhang_over_bed_area_mm2,
-                    iface_fam.label(),
                 )),
                 target_object_id: wire::OptionalId::Value(obj.id.as_utf16().to_vec()),
                 extruder_slot: wire::OptionalCounter::Value(slot),
                 requires_wipe_tower: true,
-                overrides,
+                overrides: Vec::new(),
             });
         }
     }
 
-    let ready_to_slice = eval.floating_part_count == 0 && remediations.is_empty();
+    let ready_to_slice =
+        eval.floating_part_count == 0 && remediations.is_empty() && !has_support_interface_conflict;
     let headline = if eval.floating_part_count > 0 {
         format!(
             "{} floating part(s) sit above the build plate — drop to bed before slicing",

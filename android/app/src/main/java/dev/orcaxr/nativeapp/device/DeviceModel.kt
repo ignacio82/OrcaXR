@@ -536,7 +536,16 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         report(workspace.connect())
     }
 
-    fun disconnect() = work { workspace.disconnect() }
+    /** Optional read-only passive slot observer (wired by MainActivity -> ProjectModel). */
+    @Volatile var onFilamentSlotsObserved: ((List<ProjectIntents.MoonrakerFilamentSlot>) -> Unit)? = null
+
+    /** Optional disconnect/session-change observer (bumps printer session generation in ProjectModel). */
+    @Volatile var onConnectionSessionChanged: (() -> Unit)? = null
+
+    fun disconnect() = work {
+        workspace.disconnect()
+        onConnectionSessionChanged?.invoke()
+    }
 
     /** Sends a job command; one that needs confirming asks the operator first. */
     fun command(command: ProjectIntents.PrintJobCommand) = work {
@@ -745,7 +754,24 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     }
                     dev.orcaxr.core.PrinterTools.artifactToolWeights(headTail)
                 }.getOrDefault(emptyList())
-                PrintJobArtifacts.open(slice.file, slice.filename, slice.plateName, slice.isCurrent)
+                val shortTowerVerification = dev.orcaxr.nativeapp.send.SendShortTowerVerification.readFromSidecar(slice.file)
+                val opened = PrintJobArtifacts.open(
+                    slice.file,
+                    slice.filename,
+                    slice.plateName,
+                    slice.isCurrent,
+                    shortTowerVerification,
+                )
+                try {
+                    dev.orcaxr.nativeapp.send.SendShortTowerVerification.validateForSend(
+                        shortTowerVerification,
+                        opened.outputHash,
+                    )
+                } catch (blocked: Throwable) {
+                    opened.close()
+                    throw blocked
+                }
+                opened
             } catch (failure: Exception) {
                 val msg = failure.message?.trim()?.ifEmpty { null } ?: failure.javaClass.simpleName
                 android.util.Log.e("OrcaXRSend", "Opening artifact failed: $msg", failure)
@@ -1232,6 +1258,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     if (error != null) {
                         main.post { future.completeExceptionally(error) }
                     } else {
+                        onFilamentSlotsObserved?.invoke(slots)
                         main.post { future.complete(slots) }
                     }
                 }

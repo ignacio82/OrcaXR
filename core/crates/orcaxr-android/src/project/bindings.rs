@@ -2103,6 +2103,24 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_sessionSupportInterface, session_support_interface, jstring,
+    handle: jlong,
+    catalog: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_sessionShortPrimeTower, session_short_prime_tower, jstring,
+    handle: jlong,
+    request: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_matchFilamentPreset, match_filament_preset, jstring,
+    request: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_prepareEmboss, prepare_emboss, jlong,
     request: JString<'local>,
 }

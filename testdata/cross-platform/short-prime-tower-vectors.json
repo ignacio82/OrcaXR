@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "envelopes": {
+    "snapmakerU1": {
+      "bedRectMm": {
+        "xMin": 0.5,
+        "yMin": 1,
+        "xMax": 270.5,
+        "yMax": 271
+      },
+      "maxSafeZMm": 266.5,
+      "shroudExtentsMm": {
+        "negX": 28,
+        "posX": 48,
+        "negY": 42,
+        "posY": 35
+      },
+      "gantryRodClearanceMm": 20,
+      "gantryYBandMm": {
+        "negY": 38,
+        "posY": 45
+      },
+      "dockMacroSafeZMarginMm": 2,
+      "startPurgeKeepoutsMm": [
+        {
+          "xMin": 0.5,
+          "yMin": 1,
+          "xMax": 150,
+          "yMax": 6
+        }
+      ],
+      "bedExcludeRectsMm": [],
+      "expectedTowerRectMm": {
+        "xMin": 15,
+        "yMin": 15,
+        "xMax": 65,
+        "yMax": 65
+      }
+    },
+    "elegooCentauriCarbon": {
+      "bedRectMm": {
+        "xMin": 0,
+        "yMin": 0,
+        "xMax": 256,
+        "yMax": 256
+      },
+      "maxSafeZMm": 254,
+      "shroudExtentsMm": {
+        "negX": 30,
+        "posX": 30,
+        "negY": 35,
+        "posY": 35
+      },
+      "gantryRodClearanceMm": 18,
+      "gantryYBandMm": {
+        "negY": 35,
+        "posY": 35
+      },
+      "dockMacroSafeZMarginMm": 2,
+      "startPurgeKeepoutsMm": [
+        {
+          "xMin": 0,
+          "yMin": 0,
+          "xMax": 140,
+          "yMax": 5
+        }
+      ],
+      "bedExcludeRectsMm": [],
+      "expectedTowerRectMm": {
+        "xMin": 15,
+        "yMin": 15,
+        "xMax": 65,
+        "yMax": 65
+      }
+    }
+  },
+  "adversarial": [
+    {
+      "name": "diagonal_plunge_collision",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "toolheadShroud",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z40.0\nG1 X120 Y200\nG1 X140 Y200 E0.5\nG1 X30 Y30 Z0.45\n"
+    },
+    {
+      "name": "low_z_toolchange_macro",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "opaqueMacroLowZ",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\n;LAYER_CHANGE\nG1 Z40.0\nG1 X120 Y200\nG1 X140 Y200 E0.5\nG1 Z42.0\nG1 X30 Y30\nG1 Z2.0\nT1\n"
+    },
+    {
+      "name": "corexy_gantry_collision_across_bed_width",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "gantryRodBand",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\nG1 Z0.25\nG1 X200 Y30\nG1 X220 Y30 E0.5\n;LAYER_CHANGE\nG1 Z40.0\nG1 X200 Y30\nG1 X220 Y30 E0.5\nG1 Z42.5\nG1 X30 Y30\nG1 Z0.45\n"
+    },
+    {
+      "name": "unknown_opaque_macro_even_at_high_z",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "unknownOpaqueMacro",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\n;LAYER_CHANGE\nG1 Z40.0\nG1 X120 Y200\nG1 X140 Y200 E0.5\nG1 Z42.5\nCUSTOM_UNVERIFIED_MACRO\n"
+    },
+    {
+      "name": "missing_layer_markers",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "missingLayerMarkers",
+      "gcode": "G90\nM83\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\n"
+    },
+    {
+      "name": "g92_xyz_coordinate_shift_forbidden",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "unknownOpaqueMacro",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\nG92 Z0\n"
+    },
+    {
+      "name": "layer_zero_footprint_overlap",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "layerZeroFootprintOverlap",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.25\nG1 X30 Y30\nG1 X40 Y30 E0.5\n;TYPE:Prime tower\nG1 X30 Y30\nG1 X40 Y30 E0.5\n; WIPE_TOWER_END\n"
+    },
+    {
+      "name": "unclosed_prime_tower_marker",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "blocked",
+      "expectedMode": "unclosedPrimeTower",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.25\nG1 X120 Y200\nG1 X140 Y200 E0.5\n;TYPE:Prime tower\nG1 X30 Y30\nG1 X45 Y30 E0.5\n"
+    }
+  ],
+  "negativeControls": [
+    {
+      "name": "clean_u1_short_tower_sequence_with_stationary_macros",
+      "envelope": "snapmakerU1",
+      "expectedStatus": "passed",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.25 F3000\nG1 X120 Y200\nG1 X140 Y200 E0.5\n;TYPE:Prime tower\nG1 X30 Y30\nG1 X50 Y30 E0.5\n; WIPE_TOWER_END\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z40.0 F3000\nG1 X120 Y200\nG1 X140 Y200 E0.5\nG1 Z42.0 F3000\nT1\nG90\nG1 Z42.0 F3000\nG1 X30 Y30\nG1 Z.45\nG4 S0\nG92 E0\nM220 B\n;TYPE:Prime tower\nG1 X50 Y30 E0.5\n; WIPE_TOWER_END\nM220 R\nG1 Z42.0 F3000\nTIMELAPSE_STOP\nPRINT_END\n"
+    },
+    {
+      "name": "clean_elegoo_cc_semm_with_arc_fitting",
+      "envelope": "elegooCentauriCarbon",
+      "expectedStatus": "passed",
+      "gcode": "G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z0.20 F3000\nG1 X150 Y180\nG2 X160 Y190 I5 J5 E0.4\n;TYPE:Prime tower\nG1 X25 Y25\nG1 X45 Y25 E0.4\n; WIPE_TOWER_END\n;LAYER_CHANGE\n;TYPE:Outer wall\nG1 Z30.0 F3000\nG1 X150 Y180\nG1 X160 Y180 E0.4\nG1 Z32.5 F3000\nM6211\nT1\nG90\nG1 Z32.5 F3000\nG1 X25 Y25\nG1 Z0.40\n;TYPE:Prime tower\nG1 X45 Y25 E0.4\n; WIPE_TOWER_END\nG1 Z32.5 F3000\nM749\n"
+    }
+  ]
+}

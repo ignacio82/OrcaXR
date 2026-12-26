@@ -177,7 +177,7 @@ if (isMainThread) {
     // Arrangement and bed fill over a live session.
     assert.equal(result.arrangements, 35);
     // Wipe-tower auto-placement over a live session, and every plate's ghost.
-    assert.deepEqual([result.wipeTowers, result.ghosts], [27, 13]);
+    assert.deepEqual([result.wipeTowers, result.ghosts], [30, 16]);
     // Volume splits over a live session, staged and executed.
     assert.deepEqual(
       [
@@ -313,7 +313,7 @@ if (isMainThread) {
     // Tool usage scanned in appends, filament slots and tool mapping.
     assert.deepEqual(
       [result.printerToolUsages, result.printerSlotReplies, result.printerMappings],
-      [100, 20, 1552],
+      [100, 20, 1666],
     );
     // Print preparation and submission checks.
     assert.equal(result.printerPreparationAnswers, 1002);

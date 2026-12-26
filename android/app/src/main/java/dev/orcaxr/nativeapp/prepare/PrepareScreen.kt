@@ -547,7 +547,17 @@ fun PrepareScreen(
                 val shown = preflight.cards.filter { it.id !in hidden }
                 item { Text(stringResource(R.string.prepare_preflight), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium) }
                 items(shown, key = { "issue:${it.id}" }) { card ->
-                    IssueCard(card) { hiddenList = ((hidden intersect present) + card.id).toList() }
+                    IssueCard(
+                        card = card,
+                        onHide = { hiddenList = ((hidden intersect present) + card.id).toList() },
+                        onAction = { action ->
+                            when (action.id) {
+                                ProjectIntents.PreflightActionId.AutoPlaceShortTower -> project.applyShortPrimeTower()
+                                ProjectIntents.PreflightActionId.DisableShortTower -> project.disableShortPrimeTower()
+                                else -> {}
+                            }
+                        },
+                    )
                 }
                 val hiddenCount = preflight.cards.size - shown.size
                 if (hiddenCount > 0) {
@@ -642,7 +652,11 @@ fun FollowSlicing(model: PrepareModel, project: ProjectModel) {
 
 /** One issue, as the browser's preflight card: severity and code, message, help, path, entities, and Hide. */
 @Composable
-private fun IssueCard(card: PreflightCard, onHide: () -> Unit) {
+private fun IssueCard(
+    card: PreflightCard,
+    onHide: () -> Unit,
+    onAction: (PreflightCardAction) -> Unit = {},
+) {
     val tone = if (card.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
     Card(
         Modifier.fillMaxWidth(),
@@ -660,6 +674,19 @@ private fun IssueCard(card: PreflightCard, onHide: () -> Unit) {
             Text(card.help, style = MaterialTheme.typography.bodySmall)
             card.path?.let { Text(stringResource(R.string.prepare_path, it), style = MaterialTheme.typography.bodySmall) }
             for (entity in card.entities) Text("• $entity", style = MaterialTheme.typography.bodySmall)
+            if (card.actions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (action in card.actions) {
+                        if (action.id == ProjectIntents.PreflightActionId.AutoPlaceShortTower ||
+                            action.id == ProjectIntents.PreflightActionId.DisableShortTower
+                        ) {
+                            OutlinedButton(onClick = { onAction(action) }) {
+                                Text(action.label)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,5 +1,7 @@
 import { canonicalStringify, cloneJson, compareCanonicalText, deepFreeze } from '../domain/canonical';
 import type { PlateId } from '../domain/ids';
+import { findPlate } from '../domain/selectors';
+import { effectivePlateNoSparseLayers, type ShortPrimeTowerVerification } from '../objects/shortPrimeTower';
 import type { CancellationToken, ProjectSerializerPort, SerializedProject } from '../ports';
 import { Sha256SliceContentHasher } from './hash';
 import { platePrintOverrides, projectPlateArchiveForSlice } from './plateProjection';
@@ -22,6 +24,7 @@ import {
   type SliceJobScope,
   type SliceJobStatus,
   type SliceJobSubscriber,
+  type SliceOutputVerifierPort,
   type SliceFilamentProfileReference,
   type SlicePlateResult,
   type SliceProfileReference,
@@ -107,12 +110,22 @@ export class SliceRouteCancellationError extends Error {
   }
 }
 
+export class ShortPrimeTowerVerificationError extends SliceRouteError {
+  readonly verification: ShortPrimeTowerVerification;
+  constructor(message: string, verification: ShortPrimeTowerVerification) {
+    super(message, false);
+    this.name = 'ShortPrimeTowerVerificationError';
+    this.verification = verification;
+  }
+}
+
 export interface CanonicalSliceJobCoordinatorOptions {
   source: CanonicalProjectSliceSourcePort;
   serializer: ProjectSerializerPort;
   profiles: SliceProfileResolverPort;
   route: SliceRouteAdapterPort;
   preflight?: CanonicalSlicePreflightPort;
+  outputVerifier?: SliceOutputVerifierPort;
   publisher?: SliceResultPublisherPort;
   hasher?: SliceContentHasherPort;
   createJobId?: (sequence: number) => string;
@@ -411,6 +424,45 @@ export class CanonicalSliceJobCoordinator {
         const gcode = response.gcode.slice();
         const outputHash = await this.hasher.digest(gcode);
         this.assertFresh(job, archive);
+        const plateForVerify = findPlate(archive.state, plateId);
+        const shortTowerActive =
+          plateForVerify !== undefined &&
+          Boolean(plateForVerify.wipeTower?.enabled) &&
+          effectivePlateNoSparseLayers(archive.state, plateForVerify);
+        let shortPrimeTowerVerification: ShortPrimeTowerVerification | undefined;
+        if (shortTowerActive) {
+          if (!this.options.outputVerifier) {
+            const blocked: ShortPrimeTowerVerification = {
+              enabled: true,
+              status: 'unverifiable',
+              gcodeOutputHash: outputHash,
+            };
+            throw new ShortPrimeTowerVerificationError(
+              'Short Prime Tower G-code verifier is unavailable; slice publication blocked.',
+              blocked,
+            );
+          }
+          const verdict = await this.options.outputVerifier.verify({
+            state: archive.state,
+            plateId,
+            gcode,
+            outputHash,
+            signal: job.controller.signal,
+          });
+          this.assertFresh(job, archive);
+          if (!verdict || verdict.status !== 'passed' || verdict.gcodeOutputHash !== outputHash) {
+            const blocked: ShortPrimeTowerVerification = verdict ?? {
+              enabled: true,
+              status: 'unverifiable',
+              gcodeOutputHash: outputHash,
+            };
+            throw new ShortPrimeTowerVerificationError(
+              'Short Prime Tower G-code verification blocked unsafe toolpath.',
+              blocked,
+            );
+          }
+          shortPrimeTowerVerification = verdict;
+        }
         return {
           plateId,
           projectInputHash: inputHash,
@@ -425,6 +477,7 @@ export class CanonicalSliceJobCoordinator {
           ]),
           statistics: deepFreeze(cloneJson(response.statistics)),
           attempts: attempt,
+          ...(shortPrimeTowerVerification ? { shortPrimeTowerVerification } : {}),
         };
       } catch (error) {
         stall.disarm();

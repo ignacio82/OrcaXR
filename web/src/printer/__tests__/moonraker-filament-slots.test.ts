@@ -22,8 +22,8 @@ await test('parses bounded loaded Snapmaker slots with normalized safe fields', 
     },
   });
   assert.deepStrictEqual(slots, [
-    { slotIndex: 0, colorHex: '#FF0000', material: 'PLA', vendor: 'Maker' },
-    { slotIndex: 1, colorHex: '#00FF00', material: 'PETG', vendor: 'Vendor' },
+    { slotIndex: 0, colorHex: '#FF0000', material: 'PLA', materialRaw: 'PLA Matte', vendor: 'Maker' },
+    { slotIndex: 1, colorHex: '#00FF00', material: 'PETG', materialRaw: 'PETG-CF', vendor: 'Vendor' },
   ]);
   assert.ok(Object.isFrozen(slots));
   assert.ok(Object.isFrozen(slots[0]));
@@ -34,7 +34,7 @@ await test('missing presence flags means every described slot is available', () 
     parseMoonrakerFilamentSlots({
       status: { print_task_config: { filament_color_rgba: ['123456'], filament_type: ['PA-CF'] } },
     }),
-    [{ slotIndex: 0, colorHex: '#123456', material: 'PA', vendor: '' }],
+    [{ slotIndex: 0, colorHex: '#123456', material: 'PA', materialRaw: 'PA-CF', vendor: '' }],
   );
 });
 
@@ -115,6 +115,29 @@ await test('a machine that reports no grade simply omits it', () => {
   assert.equal(slots.length, 1);
   assert.equal(slots[0].subType, undefined);
   assert.equal(slots[0].material, 'PETG');
+  assert.equal(slots[0].materialRaw, 'PETG');
+});
+
+await test('empty filament_type maps to UNKNOWN while recognizing BVOH, HIPS, and raw support labels', () => {
+  const slots = parseMoonrakerFilamentSlots({
+    status: {
+      print_task_config: {
+        filament_color_rgba: ['FFFFFF', 'CCCCCC', 'EEEEEE', 'AAAAAA'],
+        filament_type: ['   ', 'BVOH Natural', 'HIPS White', 'Breakaway Support'],
+        filament_sub_type: ['', '', '', 'Breakaway'],
+        filament_exist: [1, 1, 1, 1],
+      },
+    },
+  });
+  assert.deepStrictEqual(
+    slots.map((slot) => [slot.material, slot.materialRaw, slot.subType]),
+    [
+      ['UNKNOWN', undefined, undefined],
+      ['BVOH', 'BVOH Natural', undefined],
+      ['HIPS', 'HIPS White', undefined],
+      ['BREAKAWAY SUPPORT', 'Breakaway Support', 'Breakaway'],
+    ],
+  );
 });
 
 console.log(`\nMoonraker filament slots: ${passed} tests passed.`);

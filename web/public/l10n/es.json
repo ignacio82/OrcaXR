@@ -113,6 +113,7 @@
   "ui.selectionFilamentBar.selectedScopes": "seleccionado",
   "ui.semanticObjectEditor.heightRanges": "Rangos de altura",
   "ui.slicePreflightPanel.show": "Mostrar",
+  "ui.supportInterface.modeStandard": "Estándar",
   "ui.waveOverhangs.advanced": "Avanzado",
   "ui.waveOverhangs.modeCustom": "Personalizado",
   "ui.waveOverhangs.reset": "Reiniciar",

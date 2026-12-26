@@ -946,6 +946,10 @@ object WorkspaceTools {
                     material = material.map { it.code },
                     subType = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
                     vendor = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    presetId = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    presetHash = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    nozzleDiameterMm = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty),
+                    config = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
                 )
             }
 
@@ -1173,6 +1177,10 @@ object WorkspaceTools {
                             material = "PLA".map { it.code },
                             subType = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
                             vendor = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                            presetId = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                            presetHash = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                            nozzleDiameterMm = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty),
+                            config = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
                         )
                     }
                     val newIds = List(slots.size) { java.util.UUID.randomUUID().toString() }
@@ -1287,6 +1295,10 @@ object WorkspaceTools {
                             material = "PLA".map { it.code },
                             subType = dev.orcaxr.core.ProjectIntents.OptionalText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
                             vendor = dev.orcaxr.core.ProjectIntents.OptionalText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                            presetId = dev.orcaxr.core.ProjectIntents.OptionalText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                            presetHash = dev.orcaxr.core.ProjectIntents.OptionalText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                            nozzleDiameterMm = dev.orcaxr.core.ProjectIntents.OptionalFinite.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                            config = dev.orcaxr.core.ProjectIntents.OptionalJsonText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
                         )
                     }
                     val newIds = List(slots.size) { java.util.UUID.randomUUID().toString() }

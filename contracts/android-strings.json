@@ -3041,6 +3041,278 @@
     },
     "wave_pass_floor_aux_fan_speed": {
       "key": "settings.wave.floor_aux_fan_speed.passthrough"
+    },
+    "action_support_interface_apply_label": {
+      "key": "action.support_interface_apply.label"
+    },
+    "action_support_interface_apply_hint": {
+      "key": "action.support_interface_apply.hint"
+    },
+    "action_support_interface_clear_label": {
+      "key": "action.support_interface_clear.label"
+    },
+    "action_support_interface_clear_hint": {
+      "key": "action.support_interface_clear.hint"
+    },
+    "support_interface_title": {
+      "key": "ui.supportInterface.title"
+    },
+    "support_interface_mode_aria": {
+      "key": "ui.supportInterface.modeAria"
+    },
+    "support_interface_mode_off": {
+      "key": "ui.supportInterface.modeOff"
+    },
+    "support_interface_mode_standard": {
+      "key": "ui.supportInterface.modeStandard"
+    },
+    "support_interface_mode_easy_release": {
+      "key": "ui.supportInterface.modeEasyRelease"
+    },
+    "support_interface_customized": {
+      "key": "ui.supportInterface.customized"
+    },
+    "support_interface_removal_peel_off": {
+      "key": "ui.supportInterface.removalPeelOff"
+    },
+    "support_interface_removal_water_soluble": {
+      "key": "ui.supportInterface.removalWaterSoluble"
+    },
+    "support_interface_removal_solvent_soluble": {
+      "key": "ui.supportInterface.removalSolventSoluble"
+    },
+    "support_interface_source_in_project": {
+      "key": "ui.supportInterface.sourceInProject"
+    },
+    "support_interface_source_on_printer": {
+      "key": "ui.supportInterface.sourceOnPrinter",
+      "arguments": [
+        "head"
+      ]
+    },
+    "support_interface_candidate_label": {
+      "key": "ui.supportInterface.candidateLabel",
+      "arguments": [
+        "head",
+        "name"
+      ]
+    },
+    "support_interface_polymer_group_header": {
+      "key": "ui.supportInterface.polymerGroupHeader",
+      "arguments": [
+        "material",
+        "count"
+      ]
+    },
+    "support_interface_apply_remaining": {
+      "key": "ui.supportInterface.applyRemaining"
+    },
+    "support_interface_partial_uncovered": {
+      "key": "ui.supportInterface.partialUncovered",
+      "arguments": [
+        "count"
+      ]
+    },
+    "support_interface_skipped_objects": {
+      "key": "ui.supportInterface.skippedObjects",
+      "arguments": [
+        "count"
+      ]
+    },
+    "support_interface_action_fix_now": {
+      "key": "ui.supportInterface.actionFixNow"
+    },
+    "support_interface_action_disable_raft": {
+      "key": "ui.supportInterface.actionDisableRaft"
+    },
+    "support_interface_action_disable_wave_overhangs": {
+      "key": "ui.supportInterface.actionDisableWaveOverhangs"
+    },
+    "support_interface_action_switch_standard": {
+      "key": "ui.supportInterface.actionSwitchStandard"
+    },
+    "support_interface_subtitle_empty_plate": {
+      "key": "ui.supportInterface.subtitleEmptyPlate"
+    },
+    "support_interface_subtitle_unsupported_hardware": {
+      "key": "ui.supportInterface.subtitleUnsupportedHardware"
+    },
+    "support_interface_subtitle_no_candidate": {
+      "key": "ui.supportInterface.subtitleNoCandidate"
+    },
+    "support_interface_subtitle_conflict": {
+      "key": "ui.supportInterface.subtitleConflict"
+    },
+    "support_interface_subtitle_partial": {
+      "key": "ui.supportInterface.subtitlePartial"
+    },
+    "support_interface_subtitle_active": {
+      "key": "ui.supportInterface.subtitleActive"
+    },
+    "support_interface_subtitle_standard": {
+      "key": "ui.supportInterface.subtitleStandard"
+    },
+    "support_interface_subtitle_off": {
+      "key": "ui.supportInterface.subtitleOff"
+    },
+    "support_interface_diag_unsupported_hardware": {
+      "key": "ui.supportInterface.diagUnsupportedHardware"
+    },
+    "support_interface_diag_unsupported_hardware_conflict": {
+      "key": "ui.supportInterface.diagUnsupportedHardwareConflict"
+    },
+    "support_interface_diag_same_polymer_zero_gap": {
+      "key": "ui.supportInterface.diagSamePolymerZeroGap"
+    },
+    "support_interface_diag_zero_interface_layers_weld": {
+      "key": "ui.supportInterface.diagZeroInterfaceLayersWeld"
+    },
+    "support_interface_diag_raft_weld_conflict": {
+      "key": "ui.supportInterface.diagRaftWeldConflict"
+    },
+    "support_interface_diag_wave_overhangs_conflict": {
+      "key": "ui.supportInterface.diagWaveOverhangsConflict"
+    },
+    "support_interface_diag_missing_wipe_tower": {
+      "key": "ui.supportInterface.diagMissingWipeTower"
+    },
+    "support_interface_diag_spiral_mode_blocked": {
+      "key": "ui.supportInterface.diagSpiralModeBlocked"
+    },
+    "support_interface_diag_print_by_object_blocked": {
+      "key": "ui.supportInterface.diagPrintByObjectBlocked"
+    },
+    "support_interface_diag_variable_layer_height_blocked": {
+      "key": "ui.supportInterface.diagVariableLayerHeightBlocked"
+    },
+    "support_interface_diag_petg_matte_blocked": {
+      "key": "ui.supportInterface.diagPetgMatteBlocked"
+    },
+    "support_interface_diag_dedicated_support_unknown_target": {
+      "key": "ui.supportInterface.diagDedicatedSupportUnknownTarget"
+    },
+    "support_interface_diag_bed_temp_venting_advisory": {
+      "key": "ui.supportInterface.diagBedTempVentingAdvisory"
+    },
+    "support_interface_diag_dry_filament_advisory": {
+      "key": "ui.supportInterface.diagDryFilamentAdvisory"
+    },
+    "support_interface_diag_small_nozzle_advisory": {
+      "key": "ui.supportInterface.diagSmallNozzleAdvisory"
+    },
+    "support_interface_diag_mixed_nozzle_advisory": {
+      "key": "ui.supportInterface.diagMixedNozzleAdvisory"
+    },
+    "support_interface_diag_material_variant_advisory": {
+      "key": "ui.supportInterface.diagMaterialVariantAdvisory"
+    },
+    "support_interface_diag_wipe_tower_no_space": {
+      "key": "ui.supportInterface.diagWipeTowerNoSpace"
+    },
+    "support_interface_diag_manual_support_no_enforcers": {
+      "key": "ui.supportInterface.diagManualSupportNoEnforcers"
+    },
+    "support_interface_diag_mixed_plate_cohesion": {
+      "key": "ui.supportInterface.diagMixedPlateCohesion"
+    },
+    "action_short_prime_tower_apply_label": {
+      "key": "action.short_prime_tower_apply.label"
+    },
+    "action_short_prime_tower_apply_hint": {
+      "key": "action.short_prime_tower_apply.hint"
+    },
+    "action_short_prime_tower_disable_label": {
+      "key": "action.short_prime_tower_disable.label"
+    },
+    "action_short_prime_tower_disable_hint": {
+      "key": "action.short_prime_tower_disable.hint"
+    },
+    "short_prime_tower_title": {
+      "key": "ui.shortPrimeTower.title"
+    },
+    "short_prime_tower_checking": {
+      "key": "ui.shortPrimeTower.checking"
+    },
+    "short_prime_tower_toggle_on": {
+      "key": "ui.shortPrimeTower.toggleOn"
+    },
+    "short_prime_tower_toggle_off": {
+      "key": "ui.shortPrimeTower.toggleOff"
+    },
+    "short_prime_tower_shortcut_chip": {
+      "key": "ui.shortPrimeTower.shortcutChip"
+    },
+    "short_prime_tower_headline_enabled_safe": {
+      "key": "ui.shortPrimeTower.headlineEnabledSafe"
+    },
+    "short_prime_tower_headline_available": {
+      "key": "ui.shortPrimeTower.headlineAvailable"
+    },
+    "short_prime_tower_headline_available_relocate": {
+      "key": "ui.shortPrimeTower.headlineAvailableRelocate"
+    },
+    "short_prime_tower_headline_needs_move": {
+      "key": "ui.shortPrimeTower.headlineNeedsMove"
+    },
+    "short_prime_tower_headline_enabled_blocked": {
+      "key": "ui.shortPrimeTower.headlineEnabledBlocked"
+    },
+    "short_prime_tower_headline_unavailable": {
+      "key": "ui.shortPrimeTower.headlineUnavailable"
+    },
+    "short_prime_tower_status_enabled_safe": {
+      "key": "ui.shortPrimeTower.statusEnabledSafe"
+    },
+    "short_prime_tower_status_available": {
+      "key": "ui.shortPrimeTower.statusAvailable"
+    },
+    "short_prime_tower_status_available_relocate": {
+      "key": "ui.shortPrimeTower.statusAvailableRelocate"
+    },
+    "short_prime_tower_status_needs_relocation": {
+      "key": "ui.shortPrimeTower.statusNeedsRelocation"
+    },
+    "short_prime_tower_reason_blocked": {
+      "key": "ui.shortPrimeTower.reasonBlocked"
+    },
+    "short_prime_tower_reason_height_ceiling": {
+      "key": "ui.shortPrimeTower.reasonHeightCeiling"
+    },
+    "short_prime_tower_reason_single_material": {
+      "key": "ui.shortPrimeTower.reasonSingleMaterial"
+    },
+    "short_prime_tower_reason_unverified_printer": {
+      "key": "ui.shortPrimeTower.reasonUnverifiedPrinter"
+    },
+    "short_prime_tower_reason_custom_gcode": {
+      "key": "ui.shortPrimeTower.reasonCustomGcode"
+    },
+    "short_prime_tower_incompat_generic": {
+      "key": "ui.shortPrimeTower.incompatGeneric"
+    },
+    "short_prime_tower_action_enable": {
+      "key": "ui.shortPrimeTower.actionEnable"
+    },
+    "short_prime_tower_action_enable_move": {
+      "key": "ui.shortPrimeTower.actionEnableMove"
+    },
+    "short_prime_tower_action_auto_move": {
+      "key": "ui.shortPrimeTower.actionAutoMove"
+    },
+    "short_prime_tower_action_use_full_height": {
+      "key": "ui.shortPrimeTower.actionUseFullHeight"
+    },
+    "short_prime_tower_action_retry_corner": {
+      "key": "ui.shortPrimeTower.actionRetryCorner"
+    },
+    "short_prime_tower_action_show_collision": {
+      "key": "ui.shortPrimeTower.actionShowCollision"
+    },
+    "short_prime_tower_verify_blocked_headline": {
+      "key": "ui.shortPrimeTower.verifyBlockedHeadline"
+    },
+    "short_prime_tower_verify_blocked_unverifiable": {
+      "key": "ui.shortPrimeTower.verifyBlockedUnverifiable"
     }
   },
   "english": [
@@ -3636,7 +3908,10 @@
     "wave_summary_off",
     "wave_summary_on",
     "wave_summary_on_overrides",
-    "wave_option_help"
+    "wave_option_help",
+    "support_interface_voice_confirm_title",
+    "support_interface_voice_confirm_detail",
+    "support_interface_voice_confirm_apply"
   ],
   "kotlin": [
     {
@@ -3673,6 +3948,21 @@
       "file": "android/app/src/main/java/dev/orcaxr/nativeapp/prepare/PrepareFlow.kt",
       "key": "app.externalSlicer.offline",
       "kept": "tested"
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/project/ProjectModel.kt",
+      "key": "workspace.supportInterface.switchedStandard",
+      "kept": "model"
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/project/ProjectModel.kt",
+      "key": "workspace.supportInterface.turnedOff",
+      "kept": "model"
+    },
+    {
+      "file": "android/app/src/main/java/dev/orcaxr/nativeapp/project/ProjectModel.kt",
+      "key": "workspace.supportInterface.printerDrift",
+      "kept": "model"
     },
     {
       "file": "android/app/src/main/java/dev/orcaxr/nativeapp/prepare/PrepareFlow.kt",
@@ -3952,6 +4242,16 @@
       "text": "selected",
       "key": "ui.selectionFilamentBar.selectedScopes",
       "reason": "MCP JSON schema enum identifier for remap_filaments scope, not user-facing UI text."
+    },
+    {
+      "resource": "wave_summary_off",
+      "key": "ui.supportInterface.modeOff",
+      "reason": "Wave overhangs summary label, not Quick Supports mode selector."
+    },
+    {
+      "resource": "wave_summary_on",
+      "key": "ui.shortPrimeTower.toggleOn",
+      "reason": "Wave overhangs summary label, not Short Prime Tower toggle."
     }
   ]
 }

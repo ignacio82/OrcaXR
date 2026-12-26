@@ -476,17 +476,71 @@ pub fn project_slots(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     let preset = units("preset:");
-    Slots {
-        palette: if sorted.is_empty() {
-            palette.to_vec()
-        } else {
-            let colors: Vec<&[u16]> = sorted.iter().map(|f| f.color.units()).collect();
-            let types: Vec<&[u16]> = sorted.iter().map(|f| f.material.units()).collect();
-            palette_slots_from(&colors, &types)
-        },
-        heads: sorted
+    let mut seen_tools = std::collections::BTreeSet::new();
+    let mut sparse = false;
+    let mut all_valid = true;
+    let mut max_tool: usize = 0;
+    for (idx, f) in sorted.iter().enumerate() {
+        let t = f.tool_id.get();
+        if !t.is_finite() || t.fract() != 0.0 || t < 0.0 || t >= 64.0 {
+            all_valid = false;
+            break;
+        }
+        let tu = t as usize;
+        if !seen_tools.insert(tu) {
+            all_valid = false;
+            break;
+        }
+        if tu != idx {
+            sparse = true;
+        }
+        max_tool = max_tool.max(tu);
+    }
+    if sorted.is_empty() || !sparse || !all_valid {
+        return Slots {
+            palette: if sorted.is_empty() {
+                palette.to_vec()
+            } else {
+                let colors: Vec<&[u16]> = sorted.iter().map(|f| f.color.units()).collect();
+                let types: Vec<&[u16]> = sorted.iter().map(|f| f.material.units()).collect();
+                palette_slots_from(&colors, &types)
+            },
+            heads: sorted
+                .iter()
+                .map(|f| Head {
+                    preset_id: f
+                        .preset_id
+                        .as_ref()
+                        .map(|p| p.units())
+                        .filter(|p| p.starts_with(&preset))
+                        .map(<[u16]>::to_vec),
+                    name: f.name.units().to_vec(),
+                })
+                .collect(),
+            nozzles: sorted
+                .iter()
+                .map(|f| {
+                    units(&crate::js_math::convert::number_to_string(
+                        f.nozzle_diameter_mm.map_or(0.4, |n| n.get()),
+                    ))
+                })
+                .collect(),
+        };
+    }
+    let default_color = units("#CCCCCC");
+    let default_type = units("PLA");
+    let mut colors: Vec<&[u16]> = Vec::with_capacity(max_tool + 1);
+    let mut types: Vec<&[u16]> = Vec::with_capacity(max_tool + 1);
+    let mut heads = Vec::with_capacity(max_tool + 1);
+    let mut nozzles = Vec::with_capacity(max_tool + 1);
+    for slot in 0..=max_tool {
+        if let Some(f) = sorted
             .iter()
-            .map(|f| Head {
+            .find(|f| (f.tool_id.get() - slot as f64).abs() < 1e-9)
+        {
+            colors.push(f.color.units());
+            types.push(f.material.units());
+            heads.push(Head {
                 preset_id: f
                     .preset_id
                     .as_ref()
@@ -494,16 +548,25 @@ pub fn project_slots(
                     .filter(|p| p.starts_with(&preset))
                     .map(<[u16]>::to_vec),
                 name: f.name.units().to_vec(),
-            })
-            .collect(),
-        nozzles: sorted
-            .iter()
-            .map(|f| {
-                units(&crate::js_math::convert::number_to_string(
-                    f.nozzle_diameter_mm.map_or(0.4, |n| n.get()),
-                ))
-            })
-            .collect(),
+            });
+            nozzles.push(units(&crate::js_math::convert::number_to_string(
+                f.nozzle_diameter_mm.map_or(0.4, |n| n.get()),
+            )));
+        } else {
+            let fallback = palette.get(slot);
+            colors.push(fallback.map_or(default_color.as_slice(), |s| s.color.as_slice()));
+            types.push(fallback.map_or(default_type.as_slice(), |s| s.kind.as_slice()));
+            heads.push(Head {
+                preset_id: None,
+                name: units(&format!("Tool {}", slot + 1)),
+            });
+            nozzles.push(units("0.4"));
+        }
+    }
+    Slots {
+        palette: palette_slots_from(&colors, &types),
+        heads,
+        nozzles,
     }
 }
 

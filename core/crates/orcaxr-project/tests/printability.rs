@@ -343,6 +343,7 @@ fn audit<P: TimestampPolicy>(session: &ProjectSession<P>) -> wire::PrintabilityS
     let report = session
         .audit_printability(&wire::PrintabilityAuditRequest {
             plate_id: wire::OptionalId::Absent(wire::Empty {}),
+            external_slots: Vec::new(),
         })
         .unwrap();
     match report {
@@ -911,7 +912,11 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
             "createdAt": "2026-07-17T00:00:00.000Z",
             "updatedAt": "2026-07-17T00:00:00.000Z",
             "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
-            "config": { "layer_height": 0.2 },
+            "config": {
+                "layer_height": 0.2,
+                "nozzle_diameter": ["0.4", "0.4", "0.4", "0.4"],
+                "single_extruder_multi_material": "0"
+            },
             "customGcode": [],
             "extensionBlobs": [],
             "thumbnails": [],
@@ -1019,24 +1024,12 @@ fn u1_multimaterial_recommends_object_scoped_petg_interface_and_rejects_thermal_
                 .collect()
         )
     );
-    let keys: Vec<(String, String)> = iface
-        .overrides
-        .iter()
-        .map(|o| (utf16_string(&o.setting_key), utf16_string(&o.value)))
-        .collect();
-    for expected in [
-        ("support_interface_filament", "2"),
-        ("support_interface_pattern", "rectilinear"),
-        ("support_top_z_distance", "0"),
-        ("support_bottom_z_distance", "0"),
-        ("support_interface_spacing", "0"),
-        ("support_interface_top_layers", "2"),
-    ] {
-        assert!(
-            keys.iter().any(|(k, v)| k == expected.0 && v == expected.1),
-            "missing override {expected:?} in {keys:?}"
-        );
-    }
+    // Printability Audit delegates support-interface planning to `supports::interface`
+    // via `target_object_id` and 1-based `extruder_slot` with `overrides = []`.
+    assert!(
+        iface.overrides.is_empty(),
+        "delegated ConfigureSupportInterface must carry empty overrides"
+    );
 
     // Incompatible pair: Head 1 PLA and Head 2 ABS (rejected).
     let incompatible = run_with_filaments(json!([
@@ -1187,6 +1180,8 @@ fn wave_overhangs_suppresses_support_remediations_for_pla_but_keeps_them_for_pet
             "activePlateId": "078bfd75-9aa9-410f-816e-690593e4a91f",
             "config": {
                 "layer_height": 0.16,
+                "nozzle_diameter": ["0.4", "0.4"],
+                "single_extruder_multi_material": "0",
                 "enable_support": "0",
                 "wave_overhangs": if wave_on { "1" } else { "0" }
             },
@@ -1326,5 +1321,42 @@ fn wave_overhangs_suppresses_support_remediations_for_pla_but_keeps_them_for_pet
             .remediations
             .iter()
             .any(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface)
+    );
+}
+
+#[test]
+fn support_interface_conflict_sets_ready_to_slice_false() {
+    let (pos, idx) = box_mesh([0.0, 0.0, 0.0], [20.0, 20.0, 20.0]);
+    let session = build_session(
+        vec![("import:asset:cube", pos, idx)],
+        json!({
+            "nozzle_diameter": ["0.4", "0.4", "0.4", "0.4"],
+            "single_extruder_multi_material": "0",
+            "enable_support": "1",
+            "support_interface_filament": "1",
+            "support_top_z_distance": "0",
+            "support_bottom_z_distance": "0",
+            "support_interface_top_layers": "2"
+        }),
+        vec![ObjectSpec {
+            id: "60c4270b-c049-442a-8313-7564f4cad7ce",
+            name: "PLA Cube",
+            asset_id: "import:asset:cube",
+            triangle_count: 12,
+            translation_mm: [50.0, 50.0, 0.0],
+            config: json!({}),
+        }],
+    );
+    let summary = audit(&session);
+    assert!(
+        !summary.ready_to_slice,
+        "SamePolymerZeroGap conflict must mark ready_to_slice = false"
+    );
+    assert!(
+        summary
+            .remediations
+            .iter()
+            .any(|r| r.kind == wire::PrintabilityRemediationKind::ConfigureSupportInterface),
+        "expected ConfigureSupportInterface conflict remediation"
     );
 }

@@ -52,8 +52,10 @@ const intent = (overrides = {}) => ({
     multiMaterial: true,
     declaredColors: [units("#FF0000"), units("#00FF00")],
     declaredMaterials: [units("PLA"), units("PLA")],
+    declaredSupportFlags: [],
   },
   outputHash: units(HASH),
+  shortPrimeTowerVerification: { absent: {} },
   ...overrides,
 });
 const UNIQUE = (byte) =>
@@ -538,6 +540,7 @@ await scenario("single tool, slots unreported", printer({ slots: null }), (r) =>
         multiMaterial: false,
         declaredColors: [],
         declaredMaterials: [],
+        declaredSupportFlags: [],
       },
     }),
   ),
@@ -553,6 +556,7 @@ await scenario(
           multiMaterial: false,
           declaredColors: [],
           declaredMaterials: [],
+          declaredSupportFlags: [],
         },
       }),
     ),

@@ -262,6 +262,18 @@ export class PrintWorkflowRecorder {
         sourceHash: 'source',
         sourceAssetHash: 'assets',
         plateId: 'plate',
+        ...(intent.shortPrimeTowerVerification && 'value' in intent.shortPrimeTowerVerification
+          ? {
+              shortPrimeTowerVerification: {
+                enabled: intent.shortPrimeTowerVerification.value.enabled,
+                status: intent.shortPrimeTowerVerification.value.status,
+                gcodeOutputHash: fromUnits(intent.shortPrimeTowerVerification.value.gcodeOutputHash),
+                ...('value' in intent.shortPrimeTowerVerification.value.hardwareProfileId
+                  ? { hardwareProfileId: fromUnits(intent.shortPrimeTowerVerification.value.hardwareProfileId.value) }
+                  : {}),
+              },
+            }
+          : {}),
       },
       isCurrent: () => {
         const outcome = this.now({ artifactCurrent: {} });

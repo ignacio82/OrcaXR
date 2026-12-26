@@ -167,9 +167,13 @@ const bytes = Object.fromEntries(
 // modules the browser now runs (settings 367 KB, slicing 247 KB of code),
 // not one dependency. Full LTO saved under 1 KB; a size-optimized build
 // would slow the archive, mesh and paint paths, so the bound moves instead.
+// 2026-12-26: raised from 12 MiB to 14 MiB after Easy-Release Support
+// Interface and Clearance-Checked Short Prime Tower (1.0 mm heightfield,
+// 9-hook table, auto-placement, and wire contracts) brought the set to
+// 12,654,483 bytes while keeping -O3 performance on mesh/heightfield paths.
 assert.ok(
   bytes["orcaxr_core_bg.wasm"].length <
-    (kind === "printer" ? 3 : kind === "cad" ? 4 : kind === "project" ? 12 : 10) *
+    (kind === "printer" ? 3 : kind === "cad" ? 4 : kind === "project" ? 14 : 10) *
       1024 *
       1024,
   `Core executable exceeds its package bound (${bytes["orcaxr_core_bg.wasm"].length} bytes)`,

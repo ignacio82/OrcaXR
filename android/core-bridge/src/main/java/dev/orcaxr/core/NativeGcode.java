@@ -31,4 +31,10 @@ final class NativeGcode {
     static native void anchorPush(long handle, byte[] bytes, int length);
     static native long anchorFinish(long handle, int blocks);
     static native void anchorClose(long handle);
+    // Standalone streaming UTF-8 causal 2.5D & 3-bucket macro verifier for Short Prime Tower.
+    static native long shortTowerVerifyOpen(String envelopeJson);
+    static native void shortTowerVerifyPush(long handle, byte[] bytes, int length);
+    static native String shortTowerVerifyFinish(long handle);
+    static native void shortTowerVerifyCancel(long handle);
+    static native void shortTowerVerifyClose(long handle);
 }

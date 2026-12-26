@@ -77,10 +77,14 @@ pub struct CommandContext<'a, P> {
     timestamps: &'a mut P,
     events: &'a mut Vec<DomainEvent>,
     remaining_publications: u64,
+    batch_entry_snapshot: Option<ProjectSnapshot>,
 }
 impl<P: TimestampPolicy> CommandContext<'_, P> {
     pub fn snapshot(&self) -> ProjectSnapshot {
         self.project.snapshot()
+    }
+    pub fn batch_entry_snapshot(&self) -> Option<ProjectSnapshot> {
+        self.batch_entry_snapshot.clone()
     }
     pub fn selection(&self) -> SelectionSnapshot {
         self.selection.snapshot()
@@ -296,7 +300,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
             self.preflight(std::slice::from_ref(&command), 1, true)?;
             let before = self.history();
             let atomic = self.capture();
-            let Some(entry) = self.apply_one(command, &mut events)? else {
+            let Some(entry) = self.apply_one(command, None, &mut events)? else {
                 return Ok(false);
             };
             let merged = if coalesce && self.redo.is_empty() {
@@ -358,10 +362,11 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
             self.preflight(&commands, 2, true)?;
             let before_history = self.history();
             let before_dirty = self.dirty;
+            let batch_entry = self.project.snapshot();
             let atomic = self.capture();
             let mut applied = vec![];
             for command in commands {
-                match self.apply_one(command, &mut events) {
+                match self.apply_one(command, Some(&batch_entry), &mut events) {
                     Ok(Some(entry)) => {
                         applied.extend(entry.commands);
                     }
@@ -486,7 +491,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
             for index in 0..count {
                 let command = &mut entry.commands[if redo { index } else { count - 1 - index }];
                 let bound = command.publication_bound();
-                let mut context = self.context(&mut events, bound);
+                let mut context = self.context(&mut events, bound, None);
                 let result = if redo {
                     command.apply(&mut context)
                 } else {
@@ -533,6 +538,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
     fn apply_one(
         &mut self,
         mut command: C,
+        batch_entry: Option<&ProjectSnapshot>,
         events: &mut Vec<DomainEvent>,
     ) -> Result<Option<Entry<C>>, CommandError<P::Error>> {
         let atomic = self.capture();
@@ -540,7 +546,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
         let before_selection = atomic.selection.clone();
         let result = (|| {
             let bound = command.publication_bound();
-            let mut context = self.context(events, bound);
+            let mut context = self.context(events, bound, batch_entry.cloned());
             if command.is_noop(&mut context)? {
                 return Ok(None);
             }
@@ -576,6 +582,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
         &'a mut self,
         events: &'a mut Vec<DomainEvent>,
         remaining_publications: u64,
+        batch_entry_snapshot: Option<ProjectSnapshot>,
     ) -> CommandContext<'a, P> {
         CommandContext {
             project: &mut self.project,
@@ -584,6 +591,7 @@ impl<C: ProjectCommand<P>, P: TimestampPolicy> CommandBus<C, P> {
             timestamps: &mut self.timestamps,
             events,
             remaining_publications,
+            batch_entry_snapshot,
         }
     }
     fn capture(&self) -> AtomicSnapshot {

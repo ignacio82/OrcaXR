@@ -122,4 +122,5 @@
     <string name="change_colors_cancel">Annulla</string>
     <string name="change_colors_apply">Applica</string>
     <string name="parametric_override_cancel">Annulla</string>
+    <string name="support_interface_mode_standard">Standard</string>
 </resources>

@@ -56,8 +56,8 @@ object ProjectSceneColourChecks {
                     ProjectIntents.Command.SyncPhysicalFilaments(
                         ProjectIntents.SyncPhysicalFilaments(
                             listOf(
-                                ProjectIntents.PrinterSlot(0, units("#3366cc"), units("PLA"), absent, absent),
-                                ProjectIntents.PrinterSlot(1, units("#cc3333"), units("PLA"), absent, absent),
+                                ProjectIntents.PrinterSlot(0, units("#3366cc"), units("PLA"), absent, absent, absent, absent, ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
+                                ProjectIntents.PrinterSlot(1, units("#cc3333"), units("PLA"), absent, absent, absent, absent, ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
                             ),
                             ProjectIntents.OptionalIds.Value(listOf(units(BLUE), units(RED))),
                         ),

@@ -113,6 +113,19 @@ const cases = [
   { id: 'wave-overhang', options: { cantilever: true,
     config: { wave_overhangs: '1', wave_overhangs_instead_of_bridges: '1', wave_overhang_debug_gcode: '1' } },
     intent: 'Current shared wave-overhang implementation on a cantilever' },
+  { id: 'u1-short-prime-tower', options: { cantilever: true,
+    config: {
+      enable_support: '1',
+      support_type: 'normal(auto)',
+      support_interface_filament: '2',
+      independent_support_layer_height: '0',
+      enable_prime_tower: '1',
+      wipe_tower_no_sparse_layers: '1',
+      wipe_tower_x: ['25'],
+      wipe_tower_y: ['25'],
+      wipe_tower_filament: '1',
+    } },
+    intent: 'Snapmaker U1 cantilever with clearance-checked short prime tower (no sparse layers)' },
 ];
 
 // Bind transitive project/profile source inputs conservatively. This is build

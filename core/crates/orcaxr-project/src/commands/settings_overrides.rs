@@ -96,7 +96,11 @@ impl ProjectSettings {
         context: &CommandContext<'_, P>,
     ) -> Result<bool, CommandError<P::Error>> {
         let snapshot = context.snapshot();
-        if !self.guard.is_current(&snapshot) {
+        let matches = self.guard.is_current(&snapshot)
+            || context
+                .batch_entry_snapshot()
+                .is_some_and(|entry| self.guard.is_current(&entry));
+        if !matches {
             return Err(Self::stale());
         }
         let state = snapshot.state();
@@ -113,9 +117,13 @@ impl ProjectSettings {
         reason: Text,
     ) -> Result<(), CommandError<P::Error>> {
         let snapshot = context.snapshot();
+        let matches = self.guard.is_current(&snapshot)
+            || context
+                .batch_entry_snapshot()
+                .is_some_and(|entry| self.guard.is_current(&entry));
         let current = snapshot.state();
         match &self.previous {
-            None if !self.guard.is_current(&snapshot) => return Err(Self::stale()),
+            None if !matches => return Err(Self::stale()),
             Some(previous)
                 if !(current.config == previous.config
                     && current.settings_base_config == previous.base
@@ -384,7 +392,11 @@ impl Scoped {
         context: &CommandContext<'_, P>,
     ) -> Result<bool, CommandError<P::Error>> {
         let snapshot = context.snapshot();
-        if !self.guard.is_current(&snapshot) {
+        let matches = self.guard.is_current(&snapshot)
+            || context
+                .batch_entry_snapshot()
+                .is_some_and(|entry| self.guard.is_current(&entry));
+        if !matches {
             return Err(Self::stale());
         }
         let stored = self.stored(snapshot.state())?;
@@ -396,7 +408,11 @@ impl Scoped {
         reason: Text,
     ) -> Result<(), CommandError<P::Error>> {
         let snapshot = context.snapshot();
-        if self.previous.is_none() && !self.guard.is_current(&snapshot) {
+        let matches = self.guard.is_current(&snapshot)
+            || context
+                .batch_entry_snapshot()
+                .is_some_and(|entry| self.guard.is_current(&entry));
+        if self.previous.is_none() && !matches {
             return Err(Self::stale());
         }
         let mut state = snapshot.state().clone();

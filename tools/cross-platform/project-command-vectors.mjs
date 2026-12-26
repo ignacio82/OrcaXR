@@ -641,7 +641,17 @@ const volumeFilament = (objectId, volumeId, filamentId) => ({ setVolumeFilament:
 const rangeFilament = (objectId, layerRangeId, filamentId) => ({ setLayerRangeFilament: { objectId: units(objectId), layerRangeId: units(layerRangeId), filamentId: optionalId(filamentId) } });
 const remapFilaments = (sourceIds, destinationId) => ({ remapFilaments: { sourceIds: sourceIds.map(units), destinationId: units(destinationId) } });
 const filamentEnabled = (filamentId, enabled, reason) => ({ setFilamentEnabled: { filamentId: units(filamentId), enabled, reason: optionalValue(reason, units) } });
-const printerSlot = (toolId, color, material, o = {}) => ({ toolId, color: units(color), material: units(material), subType: optionalValue(o.subType, units), vendor: optionalValue(o.vendor, units) });
+const printerSlot = (toolId, color, material, o = {}) => ({
+  toolId,
+  color: units(color),
+  material: units(material),
+  subType: optionalValue(o.subType, units),
+  vendor: optionalValue(o.vendor, units),
+  presetId: optionalValue(o.presetId, units),
+  presetHash: optionalValue(o.presetHash, units),
+  nozzleDiameterMm: o.nozzleDiameterMm === undefined ? { absent: {} } : { value: o.nozzleDiameterMm },
+  config: o.config === undefined ? { absent: {} } : { value: units(JSON.stringify(o.config)) },
+});
 const syncFilaments = (slots, newFilamentIds) => ({ syncPhysicalFilaments: { slots, newFilamentIds: newFilamentIds === undefined ? { absent: {} } : { value: newFilamentIds.map(units) } } });
 const facetLeaf = value => ({ kind: "leaf", state: value === undefined ? { kind: "unpainted" } : { kind: "assigned", value } });
 const facetSplit = children => ({ kind: "split", splitSides: children.length - 1, specialSide: 0, children });
@@ -963,7 +973,7 @@ scenario("facet-strokes", {}, (s, f) => {
 });
 
 const renameProject = name => ({ renameProject: { name: units(name) } });
-const wipeTowerInput = (enabled, positionMm, rotationDeg, filamentId) => ({ enabled, positionMm, rotationDeg, filamentId: filamentId === undefined ? { absent: {} } : { value: units(filamentId) } });
+const wipeTowerInput = (enabled, positionMm, rotationDeg, filamentId, noSparseLayers = { keep: {} }) => ({ enabled, positionMm, rotationDeg, filamentId: filamentId === undefined ? { absent: {} } : { value: units(filamentId) }, noSparseLayers });
 const setWipeTower = (plateId, tower, label) => ({ setPlateWipeTower: { plateId: units(plateId), wipeTower: tower === undefined ? { absent: {} } : { value: tower }, label: optionalValue(label, units) } });
 const reconcile = (guard, filaments, label) => ({ reconcileAutoPairs: { guard, filaments: filaments.map(f => mixedInput(f)), label: optionalValue(label, units) } });
 scenario("project-plate-reconcile", {}, noop, ({ execute, batch, run, ids, state, snapshot }) => {

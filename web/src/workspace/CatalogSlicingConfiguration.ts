@@ -536,21 +536,60 @@ export function projectFilamentSlots(
   palette: readonly FilamentSlot[],
 ): LiveProfileSlots {
   const sorted = [...physical].sort((left, right) => left.toolId - right.toolId);
+  const uniqueTools = new Set(sorted.map((f) => f.toolId));
+  const sparse =
+    sorted.length > 0 &&
+    uniqueTools.size === sorted.length &&
+    sorted.every((f) => Number.isInteger(f.toolId) && f.toolId >= 0 && f.toolId < 64) &&
+    sorted.some((f, index) => f.toolId !== index);
+  if (!sparse) {
+    return {
+      palette:
+        sorted.length > 0
+          ? paletteSlotsFrom(
+              sorted.map((filament) => filament.color),
+              sorted.map((filament) => filament.material),
+            )
+          : palette.map((slot) => ({ ...slot })),
+      heads: sorted.map((filament) =>
+        Object.freeze({
+          name: filament.name,
+          ...(filament.presetId?.startsWith('preset:') ? { presetId: filament.presetId as WorkspacePresetId } : {}),
+        }),
+      ),
+      nozzles: sorted.map((filament) => String(filament.nozzleDiameterMm ?? 0.4)),
+    };
+  }
+  const byTool = new Map(sorted.map((f) => [f.toolId, f]));
+  const maxTool = sorted.reduce((max, f) => Math.max(max, f.toolId), 0);
+  const colors: string[] = [];
+  const types: string[] = [];
+  const heads: Array<Readonly<{ name: string; presetId?: WorkspacePresetId }>> = [];
+  const nozzles: string[] = [];
+  for (let slot = 0; slot <= maxTool; slot += 1) {
+    const f = byTool.get(slot);
+    if (f) {
+      colors.push(f.color);
+      types.push(f.material);
+      heads.push(
+        Object.freeze({
+          name: f.name,
+          ...(f.presetId?.startsWith('preset:') ? { presetId: f.presetId as WorkspacePresetId } : {}),
+        }),
+      );
+      nozzles.push(String(f.nozzleDiameterMm ?? 0.4));
+    } else {
+      const fallback = palette[slot];
+      colors.push(fallback?.color ?? '#CCCCCC');
+      types.push(fallback?.type ?? 'PLA');
+      heads.push(Object.freeze({ name: `Tool ${slot + 1}` }));
+      nozzles.push('0.4');
+    }
+  }
   return {
-    palette:
-      sorted.length > 0
-        ? paletteSlotsFrom(
-            sorted.map((filament) => filament.color),
-            sorted.map((filament) => filament.material),
-          )
-        : palette.map((slot) => ({ ...slot })),
-    heads: sorted.map((filament) =>
-      Object.freeze({
-        name: filament.name,
-        ...(filament.presetId?.startsWith('preset:') ? { presetId: filament.presetId as WorkspacePresetId } : {}),
-      }),
-    ),
-    nozzles: sorted.map((filament) => String(filament.nozzleDiameterMm ?? 0.4)),
+    palette: paletteSlotsFrom(colors, types),
+    heads,
+    nozzles,
   };
 }
 

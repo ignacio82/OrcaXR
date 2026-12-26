@@ -778,6 +778,17 @@ impl Sending {
                 "The artifact has no exact content identity.",
             ));
         }
+        if let wire::OptionalShortPrimeTowerVerification::Value(v) =
+            &self.intent.short_prime_tower_verification
+            && v.enabled
+            && (v.status != wire::ShortTowerVerificationStatus::Passed
+                || v.gcode_output_hash != *hash)
+        {
+            return Err(fail(
+                Code::ShortPrimeTowerBlocked,
+                "Short Prime Tower G-code verification did not pass for this exact artifact.",
+            ));
+        }
         let label = match flow
             .ask(wire::PrintWorkflowEffect::CaptureSession(wire::Empty {}))
             .await

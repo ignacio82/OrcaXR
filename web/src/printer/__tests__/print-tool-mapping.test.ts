@@ -85,4 +85,52 @@ test('warns when a multicolor job cannot be checked against the printer', () => 
   assert.deepEqual(singleColor.warnings, [], 'a single-tool job needs no slot report');
 });
 
+test('warns when a dedicated support interface tool is swapped to standard PLA or UNKNOWN', () => {
+  const gcode = [
+    'T0',
+    'G1 X10 Y10 E1',
+    'T2',
+    'G1 X20 Y20 E1',
+    '; filament_colour = #FF0000;#00FF00;#EEEEEE',
+    '; filament_type = PLA;PETG;PLA',
+    '; filament_is_support = 0;0;1',
+    '',
+  ].join('\n');
+  const usage = summarizeGcodeToolUsage(gcode);
+  assert.deepEqual(usage.declaredSupportFlags, ['0', '0', '1']);
+
+  const ok = validateToolMapping(usage, [
+    { slotIndex: 0, material: 'PLA', materialRaw: 'PLA', subType: 'Basic', colorHex: '#FF0000', vendor: 'Snapmaker' },
+    {
+      slotIndex: 2,
+      material: 'PLA',
+      materialRaw: 'PLA',
+      subType: 'Breakaway',
+      colorHex: '#EEEEEE',
+      vendor: 'Snapmaker',
+    },
+  ]);
+  assert.deepEqual(ok.blockers, []);
+  assert.deepEqual(ok.warnings, []);
+
+  const swappedToPlainPla = validateToolMapping(usage, [
+    { slotIndex: 0, material: 'PLA', materialRaw: 'PLA', subType: 'Basic', colorHex: '#FF0000', vendor: 'Snapmaker' },
+    { slotIndex: 2, material: 'PLA', materialRaw: 'PLA', subType: 'Basic', colorHex: '#EEEEEE', vendor: 'Snapmaker' },
+  ]);
+  assert.deepEqual(
+    swappedToPlainPla.warnings.map((w) => [w.code, w.toolIndex]),
+    [['material-mismatch', 2]],
+  );
+  assert.match(swappedToPlainPla.warnings[0].message, /dedicated support filament/);
+
+  const unknownSlot = validateToolMapping(usage, [
+    { slotIndex: 0, material: 'PLA', colorHex: '#FF0000', vendor: 'Snapmaker' },
+    { slotIndex: 2, material: 'UNKNOWN', colorHex: '#EEEEEE', vendor: '' },
+  ]);
+  assert.deepEqual(
+    unknownSlot.warnings.map((w) => [w.code, w.toolIndex]),
+    [['material-mismatch', 2]],
+  );
+});
+
 console.log(`\nPrint tool mapping: ${passed} tests passed.`);

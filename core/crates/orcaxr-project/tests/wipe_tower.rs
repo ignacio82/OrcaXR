@@ -63,7 +63,7 @@ fn wipe_tower_placements_match_the_browser() {
             "{name}"
         );
     }
-    assert_eq!((plans, refusals), (24, 3));
+    assert_eq!((plans, refusals), (27, 3));
     let (mut ghosts, mut none, mut refused) = (0, 0, 0);
     for case in f["ghosts"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
@@ -81,7 +81,7 @@ fn wipe_tower_placements_match_the_browser() {
             "{name}"
         );
     }
-    assert_eq!((ghosts, none, refused), (5, 5, 3));
+    assert_eq!((ghosts, none, refused), (5, 8, 3));
     let ghost =
         wire::decode_wipe_tower_ghost_request(f["ghosts"][0]["request"].as_str().unwrap()).unwrap();
     let request =

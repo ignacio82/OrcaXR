@@ -31,7 +31,7 @@
   },
   {
    "path": "contracts/project-intents.json",
-   "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
+   "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
   },
   {
    "path": "web/src/settings/generated/engine-options.schema.json",

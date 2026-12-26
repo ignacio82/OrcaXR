@@ -24,7 +24,7 @@ export const PINNED_ENGINE_PROVENANCE = Object.freeze({
   cliVersion: '2.3.5',
   artifacts: Object.freeze({
     'slic3r.mjs': 'b90d06ccfeb526a4d0d7e08a56ebb5401175f7337f7d9b35c039bd738448f03e',
-    'slic3r.wasm': '9312e372cceaaf2da722857c703aa03c904ff01854a8dbc9e512dae11d132d46',
+    'slic3r.wasm': '02d0ef31a0c6c25603e79cfa2aaa062f2e70699ade475a973c97b78c6c9ea9e3',
   }),
   /** `server/patches/`, by name and digest, in the order they are applied. */
   cliPatches: Object.freeze({
@@ -33,6 +33,7 @@ export const PINNED_ENGINE_PROVENANCE = Object.freeze({
       '7ae55127a840422c143846b932a579d648f7e11d0c8cd052abf301ef030e8b5a',
     '0003-gcodeprocessor-fullspectrum-oob.patch': '73402637904ff1500e04e1ca60fe287df74d8d6b930e5b7889737c729f7d9a7a',
     '0004-cli-safe-plate-name-texture.patch': '8d6df350cba4a0d3ec4b18cc71ba790129d0c00c0a3e5eb1c4a430f323ca1646',
+    '0005-safe-no-sparse-prime-tower.patch': 'd6cf33b86bf9282aebe5f8a42842a361dcf3dbca6a20f65f30e20dbf94f02701',
   }),
   /**
    * Features each attested engine carries beyond stock Snapmaker Orca. The
@@ -43,8 +44,8 @@ export const PINNED_ENGINE_PROVENANCE = Object.freeze({
    * commit that changes either patch set.
    */
   features: Object.freeze({
-    wasm: Object.freeze(['wave-overhangs'] as const),
-    cli: Object.freeze([] as const),
+    wasm: Object.freeze(['wave-overhangs', 'safe-no-sparse-tower'] as const),
+    cli: Object.freeze(['safe-no-sparse-tower'] as const),
   }),
 });
 

@@ -381,6 +381,10 @@ Coordinates are normalized in [0,1], where z=0 is bed and z=1 is highest point.
                         material = "PLA".map { it.code },
                         subType = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
                         vendor = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                        presetId = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                        presetHash = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                        nozzleDiameterMm = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty),
+                        config = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
                     )
                 }
                 val newIds = List(slots.size) { UUID.randomUUID().toString() }

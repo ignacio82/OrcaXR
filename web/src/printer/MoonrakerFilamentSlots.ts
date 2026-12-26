@@ -11,6 +11,8 @@ export interface MoonrakerFilamentSlot {
   readonly colorHex: string;
   /** The plain filament type the slicer understands, such as PLA. */
   readonly material: string;
+  /** The sanitized raw `filament_type` string before family normalization. */
+  readonly materialRaw?: string;
   /**
    * The machine's finer grade — Matte, SnapSpeed — when it reports one.
    *
@@ -51,12 +53,15 @@ export function parseMoonrakerFilamentSlots(result: unknown): readonly Moonraker
   const slots: MoonrakerFilamentSlot[] = [];
   for (let index = 0; index < Math.min(colors.length, MAX_FILAMENT_SLOTS); index += 1) {
     if (exists && index < exists.length && !loadedValue(exists[index])) continue;
+    const rawMaterial = safeLabel(types?.[index]);
+    const subType = safeLabel(subTypes?.[index]);
     slots.push(
       Object.freeze({
         slotIndex: index,
         colorHex: normalizedColor(colors[index]),
         material: normalizedMaterial(types?.[index]),
-        ...(safeLabel(subTypes?.[index]) ? { subType: safeLabel(subTypes?.[index]) } : {}),
+        ...(rawMaterial ? { materialRaw: rawMaterial } : {}),
+        ...(subType ? { subType } : {}),
         vendor: safeLabel(vendors?.[index]),
       }),
     );
@@ -97,11 +102,11 @@ function normalizedColor(value: string | undefined): string {
  */
 export function normalizeFilamentMaterial(value: string | undefined): string {
   const material = safeLabel(value).toUpperCase();
-  for (const known of ['PETG', 'PLA', 'ABS', 'ASA', 'TPU', 'PVA']) {
+  for (const known of ['PETG', 'PLA', 'ABS', 'ASA', 'TPU', 'PVA', 'BVOH', 'HIPS']) {
     if (material.startsWith(known)) return known;
   }
   if (material.startsWith('PA')) return 'PA';
-  return material || 'PLA';
+  return material || 'UNKNOWN';
 }
 
 function normalizedMaterial(value: string | undefined): string {

@@ -12,6 +12,52 @@ import kotlin.math.abs
 
 private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
 
+/** Reads and validates optional `shortPrimeTowerVerification` from the sidecar next to [file]. */
+object SendShortTowerVerification {
+    @Suppress("UNCHECKED_CAST")
+    fun readFromSidecar(file: File): ProjectIntents.ShortPrimeTowerVerification? {
+        val sidecar = dev.orcaxr.nativeapp.prepare.SliceOutputs.sidecarFile(file)
+        if (!sidecar.isFile) return null
+        val root = runCatching {
+            dev.orcaxr.nativeapp.prepare.MiniJson.parseMap(sidecar.readText(Charsets.UTF_8))
+        }.getOrNull() ?: return null
+        val raw = root["shortPrimeTowerVerification"] as? Map<String, Any?> ?: return null
+        val enabled = raw["enabled"] as? Boolean ?: false
+        val statusStr = raw["status"] as? String ?: "unverifiable"
+        val status = when (statusStr) {
+            "passed" -> ProjectIntents.ShortTowerVerificationStatus.Passed
+            "blocked" -> ProjectIntents.ShortTowerVerificationStatus.Blocked
+            else -> ProjectIntents.ShortTowerVerificationStatus.Unverifiable
+        }
+        val hash = raw["gcodeOutputHash"] as? String ?: ""
+        val hw = raw["hardwareProfileId"] as? String
+        return ProjectIntents.ShortPrimeTowerVerification(
+            enabled = enabled,
+            status = status,
+            gcodeOutputHash = hash.map { it.code },
+            hardwareProfileId = if (hw != null) {
+                ProjectIntents.OptionalText.Value(hw.map { it.code })
+            } else {
+                ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+            },
+            witness = ProjectIntents.OptionalShortTowerWitness.Absent(ProjectIntents.Empty),
+        )
+    }
+
+    fun validateForSend(
+        verification: ProjectIntents.ShortPrimeTowerVerification?,
+        artifactHash: String,
+    ) {
+        if (verification == null || !verification.enabled) return
+        val boundHash = text(verification.gcodeOutputHash)
+        if (verification.status != ProjectIntents.ShortTowerVerificationStatus.Passed || boundHash != artifactHash) {
+            throw IllegalStateException(
+                "Short Prime Tower safety verification did not pass for this G-code; upload blocked.",
+            )
+        }
+    }
+}
+
 /** A finished slice offered to a printer: its G-code file, the names it is sent under, and whether it is still current. */
 class SliceToSend(val file: File, val filename: String, val plateName: String, val isCurrent: () -> Boolean)
 

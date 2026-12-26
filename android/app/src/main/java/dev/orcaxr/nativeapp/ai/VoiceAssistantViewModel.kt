@@ -27,6 +27,9 @@ class VoiceAssistantViewModel(application: Application) : AndroidViewModel(appli
     /** Optional UI navigation hook opening the pre-filled Change Model Colors sheet on ambiguity/merge/stale outcomes. */
     @Volatile var onColorRemapHandoff: ((VoiceColorRemapHandoff) -> Unit)? = null
 
+    /** Optional UI confirmation hook for unsynced printer spool adoption during Easy-Release Support Interface. */
+    @Volatile var onSupportInterfaceHandoff: ((VoiceHandoff.SupportInterface) -> Unit)? = null
+
     private val controller = VoiceAssistantController(
         voice = object : VoiceSessionGateway {
             override fun startListening(onResult: (String) -> Unit) = voiceManager.startListening(onResult)
@@ -45,6 +48,7 @@ class VoiceAssistantViewModel(application: Application) : AndroidViewModel(appli
         },
         captureUtteranceContext = { captureUtteranceContext?.invoke() },
         onColorRemapHandoff = { handoff -> onColorRemapHandoff?.invoke(handoff) },
+        onSupportInterfaceHandoff = { handoff -> onSupportInterfaceHandoff?.invoke(handoff) },
     )
 
     val state: StateFlow<VoiceUiState> = controller.state

@@ -202,8 +202,34 @@ export class SharedPrintWorkflow implements PrintWorkflow {
         multiMaterial: input.usage.multiMaterial,
         declaredColors: input.usage.declaredColors.map(units),
         declaredMaterials: input.usage.declaredMaterials.map(units),
+        declaredSupportFlags: (input.usage.declaredSupportFlags ?? []).map(units),
       },
       outputHash: units(input.artifact.outputHash),
+      shortPrimeTowerVerification: input.artifact.shortPrimeTowerVerification
+        ? {
+            value: {
+              enabled: input.artifact.shortPrimeTowerVerification.enabled,
+              status: input.artifact.shortPrimeTowerVerification.status,
+              gcodeOutputHash: units(input.artifact.shortPrimeTowerVerification.gcodeOutputHash),
+              hardwareProfileId:
+                input.artifact.shortPrimeTowerVerification.hardwareProfileId !== undefined
+                  ? { value: units(input.artifact.shortPrimeTowerVerification.hardwareProfileId) }
+                  : absent,
+              witness: input.artifact.shortPrimeTowerVerification.witness
+                ? {
+                    value: {
+                      lineNumber: input.artifact.shortPrimeTowerVerification.witness.lineNumber,
+                      failureMode: input.artifact.shortPrimeTowerVerification.witness.failureMode,
+                      nozzleXyzMm: [...input.artifact.shortPrimeTowerVerification.witness.nozzleXyzMm],
+                      obstacleXyzMm: [...input.artifact.shortPrimeTowerVerification.witness.obstacleXyzMm],
+                      requiredClearanceMm: input.artifact.shortPrimeTowerVerification.witness.requiredClearanceMm,
+                      actualClearanceMm: input.artifact.shortPrimeTowerVerification.witness.actualClearanceMm,
+                    },
+                  }
+                : absent,
+            },
+          }
+        : absent,
     });
     return this.start(() => this.machine.run(intent), {
       progress,

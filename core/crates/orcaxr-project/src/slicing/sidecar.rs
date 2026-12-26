@@ -711,6 +711,64 @@ fn is_profiles(value: &Value) -> Option<Vec<u16>> {
     (is_sha256(hash) && counts == [1, 1] && dense).then(|| hash.clone())
 }
 
+fn is_short_prime_tower_verification(
+    value: &Value,
+    expected_gcode_hash: Option<&Value>,
+) -> Result<(), &'static str> {
+    let Value::Object(fields) = value else {
+        return Err("shortPrimeTowerVerification must be an object");
+    };
+    let required = ["enabled", "status", "gcodeOutputHash"];
+    let allowed = [
+        "enabled",
+        "status",
+        "gcodeOutputHash",
+        "hardwareProfileId",
+        "witness",
+    ];
+    if !required.iter().all(|k| fields.contains_key(&units(k)))
+        || !fields
+            .keys()
+            .all(|k| allowed.iter().any(|a| units(a) == *k))
+    {
+        return Err("shortPrimeTowerVerification has invalid keys");
+    }
+    if !matches!(fields.get(&units("enabled")), Some(Value::Bool(_))) {
+        return Err("shortPrimeTowerVerification.enabled must be a boolean");
+    }
+    let Some(Value::String(status)) = fields.get(&units("status")) else {
+        return Err("shortPrimeTowerVerification.status must be a string");
+    };
+    let status_ok = *status == units("passed")
+        || *status == units("blocked")
+        || *status == units("unverifiable");
+    if !status_ok {
+        return Err("shortPrimeTowerVerification.status must be passed, blocked, or unverifiable");
+    }
+    let Some(hash_val @ Value::String(hash_units)) = fields.get(&units("gcodeOutputHash")) else {
+        return Err("shortPrimeTowerVerification.gcodeOutputHash must be a sha256 string");
+    };
+    if !is_sha256(hash_units) {
+        return Err("shortPrimeTowerVerification.gcodeOutputHash must be a sha256 string");
+    }
+    if expected_gcode_hash != Some(hash_val) {
+        return Err(
+            "shortPrimeTowerVerification.gcodeOutputHash must match binding.gcodeOutputHash",
+        );
+    }
+    if let Some(hw) = fields.get(&units("hardwareProfileId"))
+        && !matches!(hw, Value::Null | Value::String(_))
+    {
+        return Err("shortPrimeTowerVerification.hardwareProfileId must be string or null");
+    }
+    if let Some(witness) = fields.get(&units("witness"))
+        && !matches!(witness, Value::Null | Value::Object(_))
+    {
+        return Err("shortPrimeTowerVerification.witness must be object or null");
+    }
+    Ok(())
+}
+
 /// What [`sidecar`] assembles a document from.
 pub struct SidecarInput {
     pub binding: Value,
@@ -719,6 +777,7 @@ pub struct SidecarInput {
     pub gcode_bytes: Value,
     pub summary: Value,
     pub warnings: Value,
+    pub short_prime_tower_verification: Option<Value>,
 }
 
 /// The `orcaxr.slice-output` document published beside a plate's G-code,
@@ -757,38 +816,55 @@ pub fn sidecar(input: SidecarInput) -> Result<Value, Vec<u16>> {
     {
         return refuse("binding's engine is not the route's engine");
     }
-    Ok(object([
-        ("schema", text(SCHEMA)),
-        ("version", Value::Number(VERSION)),
-        ("binding", input.binding),
-        ("profiles", input.profiles),
-        ("route", input.route),
-        (
-            "statistics",
-            object([
-                ("route", text(route.kind.as_str())),
-                ("gcodeBytes", input.gcode_bytes),
-                ("summary", input.summary),
-            ]),
-        ),
-        ("warnings", input.warnings),
-    ]))
+    if let Some(verification) = &input.short_prime_tower_verification
+        && *verification != Value::Null
+    {
+        is_short_prime_tower_verification(verification, bound("gcodeOutputHash"))
+            .map_err(units)?;
+    }
+    let mut fields = BTreeMap::new();
+    fields.insert(units("schema"), text(SCHEMA));
+    fields.insert(units("version"), Value::Number(VERSION));
+    fields.insert(units("binding"), input.binding);
+    fields.insert(units("profiles"), input.profiles);
+    fields.insert(units("route"), input.route);
+    fields.insert(
+        units("statistics"),
+        object([
+            ("route", text(route.kind.as_str())),
+            ("gcodeBytes", input.gcode_bytes),
+            ("summary", input.summary),
+        ]),
+    );
+    fields.insert(units("warnings"), input.warnings);
+    if let Some(verification) = input.short_prime_tower_verification
+        && verification != Value::Null
+    {
+        fields.insert(units("shortPrimeTowerVerification"), verification);
+    }
+    Ok(Value::Object(fields))
 }
 
-/// `{"binding","gcodeBytes","profiles","route","summary","warnings"}` → the
+/// `{"binding","gcodeBytes","profiles","route","summary","warnings",["shortPrimeTowerVerification"]}` → the
 /// sidecar document, or `{"error"}`.
 pub fn sidecar_json(request: &str) -> Result<String, &'static str> {
-    let mut fields = members(
-        read(request)?,
-        &[
-            "binding",
-            "gcodeBytes",
-            "profiles",
-            "route",
-            "summary",
-            "warnings",
-        ],
-    )?;
+    let required = [
+        "binding",
+        "gcodeBytes",
+        "profiles",
+        "route",
+        "summary",
+        "warnings",
+    ];
+    let Value::Object(mut fields) = read(request)? else {
+        return Err(INVALID_REQUEST);
+    };
+    let has_opt = fields.contains_key(&units("shortPrimeTowerVerification"));
+    let expected_len = required.len() + usize::from(has_opt);
+    if fields.len() != expected_len || !required.iter().all(|k| fields.contains_key(&units(k))) {
+        return Err(INVALID_REQUEST);
+    }
+    let short_prime_tower_verification = fields.remove(&units("shortPrimeTowerVerification"));
     let input = SidecarInput {
         binding: take(&mut fields, "binding"),
         profiles: take(&mut fields, "profiles"),
@@ -796,6 +872,7 @@ pub fn sidecar_json(request: &str) -> Result<String, &'static str> {
         gcode_bytes: take(&mut fields, "gcodeBytes"),
         summary: take(&mut fields, "summary"),
         warnings: take(&mut fields, "warnings"),
+        short_prime_tower_verification,
     };
     match sidecar(input) {
         Ok(document) => canonical(&document),

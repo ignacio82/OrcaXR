@@ -38,6 +38,7 @@ export function toolUsageWire(usage: GcodeToolUsage): ProjectGcodeToolUsageWire 
     multiMaterial: usage.multiMaterial,
     declaredColors: usage.declaredColors.map(units),
     declaredMaterials: usage.declaredMaterials.map(units),
+    declaredSupportFlags: (usage.declaredSupportFlags ?? []).map(units),
   };
 }
 export function toolUsageFromWire(wire: ProjectGcodeToolUsageWire): GcodeToolUsage {
@@ -46,6 +47,7 @@ export function toolUsageFromWire(wire: ProjectGcodeToolUsageWire): GcodeToolUsa
     multiMaterial: wire.multiMaterial,
     declaredColors: wire.declaredColors.map(fromUnits),
     declaredMaterials: wire.declaredMaterials.map(fromUnits),
+    declaredSupportFlags: wire.declaredSupportFlags.map(fromUnits),
   };
 }
 function slotWire(slot: MoonrakerFilamentSlot): ProjectMoonrakerFilamentSlotWire {
@@ -53,6 +55,7 @@ function slotWire(slot: MoonrakerFilamentSlot): ProjectMoonrakerFilamentSlotWire
     slotIndex: slot.slotIndex,
     colorHex: units(slot.colorHex),
     material: units(slot.material),
+    materialRaw: slot.materialRaw === undefined ? absent : { value: units(slot.materialRaw) },
     subType: slot.subType === undefined ? absent : { value: units(slot.subType) },
     vendor: units(slot.vendor),
   };
@@ -62,6 +65,7 @@ function slotFromWire(wire: ProjectMoonrakerFilamentSlotWire): MoonrakerFilament
     slotIndex: wire.slotIndex,
     colorHex: fromUnits(wire.colorHex),
     material: fromUnits(wire.material),
+    ...('value' in wire.materialRaw ? { materialRaw: fromUnits(wire.materialRaw.value) } : {}),
     ...('value' in wire.subType ? { subType: fromUnits(wire.subType.value) } : {}),
     vendor: fromUnits(wire.vendor),
   };

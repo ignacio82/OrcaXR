@@ -88,6 +88,7 @@ export function planWipeTowerWire(
         positionMm: [tower.positionMm[0], tower.positionMm[1]],
         rotationDeg: tower.rotationDeg,
         filamentId: tower.filamentId === undefined ? { absent: {} } : { value: wireUnits(tower.filamentId) },
+        noSparseLayers: tower.noSparseLayers === undefined ? { keep: {} } : { value: tower.noSparseLayers },
       },
     },
   };
@@ -123,6 +124,7 @@ export function wipeTowerGhostWire(
       heightMm: ghost.heightMm,
       standIn: ghost.standIn,
       marginMm: ghost.marginMm,
+      shortTowerEnvelope: { absent: {} },
     },
   };
 }

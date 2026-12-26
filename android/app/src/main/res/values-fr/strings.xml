@@ -122,4 +122,5 @@
     <string name="change_colors_cancel">Annuler</string>
     <string name="change_colors_apply">Appliquer</string>
     <string name="parametric_override_cancel">Annuler</string>
+    <string name="support_interface_mode_standard">Standard</string>
 </resources>

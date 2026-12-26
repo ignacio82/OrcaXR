@@ -14,6 +14,7 @@ mod path;
 pub mod preview;
 pub mod request_types;
 mod session;
+pub mod short_tower_verify;
 mod text;
 pub mod toolpath_obj;
 pub mod utf8;

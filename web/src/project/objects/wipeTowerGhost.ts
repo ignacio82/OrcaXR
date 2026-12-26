@@ -16,7 +16,8 @@ import type { AssetRepository } from '../assets';
 import type { PlateId } from '../domain/ids';
 import type { ProjectState } from '../domain/model';
 import { computeCanonicalInstanceBounds } from './bounds';
-import { wipeTowerFootprint } from './wipeTowerPlacement';
+import { rotatedTowerBodyAabb, wipeTowerFootprint } from './wipeTowerPlacement';
+import type { ShortTowerEnvelope } from './shortPrimeTower';
 
 /** The ghost's height on a plate with no model part above the bed (mm). */
 export const WIPE_TOWER_GHOST_STAND_IN_MM = 30;
@@ -35,6 +36,8 @@ export interface WipeTowerGhost {
   readonly standIn: boolean;
   /** What the engine prints outside the body on every side (brim, rib wall); outlined on the bed when positive. */
   readonly marginMm: number;
+  /** Optional 3D printhead/gantry clearance envelope when short prime tower is enabled. */
+  readonly shortTowerEnvelope?: ShortTowerEnvelope;
 }
 
 export class WipeTowerGhostError extends Error {
@@ -74,9 +77,11 @@ export function planWipeTowerGhost(
     }
   }
   const standIn = !(top > 0);
+  const widthMm = Math.max(WIPE_TOWER_GHOST_MIN_WIDTH_MM, footprint.widthMm);
+  const body = rotatedTowerBodyAabb(tower.positionMm[0], tower.positionMm[1], widthMm, widthMm, tower.rotationDeg);
   const ghost: WipeTowerGhost = {
-    positionMm: [tower.positionMm[0], tower.positionMm[1]],
-    widthMm: Math.max(WIPE_TOWER_GHOST_MIN_WIDTH_MM, footprint.widthMm),
+    positionMm: [body.xMin, body.yMin],
+    widthMm,
     heightMm: standIn ? WIPE_TOWER_GHOST_STAND_IN_MM : top,
     standIn,
     marginMm: footprint.marginMm,

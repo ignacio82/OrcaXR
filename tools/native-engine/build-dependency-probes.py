@@ -170,6 +170,58 @@ def verify_package(directory, abi, expected_inputs, llvm):
     return manifest
 
 
+def prune_dep_build_prefixes(deps_build_dir):
+    """Remove CMake ExternalProject dep_*-prefix build trees after destdir is verified."""
+    pruned = []
+    if not deps_build_dir.is_dir():
+        return pruned
+    for entry in sorted(deps_build_dir.iterdir()):
+        if entry.is_dir() and not entry.is_symlink() and entry.name.startswith("dep_") and entry.name.endswith("-prefix"):
+            shutil.rmtree(entry)
+            pruned.append(entry.name)
+    return pruned
+
+
+def prune_stale_recipes(category_dir, keep_recipe, repositories=None):
+    """Remove superseded recipe directories under category_dir and prune detached worktrees."""
+    if not keep_recipe or "/" in keep_recipe or keep_recipe in (".", ".."):
+        raise ValueError(f"Invalid keep_recipe: {keep_recipe!r}")
+    pruned = []
+    if not category_dir.is_dir():
+        return pruned
+    for entry in sorted(category_dir.iterdir()):
+        if not entry.is_dir() or entry.is_symlink() or entry.name.startswith(".") or entry.name == keep_recipe:
+            continue
+        shutil.rmtree(entry)
+        pruned.append(entry.name)
+    if pruned:
+        repos = repositories if repositories is not None else (
+            ROOT / "third_party/SnapmakerOrca",
+            BUILD / "downloads/snapmaker.git",
+        )
+        for repo in repos:
+            if (repo / ".git").exists() or (repo / "HEAD").is_file():
+                subprocess.run(["git", "-C", str(repo), "worktree", "prune"], check=False)
+    return pruned
+
+
+def prune_old_results(results_dir, prefix, keep=3):
+    """Retain only the newest `keep` result directories matching prefix."""
+    if keep < 1 or not results_dir.is_dir():
+        return []
+    candidates = [
+        entry for entry in results_dir.iterdir()
+        if entry.is_dir() and not entry.is_symlink()
+        and not entry.name.startswith(".") and entry.name.startswith(prefix)
+    ]
+    candidates.sort(key=lambda p: (p.stat().st_mtime_ns, p.name), reverse=True)
+    pruned = []
+    for stale in candidates[keep:]:
+        shutil.rmtree(stale)
+        pruned.append(stale.name)
+    return pruned
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--abi", choices=ABIS, action="append")
@@ -217,7 +269,11 @@ def main():
                     "files": {p.name: verify_elf(package / p.name, abi, llvm) for p in files}}
                 (package / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
             verify_package(directory, abi, source_inputs, llvm)
+            if not args.verify_only:
+                prune_dep_build_prefixes(directory / abi / "deps")
             print(f"Verified Android dependency package: {abi} {directory / abi / 'package'}", flush=True)
+        if not args.verify_only:
+            prune_stale_recipes(BUILD / "recipes", recipe)
 
 
 if __name__ == "__main__":

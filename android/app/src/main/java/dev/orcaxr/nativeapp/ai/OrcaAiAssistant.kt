@@ -30,14 +30,33 @@ data class VoiceParametricConflictHandoff(
     val handoffNote: String,
 )
 
+/** Host-enforced confirmation/navigation handoff emitted by on-device AI/Voice. */
+sealed interface VoiceHandoff {
+    data class ColorRemap(val handoff: VoiceColorRemapHandoff) : VoiceHandoff
+    data class ParametricConflict(val handoff: VoiceParametricConflictHandoff) : VoiceHandoff
+    data class SupportInterface(
+        val confirmSlot: Int,
+        val safePresetName: String,
+        val handoffNote: String,
+    ) : VoiceHandoff
+}
+
 data class AssistantResponse(
     val text: String,
     val toolCall: LlmToolCall? = null,
     val toolResultText: String? = null,
     val isError: Boolean = false,
-    val colorRemapHandoff: VoiceColorRemapHandoff? = null,
-    val parametricConflictHandoff: VoiceParametricConflictHandoff? = null,
-)
+    val handoff: VoiceHandoff? = null,
+) {
+    val colorRemapHandoff: VoiceColorRemapHandoff?
+        get() = (handoff as? VoiceHandoff.ColorRemap)?.handoff
+
+    val parametricConflictHandoff: VoiceParametricConflictHandoff?
+        get() = (handoff as? VoiceHandoff.ParametricConflict)?.handoff
+
+    val supportInterfaceHandoff: VoiceHandoff.SupportInterface?
+        get() = handoff as? VoiceHandoff.SupportInterface
+}
 
 data class AssistantMessage(
     val isUser: Boolean,
@@ -168,7 +187,13 @@ class OrcaAiAssistant(
             "cancel_slice" to listOf("cancel", "stop", "abort", "slice", "slicing"),
             "get_slice_summary" to listOf("slice", "estimate", "how long", "print time", "filament", "weight", "layer", "take to print"),
             "get_slice_status" to listOf("slice", "slicing", "progress", "status"),
-            "update_print_settings" to listOf("brim", "support", "supports", "tree", "infill", "wall", "walls", "loop", "loops", "layer height", "setting", "settings", "adhesion"),
+            "update_print_settings" to listOf(
+                "brim", "support", "supports", "tree", "infill", "wall", "walls", "loop", "loops",
+                "layer height", "setting", "settings", "adhesion",
+                "easier to remove", "easy release", "easy-release", "removable support", "peel off",
+                "breakaway", "support interface", "dissolvable", "soluble", "pva", "bvoh", "hips",
+                "petg interface", "pla interface",
+            ),
             "get_print_settings" to listOf("brim", "support", "supports", "infill", "wall", "setting", "settings", "current"),
             "audit_printability" to listOf("printability", "print cleanly", "overhang", "bridge", "floating", "thin wall", "audit", "check"),
             "disable_wipe_tower" to listOf("wipe tower", "prime tower", "tower"),
@@ -374,7 +399,7 @@ class OrcaAiAssistant(
                 appendLine("- Slice active plate: call `slice_active_plate`.")
             }
             if ("update_print_settings" in selectedToolNames) {
-                appendLine("- Change brim/supports/infill/walls: call `update_print_settings`.")
+                appendLine("- Change brim/supports/infill/walls or enable easy-release support interface (`easy_release_support: \"interface\"`): call `update_print_settings`.")
             }
             if ("get_printer_status" in selectedToolNames) {
                 appendLine("- Live printer progress/time left/temps: call `get_printer_status`.")
@@ -849,8 +874,7 @@ class OrcaAiAssistant(
                 rawResultText
             }
 
-            var colorHandoff: VoiceColorRemapHandoff? = null
-            var parametricConflictHandoff: VoiceParametricConflictHandoff? = null
+            var handoff: VoiceHandoff? = null
             val summaryText = if (result?.isError == true) {
                 val isRemapHandoff = toolCall.name == "remap_filaments" && (
                     resultText.contains("AMBIGUOUS_FILAMENT") ||
@@ -859,6 +883,8 @@ class OrcaAiAssistant(
                     )
                 val isParametricConflict = toolCall.name == "model_update_params" &&
                     resultText.contains("paint_or_edit_conflict")
+                val isSupportConfirm = toolCall.name == "update_print_settings" &&
+                    resultText.contains("confirmation_required")
                 if (isRemapHandoff) {
                     val requestedScope = when (parsedArgs["scope"] as? String) {
                         "selected" -> ChangeModelColorsScopeMode.SELECTED
@@ -866,9 +892,11 @@ class OrcaAiAssistant(
                         "project" -> ChangeModelColorsScopeMode.PROJECT
                         else -> null
                     }
-                    colorHandoff = VoiceColorRemapHandoff(
-                        scopeMode = requestedScope,
-                        handoffNote = resultText.trim(),
+                    handoff = VoiceHandoff.ColorRemap(
+                        VoiceColorRemapHandoff(
+                            scopeMode = requestedScope,
+                            handoffNote = resultText.trim(),
+                        ),
                     )
                     "Opening Change Model Colors so you can review and confirm the color mapping."
                 } else if (isParametricConflict) {
@@ -876,11 +904,24 @@ class OrcaAiAssistant(
                     @Suppress("UNCHECKED_CAST")
                     val details = errObj?.get("details") as? Map<String, Any?>
                     val conflictObjectId = details?.get("object_id") as? String
-                    parametricConflictHandoff = VoiceParametricConflictHandoff(
-                        objectId = conflictObjectId,
-                        handoffNote = resultText.trim(),
+                    handoff = VoiceHandoff.ParametricConflict(
+                        VoiceParametricConflictHandoff(
+                            objectId = conflictObjectId,
+                            handoffNote = resultText.trim(),
+                        ),
                     )
                     "That parametric model has manual paint or mesh edits. You can fork it as a new object or confirm overwriting it."
+                } else if (isSupportConfirm) {
+                    val errObj = McpJson.parseObject(rawResultText)
+                    val slot = (errObj?.get("confirm_slot") as? Number)?.toInt() ?: 1
+                    val rawPreset = (errObj?.get("confirm_preset_name") as? String).orEmpty()
+                    val safePreset = WorkspaceTools.sanitizeAliasName(rawPreset, 48).ifEmpty { "support spool" }
+                    handoff = VoiceHandoff.SupportInterface(
+                        confirmSlot = slot,
+                        safePresetName = safePreset,
+                        handoffNote = (errObj?.get("message") as? String)?.trim() ?: resultText.trim(),
+                    )
+                    "Head $slot ($safePreset) is on the printer and not yet in this project. Please confirm to add it and enable easy-release supports."
                 } else {
                     val cleanError = VoiceInputManager.sanitizeForTts(resultText)
                         .removePrefix("Failed to")
@@ -934,9 +975,8 @@ class OrcaAiAssistant(
                 text = summaryText,
                 toolCall = toolCall,
                 toolResultText = resultText,
-                isError = (result?.isError ?: false) && colorHandoff == null && parametricConflictHandoff == null,
-                colorRemapHandoff = colorHandoff,
-                parametricConflictHandoff = parametricConflictHandoff,
+                isError = (result?.isError ?: false) && handoff == null,
+                handoff = handoff,
             )
         }
 

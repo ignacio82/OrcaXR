@@ -78,6 +78,12 @@ fun sliceRoute(connection: SlicerConnection, local: LocalEngineState): SliceRout
     else -> SliceRouteKind.None
 }
 
+data class PreflightCardAction(
+    val id: ProjectIntents.PreflightActionId,
+    val label: String,
+    val entityId: String? = null,
+)
+
 /** One preflight issue as the browser's `SlicePreflightPanel` card shows it. */
 data class PreflightCard(
     val id: String,
@@ -89,6 +95,7 @@ data class PreflightCard(
     val path: String?,
     /** "kind: id" for each affected entity. */
     val entities: List<String>,
+    val actions: List<PreflightCardAction> = emptyList(),
 )
 
 /** The browser's words for Prepare, with the few an Android device needs of its own. */
@@ -203,6 +210,22 @@ object PrepareWords {
     fun card(issue: ProjectIntents.PreflightIssue): PreflightCard {
         val error = issue.severity == ProjectIntents.PreflightSeverity.Error
         val detail = (issue.detailCode as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+        val cardActions = issue.actions.mapNotNull { act ->
+            when (act.id) {
+                ProjectIntents.PreflightActionId.AutoPlaceShortTower,
+                ProjectIntents.PreflightActionId.DisableShortTower,
+                ProjectIntents.PreflightActionId.Reveal,
+                -> {
+                    val entityId = when (val ent = (act.entity as? ProjectIntents.OptionalPreflightEntity.Value)?.value) {
+                        is ProjectIntents.PreflightEntity.Object -> text(ent.value)
+                        is ProjectIntents.PreflightEntity.Plate -> text(ent.value)
+                        else -> null
+                    }
+                    PreflightCardAction(act.id, text(act.label), entityId)
+                }
+                else -> null
+            }
+        }
         return PreflightCard(
             id = text(issue.id),
             error = error,
@@ -211,6 +234,7 @@ object PrepareWords {
             help = text(issue.help),
             path = (issue.path as? ProjectIntents.OptionalText.Value)?.let { text(it.value) },
             entities = issue.entities.map(::entity),
+            actions = cardActions,
         )
     }
 

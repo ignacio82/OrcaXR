@@ -87,6 +87,10 @@ export interface PrinterFilamentSlotFacts {
   /** The machine's own finer grade, such as Matte or SnapSpeed. Display only. */
   readonly subType?: string;
   readonly vendor?: string;
+  readonly presetId?: string;
+  readonly presetHash?: string;
+  readonly nozzleDiameterMm?: number;
+  readonly config?: Record<string, import('../domain/model').JsonValue>;
 }
 
 /**
@@ -258,13 +262,18 @@ export class SyncPhysicalFilamentsFromPrinterCommand extends SnapshotFilamentCom
           id,
           name: name || `Tool ${slot.toolId + 1}`,
           toolId: slot.toolId,
+          ...(slot.presetId?.trim() ? { presetId: slot.presetId.trim() } : {}),
+          ...(slot.presetHash?.trim() ? { presetHash: slot.presetHash.trim() } : {}),
           material: slot.material,
           color: slot.color,
           ...(slot.vendor?.trim() ? { vendor: slot.vendor.trim() } : {}),
+          ...(slot.nozzleDiameterMm !== undefined && Number.isFinite(slot.nozzleDiameterMm) && slot.nozzleDiameterMm > 0
+            ? { nozzleDiameterMm: slot.nozzleDiameterMm }
+            : {}),
           // The same fact in the place the slicer and the profile constraints
           // read it from. A tool carrying only `material` looks to preflight
           // like a tool that declares no type at all.
-          config: { filament_type: slot.material },
+          config: { ...(slot.config ? cloneJson(slot.config) : {}), filament_type: slot.material },
           enabled: true,
         });
         continue;
@@ -275,9 +284,17 @@ export class SyncPhysicalFilamentsFromPrinterCommand extends SnapshotFilamentCom
       // constraint read the material. Updating only `material` left the two
       // disagreeing, and preflight then rejected the very filament the printer
       // had just reported as loaded — "PLA is not supported on tool 2".
+      if (slot.config) {
+        Object.assign(filament.config, cloneJson(slot.config));
+      }
       filament.config.filament_type = slot.material;
       if (name) filament.name = name;
       if (slot.vendor?.trim()) filament.vendor = slot.vendor.trim();
+      if (slot.presetId?.trim()) filament.presetId = slot.presetId.trim();
+      if (slot.presetHash?.trim()) filament.presetHash = slot.presetHash.trim();
+      if (slot.nozzleDiameterMm !== undefined && Number.isFinite(slot.nozzleDiameterMm) && slot.nozzleDiameterMm > 0) {
+        filament.nozzleDiameterMm = slot.nozzleDiameterMm;
+      }
     }
     // Tools stay in slot order so the palette and every tool index agree.
     state.filaments.physical.sort((left, right) => left.toolId - right.toolId);
@@ -755,6 +772,7 @@ export class RemovePhysicalFilamentCommand extends SnapshotFilamentCommand {
   constructor(
     private readonly filamentId: PhysicalFilamentId,
     private readonly replacementFilamentId?: FilamentId,
+    private readonly clearSupportReferences = false,
   ) {
     super();
     if (replacementFilamentId !== undefined && replacementFilamentId === filamentId) {
@@ -765,6 +783,7 @@ export class RemovePhysicalFilamentCommand extends SnapshotFilamentCommand {
   protected mutate(state: ProjectState): void {
     const removedIndex = state.filaments.physical.findIndex((f) => f.id === this.filamentId);
     if (removedIndex < 0) throw new Error(`Unknown filament ${this.filamentId}`);
+    const removedSlot = Math.trunc(state.filaments.physical[removedIndex].toolId) + 1;
     const oldLen = state.filaments.physical.length;
     if (oldLen <= 1) throw new Error('At least one physical filament is required');
 
@@ -795,6 +814,13 @@ export class RemovePhysicalFilamentCommand extends SnapshotFilamentCommand {
         );
       });
     });
+    const usedBySupports = hasSupportSlotReference(state, removedSlot);
+
+    if (usedBySupports && !this.clearSupportReferences && replacement === undefined) {
+      throw new Error(
+        'Filament is still used by support settings; choose a replacement filament or clear support references first',
+      );
+    }
 
     const collapsedMixed = new Set<FilamentId>();
     if (usedByMixed || usedByEvents || usedByPlates) {
@@ -891,9 +917,104 @@ export class RemovePhysicalFilamentCommand extends SnapshotFilamentCommand {
     if (state.printer.toolCount > newLen) {
       state.printer.toolCount = Math.max(1, newLen);
     }
+    const replacementPhysicalSlot =
+      !this.clearSupportReferences && replacement !== undefined
+        ? (() => {
+            const rep = state.filaments.physical.find((f) => f.id === replacement);
+            return rep ? Math.trunc(rep.toolId) + 1 : 0;
+          })()
+        : 0;
+    remapSupportSlotReferences(state, removedSlot, oldLen, replacementPhysicalSlot);
     trimConfigSlot(state.config, removedIndex, oldLen);
     if (state.settingsBaseConfig) {
       trimConfigSlot(state.settingsBaseConfig, removedIndex, oldLen);
+    }
+  }
+}
+
+const SUPPORT_SLOT_KEYS = ['support_filament', 'support_interface_filament'] as const;
+
+function parseSupportSlot(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 1 && value <= 64 ? value : undefined;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) return undefined;
+    const parsed = Number.parseInt(trimmed, 10);
+    return parsed >= 1 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function configHasSupportSlot(config: Record<string, unknown> | undefined, targetSlot: number): boolean {
+  if (!config) return false;
+  for (const key of SUPPORT_SLOT_KEYS) {
+    if (parseSupportSlot(config[key]) === targetSlot) return true;
+  }
+  return false;
+}
+
+function hasSupportSlotReference(state: ProjectState, targetSlot: number): boolean {
+  if (
+    configHasSupportSlot(state.config, targetSlot) ||
+    configHasSupportSlot(state.settingsOverrides, targetSlot) ||
+    configHasSupportSlot(state.settingsBaseConfig, targetSlot)
+  ) {
+    return true;
+  }
+  for (const plate of state.plates) {
+    if (configHasSupportSlot(plate.config, targetSlot)) return true;
+    for (const object of plate.objects) {
+      if (configHasSupportSlot(object.config, targetSlot)) return true;
+      for (const volume of object.volumes) {
+        if (configHasSupportSlot(volume.config, targetSlot)) return true;
+      }
+      for (const range of object.layerRanges) {
+        if (configHasSupportSlot(range.config, targetSlot)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function rewriteSupportSlotMap(
+  config: Record<string, unknown> | undefined,
+  removedSlot: number,
+  oldLen: number,
+  replacementSlot: number,
+): void {
+  if (!config) return;
+  for (const key of SUPPORT_SLOT_KEYS) {
+    const current = parseSupportSlot(config[key]);
+    if (current === undefined) continue;
+    if (current === removedSlot) {
+      config[key] = String(replacementSlot);
+    } else if (current > removedSlot && current <= oldLen) {
+      config[key] = String(current - 1);
+    }
+  }
+}
+
+function remapSupportSlotReferences(
+  state: ProjectState,
+  removedSlot: number,
+  oldLen: number,
+  replacementSlot: number,
+): void {
+  rewriteSupportSlotMap(state.config, removedSlot, oldLen, replacementSlot);
+  rewriteSupportSlotMap(state.settingsOverrides, removedSlot, oldLen, replacementSlot);
+  rewriteSupportSlotMap(state.settingsBaseConfig, removedSlot, oldLen, replacementSlot);
+  for (const plate of state.plates) {
+    rewriteSupportSlotMap(plate.config, removedSlot, oldLen, replacementSlot);
+    for (const object of plate.objects) {
+      rewriteSupportSlotMap(object.config, removedSlot, oldLen, replacementSlot);
+      for (const volume of object.volumes) {
+        rewriteSupportSlotMap(volume.config, removedSlot, oldLen, replacementSlot);
+      }
+      for (const range of object.layerRanges) {
+        rewriteSupportSlotMap(range.config, removedSlot, oldLen, replacementSlot);
+      }
     }
   }
 }

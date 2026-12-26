@@ -20,15 +20,15 @@
     },
     {
       "path": "testdata/cross-platform/project-captured-command-vectors.json",
-      "sha256": "ca9ab2053d75d4b47528275222af6559c1113836de5441bf8e50d4a16b188734"
+      "sha256": "ed1eda00c1fcf76da297555a9aa61213591e1b643ec98a8f3c1c7408ad0c439f"
     },
     {
       "path": "testdata/cross-platform/project-asset-command-vectors.json",
-      "sha256": "1de93c6f7ea2f8472023fbcbdaff38c9a7ea7227caff43b19ebf88f73c9c9d54"
+      "sha256": "1faeb7704e63c36bfdb610f7aa87c8727a1c8bd31642253905b02ce3fe70a49f"
     },
     {
       "path": "testdata/cross-platform/project-clipboard-vectors.json",
-      "sha256": "0f08f34eac2db0cec2d1eddc7b97faf79630c57831b4ce876afe6811dc469754"
+      "sha256": "536c70081f4fd8d950293a0db93246fa0d7d0e6d6ffd52cc1bc7824260687635"
     },
     {
       "path": "web/src/project/StagedProjectCommands.ts",
@@ -52,7 +52,7 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "a43fcae77f09857d7bf61a564f55e1ba0c766123be06b6ac42a1e59af4ae49f0"
+      "sha256": "d2dd714098b896d04a5d6244fce449b71dd06a36f4c770dd6e649e033a218951"
     },
     {
       "path": "web/src/project/objects/commands.ts",
@@ -60,7 +60,7 @@
     },
     {
       "path": "web/src/project/history/commandBus.ts",
-      "sha256": "1ceb7e35e92ab0cdc18db529c3ad3f487edac2b3a25f42545abad925a541e86c"
+      "sha256": "3a4f551dffbeceecd7b313cce6121e891e4a061f39719abef66bbe62f34b72bb"
     },
     {
       "path": "web/src/project/store.ts",
@@ -88,11 +88,11 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
+      "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "3cb223bbeee4acefea5584937d5538a34c02114eddb52dac99c378c80891143a"
+      "sha256": "91647a0d25d6cd501d11039222ffefa3bfce0f7214471ea793a0a57db0d05e44"
     },
     {
       "path": "contracts/runtime/project-intents.ts",

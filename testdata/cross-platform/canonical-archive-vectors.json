@@ -27,7 +27,7 @@
     },
     {
       "path": "web/src/project/domain/model.ts",
-      "sha256": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7"
+      "sha256": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287"
     },
     {
       "path": "web/src/project/domain/projectShape.ts",
@@ -43,7 +43,7 @@
     },
     {
       "path": "web/src/project/domain/validation.ts",
-      "sha256": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
+      "sha256": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8"
     },
     {
       "path": "web/src/project/migration/denseFacetRefinement.ts",
@@ -83,7 +83,7 @@
     },
     {
       "path": "web/src/project/serialization/bbsCore.ts",
-      "sha256": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194"
+      "sha256": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33"
     },
     {
       "path": "web/src/project/serialization/bbsFacetCodec.test.ts",

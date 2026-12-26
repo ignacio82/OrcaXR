@@ -735,6 +735,148 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_anchorClose(
     boundary(&mut env, |_| anchor_close(handle));
 }
 
+// --- Streaming ShortTowerVerifier JNI bridge --------------------------------------------------
+struct ShortTowerOwner {
+    verifier: Mutex<Option<orcaxr_gcode::short_tower_verify::ShortTowerVerifier>>,
+    cancellation: Cancellation,
+}
+const MAX_SHORT_TOWER_VERIFIERS: usize = 4;
+static SHORT_TOWER_OWNERS: OnceLock<Mutex<HashMap<i64, Arc<ShortTowerOwner>>>> = OnceLock::new();
+fn short_tower_owners() -> &'static Mutex<HashMap<i64, Arc<ShortTowerOwner>>> {
+    SHORT_TOWER_OWNERS.get_or_init(Default::default)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyOpen(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    envelope_json: JString<'_>,
+) -> jlong {
+    boundary(&mut env, |env| {
+        let text: String = env
+            .get_string(&envelope_json)
+            .map_err(|_| "invalid_options")?
+            .into();
+        let mut map = short_tower_owners()
+            .lock()
+            .map_err(|_| "invalid_state")?;
+        if map.len() >= MAX_SHORT_TOWER_VERIFIERS {
+            return Err("resource_limit");
+        }
+        let cancellation = Cancellation::default();
+        let verifier = orcaxr_gcode::short_tower_verify::ShortTowerVerifier::from_json(
+            &text,
+            None,
+            cancellation.clone(),
+        )
+        .map_err(|_| "invalid_options")?;
+        let handle = NEXT
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+            .map_err(|_| "resource_limit")?;
+        map.insert(
+            handle,
+            Arc::new(ShortTowerOwner {
+                verifier: Mutex::new(Some(verifier)),
+                cancellation,
+            }),
+        );
+        Ok(handle)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyPush(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    bytes: JByteArray<'_>,
+    length: jint,
+) {
+    boundary(&mut env, |env| {
+        let len = integer(length)?;
+        let owner = short_tower_owners()
+            .lock()
+            .map_err(|_| "invalid_state")?
+            .get(&handle)
+            .cloned()
+            .ok_or("closed")?;
+        let mut buf = vec![0i8; len];
+        if len > 0 {
+            env.get_byte_array_region(&bytes, 0, &mut buf)
+                .map_err(|_| "invalid_range")?;
+        }
+        let slice = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, len) };
+        let mut guard = owner.verifier.lock().map_err(|_| "invalid_state")?;
+        let Some(verifier) = guard.as_mut() else {
+            return Err("closed");
+        };
+        verifier.push_utf8(slice);
+        Ok(())
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyFinish(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) -> jstring {
+    boundary(&mut env, |env| {
+        let owner = short_tower_owners()
+            .lock()
+            .map_err(|_| "invalid_state")?
+            .remove(&handle)
+            .ok_or("closed")?;
+        let verifier = owner
+            .verifier
+            .lock()
+            .map_err(|_| "invalid_state")?
+            .take()
+            .ok_or("closed")?;
+        string(env, verifier.finish_json())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyCancel(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) {
+    boundary(&mut env, |_| {
+        if let Some(owner) = short_tower_owners()
+            .lock()
+            .map_err(|_| "invalid_state")?
+            .get(&handle)
+            .cloned()
+        {
+            owner.cancellation.cancel();
+        }
+        Ok(())
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyClose(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) {
+    boundary(&mut env, |_| {
+        if let Some(owner) = short_tower_owners()
+            .lock()
+            .map_err(|_| "invalid_state")?
+            .remove(&handle)
+        {
+            owner.cancellation.cancel();
+            if let Ok(mut guard) = owner.verifier.lock() {
+                guard.take();
+            }
+        }
+        Ok(())
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -77,6 +77,18 @@ pub(crate) fn range(
 fn plate_id_from_json(text: &str) -> Result<PlateId, JsValue> {
     plate::read_plate(text).map_err(error)
 }
+/// Support-aware filament preset matching (`FilamentPresetMatchRequest` →
+/// `FilamentPresetMatchReply`) shared across web and native hosts.
+#[wasm_bindgen]
+pub fn match_filament_preset(request: &str) -> Result<String, JsValue> {
+    if request.len() > wire::BULK.bytes {
+        return Err(error("input_limit"));
+    }
+    let request = wire::decode_filament_preset_match_request(request)
+        .map_err(|_| error("invalid_request"))?;
+    let reply = orcaxr_project::settings::catalog::match_filament_preset_wire(&request);
+    wire::encode_filament_preset_match_reply(&reply).map_err(|_| error("output_limit"))
+}
 /// One plate of a state document projected for an external slicer
 /// (`projectPlateArchiveForSlice`), admitted under the host's `Date.parse`:
 /// `plate_id` is a JSON string, `omitted` a JSON array of the source asset
@@ -705,6 +717,22 @@ impl ProjectSession {
     /// Runs the deterministic geometry printability analyzer over the active
     /// or requested build plate: a `PrintabilityAuditRequest`; returns a `PrintabilityReport`.
     pub fn audit_printability(&self, request: &str) -> Result<String, JsValue> {
+        self.run_audit_printability(request, None)
+    }
+    /// Runs the deterministic geometry printability analyzer with an optional
+    /// loaded `ProfileCatalog` for external-slot adoptability checks.
+    pub fn audit_printability_with_catalog(
+        &self,
+        request: &str,
+        catalog: &crate::catalog::ProfileCatalog,
+    ) -> Result<String, JsValue> {
+        self.run_audit_printability(request, catalog.inner.catalog())
+    }
+    fn run_audit_printability(
+        &self,
+        request: &str,
+        catalog: Option<&orcaxr_project::settings::catalog::ProfileCatalog>,
+    ) -> Result<String, JsValue> {
         use orcaxr_contracts::project_intent_types as wire;
         if request.len() > wire::MAX_BYTES {
             return Err(error("input_limit"));
@@ -713,9 +741,55 @@ impl ProjectSession {
             .map_err(|_| error("invalid_request"))?;
         let reply = self
             .inner
-            .audit_printability(&request)
+            .audit_printability_with_catalog(catalog, &request)
             .map_err(|_| error("disposed"))?;
         wire::encode_printability_report(&reply).map_err(|_| error("output_limit"))
+    }
+    /// Single tagged Easy-Release Support Interface RPC: a `SupportInterfaceRequest`
+    /// without a loaded `ProfileCatalog`; returns a `SupportInterfaceReply`.
+    pub fn support_interface(&self, request: &str) -> Result<String, JsValue> {
+        self.run_support_interface(request, None)
+    }
+    /// Single tagged Easy-Release Support Interface RPC with a loaded `ProfileCatalog`;
+    /// returns a `SupportInterfaceReply`.
+    pub fn support_interface_with_catalog(
+        &self,
+        request: &str,
+        catalog: &crate::catalog::ProfileCatalog,
+    ) -> Result<String, JsValue> {
+        self.run_support_interface(request, catalog.inner.catalog())
+    }
+    fn run_support_interface(
+        &self,
+        request: &str,
+        catalog: Option<&orcaxr_project::settings::catalog::ProfileCatalog>,
+    ) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::BULK.bytes {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_support_interface_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .support_interface(catalog, &request)
+            .map_err(|_| error("disposed"))?;
+        wire::encode_support_interface_reply(&reply).map_err(|_| error("output_limit"))
+    }
+    /// Clearance-checked Short Prime Tower (No Sparse Layers) query and planner:
+    /// a `ShortPrimeTowerRequest` -> `ShortPrimeTowerReply`.
+    pub fn short_prime_tower(&self, request: &str) -> Result<String, JsValue> {
+        use orcaxr_contracts::project_intent_types as wire;
+        if request.len() > wire::BULK.bytes {
+            return Err(error("input_limit"));
+        }
+        let request = wire::decode_short_prime_tower_request(request)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .short_prime_tower(&request)
+            .map_err(|_| error("disposed"))?;
+        wire::encode_short_prime_tower_reply(&reply).map_err(|_| error("output_limit"))
     }
     /// Computes per-instance, per-volume exact `1:1` facet risk bitmasks for
     /// 3D heat-map rendering: a `PrintabilityRiskOverlayRequest`; returns a

@@ -23,6 +23,8 @@ function warningCodes(warnings, state) {
       return ["WipeTowerRotations"];
     if (w.startsWith("Per-plate wipe-tower enabled states"))
       return ["WipeTowerEnabledStates"];
+    if (w.startsWith("Per-plate wipe-tower filaments"))
+      return ["WipeTowerFilaments"];
     for (const [i, f] of state.filaments.mixed.entries()) {
       for (const [prefix, code] of [
         ["Mixed gradient", "ApproximateGradient"],

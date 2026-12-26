@@ -550,10 +550,55 @@ impl<P: TimestampPolicy> ProjectSession<P> {
         &self,
         request: &wire::PrintabilityAuditRequest,
     ) -> Result<wire::PrintabilityReport, wire::SessionError> {
+        self.audit_printability_with_catalog(None, request)
+    }
+    /// Printability audit with an optional profile catalog for evaluating
+    /// unsynced Moonraker support-interface candidates.
+    pub fn audit_printability_with_catalog(
+        &self,
+        catalog: Option<&crate::settings::catalog::ProfileCatalog>,
+        request: &wire::PrintabilityAuditRequest,
+    ) -> Result<wire::PrintabilityReport, wire::SessionError> {
         if self.disposed {
             return Err(wire::SessionError::Disposed);
         }
-        Ok(crate::printability::audit_wire(
+        Ok(crate::printability::audit_wire_with_catalog(
+            self.bus.snapshot().state(),
+            self.bus.assets(),
+            catalog,
+            request,
+        ))
+    }
+    /// Single tagged Easy-Release Support Interface RPC
+    /// (`SupportInterfaceRequest` → `SupportInterfaceReply`).
+    pub fn support_interface(
+        &self,
+        catalog: Option<&crate::settings::catalog::ProfileCatalog>,
+        request: &wire::SupportInterfaceRequest,
+    ) -> Result<wire::SupportInterfaceReply, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        let snapshot = self.bus.snapshot();
+        Ok(crate::supports::support_interface_wire(
+            snapshot.state(),
+            self.bus.assets(),
+            catalog,
+            snapshot.revision(),
+            snapshot.hash(),
+            request,
+        ))
+    }
+    /// Clearance-checked Short Prime Tower (No Sparse Layers) query and planner
+    /// (`ShortPrimeTowerRequest` -> `ShortPrimeTowerReply`).
+    pub fn short_prime_tower(
+        &self,
+        request: &wire::ShortPrimeTowerRequest,
+    ) -> Result<wire::ShortPrimeTowerReply, wire::SessionError> {
+        if self.disposed {
+            return Err(wire::SessionError::Disposed);
+        }
+        Ok(crate::placement::short_tower::short_prime_tower_wire(
             self.bus.snapshot().state(),
             self.bus.assets(),
             request,

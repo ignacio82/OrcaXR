@@ -31,10 +31,67 @@ object PrintSettingsTools {
 
     private fun utf16(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
 
+    internal fun serializeSupportInterfaceReport(
+        report: ProjectIntents.SupportInterfacePlanReport?,
+    ): Map<String, Any?>? {
+        if (report == null) return null
+        return mapOf(
+            "status" to report.status.name.replaceFirstChar { it.lowercase() },
+            "customized" to report.customized,
+            "hardware_class" to report.hardwareClass.name.replaceFirstChar { it.lowercase() },
+            "eligible_uncovered_count" to report.eligibleUncoveredCount,
+            "wipe_tower_clearance_mm" to (report.wipeTowerClearanceMm as? ProjectIntents.OptionalFinite.Value)?.value,
+            "groups" to report.groups.map { g ->
+                mapOf(
+                    "polymer_family" to utf16(g.polymerFamily),
+                    "active_slot" to (g.activeSlot as? ProjectIntents.OptionalCounter.Value)?.value,
+                    "object_ids" to g.objectIds.map(::utf16),
+                    "candidates" to g.candidates.map { c ->
+                        mapOf(
+                            "slot" to c.slot,
+                            "source" to c.source.name.replaceFirstChar { it.lowercase() },
+                            "adoptable" to c.adoptable,
+                            "matched_preset_id" to (c.matchedPresetId as? ProjectIntents.OptionalText.Value)?.let { utf16(it.value) },
+                            "material_family" to utf16(c.materialFamily),
+                            "display_name" to utf16(c.displayName),
+                            "removal_method" to c.removalMethod.name.replaceFirstChar { it.lowercase() },
+                            "priority" to c.priority,
+                            "blocked_reason_code" to (c.blockedReasonCode as? ProjectIntents.OptionalText.Value)?.let { utf16(it.value) },
+                        )
+                    },
+                )
+            },
+            "skipped_objects" to report.skippedObjects.map { s ->
+                mapOf(
+                    "object_id" to utf16(s.objectId),
+                    "reason_code" to utf16(s.reasonCode),
+                    "polymers" to s.polymers.map(::utf16),
+                )
+            },
+            "warnings" to report.warnings.map { w ->
+                mapOf(
+                    "code" to utf16(w.code),
+                    "severity" to utf16(w.severity),
+                    "target_slot" to (w.targetSlot as? ProjectIntents.OptionalCounter.Value)?.value,
+                    "object_ids" to w.objectIds.map(::utf16),
+                )
+            },
+            "conflicts" to report.conflicts.map { c ->
+                mapOf(
+                    "code" to utf16(c.code),
+                    "severity" to utf16(c.severity),
+                    "target_slot" to (c.targetSlot as? ProjectIntents.OptionalCounter.Value)?.value,
+                    "object_ids" to c.objectIds.map(::utf16),
+                )
+            },
+        )
+    }
+
     internal fun buildGetPrintSettingsPayload(
         snapshot: ProjectSettingsOverrideSnapshot,
         activeToolheads: List<Int>? = null,
         hasScopedWaveOverrides: Boolean = false,
+        supportInterfaceReport: ProjectIntents.SupportInterfacePlanReport? = null,
     ): Map<String, Any?> {
         val settings = ProcessSettings.resolve(snapshot)
         val wave = WaveOverhangs.resolve(
@@ -84,6 +141,7 @@ object PrintSettingsTools {
             ),
             "has_overrides" to settings.hasOverrides,
             "total_overrides_count" to settings.totalOverridesCount,
+            "easy_release_support" to serializeSupportInterfaceReport(supportInterfaceReport),
         )
     }
 
@@ -259,10 +317,12 @@ object PrintSettingsTools {
             } else {
                 false
             }
+            val supportReport = project.evaluateSupportInterfaceNow()
             val settingsMap = buildGetPrintSettingsPayload(
                 snapshot = snapshot,
                 activeToolheads = activeTools,
                 hasScopedWaveOverrides = hasScoped,
+                supportInterfaceReport = supportReport,
             )
 
             McpToolResult.text(McpJson.stringify(settingsMap, indent = 2))
@@ -355,6 +415,19 @@ object PrintSettingsTools {
                         "type" to "boolean",
                         "description" to "If true, resets all process (and wave-overhang unless reset_wave_overhangs=false) overrides back to profile defaults.",
                     ),
+                    "easy_release_support" to mapOf(
+                        "type" to "string",
+                        "description" to "Quick Supports mode: 'off', 'standard', or 'interface' (easy-release dedicated or complementary support interface).",
+                        "enum" to listOf("off", "standard", "interface"),
+                    ),
+                    "support_interface_slot" to mapOf(
+                        "type" to "integer",
+                        "description" to "Optional 1-based head/slot index to use as the easy-release support interface material.",
+                    ),
+                    "confirm_printer_spool_adoption" to mapOf(
+                        "type" to "boolean",
+                        "description" to "Explicit user confirmation allowing adoption of an unsynced printer spool into the project.",
+                    ),
                 ),
                 "additionalProperties" to false,
             ),
@@ -362,40 +435,136 @@ object PrintSettingsTools {
             val project = context.project
                 ?: return@registerTool McpToolResult.error("Project workspace is not available.")
 
+            val easyReleaseMode = (args["easy_release_support"] as? String)?.trim()?.lowercase()
+            val supportInterfaceSlot = (args["support_interface_slot"] as? Number)?.toInt()
+            val confirmAdoption = args["confirm_printer_spool_adoption"] == true
+            if (easyReleaseMode != null && easyReleaseMode !in setOf("off", "standard", "interface")) {
+                return@registerTool McpToolResult.error("easy_release_support must be 'off', 'standard', or 'interface'.")
+            }
+
+            val otherArgs = args.filterKeys {
+                it != "easy_release_support" && it != "support_interface_slot" && it != "confirm_printer_spool_adoption"
+            }
+
             val workspace = project.workspace
-            val snapshot = try {
-                workspace.projectSettingsOverrideSnapshot().get()
-            } catch (t: Throwable) {
-                return@registerTool McpToolResult.error("Failed to read settings snapshot: ${t.message}")
+            val appliedNotes = mutableListOf<String>()
+            var inertWarnings: List<String> = emptyList()
+
+            if (otherArgs.isNotEmpty() || easyReleaseMode == null) {
+                val snapshot = try {
+                    workspace.projectSettingsOverrideSnapshot().get()
+                } catch (t: Throwable) {
+                    return@registerTool McpToolResult.error("Failed to read settings snapshot: ${t.message}")
+                }
+
+                val plan = planPrintSettingsUpdate(snapshot.overridesJson, otherArgs)
+                if (!plan.ok || plan.nextOverridesJson == null) {
+                    return@registerTool McpToolResult.error(plan.errorMessage ?: "Invalid print settings update.")
+                }
+
+                try {
+                    workspace.applyProjectSettingsOverrides(
+                        inheritedConfigJson = snapshot.inheritedConfigJson,
+                        overridesJson = plan.nextOverridesJson,
+                        sourceRevision = snapshot.sourceRevision,
+                        sourceHash = snapshot.sourceHash,
+                    ).get()
+                    project.refreshPrintSettings()
+                    project.refreshWaveSettings()
+                } catch (t: Throwable) {
+                    return@registerTool McpToolResult.error("Failed to commit settings update: ${t.message}")
+                }
+                appliedNotes.addAll(plan.appliedChanges)
+                inertWarnings = plan.inertWarnings
             }
 
-            val plan = planPrintSettingsUpdate(snapshot.overridesJson, args)
-            if (!plan.ok || plan.nextOverridesJson == null) {
-                return@registerTool McpToolResult.error(plan.errorMessage ?: "Invalid print settings update.")
-            }
-
-            try {
-                workspace.applyProjectSettingsOverrides(
-                    inheritedConfigJson = snapshot.inheritedConfigJson,
-                    overridesJson = plan.nextOverridesJson,
-                    sourceRevision = snapshot.sourceRevision,
-                    sourceHash = snapshot.sourceHash,
-                ).get()
-                project.refreshPrintSettings()
-                project.refreshWaveSettings()
-            } catch (t: Throwable) {
-                return@registerTool McpToolResult.error("Failed to commit settings update: ${t.message}")
+            if (easyReleaseMode != null) {
+                val actionId = if (easyReleaseMode == "interface") "support_interface_apply" else "support_interface_clear"
+                val actionState = project.view.actions[actionId]
+                if (actionState != null && !actionState.enabled) {
+                    return@registerTool McpToolResult.error(
+                        actionState.reason ?: "Action $actionId is unavailable in the current project state.",
+                    )
+                }
+                val outcome = try {
+                    withContext(Dispatchers.IO) {
+                        project.applySupportInterfaceForTool(
+                            mode = easyReleaseMode,
+                            candidateSlot = supportInterfaceSlot,
+                            allowUnsyncedAdoption = confirmAdoption,
+                        )
+                    }
+                } catch (t: Throwable) {
+                    return@registerTool McpToolResult.error("Failed to update easy-release support interface: ${t.message}")
+                }
+                if (outcome.confirmationRequired) {
+                    return@registerTool McpToolResult.error(
+                        McpJson.stringify(
+                            mapOf(
+                                "code" to "confirmation_required",
+                                "confirm_slot" to (outcome.confirmSlot ?: 1),
+                                "confirm_preset_name" to (outcome.confirmPresetName ?: ""),
+                                "message" to outcome.message,
+                                "easy_release_support" to serializeSupportInterfaceReport(outcome.report),
+                            ),
+                        ),
+                    )
+                }
+                if (!outcome.applied) {
+                    return@registerTool McpToolResult.error(outcome.message)
+                }
+                appliedNotes.add(outcome.message)
             }
 
             val response = buildString {
                 append("Successfully updated print process settings:\n")
-                append(plan.appliedChanges.joinToString("\n• ", prefix = "• "))
-                if (plan.inertWarnings.isNotEmpty()) {
+                append(appliedNotes.joinToString("\n• ", prefix = "• "))
+                if (inertWarnings.isNotEmpty()) {
                     append("\n\nInert compatibility warnings (ignored by engine): ")
-                    append(plan.inertWarnings.joinToString(", "))
+                    append(inertWarnings.joinToString(", "))
                 }
             }
             McpToolResult.text(response)
+        }
+
+        registry.registerTool(
+            name = "set_short_prime_tower",
+            description = "Enable or disable clearance-checked Short Prime Tower (No Sparse Layers) on the active plate. Returns structured clearance diagnostics when blocked.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "enabled" to mapOf(
+                        "type" to "boolean",
+                        "description" to "True to enable clearance-checked Short Prime Tower (auto-moving tower if needed), false to restore full-height prime tower.",
+                    ),
+                ),
+                "required" to listOf("enabled"),
+                "additionalProperties" to false,
+            ),
+        ) { args ->
+            val project = context.project
+                ?: return@registerTool McpToolResult.error("Project workspace is not available.")
+            val enabled = args["enabled"] as? Boolean
+                ?: return@registerTool McpToolResult.error("Parameter 'enabled' must be a boolean.")
+            val outcome = withContext(Dispatchers.IO) {
+                project.applyShortPrimeTowerForTool(enabled)
+            }
+            val eval = outcome.evaluation
+            val payload = mapOf(
+                "ok" to outcome.ok,
+                "status" to (eval?.status?.name ?: "unavailable"),
+                "reasonCode" to (outcome.reasonCode ?: (eval?.reasonCode as? ProjectIntents.OptionalText.Value)?.let { utf16(it.value) }),
+                "plateId" to eval?.plateId?.let(::utf16),
+                "blockingObjectIds" to (eval?.blockingObjectIds?.map(::utf16) ?: emptyList<String>()),
+                "clearanceDeficitMm" to (eval?.clearanceDeficitMm as? ProjectIntents.OptionalFinite.Value)?.value,
+                "suggestedPositionMm" to (eval?.suggestedPositionMm as? ProjectIntents.OptionalPlanarPosition.Value)?.value,
+                "message" to outcome.message,
+            )
+            if (outcome.ok) {
+                McpToolResult.text(McpJson.stringify(payload, indent = 2))
+            } else {
+                McpToolResult.error(McpJson.stringify(payload, indent = 2))
+            }
         }
 
         registry.registerTool(
@@ -451,6 +620,7 @@ object PrintSettingsTools {
                         "initial_layer_height_mm" to s.initialLayerHeightMm,
                         "ready_to_slice" to s.readyToSlice,
                         "headline" to utf16(s.headline),
+                        "easy_release_support" to serializeSupportInterfaceReport(project.evaluateSupportInterfaceNow(plateId)),
                         "remediations" to s.remediations.map { r ->
                             mapOf(
                                 "kind" to r.kind.name,

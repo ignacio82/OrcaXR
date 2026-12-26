@@ -9,7 +9,14 @@ import type {
   PhysicalFilamentId,
   PlateId,
 } from '../domain/ids';
-import type { ConfigMap, MixedFilament, PhysicalFilament, ProjectPlate, ProjectState } from '../domain/model';
+import type {
+  ConfigMap,
+  JsonValue,
+  MixedFilament,
+  PhysicalFilament,
+  ProjectPlate,
+  ProjectState,
+} from '../domain/model';
 import { findPlate, resolveConfig, resolveFilament } from '../domain/selectors';
 import { validateProjectState } from '../domain/validation';
 import { inspectFullSpectrumCompatibility } from '../filaments/fullSpectrumCompatibility';
@@ -79,7 +86,12 @@ export type SlicePreflightCode =
   | 'wipe-tower-requires-relative-e'
   | 'wipe-tower-ooze-prevention-conflict'
   | 'wipe-tower-mixed-extruder-diameters'
-  | 'unsafe-custom-gcode';
+  | 'unsafe-custom-gcode'
+  | 'wipe-tower-short-clearance-conflict'
+  | 'wipe-tower-short-unverified-printer'
+  | 'wipe-tower-short-incompatible-mode'
+  | 'wipe-tower-short-custom-gcode'
+  | 'wipe-tower-short-engine-unsupported';
 
 export type SlicePreflightActionId =
   | 'reveal'
@@ -88,7 +100,9 @@ export type SlicePreflightActionId =
   | 'choose-filament'
   | 'choose-profile'
   | 'edit-custom-gcode'
-  | 'disable-wipe-tower';
+  | 'disable-wipe-tower'
+  | 'auto-place-short-tower'
+  | 'disable-short-tower';
 
 export interface SlicePreflightAction {
   readonly id: SlicePreflightActionId;
@@ -323,7 +337,17 @@ export function runCanonicalSlicePreflight(request: CanonicalSlicePreflightReque
   }
 
   checkPotentialOverlaps(issues, bounded, request.constraints?.geometryToleranceMm ?? DEFAULT_GEOMETRY_TOLERANCE_MM);
-  const usedFilaments = collectUsedFilaments(plate);
+  const { used: usedFilaments, danglingSupport } = collectUsedFilaments(request.state, plate);
+  for (const { key, slot } of danglingSupport) {
+    addIssue(issues, {
+      code: 'filament-tool-out-of-range',
+      severity: 'error',
+      message: `Support setting ${key} references slot ${slot}, which has no physical filament in this project.`,
+      help: PREFLIGHT_HELP,
+      entities: [],
+      actions: [],
+    });
+  }
   checkEngineFilamentCapacity(issues, request.state, request.constraints?.printer);
   const usedPhysicalComponents = checkFilaments(issues, request.state, plate, usedFilaments, request.constraints);
   checkWipeTower(issues, request.state, plate, request.constraints, usedPhysicalComponents);
@@ -417,8 +441,56 @@ function checkPotentialOverlaps(
   }
 }
 
-function collectUsedFilaments(plate: ProjectPlate): Set<FilamentId> {
+function isSupportFlagTruthy(value: JsonValue | undefined): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value === 1;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '1' || trimmed === 'true' || trimmed === 'TRUE' || trimmed === 'True';
+  }
+  return false;
+}
+
+function parseSupportSlotIndex(value: JsonValue | undefined): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= 1 && value <= 64 ? value : undefined;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!/^\d+$/.test(trimmed)) return undefined;
+    const parsed = Number.parseInt(trimmed, 10);
+    return parsed >= 1 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function effectiveObjectSetting(
+  state: ProjectState,
+  plate: ProjectPlate,
+  object: ProjectPlate['objects'][number],
+  key: string,
+): JsonValue | undefined {
+  if (Object.hasOwn(object.config, key)) return object.config[key];
+  if (Object.hasOwn(plate.config, key)) return plate.config[key];
+  if (Object.hasOwn(state.config, key)) return state.config[key];
+  return undefined;
+}
+
+function resolveSupportSlotPhysical(state: ProjectState, slotOneBased: number): PhysicalFilament | undefined {
+  const targetTool = slotOneBased - 1;
+  const byTool = state.filaments.physical.find((f) => Math.abs(f.toolId - targetTool) < 1e-9);
+  if (byTool) return byTool;
+  const isSparse = state.filaments.physical.some((f, index) => Math.abs(f.toolId - index) >= 1e-9);
+  if (!isSparse) return state.filaments.physical[slotOneBased - 1];
+  return undefined;
+}
+
+function collectUsedFilaments(
+  state: ProjectState,
+  plate: ProjectPlate,
+): { readonly used: Set<FilamentId>; readonly danglingSupport: readonly { key: string; slot: number }[] } {
   const used = new Set<FilamentId>();
+  const danglingSupport: { key: string; slot: number }[] = [];
   for (const object of plate.objects) {
     if (!object.instances.some((instance) => instance.printable)) continue;
     if (object.filamentId) used.add(object.filamentId);
@@ -435,11 +507,24 @@ function collectUsedFilaments(plate: ProjectPlate): Set<FilamentId> {
       const resolved = resolveFilament(object, range).effective;
       if (resolved) used.add(resolved);
     }
+    if (isSupportFlagTruthy(effectiveObjectSetting(state, plate, object, 'enable_support'))) {
+      for (const key of ['support_filament', 'support_interface_filament'] as const) {
+        const slot = parseSupportSlotIndex(effectiveObjectSetting(state, plate, object, key));
+        if (slot !== undefined) {
+          const physical = resolveSupportSlotPhysical(state, slot);
+          if (physical) {
+            used.add(physical.id);
+          } else if (!danglingSupport.some((entry) => entry.key === key && entry.slot === slot)) {
+            danglingSupport.push({ key, slot });
+          }
+        }
+      }
+    }
   }
   if (plate.wipeTower?.enabled && plate.wipeTower.filamentId) {
     used.add(plate.wipeTower.filamentId);
   }
-  return used;
+  return { used, danglingSupport };
 }
 
 function checkFilaments(

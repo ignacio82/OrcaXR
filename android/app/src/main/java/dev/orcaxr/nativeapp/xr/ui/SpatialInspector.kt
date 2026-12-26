@@ -426,24 +426,19 @@ fun SpatialInspector(
                                 color = XrSpatialTokens.ColorMint
                             )
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = XrSpatialTokens.MinTouchTarget),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_support_enable),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = XrSpatialTokens.ColorText
-                                )
-                                Switch(
-                                    checked = ps.enableSupport,
-                                    onCheckedChange = { model.setPrintSetting("enable_support", it) },
-                                    enabled = !model.busy
-                                )
-                            }
+                            dev.orcaxr.nativeapp.prepare.SupportInterfaceSection(
+                                project = model,
+                                minTouchTarget = XrSpatialTokens.MinTouchTarget,
+                                textColor = XrSpatialTokens.ColorText,
+                                mutedTextColor = XrSpatialTokens.ColorTextMuted,
+                            )
+
+                            dev.orcaxr.nativeapp.prepare.ShortPrimeTowerSection(
+                                project = model,
+                                minTouchTarget = XrSpatialTokens.MinTouchTarget,
+                                textColor = XrSpatialTokens.ColorText,
+                                mutedTextColor = XrSpatialTokens.ColorTextMuted,
+                            )
 
                             Row(
                                 modifier = Modifier

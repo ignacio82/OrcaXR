@@ -175,10 +175,15 @@ export function resolveLayerEventFilamentId(state: ProjectState, event: CustomGc
   if (event.filamentId !== undefined) return event.filamentId;
   const tool = event.toolIndex;
   if (tool === undefined || !Number.isInteger(tool) || tool < 1) return undefined;
+  const isSparse = state.filaments.physical.some((f, index) => Math.abs(f.toolId - index) >= 1e-9);
   const physical =
-    state.filaments.physical.find((f) => Math.abs(f.toolId + 1 - tool) < 1e-9) ?? state.filaments.physical[tool - 1];
+    state.filaments.physical.find((f) => Math.abs(f.toolId + 1 - tool) < 1e-9) ??
+    (!isSparse ? state.filaments.physical[tool - 1] : undefined);
   if (physical) return physical.id;
-  const mixedIndex = tool - 1 - state.filaments.physical.length;
+  const physicalSpan = isSparse
+    ? state.filaments.physical.reduce((max, f) => Math.max(max, Math.max(0, Math.trunc(f.toolId)) + 1), 0)
+    : state.filaments.physical.length;
+  const mixedIndex = tool - 1 - physicalSpan;
   if (mixedIndex < 0) return undefined;
   const enabledMixed = state.filaments.mixed.filter((m) => m.enabled);
   return enabledMixed[mixedIndex]?.id;

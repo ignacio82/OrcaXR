@@ -40,6 +40,18 @@ export class GcodeSession {
     window(first: number, last: number): Uint8Array;
 }
 
+/**
+ * Standalone streaming UTF-8 causal 2.5D heightmap & 3-bucket macro verifier
+ * for Short Prime Tower (No Sparse Layers). Callers push <= 64 KiB UTF-8 chunks.
+ */
+export class ShortTowerVerifier {
+    free(): void;
+    [Symbol.dispose](): void;
+    finish(): string;
+    constructor(envelope_json: string);
+    pushUtf8(bytes: Uint8Array): void;
+}
+
 export function core_info(): string;
 
 export function evaluate(request: string): string;
@@ -49,6 +61,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_gcodesession_free: (a: number, b: number) => void;
+    readonly __wbg_shorttowerverifier_free: (a: number, b: number) => void;
     readonly core_info: () => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
     readonly gcodesession_append: (a: number, b: number, c: number, d: number) => [number, number];
@@ -63,6 +76,9 @@ export interface InitOutput {
     readonly gcodesession_waveScan: (a: number) => [number, number, number, number];
     readonly gcodesession_whole: (a: number) => [number, number, number, number];
     readonly gcodesession_window: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly shorttowerverifier_finish: (a: number) => [number, number, number, number];
+    readonly shorttowerverifier_new: (a: number, b: number) => [number, number, number];
+    readonly shorttowerverifier_pushUtf8: (a: number, b: number, c: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

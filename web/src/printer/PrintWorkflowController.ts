@@ -124,6 +124,7 @@ export class PrintWorkflowController implements PrintWorkflow {
       tools: Object.freeze([...input.usage.tools]),
       declaredColors: Object.freeze([...input.usage.declaredColors]),
       declaredMaterials: Object.freeze([...input.usage.declaredMaterials]),
+      declaredSupportFlags: Object.freeze([...(input.usage.declaredSupportFlags ?? [])]),
     });
     const gcode = input.gcode;
     const filename = input.filename;
@@ -159,6 +160,13 @@ export class PrintWorkflowController implements PrintWorkflow {
       assertCurrent();
       if (!/^sha256:[a-f0-9]{64}$/.test(artifact.outputHash))
         throw new PrintSubmissionError('The artifact has no exact content identity.', 'stale-context');
+      const spt = artifact.shortPrimeTowerVerification;
+      if (spt?.enabled && (spt.status !== 'passed' || spt.gcodeOutputHash !== artifact.outputHash)) {
+        throw new PrintSubmissionError(
+          'Short Prime Tower G-code verification did not pass for this exact artifact.',
+          'short-prime-tower-blocked',
+        );
+      }
       session = await this.dependencies.captureSession(signal);
       session.signal.addEventListener('abort', abortSession, { once: true });
       if (session.signal.aborted) operation.abort();

@@ -501,6 +501,10 @@ final class NativeProject {
     static native String printabilityOverlayReply(long handle);
     static native byte[] printabilityOverlayBytes(long handle, long start, long count);
     static native String sessionSuggestBestOrientations(long handle, String request);
+    // Easy-Release Support Interface single tagged RPC and support-aware preset matcher.
+    static native String sessionSupportInterface(long handle, long catalog, String request);
+    static native String sessionShortPrimeTower(long handle, String request);
+    static native String matchFilamentPreset(String request);
     // Emboss: cut a recipe with the host's glyph outlines, read the summary
     // or refusal and page the mesh, then stage it as a text part or re-cut.
     static native long prepareEmboss(String request);

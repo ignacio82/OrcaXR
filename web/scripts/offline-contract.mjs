@@ -39,10 +39,12 @@ assert.match(staticWorker, /PROJECT_CORE_CACHE/);
 assert.match(staticWorker, /CAD_CORE_CACHE/);
 assert.match(
   staticWorker,
-  /shell-v4/,
-  'Shared archive/preview chunks require the v4 static shell/runtime cache contract',
+  /shell-v5/,
+  'Short Prime Tower and shared archive/preview chunks require the v5 static shell/runtime cache contract',
 );
-assert.doesNotMatch(staticWorker, /shell-v[123]/, 'old static shell caches must be retired');
+assert.match(staticWorker, /slicer-v2/, 'Engine patch 0005 requires the v2 slicer cache');
+assert.match(staticWorker, /project-core-v2/, 'Short Prime Tower core-project WASM requires the v2 project-core cache');
+assert.doesNotMatch(staticWorker, /shell-v[1234]/, 'old static shell caches must be retired');
 assert.match(staticWorker, /SKIP_WAITING/, 'static updates must use the unsaved-work guard');
 assert.doesNotMatch(staticWorker, /precacheShell\(\)\.then/, 'install must not activate an update automatically');
 const preview = JSON.parse(await readFile(join(root, 'dist', 'core-preview-assets.json'), 'utf8'));

@@ -96,8 +96,8 @@ object ProjectPaintChecks {
                     ProjectIntents.Command.SyncPhysicalFilaments(
                         ProjectIntents.SyncPhysicalFilaments(
                             listOf(
-                                ProjectIntents.PrinterSlot(0, units("#FF0000"), units("PLA"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)),
-                                ProjectIntents.PrinterSlot(1, units("#0000ff"), units("PETG"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)),
+                                ProjectIntents.PrinterSlot(0, units("#FF0000"), units("PLA"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
+                                ProjectIntents.PrinterSlot(1, units("#0000ff"), units("PETG"), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalText.Absent(ProjectIntents.Empty), ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty), ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty)),
                             ),
                             ProjectIntents.OptionalIds.Value(listOf(units("0c792039-0d6d-4a46-93e8-2bbf4ca9af1e"), units("1089f201-ff94-437e-a01f-1aa18f170be0"))),
                         ),

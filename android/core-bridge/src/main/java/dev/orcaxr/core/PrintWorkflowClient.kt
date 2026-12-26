@@ -32,6 +32,7 @@ class PrintJobArtifact(
     /** Whether the artifact still matches what the operator sliced. */
     val isCurrent: () -> Boolean,
     private val release: () -> Unit = {},
+    val shortPrimeTowerVerification: ProjectIntents.ShortPrimeTowerVerification? = null,
 ) : AutoCloseable {
     /** An artifact whose G-code is held in memory. */
     constructor(
@@ -125,9 +126,12 @@ class PrintWorkflowClient(
 
     /** Sends [artifact]: the submitted result, `null` when the operator declined. */
     fun run(artifact: PrintJobArtifact, progress: PrintSendProgress = PrintSendProgress()): CompletableFuture<ProjectIntents.PrintSubmissionResult?> {
+        val verification = artifact.shortPrimeTowerVerification?.let {
+            ProjectIntents.OptionalShortPrimeTowerVerification.Value(it)
+        } ?: ProjectIntents.OptionalShortPrimeTowerVerification.Absent(ProjectIntents.Empty)
         val intent = ProjectIntents.PrintWorkflowIntent(
             units(artifact.filename), artifact.byteLength, units(artifact.plateName), artifact.usage,
-            units(artifact.outputHash),
+            units(artifact.outputHash), verification,
         )
         @Suppress("UNCHECKED_CAST")
         return start({ workflow.run(intent) }, progress, artifact) as CompletableFuture<ProjectIntents.PrintSubmissionResult?>

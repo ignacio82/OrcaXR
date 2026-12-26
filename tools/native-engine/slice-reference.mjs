@@ -48,7 +48,8 @@ assert.equal(fixtures.schemaVersion, 1);
 assert.equal(fixtures.evidenceKind, 'generated-canonical-slice-inputs-only');
 assert.equal(fixtures.slicingQualified, false);
 const expectedCases = ['plain', 'color-paint', 'fullspectrum-paint', 'object-walls', 'part-infill',
-  'height-range', 'support-bare', 'support-enforced', 'support-automatic', 'support-blocked', 'wave-overhang'];
+  'height-range', 'support-bare', 'support-enforced', 'support-automatic', 'support-blocked', 'wave-overhang',
+  'u1-short-prime-tower'];
 assert.deepEqual(fixtures.fixtures.map(({ id }) => id).sort(), [...expectedCases].sort());
 // Validate every captured input before creating or replacing reference outputs.
 // A later corrupt fixture must not leave a partially regenerated evidence set.

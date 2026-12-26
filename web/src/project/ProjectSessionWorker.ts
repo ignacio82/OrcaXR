@@ -76,6 +76,24 @@ export type SessionWorkerRequest =
       readonly incarnation: number;
       readonly id: number;
       readonly text: string;
+    }
+  | {
+      readonly kind: 'supportInterface';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'shortPrimeTower';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'loadCatalog';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly bytes: Uint8Array;
     };
 
 export type SessionWorkerReply =
@@ -107,6 +125,24 @@ export type SessionWorkerReply =
       readonly incarnation: number;
       readonly id: number;
       readonly text: string;
+    }
+  | {
+      readonly kind: 'supportInterface';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'shortPrimeTower';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'loadCatalog';
+      readonly incarnation: number;
+      readonly id: number;
+      readonly ok: boolean;
     }
   | { readonly kind: 'failed'; readonly incarnation: number; readonly message: string };
 
@@ -241,6 +277,31 @@ export class SessionWorkerChannel {
       (id) => ({ kind: 'modelColorUsage', incarnation: this.incarnation, id, text: requestJson }),
       [],
     ).then((reply) => (reply.kind === 'modelColorUsage' ? reply.text : this.mismatch()));
+  }
+
+  /** Single tagged Easy-Release Support Interface RPC on the Rust core. */
+  supportInterface(requestJson: string): Promise<string> {
+    return this.call(
+      (id) => ({ kind: 'supportInterface', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) => (reply.kind === 'supportInterface' ? reply.text : this.mismatch()));
+  }
+
+  /** Clearance-checked Short Prime Tower RPC on the Rust core. */
+  shortPrimeTower(requestJson: string): Promise<string> {
+    return this.call(
+      (id) => ({ kind: 'shortPrimeTower', incarnation: this.incarnation, id, text: requestJson }),
+      [],
+    ).then((reply) => (reply.kind === 'shortPrimeTower' ? reply.text : this.mismatch()));
+  }
+
+  /** Load raw profile catalog bytes inside the worker for catalog-attested spool adoption. */
+  loadCatalog(bytes: Uint8Array): Promise<boolean> {
+    const copy = new Uint8Array(bytes);
+    return this.call(
+      (id) => ({ kind: 'loadCatalog', incarnation: this.incarnation, id, bytes: copy }),
+      [copy.buffer],
+    ).then((reply) => (reply.kind === 'loadCatalog' ? reply.ok : this.mismatch()));
   }
 
   /** Stop the worker; everything in flight is rejected. */
@@ -414,6 +475,24 @@ export class ProjectSessionSupervisor {
     const current = this.active();
     if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
     return current.channel.modelColorUsage(requestJson);
+  }
+
+  async supportInterface(requestJson: string): Promise<string> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.supportInterface(requestJson);
+  }
+
+  async shortPrimeTower(requestJson: string): Promise<string> {
+    const current = this.active();
+    if (!current) throw new ProjectSessionSupervisorError(this.disposed ? 'disposed' : 'not-started');
+    return current.channel.shortPrimeTower(requestJson);
+  }
+
+  async loadCatalog(bytes: Uint8Array): Promise<boolean> {
+    const current = this.active();
+    if (!current) return false;
+    return current.channel.loadCatalog(bytes);
   }
 
   /**

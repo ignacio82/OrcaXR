@@ -159,4 +159,49 @@ class PrintSettingsToolsTest {
         assertTrue(resetKeepWave.ok)
         assertEquals(mapOf("wave_overhangs" to "1"), MiniJson.parseMap(resetKeepWave.nextOverridesJson!!))
     }
+
+    @Test
+    fun serializeSupportInterfaceReportEmitsStructuredMcpFields() {
+        fun u(s: String) = List(s.length) { s[it].code }
+        val report = dev.orcaxr.core.ProjectIntents.SupportInterfacePlanReport(
+            status = dev.orcaxr.core.ProjectIntents.SupportInterfaceStatus.Off,
+            customized = false,
+            scope = dev.orcaxr.core.ProjectIntents.OptionalSupportInterfaceScope.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+            hardwareClass = dev.orcaxr.core.ProjectIntents.MachineSupportCapability.MultiHeadToolchanger,
+            groups = listOf(
+                dev.orcaxr.core.ProjectIntents.SupportInterfacePolymerGroup(
+                    polymerFamily = u("PLA"),
+                    activeSlot = dev.orcaxr.core.ProjectIntents.OptionalCounter.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                    objectIds = listOf(u("obj:1")),
+                    candidates = listOf(
+                        dev.orcaxr.core.ProjectIntents.SupportInterfaceCandidate(
+                            slot = 3L,
+                            filamentId = dev.orcaxr.core.ProjectIntents.OptionalId.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                            source = dev.orcaxr.core.ProjectIntents.SupportCandidateSource.PrinterUnsynced,
+                            adoptable = true,
+                            matchedPresetId = dev.orcaxr.core.ProjectIntents.OptionalText.Value(u("Snapmaker PETG @U1")),
+                            materialFamily = u("PETG"),
+                            displayName = u("Snapmaker PETG"),
+                            removalMethod = dev.orcaxr.core.ProjectIntents.SupportRemovalMethod.PeelOff,
+                            priority = 2L,
+                            blockedReasonCode = dev.orcaxr.core.ProjectIntents.OptionalText.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+                        ),
+                    ),
+                ),
+            ),
+            skippedObjects = emptyList(),
+            eligibleUncoveredCount = 1L,
+            warnings = emptyList(),
+            conflicts = emptyList(),
+            impactCodes = emptyList(),
+            wipeTowerClearanceMm = dev.orcaxr.core.ProjectIntents.OptionalFinite.Absent(dev.orcaxr.core.ProjectIntents.Empty),
+        )
+        val serialized = PrintSettingsTools.serializeSupportInterfaceReport(report)!!
+        assertEquals("off", serialized["status"])
+        assertEquals("multiHeadToolchanger", serialized["hardware_class"])
+        assertEquals(1L, serialized["eligible_uncovered_count"])
+        @Suppress("UNCHECKED_CAST")
+        val groups = serialized["groups"] as List<Map<String, Any?>>
+        assertEquals("PLA", groups.single()["polymer_family"])
+    }
 }

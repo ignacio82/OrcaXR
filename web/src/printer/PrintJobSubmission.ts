@@ -1,4 +1,5 @@
 import { MoonrakerTransportError } from './MoonrakerTypes';
+import type { ShortPrimeTowerVerification } from '../project/objects/shortPrimeTower';
 import type { GcodeToolUsage } from './PrintToolMapping';
 import {
   executePrintPreparationStep,
@@ -22,6 +23,7 @@ export interface PrintJobIntent {
     readonly sourceHash: string;
     readonly sourceAssetHash: string;
     readonly plateId: string;
+    readonly shortPrimeTowerVerification?: ShortPrimeTowerVerification;
   };
   isCurrent(): boolean;
 }
@@ -145,7 +147,8 @@ export class PrintSubmissionError extends Error {
       | 'target-changed'
       | 'preparation-uncertain'
       | 'start-uncertain'
-      | 'stale-context',
+      | 'stale-context'
+      | 'short-prime-tower-blocked',
     readonly blockers: readonly PrintReadinessBlocker[] = [],
   ) {
     super(message);

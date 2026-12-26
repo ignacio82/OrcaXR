@@ -183,7 +183,18 @@ class ProjectWorkspace(
             "edit_select_all", "edit_deselect_all", "edit_duplicate", "add_instance", "edit_delete_selected", "edit_delete_all",
             "toggle_printable", "instance_to_object", "add_plate", "duplicate_plate", "delete_plate", "model_remap_colors",
         )
-        val INSPECTOR_ACTIONS = listOf("activate_plate", "rename_plate", "reorder_plates", "set_plate_printable", "objects_rename", "model_remap_colors")
+        val INSPECTOR_ACTIONS = listOf(
+            "activate_plate",
+            "rename_plate",
+            "reorder_plates",
+            "set_plate_printable",
+            "objects_rename",
+            "model_remap_colors",
+            "support_interface_apply",
+            "support_interface_clear",
+            "short_prime_tower_apply",
+            "short_prime_tower_disable",
+        )
         /**
          * The placement actions, read where the browser offers each: its menu
          * (mirror, the resets, centre, scale to fit, arrange), its toolbar
@@ -1291,12 +1302,14 @@ class ProjectWorkspace(
     fun removePhysicalFilament(
         filamentId: String,
         replacementFilamentId: String? = null,
+        clearSupportReferences: Boolean = false,
     ): CompletableFuture<Boolean> {
         val command = ProjectIntents.Command.RemovePhysicalFilament(
             ProjectIntents.RemovePhysicalFilament(
                 filamentId = units(filamentId),
                 replacementFilamentId = replacementFilamentId?.let { ProjectIntents.OptionalId.Value(units(it)) }
                     ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                clearSupportReferences = clearSupportReferences,
             ),
         )
         return refreshed(
@@ -2223,10 +2236,52 @@ class ProjectWorkspace(
     }
 
     /** Evaluates geometry printability over the active (or requested) build plate. */
-    fun auditPrintability(plateId: String? = null): CompletableFuture<ProjectIntents.PrintabilityReport> = inspect { session ->
+    fun auditPrintability(
+        plateId: String? = null,
+        externalSlots: List<ProjectIntents.MoonrakerFilamentSlot> = emptyList(),
+    ): CompletableFuture<ProjectIntents.PrintabilityReport> = inspect { session ->
         val plate = plateId?.let { ProjectIntents.OptionalId.Value(units(it)) }
             ?: ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
-        session.auditPrintability(ProjectIntents.PrintabilityAuditRequest(plate))
+        session.auditPrintability(ProjectIntents.PrintabilityAuditRequest(plate, externalSlots))
+    }
+
+    /** Single tagged Easy-Release Support Interface RPC over the active session. */
+    fun supportInterface(
+        request: ProjectIntents.SupportInterfaceRequest,
+        catalog: ProfileCatalog? = null,
+    ): CompletableFuture<ProjectIntents.SupportInterfaceReply> = inspect { session ->
+        session.supportInterface(request, catalog)
+    }
+
+    /** Clearance-checked Short Prime Tower (No Sparse Layers) query and planner. */
+    fun shortPrimeTower(
+        request: ProjectIntents.ShortPrimeTowerRequest,
+    ): CompletableFuture<ProjectIntents.ShortPrimeTowerReply> = inspect { session ->
+        session.shortPrimeTower(request)
+    }
+
+    /** Execute a Rust-planned command batch as one atomic Undo/Redo transaction. */
+    fun executeCommandBatch(
+        label: String,
+        commands: List<ProjectIntents.Command>,
+    ): CompletableFuture<Boolean> {
+        if (commands.isEmpty()) return CompletableFuture.completedFuture(false)
+        return refreshed(
+            captureSessionGuard().thenCompose { guard ->
+                submitted(
+                    ProjectIntents.SessionOperation.Transaction(
+                        ProjectIntents.GuardedBatch(
+                            guard = guard,
+                            batch = ProjectIntents.Batch(
+                                version = ProjectIntents.VERSION,
+                                label = units(label),
+                                commands = commands,
+                            ),
+                        ),
+                    ),
+                )
+            }.thenApply { ack -> ack?.changed ?: true },
+        )
     }
 
     /** Evaluates per-instance, per-volume exact 1:1 facet risk bitmasks for heat-map visualization. */

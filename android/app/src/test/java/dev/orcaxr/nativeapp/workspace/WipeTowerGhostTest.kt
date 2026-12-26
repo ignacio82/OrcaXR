@@ -8,8 +8,22 @@ import org.junit.Test
 
 /** The wipe tower's ghost as the Workspace draws it: the browser's box, edges and footprint over the core's plan. */
 class WipeTowerGhostTest {
-    private fun ghost(x: Double, y: Double, width: Double, height: Double, margin: Double) =
-        ProjectIntents.WipeTowerGhost(listOf(x, y), width, height, standIn = false, marginMm = margin)
+    private fun ghost(
+        x: Double,
+        y: Double,
+        width: Double,
+        height: Double,
+        margin: Double,
+        shortTowerEnvelope: ProjectIntents.OptionalShortTowerEnvelope =
+            ProjectIntents.OptionalShortTowerEnvelope.Absent(ProjectIntents.Empty),
+    ) = ProjectIntents.WipeTowerGhost(
+        listOf(x, y),
+        width,
+        height,
+        standIn = false,
+        marginMm = margin,
+        shortTowerEnvelope = shortTowerEnvelope,
+    )
 
     @Test fun theBodyStandsFromTheTowersCornerAndTheFootprintRingsIt() {
         val markers = WipeTowerGhosts.markers(ghost(20.0, 30.0, 25.0, 40.0, 2.0))

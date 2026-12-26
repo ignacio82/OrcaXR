@@ -81,6 +81,11 @@ names!(
         WipeTowerOozePreventionConflict => "wipe-tower-ooze-prevention-conflict",
         WipeTowerMixedExtruderDiameters => "wipe-tower-mixed-extruder-diameters",
         UnsafeCustomGcode => "unsafe-custom-gcode",
+        WipeTowerShortClearanceConflict => "wipe-tower-short-clearance-conflict",
+        WipeTowerShortUnverifiedPrinter => "wipe-tower-short-unverified-printer",
+        WipeTowerShortIncompatibleMode => "wipe-tower-short-incompatible-mode",
+        WipeTowerShortCustomGcode => "wipe-tower-short-custom-gcode",
+        WipeTowerShortEngineUnsupported => "wipe-tower-short-engine-unsupported",
     }
 );
 names!(
@@ -93,6 +98,8 @@ names!(
         ChooseProfile => "choose-profile",
         EditCustomGcode => "edit-custom-gcode",
         DisableWipeTower => "disable-wipe-tower",
+        AutoPlaceShortTower => "auto-place-short-tower",
+        DisableShortTower => "disable-short-tower",
     }
 );
 
@@ -838,10 +845,24 @@ fn run(
     }
 
     check_overlaps(&mut issues, &bounded, tolerance);
-    let used = collect_used_filaments(plate);
+    let (used, dangling_support) = collect_used_filaments(state, plate);
+    for (key, slot) in dangling_support {
+        add(
+            &mut issues,
+            Draft::error(
+                Code::FilamentToolOutOfRange,
+                Text::from_utf8(&format!(
+                    "Support setting {key} references slot {slot}, which has no physical filament in this project."
+                )),
+                vec![],
+                vec![],
+            ),
+        );
+    }
     check_engine_capacity(&mut issues, state, constraints.printer.as_ref());
     let used_physical = check_filaments(&mut issues, state, plate, &used, constraints);
     check_wipe_tower(&mut issues, state, plate, constraints, &used_physical);
+    check_short_prime_tower(&mut issues, state, assets, plate);
     check_custom_gcode(&mut issues, state, plate, constraints);
     check(&mut cancelled)?;
 
@@ -1108,10 +1129,84 @@ fn aabb_potentially_overlaps(left: &Bounds, right: &Bounds, tolerance: f64) -> b
     span(0) > tolerance && span(1) > tolerance && span(2) >= -tolerance
 }
 
+fn support_flag_truthy(v: Option<&Value>) -> bool {
+    match v {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => *n == 1.0,
+        Some(Value::String(s)) => {
+            let trimmed = crate::js_math::convert::trim_utf16(s);
+            let s_str = String::from_utf16_lossy(trimmed);
+            matches!(s_str.as_str(), "1" | "true" | "TRUE" | "True")
+        }
+        _ => false,
+    }
+}
+
+fn parse_support_slot_index(v: Option<&Value>) -> Option<usize> {
+    match v {
+        Some(Value::Number(n))
+            if n.is_finite() && *n >= 1.0 && n.fract() == 0.0 && *n <= 64.0 =>
+        {
+            Some(*n as usize)
+        }
+        Some(Value::String(s)) => {
+            let trimmed = crate::js_math::convert::trim_utf16(s);
+            let s_str = String::from_utf16_lossy(trimmed);
+            let parsed = s_str.parse::<usize>().ok()?;
+            (parsed >= 1).then_some(parsed)
+        }
+        _ => None,
+    }
+}
+
+fn effective_object_setting<'a>(
+    state: &'a ProjectState,
+    plate: &'a ProjectPlate,
+    object: &'a ProjectObject,
+    key: &str,
+) -> Option<&'a Value> {
+    field(object.config.value(), key)
+        .or_else(|| field(plate.config.value(), key))
+        .or_else(|| field(state.config.value(), key))
+}
+
+fn resolve_support_slot_physical<'a>(
+    state: &'a ProjectState,
+    slot_one_based: usize,
+) -> Option<&'a PhysicalFilament> {
+    let target_tool = (slot_one_based - 1) as f64;
+    if let Some(found) = state
+        .filaments
+        .physical
+        .iter()
+        .find(|f| (f.tool_id.get() - target_tool).abs() < 1e-9)
+    {
+        return Some(found);
+    }
+    let is_sparse = state
+        .filaments
+        .physical
+        .iter()
+        .enumerate()
+        .any(|(i, f)| (f.tool_id.get() - i as f64).abs() >= 1e-9);
+    if !is_sparse {
+        return state
+            .filaments
+            .physical
+            .get(slot_one_based - 1)
+            .map(|f| f.as_ref());
+    }
+    None
+}
+
 /// `collectUsedFilaments`: every filament a printable object prints with,
-/// in first-use order.
-fn collect_used_filaments(plate: &ProjectPlate) -> Ordered<Vec<u16>> {
+/// in first-use order, plus any dangling 1-based support slot references.
+fn collect_used_filaments(
+    state: &ProjectState,
+    plate: &ProjectPlate,
+) -> (Ordered<Vec<u16>>, Vec<(&'static str, usize)>) {
     let mut used = Ordered::new();
+    let mut dangling_support: Vec<(&'static str, usize)> = Vec::new();
     for object in plate.objects.iter() {
         if !object.instances.iter().any(|i| i.printable) {
             continue;
@@ -1159,6 +1254,24 @@ fn collect_used_filaments(plate: &ProjectPlate) -> Ordered<Vec<u16>> {
                 used.add(id.as_utf16().to_vec());
             }
         }
+        if support_flag_truthy(effective_object_setting(
+            state,
+            plate,
+            object,
+            "enable_support",
+        )) {
+            for key in ["support_filament", "support_interface_filament"] {
+                if let Some(slot) =
+                    parse_support_slot_index(effective_object_setting(state, plate, object, key))
+                {
+                    if let Some(physical) = resolve_support_slot_physical(state, slot) {
+                        used.add(physical.id.as_utf16().to_vec());
+                    } else if !dangling_support.contains(&(key, slot)) {
+                        dangling_support.push((key, slot));
+                    }
+                }
+            }
+        }
     }
     if let Some(tower) = &plate.wipe_tower
         && tower.enabled
@@ -1166,7 +1279,7 @@ fn collect_used_filaments(plate: &ProjectPlate) -> Ordered<Vec<u16>> {
     {
         used.add(id.as_utf16().to_vec());
     }
-    used
+    (used, dangling_support)
 }
 
 /// `visitFacetRefinementAssignedValues` over the stored JSON: pre-order, at
@@ -1995,6 +2108,53 @@ pub fn wipe_tower_footprint(state: &ProjectState, plate: &ProjectPlate) -> (f64,
     (width, wipe_tower_footprint_margin_mm(get))
 }
 
+pub fn rotated_tower_body_aabb(
+    x: f64,
+    y: f64,
+    width: f64,
+    depth: f64,
+    rotation_deg: f64,
+) -> (f64, f64, f64, f64) {
+    let norm = ((rotation_deg % 360.0) + 360.0) % 360.0;
+    if norm == 0.0 {
+        return (x, y, x + width, y + depth);
+    }
+    if norm == 90.0 {
+        return (x - depth, y, x, y + width);
+    }
+    if norm == 180.0 {
+        return (x - width, y - depth, x, y);
+    }
+    if norm == 270.0 {
+        return (x, y - width, x + depth, y);
+    }
+    let rad = rotation_deg * std::f64::consts::PI / 180.0;
+    let c = crate::js_math::cos(rad);
+    let s = crate::js_math::sin(rad);
+    let corners = [(0.0, 0.0), (width, 0.0), (0.0, depth), (width, depth)];
+    let mut x_min = f64::INFINITY;
+    let mut y_min = f64::INFINITY;
+    let mut x_max = f64::NEG_INFINITY;
+    let mut y_max = f64::NEG_INFINITY;
+    for (u, v) in corners {
+        let px = x + u * c - v * s;
+        let py = y + u * s + v * c;
+        if px < x_min {
+            x_min = px;
+        }
+        if px > x_max {
+            x_max = px;
+        }
+        if py < y_min {
+            y_min = py;
+        }
+        if py > y_max {
+            y_max = py;
+        }
+    }
+    (x_min, y_min, x_max, y_max)
+}
+
 fn check_wipe_tower(
     issues: &mut Vec<Issue>,
     state: &ProjectState,
@@ -2020,8 +2180,10 @@ fn check_wipe_tower(
     if let Some(volume) = &constraints.build_volume {
         let (width, margin) = wipe_tower_footprint(state, plate);
         let [x, y] = tower.position_mm.map(|n| n.get());
-        let (x_min, y_min) = (x - margin, y - margin);
-        let (x_max, y_max) = (x + width + margin, y + width + margin);
+        let (bx_min, by_min, bx_max, by_max) =
+            rotated_tower_body_aabb(x, y, width, width, tower.rotation_deg.get());
+        let (x_min, y_min) = (bx_min - margin, by_min - margin);
+        let (x_max, y_max) = (bx_max + margin, by_max + margin);
         if x_min < volume.min_x_mm
             || x_max > volume.max_x_mm
             || y_min < volume.min_y_mm
@@ -2080,6 +2242,152 @@ fn check_wipe_tower(
                 )],
             ),
         );
+    }
+}
+
+/// Short prime tower preflight check: silent when `effective_no_sparse_layers == false`
+/// so off-path `slice-preflight-vectors.json` stays byte-exact.
+fn check_short_prime_tower(
+    issues: &mut Vec<Issue>,
+    state: &ProjectState,
+    assets: &AssetSnapshot,
+    plate: &ProjectPlate,
+) {
+    use crate::placement::short_tower::{
+        PreconditionFailure, check_shared_wipe_tower_preconditions, effective_no_sparse_layers,
+        evaluate_plate,
+    };
+    use orcaxr_contracts::project_intent_types::ShortPrimeTowerStatus;
+
+    if !effective_no_sparse_layers(state, plate) {
+        return;
+    }
+    if !plate.wipe_tower.as_deref().is_some_and(|t| t.enabled) {
+        return;
+    }
+    let plate_entity = SelectionRef::Plate(plate.id.clone());
+    if let Err(PreconditionFailure::IndependentSupportLayerHeight) =
+        check_shared_wipe_tower_preconditions(state, plate, false)
+    {
+        add(
+            issues,
+            Draft::error(
+                Code::WipeTowerShortIncompatibleMode,
+                Text::from_utf8(
+                    "Short Prime Tower requires independent_support_layer_height = 0 when supports are enabled.",
+                ),
+                vec![plate_entity.clone()],
+                vec![action(
+                    ActionId::DisableShortTower,
+                    "Switch to Full-Height Tower",
+                    Some(&plate_entity),
+                )],
+            ),
+        );
+        return;
+    }
+
+    let eval = evaluate_plate(state, assets, plate.id.as_utf16(), &[]);
+    match eval.status {
+        ShortPrimeTowerStatus::EnabledSafe | ShortPrimeTowerStatus::Available => {}
+        ShortPrimeTowerStatus::EnabledNeedsRelocation
+        | ShortPrimeTowerStatus::AvailableWithRelocation => {
+            add(
+                issues,
+                Draft::error(
+                    Code::WipeTowerShortClearanceConflict,
+                    Text::from_utf8(
+                        "Short Prime Tower clearance lost at the current tower position; another clear edge is available.",
+                    ),
+                    vec![plate_entity.clone()],
+                    vec![
+                        action(
+                            ActionId::AutoPlaceShortTower,
+                            "Auto-Move Tower",
+                            Some(&plate_entity),
+                        ),
+                        action(ActionId::Reveal, "Show Collision", Some(&plate_entity)),
+                        action(
+                            ActionId::DisableShortTower,
+                            "Switch to Full-Height Tower",
+                            Some(&plate_entity),
+                        ),
+                    ],
+                ),
+            );
+        }
+        ShortPrimeTowerStatus::EnabledBlocked | ShortPrimeTowerStatus::Blocked => {
+            add(
+                issues,
+                Draft::error(
+                    Code::WipeTowerShortClearanceConflict,
+                    Text::from_utf8(
+                        "Short Prime Tower cannot clear printed parts on this plate; no clear edge is available.",
+                    ),
+                    vec![plate_entity.clone()],
+                    vec![
+                        action(ActionId::Reveal, "Show Collision", Some(&plate_entity)),
+                        action(
+                            ActionId::DisableShortTower,
+                            "Switch to Full-Height Tower",
+                            Some(&plate_entity),
+                        ),
+                    ],
+                ),
+            );
+        }
+        ShortPrimeTowerStatus::UnavailableUnverifiedPrinter => {
+            add(
+                issues,
+                Draft::error(
+                    Code::WipeTowerShortUnverifiedPrinter,
+                    Text::from_utf8(
+                        "Short Prime Tower is unavailable on unverified printer profiles.",
+                    ),
+                    vec![plate_entity.clone()],
+                    vec![action(
+                        ActionId::DisableShortTower,
+                        "Switch to Full-Height Tower",
+                        Some(&plate_entity),
+                    )],
+                ),
+            );
+        }
+        ShortPrimeTowerStatus::UnavailableCustomToolchangeGcode => {
+            add(
+                issues,
+                Draft::error(
+                    Code::WipeTowerShortCustomGcode,
+                    Text::from_utf8(
+                        "Short Prime Tower is blocked because custom G-code hooks differ from bundled printer templates.",
+                    ),
+                    vec![plate_entity.clone()],
+                    vec![action(
+                        ActionId::DisableShortTower,
+                        "Switch to Full-Height Tower",
+                        Some(&plate_entity),
+                    )],
+                ),
+            );
+        }
+        ShortPrimeTowerStatus::UnavailableIncompatibleMode => {
+            add(
+                issues,
+                Draft::error(
+                    Code::WipeTowerShortIncompatibleMode,
+                    Text::from_utf8(
+                        "Short Prime Tower is incompatible with the active print mode on this plate.",
+                    ),
+                    vec![plate_entity.clone()],
+                    vec![action(
+                        ActionId::DisableShortTower,
+                        "Switch to Full-Height Tower",
+                        Some(&plate_entity),
+                    )],
+                ),
+            );
+        }
+        ShortPrimeTowerStatus::NotNeededSingleMaterial => {}
     }
 }
 

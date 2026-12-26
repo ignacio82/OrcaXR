@@ -5040,6 +5040,34 @@ export class ProjectSession {
         return ProjectPrintabilityOverlay.__wrap(ret[0]);
     }
     /**
+     * Runs the deterministic geometry printability analyzer with an optional
+     * loaded `ProfileCatalog` for external-slot adoptability checks.
+     * @param {string} request
+     * @param {ProfileCatalog} catalog
+     * @returns {string}
+     */
+    audit_printability_with_catalog(request, catalog) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            _assertClass(catalog, ProfileCatalog);
+            const ret = wasm.projectsession_audit_printability_with_catalog(this.__wbg_ptr, ptr0, len0, catalog.__wbg_ptr);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @returns {ProjectOpen}
      */
     begin_open() {
@@ -5834,6 +5862,32 @@ export class ProjectSession {
         return CapturedSelection.__wrap(ret);
     }
     /**
+     * Clearance-checked Short Prime Tower (No Sparse Layers) query and planner:
+     * a `ShortPrimeTowerRequest` -> `ShortPrimeTowerReply`.
+     * @param {string} request
+     * @returns {string}
+     */
+    short_prime_tower(request) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.projectsession_short_prime_tower(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @returns {CapturedProject}
      */
     snapshot() {
@@ -6066,6 +6120,60 @@ export class ProjectSession {
             const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
             const ret = wasm.projectsession_suggest_best_orientations(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Single tagged Easy-Release Support Interface RPC: a `SupportInterfaceRequest`
+     * without a loaded `ProfileCatalog`; returns a `SupportInterfaceReply`.
+     * @param {string} request
+     * @returns {string}
+     */
+    support_interface(request) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.projectsession_support_interface(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Single tagged Easy-Release Support Interface RPC with a loaded `ProfileCatalog`;
+     * returns a `SupportInterfaceReply`.
+     * @param {string} request
+     * @param {ProfileCatalog} catalog
+     * @returns {string}
+     */
+    support_interface_with_catalog(request, catalog) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            _assertClass(catalog, ProfileCatalog);
+            const ret = wasm.projectsession_support_interface_with_catalog(this.__wbg_ptr, ptr0, len0, catalog.__wbg_ptr);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -8243,6 +8351,33 @@ export function layer_range_split(request) {
         const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.layer_range_split(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Support-aware filament preset matching (`FilamentPresetMatchRequest` →
+ * `FilamentPresetMatchReply`) shared across web and native hosts.
+ * @param {string} request
+ * @returns {string}
+ */
+export function match_filament_preset(request) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.match_filament_preset(ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {

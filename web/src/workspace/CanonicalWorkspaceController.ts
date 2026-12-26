@@ -55,11 +55,38 @@ import {
   captureImportProjectCommand,
   captureReplaceVolumeMeshCommand,
   captureClipboardPasteCommand,
+  captureSmallIntent,
   facetRefinementStagedWork,
   singleStagedWork,
   transactionStagedWork,
   type CapturedProjectCommand,
 } from '../project/StagedProjectCommands';
+import {
+  PLANNER_UNAVAILABLE_SUPPORT_REPORT,
+  decodeSupportInterfaceReply,
+  encodeSupportInterfaceEvaluateRequest,
+  encodeSupportInterfacePlanApplyRequest,
+  encodeSupportInterfacePlanClearRequest,
+  type SupportInterfaceEvaluateParams,
+  type SupportInterfacePlanApplyParams,
+  type SupportInterfacePlanClearParams,
+  type SupportInterfacePlanReply,
+  type SupportInterfacePlanReport,
+} from '../project/supports/supportInterface';
+import {
+  decodeShortPrimeTowerReply,
+  encodeShortPrimeTowerEvaluateRequest,
+  encodeShortPrimeTowerPlanDisableRequest,
+  encodeShortPrimeTowerPlanEnableRequest,
+  typescriptFallbackEvaluation,
+  type ShortPrimeTowerEvaluateParams,
+  type ShortPrimeTowerEvaluation,
+  type ShortPrimeTowerPlanDisableParams,
+  type ShortPrimeTowerPlanEnableParams,
+  type ShortPrimeTowerReply,
+  type ShortTowerEnvelope,
+  type ShortTowerWitness,
+} from '../project/objects/shortPrimeTower';
 import * as THREE from 'three';
 
 import { BbsProjectImportWorkerClient } from '../import/BbsProjectImportWorkerClient';
@@ -2164,6 +2191,8 @@ export class CanonicalWorkspaceController {
                 positionMm: [wipeTower.positionMm[0], wipeTower.positionMm[1]],
                 rotationDeg: wipeTower.rotationDeg,
                 filamentId: wipeTower.filamentId === undefined ? { absent: {} } : { value: text(wipeTower.filamentId) },
+                noSparseLayers:
+                  wipeTower.noSparseLayers === undefined ? { keep: {} } : { value: wipeTower.noSparseLayers },
               },
             }
           : { absent: {} },
@@ -2180,14 +2209,86 @@ export class CanonicalWorkspaceController {
     return plate?.wipeTower ? cloneJson(plate.wipeTower) : undefined;
   }
 
+  private readonly shortTowerWitnesses = new Map<
+    string,
+    { readonly revision: number; readonly witness: ShortTowerWitness }
+  >();
+  private readonly shortTowerEnvelopes = new Map<
+    string,
+    { readonly revision: number; readonly envelope: ShortTowerEnvelope }
+  >();
+
+  setShortTowerWitness(plateId: PlateId, witness: ShortTowerWitness | undefined): void {
+    const revision = this.session.project.getSnapshot().revision;
+    if (!witness) {
+      this.shortTowerWitnesses.delete(plateId);
+    } else {
+      this.shortTowerWitnesses.set(plateId, { revision, witness });
+    }
+  }
+
+  getShortTowerWitness(plateId: PlateId): ShortTowerWitness | undefined {
+    const entry = this.shortTowerWitnesses.get(plateId);
+    if (!entry) return undefined;
+    if (entry.revision !== this.session.project.getSnapshot().revision) {
+      this.shortTowerWitnesses.delete(plateId);
+      return undefined;
+    }
+    return entry.witness;
+  }
+
+  cacheShortTowerEnvelope(plateId: PlateId, evaluation: ShortPrimeTowerEvaluation | undefined): void {
+    const revision = this.session.project.getSnapshot().revision;
+    const env = evaluation?.envelope;
+    const towerRect = env?.expectedTowerRectMm;
+    if (!env || !towerRect) {
+      this.shortTowerEnvelopes.delete(plateId);
+      return;
+    }
+    const shroudBoxMm = {
+      xMin: towerRect.xMin - env.shroudExtentsMm.negX,
+      yMin: towerRect.yMin - env.shroudExtentsMm.negY,
+      xMax: towerRect.xMax + env.shroudExtentsMm.posX,
+      yMax: towerRect.yMax + env.shroudExtentsMm.posY,
+    };
+    const gantryBandBoxMm = {
+      xMin: env.bedRectMm.xMin,
+      yMin: towerRect.yMin - env.gantryYBandMm.negY,
+      xMax: env.bedRectMm.xMax,
+      yMax: towerRect.yMax + env.gantryYBandMm.posY,
+    };
+    this.shortTowerEnvelopes.set(plateId, {
+      revision,
+      envelope: Object.freeze({
+        shroudBoxMm,
+        gantryBandBoxMm,
+        safeHeightCeilingMm: env.maxSafeZMm,
+      }),
+    });
+  }
+
   /**
    * The ghost the workspace draws for a plate's wipe tower (`wipeTowerGhost.ts`):
    * its box, height and printed margin, or undefined without an enabled tower.
    */
   wipeTowerGhost(plateId?: PlateId): WipeTowerGhost | undefined {
     this.assertActive();
-    const state = this.session.project.getSnapshot().state;
-    return planWipeTowerGhost(state, this.assets, plateId ?? state.activePlateId);
+    const snapshot = this.session.project.getSnapshot();
+    const resolvedPlateId = plateId ?? snapshot.state.activePlateId;
+    const base = planWipeTowerGhost(snapshot.state, this.assets, resolvedPlateId);
+    if (!base) return undefined;
+    const cachedEnv = this.shortTowerEnvelopes.get(resolvedPlateId);
+    const witness = this.getShortTowerWitness(resolvedPlateId);
+    if (!cachedEnv || cachedEnv.revision !== snapshot.revision) {
+      return base;
+    }
+    return Object.freeze({
+      ...base,
+      shortTowerEnvelope: Object.freeze({
+        ...cachedEnv.envelope,
+        ...(witness ? { witness } : {}),
+      }),
+    });
   }
 
   /** Replace base project/profile config while preserving explicit project overrides. */
@@ -4402,6 +4503,10 @@ export class CanonicalWorkspaceController {
             material: text(slot.material),
             subType: slot.subType === undefined ? { absent: {} } : { value: text(slot.subType) },
             vendor: slot.vendor === undefined ? { absent: {} } : { value: text(slot.vendor) },
+            presetId: slot.presetId === undefined ? { absent: {} } : { value: text(slot.presetId) },
+            presetHash: slot.presetHash === undefined ? { absent: {} } : { value: text(slot.presetHash) },
+            nozzleDiameterMm: slot.nozzleDiameterMm === undefined ? { absent: {} } : { value: slot.nozzleDiameterMm },
+            config: slot.config === undefined ? { absent: {} } : { value: text(canonicalStringify(slot.config)) },
           })),
           newFilamentIds: newIds.length > 0 ? { value: newIds.map(text) } : { absent: {} },
         },
@@ -4879,6 +4984,145 @@ export class CanonicalWorkspaceController {
   }
 
   /**
+   * Load raw `catalog.json` bytes into the Rust WASM project worker so
+   * `evaluate` / `planApply` can match unsynced Moonraker spools against
+   * catalog filament presets.
+   */
+  async loadProfileCatalogBytes(bytes: Uint8Array): Promise<boolean> {
+    this.assertActive();
+    return this.sessionTransport.loadCatalog(bytes);
+  }
+
+  /**
+   * Read-only Easy-Release Support Interface evaluation on the Rust WASM authority.
+   * Returns `PLANNER_UNAVAILABLE_SUPPORT_REPORT` when running under `?project-core=typescript`
+   * or degraded fallback.
+   */
+  async evaluateSupportInterface(params: SupportInterfaceEvaluateParams = {}): Promise<SupportInterfacePlanReport> {
+    this.assertActive();
+    const requestJson = encodeSupportInterfaceEvaluateRequest(params);
+    const rustJson = await this.sessionTransport.supportInterface(requestJson);
+    if (rustJson === undefined) return PLANNER_UNAVAILABLE_SUPPORT_REPORT;
+    const reply = decodeSupportInterfaceReply(rustJson);
+    return reply.report;
+  }
+
+  /**
+   * Click-time Easy-Release Support Interface plan-apply RPC on the Rust WASM authority.
+   * Returns a refused `PlannerUnavailable` reply when running under `?project-core=typescript`.
+   */
+  async planApplySupportInterface(params: SupportInterfacePlanApplyParams): Promise<SupportInterfacePlanReply> {
+    this.assertActive();
+    const requestJson = encodeSupportInterfacePlanApplyRequest(params);
+    const rustJson = await this.sessionTransport.supportInterface(requestJson);
+    if (rustJson === undefined) {
+      return {
+        kind: 'refused',
+        report: PLANNER_UNAVAILABLE_SUPPORT_REPORT,
+        reasonCode: 'PlannerUnavailable',
+      };
+    }
+    return decodeSupportInterfaceReply(rustJson);
+  }
+
+  /**
+   * Click-time Easy-Release Support Interface plan-clear RPC on the Rust WASM authority.
+   */
+  async planClearSupportInterface(params: SupportInterfacePlanClearParams): Promise<SupportInterfacePlanReply> {
+    this.assertActive();
+    const requestJson = encodeSupportInterfacePlanClearRequest(params);
+    const rustJson = await this.sessionTransport.supportInterface(requestJson);
+    if (rustJson === undefined) {
+      return {
+        kind: 'refused',
+        report: PLANNER_UNAVAILABLE_SUPPORT_REPORT,
+        reasonCode: 'PlannerUnavailable',
+      };
+    }
+    return decodeSupportInterfaceReply(rustJson);
+  }
+
+  /** Read-only Short Prime Tower evaluation on the Rust WASM authority. */
+  async evaluateShortPrimeTower(params: ShortPrimeTowerEvaluateParams): Promise<ShortPrimeTowerEvaluation> {
+    this.assertActive();
+    const requestJson = encodeShortPrimeTowerEvaluateRequest(params.plateId, params.excludedCorners ?? []);
+    const rustJson = await this.sessionTransport.shortPrimeTower(requestJson);
+    if (rustJson === undefined) {
+      const fallback = typescriptFallbackEvaluation(params.plateId);
+      this.cacheShortTowerEnvelope(params.plateId, undefined);
+      return fallback;
+    }
+    const reply = decodeShortPrimeTowerReply(rustJson);
+    const evaluation = reply.evaluation;
+    this.cacheShortTowerEnvelope(params.plateId, evaluation);
+    return evaluation;
+  }
+
+  /** Click-time Short Prime Tower plan-enable RPC on the Rust WASM authority. */
+  async planEnableShortPrimeTower(params: ShortPrimeTowerPlanEnableParams): Promise<ShortPrimeTowerReply> {
+    this.assertActive();
+    const requestJson = encodeShortPrimeTowerPlanEnableRequest(
+      params.plateId,
+      params.guard,
+      params.excludedCorners ?? [],
+    );
+    const rustJson = await this.sessionTransport.shortPrimeTower(requestJson);
+    if (rustJson === undefined) {
+      const fallback = typescriptFallbackEvaluation(params.plateId);
+      return { kind: 'refused', code: 'unavailableTypescriptFallback', evaluation: fallback };
+    }
+    const reply = decodeShortPrimeTowerReply(rustJson);
+    this.cacheShortTowerEnvelope(params.plateId, reply.evaluation);
+    return reply;
+  }
+
+  /** Click-time Short Prime Tower plan-disable RPC on the Rust WASM authority. */
+  async planDisableShortPrimeTower(params: ShortPrimeTowerPlanDisableParams): Promise<ShortPrimeTowerReply> {
+    this.assertActive();
+    const requestJson = encodeShortPrimeTowerPlanDisableRequest(params.plateId, params.guard);
+    const rustJson = await this.sessionTransport.shortPrimeTower(requestJson);
+    if (rustJson === undefined) {
+      const fallback = typescriptFallbackEvaluation(params.plateId);
+      return { kind: 'refused', code: 'unavailableTypescriptFallback', evaluation: fallback };
+    }
+    const reply = decodeShortPrimeTowerReply(rustJson);
+    this.cacheShortTowerEnvelope(params.plateId, reply.evaluation);
+    return reply;
+  }
+
+  /**
+   * Atomically execute a Rust-planned Support Interface command batch as one undo entry.
+   * Uses `SessionOperation::Transaction` for `<= 64` commands (verifying Rust/TS semanticHash
+   * parity) and `executeStaged` via `transactionStagedWork` for larger plates (`> 64` commands).
+   */
+  async executeSupportInterfaceBatch(
+    commands: readonly ProjectCommandWire[],
+    label: string,
+    options: { readonly guard?: AsyncSessionGuard; readonly signal?: AbortSignal } = {},
+  ): Promise<{ readonly changed: boolean; readonly revision: number }> {
+    this.assertActive();
+    if (commands.length === 0) {
+      return { changed: false, revision: this.session.project.getSnapshot().revision };
+    }
+    const guard = options.guard ?? this.asyncSession.captureGuard();
+    if (commands.length <= 64) {
+      const text = createIntentTextEncoder();
+      const ack = await this.sessionTransport.transactionIntents(
+        { version: PROJECT_INTENT_VERSION, label: text(label), commands },
+        { guard },
+      );
+      return { changed: ack.changed, revision: ack.guard.project.revision };
+    }
+    const maxUnits = STATE_INPUT_LIMITS.maxUnits;
+    const captured = commands.map((command) =>
+      captureSmallIntent({ version: PROJECT_INTENT_VERSION, command }, maxUnits),
+    );
+    const staged = transactionStagedWork(label, captured, maxUnits);
+    const ack = await this.sessionTransport.executeStaged(staged, { guard, signal: options.signal });
+    return { changed: ack.changed, revision: ack.guard.project.revision };
+  }
+
+  /**
    * Query distinct filament colors used across the requested scope (objects, plate, or project).
    * Routes through the off-thread Rust WASM authority when active, falling back cleanly to the
    * bit-exact TypeScript mirror under `?project-core=typescript` or degraded mode.
@@ -4954,10 +5198,15 @@ export class CanonicalWorkspaceController {
   async removePhysicalFilament(
     filamentId: PhysicalFilamentId,
     replacementFilamentId?: FilamentId,
-    options: { readonly guard?: AsyncSessionGuard; readonly signal?: AbortSignal } = {},
+    options: {
+      readonly guard?: AsyncSessionGuard;
+      readonly signal?: AbortSignal;
+      readonly clearSupportReferences?: boolean;
+    } = {},
   ): Promise<{ readonly changed: boolean; readonly revision: number }> {
     this.assertActive();
-    new RemovePhysicalFilamentCommand(filamentId, replacementFilamentId);
+    const clearSupportReferences = options.clearSupportReferences ?? false;
+    new RemovePhysicalFilamentCommand(filamentId, replacementFilamentId, clearSupportReferences);
     const guard = options.guard ?? this.asyncSession.captureGuard();
     const text = createIntentTextEncoder();
     const ack = await this.sessionTransport.executeIntent(
@@ -4968,6 +5217,7 @@ export class CanonicalWorkspaceController {
             filamentId: text(filamentId),
             replacementFilamentId:
               replacementFilamentId === undefined ? { absent: {} } : { value: text(replacementFilamentId) },
+            clearSupportReferences,
           },
         },
       },
@@ -5035,6 +5285,10 @@ export class CanonicalWorkspaceController {
           material: text(slot.material),
           subType: slot.subType === undefined ? { absent: {} } : { value: text(slot.subType) },
           vendor: slot.vendor === undefined ? { absent: {} } : { value: text(slot.vendor) },
+          presetId: slot.presetId === undefined ? { absent: {} } : { value: text(slot.presetId) },
+          presetHash: slot.presetHash === undefined ? { absent: {} } : { value: text(slot.presetHash) },
+          nozzleDiameterMm: slot.nozzleDiameterMm === undefined ? { absent: {} } : { value: slot.nozzleDiameterMm },
+          config: slot.config === undefined ? { absent: {} } : { value: text(canonicalStringify(slot.config)) },
         })),
         candidateTools: prepared.candidates.map((filament) => ({
           toolId: filament.toolId,

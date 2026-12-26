@@ -270,6 +270,25 @@ import { SlicerClient, type AttestedProjectRoute } from '../slicer/SlicerClient'
 import { engineSupports } from '../slicer/pinnedEngineProvenance';
 import type { WaveOverhangsPort, WaveOverhangsProjectSnapshot } from '../settings/waveOverhangs';
 import {
+  PLANNER_UNAVAILABLE_SUPPORT_REPORT,
+  type SupportInterfaceExternalSlot,
+  type SupportInterfacePlanReport,
+  type SupportInterfacePort,
+} from '../project/supports/supportInterface';
+import {
+  cornerOfTowerPosition,
+  effectivePlateNoSparseLayers,
+  fallbackEvaluation,
+  type ShortPrimeTowerActionOutcome,
+  type ShortPrimeTowerEvaluation,
+  type ShortPrimeTowerPort,
+  type ShortPrimeTowerVerification,
+  type WipeTowerBiasWire,
+} from '../project/objects/shortPrimeTower';
+import { ShortPrimeTowerVerificationError } from '../project/slicing/SliceJobCoordinator';
+import type { SliceOutputVerifierPort } from '../project/slicing/types';
+import type { DiagnosticLevel } from '../diagnostics/DiagnosticsBundle';
+import {
   filamentPresetAgreesWithSlot,
   matchFilamentPreset,
   type FilamentPresetCandidate,
@@ -865,10 +884,19 @@ export class OrcaWorkspace extends xb.Script {
     readonly outputHash: string;
     readonly plateId: PlateId;
     readonly guard: CanonicalProjectSliceGuard;
+    readonly shortPrimeTowerVerification?: ShortPrimeTowerVerification;
   } | null = null;
   /** Per-plate artifacts from the last all-plate slice, guarded as one set. */
   private publishedPlateGcode: {
-    readonly plates: ReadonlyMap<PlateId, { gcode: string; byteLength: number; warnings: readonly string[] }>;
+    readonly plates: ReadonlyMap<
+      PlateId,
+      {
+        gcode: string;
+        byteLength: number;
+        warnings: readonly string[];
+        shortPrimeTowerVerification?: ShortPrimeTowerVerification;
+      }
+    >;
     readonly guard: CanonicalProjectSliceGuard;
   } | null = null;
   private previewSurface: WorkspacePreviewSurface | null = null;
@@ -1404,6 +1432,19 @@ export class OrcaWorkspace extends xb.Script {
     };
     window.addEventListener('online', onOnline);
     this.lifecycleDisposers.push(() => window.removeEventListener('online', onOnline));
+    this.lifecycleDisposers.push(
+      this.canonicalProject.subscribeProjectCoreStatus((status) => {
+        if (status.authority === 'rust-wasm') void this.syncCatalogToProjectCore();
+        void this.refreshSupportInterfaceEvaluation();
+        void this.refreshShortPrimeTowerEvaluation();
+      }),
+    );
+    this.lifecycleDisposers.push(
+      this.subscribeCanonicalState(() => {
+        void this.refreshSupportInterfaceEvaluation();
+        void this.refreshShortPrimeTowerEvaluation();
+      }),
+    );
     this.slicer.onProgress = (p) => this.setStatus(`Slicing... ${p.message}`, p.percent);
 
     this.workspace.position.set(0, PLATE_Y, PLATE_Z);
@@ -1436,6 +1477,7 @@ export class OrcaWorkspace extends xb.Script {
     if (this.catalog.profiles.length === 0)
       throw new Error('No usable printer profiles were loaded. Retry when the connection is available.');
     await this.applyCatalogDefaultProfile();
+    void this.syncCatalogToProjectCore();
   }
 
   /** Release every listener, subscription, UI card, and owned GPU resource. */
@@ -2732,6 +2774,7 @@ export class OrcaWorkspace extends xb.Script {
       slotIndex: number;
       colorHex: string;
       material: string;
+      materialRaw?: string;
       subType?: string;
       vendor: string;
     }[],
@@ -2815,7 +2858,14 @@ export class OrcaWorkspace extends xb.Script {
    * preset is reported rather than silently bound to something else.
    */
   private adoptPrinterFilamentPresets(
-    slots: readonly { slotIndex: number; colorHex: string; material: string; subType?: string; vendor?: string }[],
+    slots: readonly {
+      slotIndex: number;
+      colorHex: string;
+      material: string;
+      materialRaw?: string;
+      subType?: string;
+      vendor?: string;
+    }[],
   ): {
     rebound: number[];
     unmatched: Array<{ toolId: number; material: string }>;
@@ -2834,6 +2884,7 @@ export class OrcaWorkspace extends xb.Script {
       if (slot.colorHex) this.palette.setColor(toolId, slot.colorHex);
       const reported: ReportedFilamentSlot = {
         material: slot.material.trim(),
+        ...(slot.materialRaw?.trim() ? { materialRaw: slot.materialRaw.trim() } : {}),
         ...(slot.subType?.trim() ? { subType: slot.subType.trim() } : {}),
         ...(slot.vendor?.trim() ? { vendor: slot.vendor.trim() } : {}),
       };
@@ -2872,11 +2923,17 @@ export class OrcaWorkspace extends xb.Script {
       }
       const material = unambiguousProfileScalar(candidate.config['filament_type'])?.trim();
       if (!material) continue;
+      const isSupportRaw = unambiguousProfileScalar(candidate.config['filament_is_support'])?.trim().toLowerCase();
+      const isSolubleRaw = unambiguousProfileScalar(candidate.config['filament_soluble'])?.trim().toLowerCase();
+      const isSupport = isSupportRaw === '1' || isSupportRaw === 'true';
+      const isSoluble = isSolubleRaw === '1' || isSolubleRaw === 'true';
       candidates.push({
         presetId: candidate.filamentPresetId as WorkspacePresetId,
         presetName: candidate.filamentPresetName ?? candidate.filamentName,
         material,
         ...(candidate.filamentVendor ? { vendor: candidate.filamentVendor } : {}),
+        ...(isSupport ? { isSupport: true } : {}),
+        ...(isSoluble ? { isSoluble: true } : {}),
       });
     }
     return candidates;
@@ -4593,12 +4650,16 @@ export class OrcaWorkspace extends xb.Script {
   private createLiveProfilePreflight(): LiveProfileSlicePreflight {
     const slicing = this.canonicalProject.getSlicingConfiguration();
     const toolCount = slicing.printer.toolCount;
+    const shortTowerLookup = (plateId: PlateId): ShortPrimeTowerEvaluation | undefined =>
+      this.shortPrimeTowerEvaluationsByPlate.get(plateId) ??
+      (plateId === this.activePlateId ? (this.shortPrimeTowerEvaluation ?? undefined) : undefined);
     // An imported project slices as authored, so its own embedded printer and
     // filament configuration is the attested target; a catalog selection must
     // still resolve exact presets.
     if (this.importedProjectOwnsSlicingConfiguration && !this.profile) {
       return new LiveProfileSlicePreflight(
         deriveLiveProfilePreflightConstraints(authoredProjectPreflightTarget(slicing)),
+        shortTowerLookup,
       );
     }
     return new LiveProfileSlicePreflight(
@@ -4610,6 +4671,7 @@ export class OrcaWorkspace extends xb.Script {
           toolCount,
         ),
       ),
+      shortTowerLookup,
     );
   }
 
@@ -5019,11 +5081,75 @@ export class OrcaWorkspace extends xb.Script {
     // Bed corner-origin (x, y) → workspace: bed centre at origin, printer +Y
     // toward the back (world -Z). The box's centre, so its corner is (x, y).
     const [xMm, yMm] = ghost.positionMm;
-    group.position.set(
-      (xMm + ghost.widthMm / 2 - this.bedMm.x / 2) * vis,
-      h / 2,
-      (this.bedMm.y / 2 - (yMm + ghost.widthMm / 2)) * vis,
-    );
+    const towerCx = (xMm + ghost.widthMm / 2 - this.bedMm.x / 2) * vis;
+    const towerCz = (this.bedMm.y / 2 - (yMm + ghost.widthMm / 2)) * vis;
+    group.position.set(towerCx, h / 2, towerCz);
+
+    // Progressive-disclosure 3D printhead shroud & CoreXY gantry clearance envelope
+    // when Short Prime Tower is active (plus collision witness marker if blocked).
+    const env = ghost.shortTowerEnvelope;
+    if (env) {
+      const blocked =
+        Boolean(env.witness) ||
+        this.shortPrimeTowerEvaluation?.status === 'enabledBlocked' ||
+        this.shortPrimeTowerEvaluation?.status === 'enabledNeedsRelocation';
+      const envelopeColor = blocked ? 0xef5350 : 0x26c6da;
+      const shroudW = Math.max(0.001, (env.shroudBoxMm.xMax - env.shroudBoxMm.xMin) * vis);
+      const shroudD = Math.max(0.001, (env.shroudBoxMm.yMax - env.shroudBoxMm.yMin) * vis);
+      const shroudH = Math.max(h, Math.min(env.safeHeightCeilingMm, ghost.heightMm + 10) * vis);
+      const shroudCx = ((env.shroudBoxMm.xMin + env.shroudBoxMm.xMax) * 0.5 - this.bedMm.x / 2) * vis;
+      const shroudCz = (this.bedMm.y / 2 - (env.shroudBoxMm.yMin + env.shroudBoxMm.yMax) * 0.5) * vis;
+      const shroudEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(shroudW, shroudH, shroudD)),
+        new THREE.LineBasicMaterial({ color: envelopeColor, transparent: true, opacity: blocked ? 0.85 : 0.55 }),
+      );
+      shroudEdges.position.set(shroudCx - towerCx, shroudH / 2 - h / 2, shroudCz - towerCz);
+      shroudEdges.raycast = () => {};
+      group.add(shroudEdges);
+
+      const bandW = Math.max(0.001, (env.gantryBandBoxMm.xMax - env.gantryBandBoxMm.xMin) * vis);
+      const bandD = Math.max(0.001, (env.gantryBandBoxMm.yMax - env.gantryBandBoxMm.yMin) * vis);
+      const bandCx = ((env.gantryBandBoxMm.xMin + env.gantryBandBoxMm.xMax) * 0.5 - this.bedMm.x / 2) * vis;
+      const bandCz = (this.bedMm.y / 2 - (env.gantryBandBoxMm.yMin + env.gantryBandBoxMm.yMax) * 0.5) * vis;
+      const bandMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(bandW, bandD),
+        new THREE.MeshBasicMaterial({
+          color: envelopeColor,
+          transparent: true,
+          opacity: blocked ? 0.18 : 0.1,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      bandMesh.rotation.x = -Math.PI / 2;
+      bandMesh.position.set(bandCx - towerCx, -h / 2 + 0.001, bandCz - towerCz);
+      bandMesh.raycast = () => {};
+      group.add(bandMesh);
+
+      if (env.witness) {
+        const obsX = (env.witness.obstacleXyzMm[0] - this.bedMm.x / 2) * vis - towerCx;
+        const obsY = env.witness.obstacleXyzMm[2] * vis - h / 2;
+        const obsZ = (this.bedMm.y / 2 - env.witness.obstacleXyzMm[1]) * vis - towerCz;
+        const nozX = (env.witness.nozzleXyzMm[0] - this.bedMm.x / 2) * vis - towerCx;
+        const nozY = env.witness.nozzleXyzMm[2] * vis - h / 2;
+        const nozZ = (this.bedMm.y / 2 - env.witness.nozzleXyzMm[1]) * vis - towerCz;
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(Math.max(0.003, 3.0 * vis), 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xff1744 }),
+        );
+        marker.position.set(obsX, obsY, obsZ);
+        marker.raycast = () => {};
+        group.add(marker);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(nozX, nozY, nozZ),
+          new THREE.Vector3(obsX, obsY, obsZ),
+        ]);
+        const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xff5252 }));
+        line.raycast = () => {};
+        group.add(line);
+      }
+    }
+
     this.wipeTowerGhost = group;
     this.workspace.add(group);
   }
@@ -5107,17 +5233,9 @@ export class OrcaWorkspace extends xb.Script {
   onRequestPrinterFilamentInspection: (() => Promise<void>) | null = null;
   /** Injected by the live typed printer composition root to query loaded filament slots directly. */
   onRequestPrinterFilamentQuery:
-    | (() => Promise<
-        | readonly {
-            slotIndex: number;
-            colorHex: string;
-            material: string;
-            subType?: string;
-            vendor: string;
-          }[]
-        | null
-      >)
-    | null = null;
+    ((signal?: AbortSignal) => Promise<readonly SupportInterfaceExternalSlot[] | null>) | null = null;
+  /** Injected by main.ts to record sanitized diagnostics into the session support bundle. */
+  onDiagnosticEvent: ((level: DiagnosticLevel, scope: string, message: string, data?: unknown) => void) | null = null;
   /** Injected by the live typed printer composition root; owns confirmation. */
   onRequestPrintSubmission: ((intent: PrintJobIntent) => Promise<void>) | null = null;
   /** Injected by the live typed printer composition root; owns confirmation. */
@@ -5214,6 +5332,9 @@ export class OrcaWorkspace extends xb.Script {
       plateName,
       usage: summarizeGcodeToolUsage(gcode),
       artifact: Object.freeze({ ...published.guard, outputHash: published.outputHash, plateId: published.plateId }),
+      ...(published.shortPrimeTowerVerification
+        ? { shortPrimeTowerVerification: published.shortPrimeTowerVerification }
+        : {}),
       isCurrent: () =>
         this.publishedGcode === published && this.activePlateId === published.plateId && this.getLastGcode() === gcode,
     });
@@ -6658,7 +6779,11 @@ export class OrcaWorkspace extends xb.Script {
     }
     const published = this.publishedGcode;
     if (!published) return null;
-    const gcode = source.isCurrent(published.guard) ? published.gcode : null;
+    const verificationBlocked =
+      Boolean(published.shortPrimeTowerVerification?.enabled) &&
+      (published.shortPrimeTowerVerification?.status !== 'passed' ||
+        published.shortPrimeTowerVerification.gcodeOutputHash !== published.outputHash);
+    const gcode = !verificationBlocked && source.isCurrent(published.guard) ? published.gcode : null;
     if (!gcode) {
       if (this.previewSession || this.previewLoading) this.clearToolpathPreview();
     }
@@ -7504,6 +7629,8 @@ export class OrcaWorkspace extends xb.Script {
       },
       selectionActions: () => this.xrSelectionActions(),
       settingsView: () => this.scopedSettingsPort?.getView() ?? null,
+      supportInterface: () => this.getSupportInterfacePort(),
+      shortPrimeTower: () => this.getShortPrimeTowerPort(),
       cycleSettingsTarget: (direction) => this.scopedSettingsPort?.cycleTarget(direction),
       stepSetting: (fieldId, direction) => this.scopedSettingsPort?.step(fieldId, direction),
       setSettingValue: (fieldId, raw) => this.scopedSettingsPort?.setValue(fieldId, raw),
@@ -7902,6 +8029,623 @@ export class OrcaWorkspace extends xb.Script {
    */
   public refreshXrScopedSettings(): void {
     this.xrShell?.draw();
+  }
+
+  // ---- Easy-Release Support Interface (Phase 3 Item 17) ------------------
+  private passivePrinterSlots: readonly SupportInterfaceExternalSlot[] = [];
+  private printerSessionGeneration = 0;
+  private supportInterfaceReport: SupportInterfacePlanReport = PLANNER_UNAVAILABLE_SUPPORT_REPORT;
+  private supportInterfaceBusy = false;
+  private supportInterfaceRefreshToken = 0;
+  private supportInterfaceCatalogSynced = false;
+  private readonly supportInterfaceListeners = new Set<() => void>();
+  private inFlightPrinterVerify: Promise<readonly SupportInterfaceExternalSlot[] | null> | null = null;
+  private supportInterfacePortInstance: SupportInterfacePort | null = null;
+
+  /**
+   * Feed a passive Moonraker slot snapshot for read-only Easy-Release evaluation.
+   * Never mutates canonical `ProjectState`.
+   */
+  public setPassivePrinterFilamentSlots(slots: readonly SupportInterfaceExternalSlot[]): void {
+    this.passivePrinterSlots = Object.freeze([...slots]);
+    void this.refreshSupportInterfaceEvaluation();
+  }
+
+  /**
+   * Bump the printer connection generation on disconnect/host switch so any
+   * in-flight click-time verification aborts cleanly without mutating.
+   */
+  public bumpPrinterSessionGeneration(): void {
+    this.printerSessionGeneration += 1;
+    this.passivePrinterSlots = [];
+    void this.refreshSupportInterfaceEvaluation();
+  }
+
+  private async syncCatalogToProjectCore(): Promise<void> {
+    if (this.disposed) return;
+    const raw = this.catalog.rawCatalog;
+    if (raw === undefined) return;
+    try {
+      const composed = this.catalog.compose ? this.catalog.compose(raw) : raw;
+      const bytes = new TextEncoder().encode(JSON.stringify(composed));
+      const ok = await this.canonicalProject.loadProfileCatalogBytes(bytes);
+      if (ok && !this.disposed) {
+        this.supportInterfaceCatalogSynced = true;
+        void this.refreshSupportInterfaceEvaluation();
+      }
+    } catch {
+      // Non-fatal: in-project candidates still work even if catalog sync fails.
+    }
+  }
+
+  private emitSupportInterfaceChange(): void {
+    for (const listener of this.supportInterfaceListeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore broken UI subscribers.
+      }
+    }
+    if (this.xrShell?.state.activePanel === 'settings') {
+      this.xrShell.draw('inspector');
+    }
+  }
+
+  public async refreshSupportInterfaceEvaluation(): Promise<SupportInterfacePlanReport> {
+    if (this.disposed) return this.supportInterfaceReport;
+    const token = ++this.supportInterfaceRefreshToken;
+    try {
+      const report = await this.canonicalProject.evaluateSupportInterface({
+        plateId: this.activePlateId,
+        externalSlots: this.passivePrinterSlots,
+      });
+      if (token !== this.supportInterfaceRefreshToken || this.disposed) return this.supportInterfaceReport;
+      this.supportInterfaceReport = report;
+      this.emitSupportInterfaceChange();
+      return report;
+    } catch {
+      return this.supportInterfaceReport;
+    }
+  }
+
+  private isStandardSupportsEnabledOnProject(): boolean {
+    try {
+      const snapshot = this.getProjectSettingsOverrideSnapshot();
+      const raw = snapshot.overrides['enable_support'] ?? snapshot.inheritedConfig['enable_support'];
+      return raw === true || raw === 1 || raw === '1' || raw === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private async fetchVerifiedPrinterSlots(timeoutMs = 2500): Promise<readonly SupportInterfaceExternalSlot[] | null> {
+    if (!this.onRequestPrinterFilamentQuery) return null;
+    if (this.inFlightPrinterVerify) return this.inFlightPrinterVerify;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let task: Promise<readonly SupportInterfaceExternalSlot[] | null> | null = null;
+    task = (async (): Promise<readonly SupportInterfaceExternalSlot[] | null> => {
+      try {
+        const result = await Promise.race([
+          this.onRequestPrinterFilamentQuery!(controller.signal),
+          new Promise<null>((resolve) => {
+            controller.signal.addEventListener('abort', () => resolve(null), { once: true });
+          }),
+        ]);
+        return result && result.length > 0 ? result : null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+        if (this.inFlightPrinterVerify === task) this.inFlightPrinterVerify = null;
+      }
+    })();
+    this.inFlightPrinterVerify = task;
+    return task;
+  }
+
+  private describeSupportInterfaceRefusal(reasonCode: string): string {
+    switch (reasonCode) {
+      case 'PlannerUnavailable':
+        return t(
+          'workspace.supportInterface.refusedPlannerUnavailable',
+          'Easy-release support interface requires the Rust project core.',
+        );
+      case 'EmptyPlate':
+        return t('workspace.supportInterface.refusedEmptyPlate', 'Add a model to the plate first.');
+      case 'UnsupportedHardware':
+        return t(
+          'workspace.supportInterface.refusedUnsupportedHardware',
+          'Easy-release support interface requires a multi-head toolchanger printer.',
+        );
+      case 'NoCompatibleCandidate':
+        return t(
+          'workspace.supportInterface.refusedNoCandidate',
+          'No compatible easy-release support material is loaded for this model.',
+        );
+      case 'PresetUnmatched':
+        return t(
+          'workspace.supportInterface.refusedPresetUnmatched',
+          'No matching filament preset was found for the selected printer head.',
+        );
+      case 'WipeTowerNoSpace':
+        return t(
+          'workspace.supportInterface.refusedWipeTowerNoSpace',
+          'Not enough free build-plate space to place the prime tower safely. Move or remove a part and try again.',
+        );
+      default:
+        return t(
+          'workspace.supportInterface.refusedGeneric',
+          'Could not apply easy-release support interface ({reason}).',
+          {
+            reason: reasonCode,
+          },
+        );
+    }
+  }
+
+  public async applySupportInterface(options?: {
+    readonly plateId?: string;
+    readonly candidateSlot?: number;
+    readonly polymerFamily?: string;
+    readonly targetObjectId?: string;
+  }): Promise<boolean> {
+    if (this.disposed) return false;
+    this.supportInterfaceBusy = true;
+    this.emitSupportInterfaceChange();
+    const sessionGen = this.printerSessionGeneration;
+    try {
+      if (!this.supportInterfaceCatalogSynced) {
+        await this.syncCatalogToProjectCore();
+      }
+      const guard = this.canonicalProject.captureSessionGuard();
+      const verifiedSlots = await this.fetchVerifiedPrinterSlots(2500);
+      if (this.disposed) return false;
+      if (this.printerSessionGeneration !== sessionGen) {
+        this.onDiagnosticEvent?.(
+          'warning',
+          'support_interface.drift_detected',
+          'Printer connection changed during support interface verification.',
+          { selectedHead: options?.candidateSlot },
+        );
+        this.setStatus(
+          t(
+            'workspace.supportInterface.printerDrift',
+            'Printer connection changed while checking loaded spools. Please try again.',
+          ),
+        );
+        return false;
+      }
+      if (verifiedSlots) {
+        this.passivePrinterSlots = Object.freeze([...verifiedSlots]);
+      }
+      const reply = await this.canonicalProject.planApplySupportInterface({
+        plateId: options?.plateId ?? this.activePlateId,
+        externalSlots: this.passivePrinterSlots,
+        candidateSlot: options?.candidateSlot,
+        polymerFamily: options?.polymerFamily,
+        targetObjectId: options?.targetObjectId,
+      });
+      this.supportInterfaceReport = reply.report;
+      this.onDiagnosticEvent?.(
+        'info',
+        'support_interface.plan',
+        `Planned easy-release support interface (${reply.kind}).`,
+        {
+          kind: reply.kind,
+          status: reply.report.status,
+          selectedHead:
+            reply.kind === 'planned' ? (reply.confirmSlot ?? options?.candidateSlot) : options?.candidateSlot,
+          requiresPrinterConfirm: reply.kind === 'planned' ? reply.requiresPrinterConfirm : false,
+        },
+      );
+      if (reply.kind === 'refused') {
+        if (reply.reasonCode === 'PresetUnmatched') {
+          this.onDiagnosticEvent?.(
+            'warning',
+            'support_interface.slot_adopt_failed',
+            'Failed to adopt printer spool for easy-release support interface.',
+            { reasonCode: reply.reasonCode, selectedHead: options?.candidateSlot },
+          );
+        }
+        this.setStatus(this.describeSupportInterfaceRefusal(reply.reasonCode));
+        return false;
+      }
+      if (reply.kind !== 'planned' || reply.commands.length === 0) {
+        return false;
+      }
+      const result = await this.canonicalProject.executeSupportInterfaceBatch(reply.commands, reply.undoLabel, {
+        guard,
+      });
+      this.onDiagnosticEvent?.('info', 'support_interface.apply', 'Applied easy-release support interface batch.', {
+        changed: result.changed,
+        commandCount: reply.commands.length,
+        selectedHead: reply.confirmSlot ?? options?.candidateSlot,
+      });
+      if (result.changed) {
+        this.refreshPaintOverlays();
+        this.recomputePreflight();
+        this.onProfileChanged?.();
+      }
+      await this.refreshSupportInterfaceEvaluation();
+      this.setStatus(
+        t(
+          'workspace.supportInterface.applied',
+          'Easy-release support interface enabled. Undo restores all changed settings in one step.',
+        ),
+      );
+      return true;
+    } catch (error) {
+      this.setStatus(
+        t('workspace.supportInterface.applyFailed', 'Easy-release support interface failed: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return false;
+    } finally {
+      this.supportInterfaceBusy = false;
+      this.emitSupportInterfaceChange();
+    }
+  }
+
+  public async clearSupportInterface(options?: {
+    readonly plateId?: string;
+    readonly keepStandardSupports?: boolean;
+  }): Promise<boolean> {
+    if (this.disposed) return false;
+    const keepStandardSupports = options?.keepStandardSupports ?? false;
+    this.supportInterfaceBusy = true;
+    this.emitSupportInterfaceChange();
+    try {
+      const reply = await this.canonicalProject.planClearSupportInterface({
+        plateId: options?.plateId ?? this.activePlateId,
+        keepStandardSupports,
+      });
+      this.supportInterfaceReport = reply.report;
+      if (reply.kind === 'refused') {
+        this.setStatus(this.describeSupportInterfaceRefusal(reply.reasonCode));
+        return false;
+      }
+      if (reply.kind === 'planned' && reply.commands.length > 0) {
+        const result = await this.canonicalProject.executeSupportInterfaceBatch(reply.commands, reply.undoLabel);
+        this.onDiagnosticEvent?.('info', 'support_interface.clear', 'Cleared easy-release support interface.', {
+          keepStandardSupports,
+          changed: result.changed,
+          commandCount: reply.commands.length,
+        });
+        if (result.changed) {
+          this.refreshPaintOverlays();
+          this.recomputePreflight();
+          this.onProfileChanged?.();
+        }
+      } else if (keepStandardSupports && !this.isStandardSupportsEnabledOnProject()) {
+        const snap = this.getProjectSettingsOverrideSnapshot();
+        await this.applyProjectSettingsOverrides(
+          snap.inheritedConfig as unknown as Readonly<ConfigMap>,
+          { ...(snap.overrides as unknown as Readonly<ConfigMap>), enable_support: '1' },
+          { sourceRevision: snap.sourceRevision, sourceHash: snap.sourceHash },
+        );
+      } else if (!keepStandardSupports && this.isStandardSupportsEnabledOnProject()) {
+        const snap = this.getProjectSettingsOverrideSnapshot();
+        await this.applyProjectSettingsOverrides(
+          snap.inheritedConfig as unknown as Readonly<ConfigMap>,
+          { ...(snap.overrides as unknown as Readonly<ConfigMap>), enable_support: '0' },
+          { sourceRevision: snap.sourceRevision, sourceHash: snap.sourceHash },
+        );
+      }
+      await this.refreshSupportInterfaceEvaluation();
+      this.setStatus(
+        keepStandardSupports
+          ? t('workspace.supportInterface.switchedStandard', 'Switched to standard supports.')
+          : t('workspace.supportInterface.turnedOff', 'Supports turned off.'),
+      );
+      return true;
+    } catch (error) {
+      this.setStatus(
+        t('workspace.supportInterface.clearFailed', 'Could not update support settings: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return false;
+    } finally {
+      this.supportInterfaceBusy = false;
+      this.emitSupportInterfaceChange();
+    }
+  }
+
+  public async fixSupportInterfaceConflict(code: string): Promise<boolean> {
+    if (this.disposed) return false;
+    try {
+      if (code === 'RaftWeldConflict') {
+        const snap = this.getProjectSettingsOverrideSnapshot();
+        await this.applyProjectSettingsOverrides(
+          snap.inheritedConfig as unknown as Readonly<ConfigMap>,
+          { ...(snap.overrides as unknown as Readonly<ConfigMap>), raft_layers: '0' },
+          { sourceRevision: snap.sourceRevision, sourceHash: snap.sourceHash },
+        );
+        await this.refreshSupportInterfaceEvaluation();
+        return true;
+      }
+      if (code === 'WaveOverhangsConflict') {
+        const snap = this.getProjectSettingsOverrideSnapshot();
+        await this.applyProjectSettingsOverrides(
+          snap.inheritedConfig as unknown as Readonly<ConfigMap>,
+          { ...(snap.overrides as unknown as Readonly<ConfigMap>), wave_overhangs: '0' },
+          { sourceRevision: snap.sourceRevision, sourceHash: snap.sourceHash },
+        );
+        await this.refreshSupportInterfaceEvaluation();
+        return true;
+      }
+      if (code === 'MissingWipeTower') {
+        return this.applySupportInterface();
+      }
+      if (code === 'UnsupportedHardwareConflict') {
+        return this.clearSupportInterface({ keepStandardSupports: true });
+      }
+      // SamePolymerZeroGap / ZeroInterfaceLayersWeld: prefer re-applying a compatible material, else switch to Standard.
+      const hasCandidate = this.supportInterfaceReport.groups.some((group) =>
+        group.candidates.some(
+          (candidate) => !candidate.blockedReasonCode && (candidate.source === 'inProject' || candidate.adoptable),
+        ),
+      );
+      return hasCandidate ? this.applySupportInterface() : this.clearSupportInterface({ keepStandardSupports: true });
+    } catch (error) {
+      this.setStatus(
+        t('workspace.supportInterface.fixFailed', 'Could not fix support conflict: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return false;
+    }
+  }
+
+  public getSupportInterfacePort(): SupportInterfacePort {
+    this.supportInterfacePortInstance ??= {
+      getReport: () => this.supportInterfaceReport,
+      isBusy: () => this.supportInterfaceBusy,
+      isStandardSupportsEnabled: () => this.isStandardSupportsEnabledOnProject(),
+      subscribe: (listener) => {
+        this.supportInterfaceListeners.add(listener);
+        return () => {
+          this.supportInterfaceListeners.delete(listener);
+        };
+      },
+      refresh: () => this.refreshSupportInterfaceEvaluation(),
+      setSupportsOff: () => this.clearSupportInterface({ keepStandardSupports: false }),
+      setStandardSupports: () => this.clearSupportInterface({ keepStandardSupports: true }),
+      applyEasyRelease: (opts) => this.applySupportInterface(opts),
+      fixConflict: (code) => this.fixSupportInterfaceConflict(code),
+    };
+    return this.supportInterfacePortInstance;
+  }
+
+  // ---- Short Prime Tower (No Sparse Layers) -------------------------------
+  private shortPrimeTowerEvaluation: ShortPrimeTowerEvaluation | null = null;
+  private readonly shortPrimeTowerEvaluationsByPlate = new Map<PlateId, ShortPrimeTowerEvaluation>();
+  private shortPrimeTowerBusy = false;
+  private shortPrimeTowerRefreshToken = 0;
+  private shortPrimeTowerExcludedCorners: WipeTowerBiasWire[] = [];
+  private shortPrimeTowerLastFailure: ShortPrimeTowerVerification | null = null;
+  private readonly shortPrimeTowerListeners = new Set<() => void>();
+  private shortPrimeTowerPortInstance: ShortPrimeTowerPort | null = null;
+
+  private emitShortPrimeTowerChange(): void {
+    for (const listener of this.shortPrimeTowerListeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore broken UI subscribers.
+      }
+    }
+    if (this.xrShell?.state.activePanel === 'settings') {
+      this.xrShell.draw('inspector');
+    }
+  }
+
+  public async refreshShortPrimeTowerEvaluation(plateId?: PlateId): Promise<ShortPrimeTowerEvaluation> {
+    const targetPlateId = plateId ?? this.activePlateId;
+    if (this.disposed) {
+      return this.shortPrimeTowerEvaluation ?? fallbackEvaluation(targetPlateId);
+    }
+    const token = ++this.shortPrimeTowerRefreshToken;
+    try {
+      const evaluation = await this.canonicalProject.evaluateShortPrimeTower({
+        plateId: targetPlateId,
+        excludedCorners: [],
+      });
+      if (this.disposed) return evaluation;
+      this.shortPrimeTowerEvaluationsByPlate.set(targetPlateId, evaluation);
+      if (targetPlateId === this.activePlateId && token === this.shortPrimeTowerRefreshToken) {
+        this.shortPrimeTowerEvaluation = evaluation;
+        this.rebuildWipeTowerGhost();
+        this.recomputePreflight();
+        this.emitShortPrimeTowerChange();
+      }
+      return evaluation;
+    } catch {
+      return this.shortPrimeTowerEvaluation ?? fallbackEvaluation(targetPlateId);
+    }
+  }
+
+  public async applyShortPrimeTower(options?: {
+    readonly plateId?: string;
+    readonly excludedCorners?: readonly WipeTowerBiasWire[];
+  }): Promise<ShortPrimeTowerActionOutcome> {
+    const targetPlateId = (options?.plateId ?? this.activePlateId) as PlateId;
+    if (this.disposed) {
+      return { ok: false, evaluation: fallbackEvaluation(targetPlateId), reasonCode: 'disposed' };
+    }
+    this.shortPrimeTowerBusy = true;
+    this.emitShortPrimeTowerChange();
+    try {
+      const guard = this.canonicalProject.captureSessionGuard();
+      const snapshot = this.canonicalProject.getProjectSnapshot();
+      const reply = await this.canonicalProject.planEnableShortPrimeTower({
+        plateId: targetPlateId,
+        guard: { sourceRevision: snapshot.revision, sourceHash: snapshot.hash },
+        excludedCorners: options?.excludedCorners ?? [],
+      });
+      this.shortPrimeTowerEvaluationsByPlate.set(targetPlateId, reply.evaluation);
+      if (targetPlateId === this.activePlateId) {
+        this.shortPrimeTowerEvaluation = reply.evaluation;
+      }
+      if (reply.kind === 'refused') {
+        this.setStatus(
+          t('workspace.shortPrimeTower.refused', 'Short Prime Tower cannot be enabled ({reason}).', {
+            reason: reply.code,
+          }),
+        );
+        return { ok: false, evaluation: reply.evaluation, reasonCode: reply.code };
+      }
+      if (reply.kind === 'plan' && reply.commands.length > 0) {
+        const result = await this.canonicalProject.executeSupportInterfaceBatch(
+          reply.commands as Parameters<CanonicalWorkspaceController['executeSupportInterfaceBatch']>[0],
+          reply.undoLabel,
+          { guard },
+        );
+        if (result.changed) {
+          this.shortPrimeTowerLastFailure = null;
+          this.canonicalProject.setShortTowerWitness(targetPlateId, undefined);
+          this.rebuildWipeTowerGhost();
+          this.recomputePreflight();
+          this.onProfileChanged?.();
+        }
+      }
+      const latest = await this.refreshShortPrimeTowerEvaluation(targetPlateId);
+      this.setStatus(
+        t(
+          'workspace.shortPrimeTower.enabled',
+          'Short Prime Tower enabled with verified printhead and gantry clearance. Undo restores all changes in one step.',
+        ),
+      );
+      return { ok: true, evaluation: latest };
+    } catch (error) {
+      this.setStatus(
+        t('workspace.shortPrimeTower.enableFailed', 'Short Prime Tower failed: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return {
+        ok: false,
+        evaluation: this.shortPrimeTowerEvaluation ?? fallbackEvaluation(targetPlateId),
+        reasonCode: 'error',
+      };
+    } finally {
+      this.shortPrimeTowerBusy = false;
+      this.emitShortPrimeTowerChange();
+    }
+  }
+
+  public async disableShortPrimeTower(options?: { readonly plateId?: string }): Promise<ShortPrimeTowerActionOutcome> {
+    const targetPlateId = (options?.plateId ?? this.activePlateId) as PlateId;
+    if (this.disposed) {
+      return { ok: false, evaluation: fallbackEvaluation(targetPlateId), reasonCode: 'disposed' };
+    }
+    this.shortPrimeTowerBusy = true;
+    this.emitShortPrimeTowerChange();
+    try {
+      const guard = this.canonicalProject.captureSessionGuard();
+      const snapshot = this.canonicalProject.getProjectSnapshot();
+      const reply = await this.canonicalProject.planDisableShortPrimeTower({
+        plateId: targetPlateId,
+        guard: { sourceRevision: snapshot.revision, sourceHash: snapshot.hash },
+      });
+      this.shortPrimeTowerEvaluationsByPlate.set(targetPlateId, reply.evaluation);
+      if (targetPlateId === this.activePlateId) {
+        this.shortPrimeTowerEvaluation = reply.evaluation;
+      }
+      if (reply.kind === 'refused') {
+        return { ok: false, evaluation: reply.evaluation, reasonCode: reply.code };
+      }
+      if (reply.kind === 'plan' && reply.commands.length > 0) {
+        await this.canonicalProject.executeSupportInterfaceBatch(
+          reply.commands as Parameters<CanonicalWorkspaceController['executeSupportInterfaceBatch']>[0],
+          reply.undoLabel,
+          { guard },
+        );
+      }
+      this.shortPrimeTowerExcludedCorners = [];
+      this.shortPrimeTowerLastFailure = null;
+      this.canonicalProject.setShortTowerWitness(targetPlateId, undefined);
+      this.rebuildWipeTowerGhost();
+      this.recomputePreflight();
+      const latest = await this.refreshShortPrimeTowerEvaluation(targetPlateId);
+      this.setStatus(t('workspace.shortPrimeTower.disabled', 'Switched back to a full-height prime tower.'));
+      return { ok: true, evaluation: latest };
+    } catch (error) {
+      this.setStatus(
+        t('workspace.shortPrimeTower.disableFailed', 'Could not disable Short Prime Tower: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return {
+        ok: false,
+        evaluation: this.shortPrimeTowerEvaluation ?? fallbackEvaluation(targetPlateId),
+        reasonCode: 'error',
+      };
+    } finally {
+      this.shortPrimeTowerBusy = false;
+      this.emitShortPrimeTowerChange();
+    }
+  }
+
+  public async retryShortPrimeTowerAnotherCorner(): Promise<boolean> {
+    const snapshot = this.canonicalProject.getProjectSnapshot();
+    const plate = snapshot.state.plates.find((candidate) => candidate.id === this.activePlateId);
+    const env = this.shortPrimeTowerEvaluation?.envelope;
+    if (plate?.wipeTower && env) {
+      const currentCorner = cornerOfTowerPosition(env.bedRectMm, plate.wipeTower.positionMm);
+      if (
+        !this.shortPrimeTowerExcludedCorners.includes(currentCorner) &&
+        this.shortPrimeTowerExcludedCorners.length < 4
+      ) {
+        this.shortPrimeTowerExcludedCorners = [...this.shortPrimeTowerExcludedCorners, currentCorner];
+      }
+    }
+    const outcome = await this.applyShortPrimeTower({
+      plateId: this.activePlateId,
+      excludedCorners: this.shortPrimeTowerExcludedCorners,
+    });
+    if (!outcome.ok) return false;
+    await this.sliceNow();
+    return true;
+  }
+
+  public focusShortTowerWitness(): void {
+    const blockingId = this.shortPrimeTowerEvaluation?.blockingObjectIds[0];
+    if (blockingId) {
+      void this.revealObjectsTreeEntity({ kind: 'object', id: blockingId as ObjectId });
+      return;
+    }
+    void this.revealObjectsTreeEntity({ kind: 'plate', id: this.activePlateId });
+  }
+
+  public getShortPrimeTowerPort(): ShortPrimeTowerPort {
+    this.shortPrimeTowerPortInstance ??= {
+      getEvaluation: () => this.shortPrimeTowerEvaluation,
+      getLastVerificationFailure: () => this.shortPrimeTowerLastFailure,
+      getBlockingObjectLabel: (objectId: string) => {
+        const snap = this.canonicalProject.getProjectSnapshot();
+        for (const plate of snap.state.plates) {
+          const obj = plate.objects.find((candidate) => candidate.id === objectId);
+          if (obj) return obj.name;
+        }
+        return undefined;
+      },
+      isBusy: () => this.shortPrimeTowerBusy,
+      subscribe: (listener) => {
+        this.shortPrimeTowerListeners.add(listener);
+        return () => {
+          this.shortPrimeTowerListeners.delete(listener);
+        };
+      },
+      refresh: () => this.refreshShortPrimeTowerEvaluation(),
+      enable: (opts) => this.applyShortPrimeTower(opts),
+      disable: () => this.disableShortPrimeTower(),
+      retryAnotherCornerAndReslice: () => this.retryShortPrimeTowerAnotherCorner(),
+      showCollision: () => this.focusShortTowerWitness(),
+    };
+    return this.shortPrimeTowerPortInstance;
   }
 
   private xrStepButton(label: string, onPress: () => void): UIPanel {
@@ -10158,14 +10902,29 @@ export class OrcaWorkspace extends xb.Script {
    * anything leaves the browser than to hand back a print that fails on the bed.
    */
   private attestedEngineCanSliceProject(route: Extract<AttestedProjectRoute, { attested: true }>): boolean {
-    if (engineSupports(route.engine, 'wave-overhangs') || !this.canonicalProject.usesWaveOverhangs()) return true;
-    this.setStatus(
-      t(
-        'workspace.orcaWorkspace.engineLacksWaveOverhangs',
-        'slice failed: wave overhangs are on, but the external slicer runs the native Snapmaker Orca CLI, which has no wave-overhang support and would print those overhangs as if they were off. Disable the external slicer to slice in the browser engine, or turn wave overhangs off.',
-      ),
+    if (!engineSupports(route.engine, 'wave-overhangs') && this.canonicalProject.usesWaveOverhangs()) {
+      this.setStatus(
+        t(
+          'workspace.orcaWorkspace.engineLacksWaveOverhangs',
+          'slice failed: wave overhangs are on, but the external slicer runs the native Snapmaker Orca CLI, which has no wave-overhang support and would print those overhangs as if they were off. Disable the external slicer to slice in the browser engine, or turn wave overhangs off.',
+        ),
+      );
+      return false;
+    }
+    const state = this.canonicalProject.getProjectSnapshot().state;
+    const usesShortTower = state.plates.some(
+      (plate) => plate.wipeTower?.enabled && effectivePlateNoSparseLayers(state, plate),
     );
-    return false;
+    if (usesShortTower && !engineSupports(route.engine, 'safe-no-sparse-tower')) {
+      this.setStatus(
+        t(
+          'workspace.orcaWorkspace.engineLacksShortPrimeTower',
+          'slice failed: Short Prime Tower is on, but this slicer route does not attest safe no-sparse-layers support (patch 0005). Disable the external slicer or switch to a full-height prime tower.',
+        ),
+      );
+      return false;
+    }
+    return true;
   }
 
   public async sliceNow() {
@@ -10176,16 +10935,37 @@ export class OrcaWorkspace extends xb.Script {
       return false;
     });
     if (!route) return;
+    const supportReport = await this.refreshSupportInterfaceEvaluation();
+    if (supportReport.status === 'conflict' && supportReport.conflicts.length > 0) {
+      this.setStatus(
+        t(
+          'workspace.supportInterface.sliceBlockedConflict',
+          'Slice blocked: resolve the support interface conflict in Process settings before slicing.',
+        ),
+      );
+      return;
+    }
+    await this.refreshShortPrimeTowerEvaluation(this.activePlateId);
     const startedAt = performance.now();
     const preflight = this.createLiveProfilePreflight();
+    const outputVerifier: SliceOutputVerifierPort = {
+      verify: async (input) => {
+        const { createRustShortTowerOutputVerifier } = await import('../slicer/core/RustShortTowerVerifier');
+        return createRustShortTowerOutputVerifier({
+          evaluateShortPrimeTower: (plateId) => this.canonicalProject.evaluateShortPrimeTower({ plateId }),
+        }).verify(input);
+      },
+    };
     const slicer = new CanonicalWorkspaceSlicer({
       workspace: this.canonicalProject,
       client: this.slicer,
       thumbnails: this.thumbnailPort(),
       route: route.route,
       externalEngine: route.externalEngine,
+      engineKind: route.engine,
       maxThreads: 4,
       preflight,
+      outputVerifier,
     });
     this.activeCanonicalSlicer = slicer;
     const unsubscribe = slicer.subscribe((status) => this.renderCanonicalSliceStatus(status));
@@ -10196,6 +10976,9 @@ export class OrcaWorkspace extends xb.Script {
       const plate = result.plates[0];
       if (!plate) throw new Error('The canonical slicer returned no active-plate output.');
       const gcode = new TextDecoder('utf-8', { fatal: true }).decode(plate.gcode);
+      this.shortPrimeTowerLastFailure = null;
+      this.shortPrimeTowerExcludedCorners = [];
+      this.canonicalProject.setShortTowerWitness(plate.plateId, undefined);
       this.publishedGcode = {
         gcode,
         outputHash: plate.outputHash,
@@ -10205,6 +10988,9 @@ export class OrcaWorkspace extends xb.Script {
           sourceHash: result.sourceHash,
           sourceAssetHash: result.sourceAssetHash,
         },
+        ...(plate.shortPrimeTowerVerification
+          ? { shortPrimeTowerVerification: plate.shortPrimeTowerVerification }
+          : {}),
       };
       if (!this.revalidatePublishedGcode()) {
         throw new Error('The project changed while slicing; the stale result was discarded. Slice again.');
@@ -10224,6 +11010,12 @@ export class OrcaWorkspace extends xb.Script {
       return;
     } catch (e) {
       if (e instanceof SlicePreflightError) this.publishPreflightResult(e.result);
+      if (e instanceof ShortPrimeTowerVerificationError) {
+        this.shortPrimeTowerLastFailure = e.verification;
+        this.canonicalProject.setShortTowerWitness(this.activePlateId, e.verification.witness);
+        this.rebuildWipeTowerGhost();
+        this.emitShortPrimeTowerChange();
+      }
       this.setStatus(`slice failed: ${(e as Error).message}`);
       this.revalidatePublishedGcode();
     } finally {
@@ -10249,14 +11041,29 @@ export class OrcaWorkspace extends xb.Script {
     });
     if (!route) return 0;
     const startedAt = performance.now();
+    for (const plate of this.canonicalProject.getSummary().plates) {
+      if (plate.printable && plate.instanceCount > 0) {
+        await this.refreshShortPrimeTowerEvaluation(plate.id);
+      }
+    }
+    const outputVerifier: SliceOutputVerifierPort = {
+      verify: async (input) => {
+        const { createRustShortTowerOutputVerifier } = await import('../slicer/core/RustShortTowerVerifier');
+        return createRustShortTowerOutputVerifier({
+          evaluateShortPrimeTower: (plateId) => this.canonicalProject.evaluateShortPrimeTower({ plateId }),
+        }).verify(input);
+      },
+    };
     const slicer = new CanonicalWorkspaceSlicer({
       workspace: this.canonicalProject,
       client: this.slicer,
       thumbnails: this.thumbnailPort(),
       route: route.route,
       externalEngine: route.externalEngine,
+      engineKind: route.engine,
       maxThreads: 4,
       preflight: this.createLiveProfilePreflight(),
+      outputVerifier,
     });
     this.activeCanonicalSlicer = slicer;
     const unsubscribe = slicer.subscribe((status) => this.renderCanonicalSliceStatus(status));
@@ -10273,7 +11080,14 @@ export class OrcaWorkspace extends xb.Script {
       const decoder = new TextDecoder('utf-8', { fatal: true });
       const plates = new Map<
         PlateId,
-        { gcode: string; outputHash: string; plateId: PlateId; byteLength: number; warnings: readonly string[] }
+        {
+          gcode: string;
+          outputHash: string;
+          plateId: PlateId;
+          byteLength: number;
+          warnings: readonly string[];
+          shortPrimeTowerVerification?: ShortPrimeTowerVerification;
+        }
       >();
       for (const plate of result.plates) {
         plates.set(plate.plateId, {
@@ -10282,12 +11096,23 @@ export class OrcaWorkspace extends xb.Script {
           plateId: plate.plateId,
           byteLength: plate.gcode.byteLength,
           warnings: plate.warnings,
+          ...(plate.shortPrimeTowerVerification
+            ? { shortPrimeTowerVerification: plate.shortPrimeTowerVerification }
+            : {}),
         });
       }
       this.publishedPlateGcode = { plates, guard };
       const active = plates.get(this.activePlateId) ?? [...plates.values()][0];
       this.publishedGcode = active
-        ? { gcode: active.gcode, outputHash: active.outputHash, plateId: active.plateId, guard }
+        ? {
+            gcode: active.gcode,
+            outputHash: active.outputHash,
+            plateId: active.plateId,
+            guard,
+            ...(active.shortPrimeTowerVerification
+              ? { shortPrimeTowerVerification: active.shortPrimeTowerVerification }
+              : {}),
+          }
         : null;
       if (!this.revalidatePublishedGcode()) {
         this.publishedPlateGcode = null;
@@ -10304,6 +11129,12 @@ export class OrcaWorkspace extends xb.Script {
       return plates.size;
     } catch (error) {
       if (error instanceof SlicePreflightError) this.publishPreflightResult(error.result);
+      if (error instanceof ShortPrimeTowerVerificationError) {
+        this.shortPrimeTowerLastFailure = error.verification;
+        this.canonicalProject.setShortTowerWitness(this.activePlateId, error.verification.witness);
+        this.rebuildWipeTowerGhost();
+        this.emitShortPrimeTowerChange();
+      }
       this.setStatus(`slice failed: ${(error as Error).message}`);
       this.revalidatePublishedGcode();
       return 0;

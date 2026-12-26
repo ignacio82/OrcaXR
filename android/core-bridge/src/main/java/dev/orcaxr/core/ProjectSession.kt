@@ -290,6 +290,31 @@ class ProjectSession internal constructor(handle: Long) : ProjectHandle(handle) 
     fun auditPrintability(request: ProjectIntents.PrintabilityAuditRequest): ProjectIntents.PrintabilityReport = read {
         ProjectIntents.decodePrintabilityReport(NativeProject.sessionAuditPrintability(it, ProjectIntents.encodePrintabilityAuditRequest(request)))
     }
+    /** Single tagged Easy-Release Support Interface RPC over the active session. */
+    fun supportInterface(
+        request: ProjectIntents.SupportInterfaceRequest,
+        catalog: ProfileCatalog? = null,
+    ): ProjectIntents.SupportInterfaceReply = read {
+        val catalogRef = catalog?.reference() ?: 0L
+        ProjectIntents.decodeSupportInterfaceReply(
+            NativeProject.sessionSupportInterface(
+                it,
+                catalogRef,
+                ProjectIntents.encodeSupportInterfaceRequest(request),
+            ),
+        )
+    }
+    /** Clearance-checked Short Prime Tower (No Sparse Layers) query and planner. */
+    fun shortPrimeTower(
+        request: ProjectIntents.ShortPrimeTowerRequest,
+    ): ProjectIntents.ShortPrimeTowerReply = read {
+        ProjectIntents.decodeShortPrimeTowerReply(
+            NativeProject.sessionShortPrimeTower(
+                it,
+                ProjectIntents.encodeShortPrimeTowerRequest(request),
+            ),
+        )
+    }
     /** Per-instance, per-volume exact 1:1 facet risk bitmasks for 3D heat-map rendering. */
     fun auditPrintabilityOverlay(request: ProjectIntents.PrintabilityRiskOverlayRequest): PrintabilityOverlayResult = read { handle ->
         val overlayHandle = NativeProject.sessionAuditPrintabilityOverlay(
@@ -1050,6 +1075,14 @@ class ProjectAsset internal constructor(handle: Long) : ProjectHandle(handle) {
     fun digest(): String = read { NativeProject.assetDigest(it) }
     fun read(start: Long, count: Long): ByteArray = read { NativeProject.assetRead(it, start, count) }
     fun metadata(maxBytes: Long): ProjectBytes = read { own(NativeProject.assetMetadata(it, maxBytes), ::ProjectBytes) }
+}
+
+/** Support-aware filament preset matcher backed by `orcaxr_project::settings::catalog`. */
+object FilamentPresetMatcher {
+    fun evaluate(request: ProjectIntents.FilamentPresetMatchRequest): ProjectIntents.FilamentPresetMatchReply =
+        ProjectIntents.decodeFilamentPresetMatchReply(
+            NativeProject.matchFilamentPreset(ProjectIntents.encodeFilamentPresetMatchRequest(request)),
+        )
 }
 class ProjectSelection internal constructor(handle: Long) : ProjectHandle(handle) {
     fun count(): Long = read { NativeProject.selectionCount(it) }

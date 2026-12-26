@@ -172,12 +172,13 @@ export function stableCycleGroupsFromToolIds(
 export function serializeFullSpectrumDefinition(
   filament: MixedFilament,
   physicalFilaments: readonly PhysicalFilament[],
+  slotOverride?: ReadonlyMap<PhysicalFilamentId, number>,
 ): string {
   const recipe = filament.fullSpectrum;
   if (!recipe) throw new FullSpectrumRecipeValidationError(`Mixed filament ${filament.id} has no exact engine state`);
   validatePhysicalLibrary(physicalFilaments);
   validateUnsigned64(recipe.upstreamStableId);
-  const slots = physicalSlotMap(physicalFilaments);
+  const slots = slotOverride ?? physicalSlotMap(physicalFilaments);
 
   let componentAId = recipe.componentAId;
   let componentBId = recipe.componentBId;

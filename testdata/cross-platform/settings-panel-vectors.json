@@ -31,7 +31,7 @@
     },
     {
       "path": "web/src/ui/dom/mountSettingsEditors.ts",
-      "sha256": "e29e73bc650063c5269532484942931267f20d8d5e18ab95db5619c9c5107303"
+      "sha256": "7814977f2f3c2b651c2dba66c54fc3c516b4a21bc9e08ad2d186485a2935fcc9"
     },
     {
       "path": "web/src/project/objects/layerRangeEditor.ts",
@@ -55,7 +55,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
+      "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
     }
   ],
   "foldings": {

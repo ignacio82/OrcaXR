@@ -9,7 +9,7 @@
     "maxNodes": 4194304,
     "maxDepth": 16
   },
-  "bulkRoots": ["PrinterStorageResult", "PrintHistoryResult", "PrintHistoryJob", "PrintHistoryJobView", "GcodeAssessment", "ConsolePlan", "ConsoleResult", "MacroInvocation", "CameraListResult", "PrinterCamera", "CameraSnapshotRequest", "CameraSnapshotPlan", "CameraSnapshotFinish", "CameraFailure", "CameraMechanismsRequest", "CameraDescribeRequest", "CameraFrameRequest", "OptionalPrinterReplyText", "RememberedCredentials", "ExternalSlicerAttestationPlan", "ExternalSlicerReply", "ExternalSlicerAttestation", "ExternalSlicerPlan", "ExternalSlicerSubmitRead", "ExternalSlicerSubmission", "ExternalSlicerPollRead", "ExternalSlicerPollStep", "ExternalSlicerCancelRead", "ExternalSlicerCancelStep", "ExternalSlicerArtifactRead", "ExternalSlicerArtifact", "ExternalSlicerDownloadRead", "ExternalSlicerDownloadStep", "CalibrationDefinitionsRequest", "CalibrationDefinitionsReply", "CalibrationFormRequest", "CalibrationFormReply", "CalibrationInstructionsRequest", "CalibrationInstructionsReply", "CalibrationHistoryRequest", "CalibrationHistoryReply", "CalibrationApplyRequest", "CalibrationApplyReply", "PrintabilityRiskOverlayReply", "BestOrientationReply", "ExcludeObjectState", "ExcludeObjectCommandRequest", "SpoolmanInventory", "SpoolmanCheckRequest"],
+  "bulkRoots": ["PrinterStorageResult", "PrintHistoryResult", "PrintHistoryJob", "PrintHistoryJobView", "GcodeAssessment", "ConsolePlan", "ConsoleResult", "MacroInvocation", "CameraListResult", "PrinterCamera", "CameraSnapshotRequest", "CameraSnapshotPlan", "CameraSnapshotFinish", "CameraFailure", "CameraMechanismsRequest", "CameraDescribeRequest", "CameraFrameRequest", "OptionalPrinterReplyText", "RememberedCredentials", "ExternalSlicerAttestationPlan", "ExternalSlicerReply", "ExternalSlicerAttestation", "ExternalSlicerPlan", "ExternalSlicerSubmitRead", "ExternalSlicerSubmission", "ExternalSlicerPollRead", "ExternalSlicerPollStep", "ExternalSlicerCancelRead", "ExternalSlicerCancelStep", "ExternalSlicerArtifactRead", "ExternalSlicerArtifact", "ExternalSlicerDownloadRead", "ExternalSlicerDownloadStep", "CalibrationDefinitionsRequest", "CalibrationDefinitionsReply", "CalibrationFormRequest", "CalibrationFormReply", "CalibrationInstructionsRequest", "CalibrationInstructionsReply", "CalibrationHistoryRequest", "CalibrationHistoryReply", "CalibrationApplyRequest", "CalibrationApplyReply", "PrintabilityRiskOverlayReply", "BestOrientationReply", "ExcludeObjectState", "ExcludeObjectCommandRequest", "SpoolmanInventory", "SpoolmanCheckRequest", "SupportInterfaceRequest", "SupportInterfaceReply", "FilamentPresetMatchRequest", "FilamentPresetMatchReply", "ShortPrimeTowerRequest", "ShortPrimeTowerReply"],
   "description": "Prepared project commands, session messages and slice preflight exchanges. Text is lossless UTF-16 units. Project transport, command format and persisted schema versions are distinct.",
   "definitions": {
     "Unit": {
@@ -385,6 +385,14 @@
         "value": "EditText"
       }
     },
+    "PatchFlag": {
+      "kind": "union",
+      "variants": {
+        "keep": "Empty",
+        "clear": "Empty",
+        "value": "Flag"
+      }
+    },
     "AddLayerEvent": {
       "kind": "object",
       "fields": {
@@ -620,6 +628,19 @@
       "min": 0,
       "max": 9007199254740991
     },
+    "JsonText": {
+      "kind": "array",
+      "items": "Unit",
+      "min": 0,
+      "max": 131072
+    },
+    "OptionalJsonText": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "JsonText"
+      }
+    },
     "PrinterSlot": {
       "kind": "object",
       "fields": {
@@ -627,7 +648,11 @@
         "color": "EditText",
         "material": "EditText",
         "subType": "OptionalText",
-        "vendor": "OptionalText"
+        "vendor": "OptionalText",
+        "presetId": "OptionalText",
+        "presetHash": "OptionalText",
+        "nozzleDiameterMm": "OptionalFinite",
+        "config": "OptionalJsonText"
       }
     },
     "PrinterSlots": {
@@ -641,19 +666,6 @@
       "fields": {
         "slots": "PrinterSlots",
         "newFilamentIds": "OptionalIds"
-      }
-    },
-    "JsonText": {
-      "kind": "array",
-      "items": "Unit",
-      "min": 0,
-      "max": 131072
-    },
-    "OptionalJsonText": {
-      "kind": "union",
-      "variants": {
-        "absent": "Empty",
-        "value": "JsonText"
       }
     },
     "Weights": {
@@ -839,7 +851,8 @@
       "kind": "object",
       "fields": {
         "filamentId": "Id",
-        "replacementFilamentId": "OptionalId"
+        "replacementFilamentId": "OptionalId",
+        "clearSupportReferences": "Flag"
       }
     },
     "SourceRevision": {
@@ -1013,7 +1026,8 @@
         "enabled": "Flag",
         "positionMm": "PlanarPosition",
         "rotationDeg": "Finite",
-        "filamentId": "OptionalId"
+        "filamentId": "OptionalId",
+        "noSparseLayers": "PatchFlag"
       }
     },
     "OptionalWipeTower": {
@@ -1558,7 +1572,12 @@
         "wipeTowerRequiresRelativeE",
         "wipeTowerOozePreventionConflict",
         "wipeTowerMixedExtruderDiameters",
-        "unsafeCustomGcode"
+        "unsafeCustomGcode",
+        "wipeTowerShortClearanceConflict",
+        "wipeTowerShortUnverifiedPrinter",
+        "wipeTowerShortIncompatibleMode",
+        "wipeTowerShortCustomGcode",
+        "wipeTowerShortEngineUnsupported"
       ]
     },
     "PreflightSeverity": {
@@ -1577,7 +1596,9 @@
         "chooseFilament",
         "chooseProfile",
         "editCustomGcode",
-        "disableWipeTower"
+        "disableWipeTower",
+        "autoPlaceShortTower",
+        "disableShortTower"
       ]
     },
     "PreflightEntity": {
@@ -3730,6 +3751,97 @@
         "plateId": "Id"
       }
     },
+    "ShortTowerExtents": {
+      "kind": "object",
+      "fields": {
+        "negX": "Finite",
+        "posX": "Finite",
+        "negY": "Finite",
+        "posY": "Finite"
+      }
+    },
+    "GantryYBand": {
+      "kind": "object",
+      "fields": {
+        "negY": "Finite",
+        "posY": "Finite"
+      }
+    },
+    "WipeTowerRectList": {
+      "kind": "array",
+      "items": "WipeTowerRect",
+      "min": 0,
+      "max": 8
+    },
+    "ClearanceEnvelope": {
+      "kind": "object",
+      "fields": {
+        "bedRectMm": "WipeTowerRect",
+        "maxSafeZMm": "Finite",
+        "shroudExtentsMm": "ShortTowerExtents",
+        "gantryRodClearanceMm": "Finite",
+        "gantryYBandMm": "GantryYBand",
+        "dockMacroSafeZMarginMm": "Finite",
+        "startPurgeKeepoutsMm": "WipeTowerRectList",
+        "bedExcludeRectsMm": "WipeTowerRectList",
+        "expectedTowerRectMm": "OptionalWipeTowerRect"
+      }
+    },
+    "OptionalClearanceEnvelope": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ClearanceEnvelope"
+      }
+    },
+    "ShortTowerFailureMode": {
+      "kind": "enum",
+      "values": [
+        "toolheadShroud",
+        "gantryRodBand",
+        "opaqueMacroLowZ",
+        "unknownOpaqueMacro",
+        "lowZUnknownXy",
+        "missingLayerMarkers",
+        "unclosedPrimeTower",
+        "layerZeroFootprintOverlap",
+        "budgetExceeded"
+      ]
+    },
+    "ShortTowerWitness": {
+      "kind": "object",
+      "fields": {
+        "lineNumber": "Counter",
+        "failureMode": "ShortTowerFailureMode",
+        "nozzleXyzMm": "Vector",
+        "obstacleXyzMm": "Vector",
+        "requiredClearanceMm": "Finite",
+        "actualClearanceMm": "Finite"
+      }
+    },
+    "OptionalShortTowerWitness": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ShortTowerWitness"
+      }
+    },
+    "ShortTowerEnvelope": {
+      "kind": "object",
+      "fields": {
+        "shroudBoxMm": "WipeTowerRect",
+        "gantryBandBoxMm": "WipeTowerRect",
+        "safeHeightCeilingMm": "Finite",
+        "witness": "OptionalShortTowerWitness"
+      }
+    },
+    "OptionalShortTowerEnvelope": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ShortTowerEnvelope"
+      }
+    },
     "WipeTowerGhost": {
       "kind": "object",
       "fields": {
@@ -3737,7 +3849,8 @@
         "widthMm": "Finite",
         "heightMm": "Finite",
         "standIn": "Flag",
-        "marginMm": "Finite"
+        "marginMm": "Finite",
+        "shortTowerEnvelope": "OptionalShortTowerEnvelope"
       }
     },
     "WipeTowerGhostRefusalCode": {
@@ -5368,7 +5481,8 @@
         "tools": "ToolIndices",
         "multiMaterial": "Flag",
         "declaredColors": "TextList",
-        "declaredMaterials": "TextList"
+        "declaredMaterials": "TextList",
+        "declaredSupportFlags": "TextList"
       }
     },
     "MoonrakerFilamentSlot": {
@@ -5377,6 +5491,7 @@
         "slotIndex": "Counter",
         "colorHex": "EditText",
         "material": "EditText",
+        "materialRaw": "OptionalText",
         "subType": "OptionalText",
         "vendor": "EditText"
       }
@@ -5605,6 +5720,31 @@
         "value": "PrintFileIdentity"
       }
     },
+    "ShortTowerVerificationStatus": {
+      "kind": "enum",
+      "values": [
+        "passed",
+        "blocked",
+        "unverifiable"
+      ]
+    },
+    "ShortPrimeTowerVerification": {
+      "kind": "object",
+      "fields": {
+        "enabled": "Flag",
+        "status": "ShortTowerVerificationStatus",
+        "gcodeOutputHash": "EditText",
+        "hardwareProfileId": "OptionalText",
+        "witness": "OptionalShortTowerWitness"
+      }
+    },
+    "OptionalShortPrimeTowerVerification": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ShortPrimeTowerVerification"
+      }
+    },
     "PrintWorkflowIntent": {
       "kind": "object",
       "fields": {
@@ -5612,7 +5752,8 @@
         "byteLength": "Counter",
         "plateName": "EditText",
         "usage": "GcodeToolUsage",
-        "outputHash": "EditText"
+        "outputHash": "EditText",
+        "shortPrimeTowerVerification": "OptionalShortPrimeTowerVerification"
       }
     },
     "PrinterUpload": {
@@ -5749,7 +5890,8 @@
         "preparationUncertain",
         "startUncertain",
         "staleContext",
-        "invalidTarget"
+        "invalidTarget",
+        "shortPrimeTowerBlocked"
       ]
     },
     "PrintWorkflowFailure": {
@@ -7709,7 +7851,8 @@
     "PrintabilityAuditRequest": {
       "kind": "object",
       "fields": {
-        "plateId": "OptionalId"
+        "plateId": "OptionalId",
+        "externalSlots": "MoonrakerFilamentSlots"
       }
     },
     "PrintabilityRemediationKind": {
@@ -8105,6 +8248,385 @@
         "entries": "ModelColorUsageEntries",
         "remainingFilamentBudget": "Counter"
       }
+    },
+    "SupportInterfaceStatus": {
+      "kind": "enum",
+      "values": [
+        "emptyPlate",
+        "unavailable",
+        "off",
+        "active",
+        "partial",
+        "conflict"
+      ]
+    },
+    "MachineSupportCapability": {
+      "kind": "enum",
+      "values": [
+        "multiHeadToolchanger",
+        "unsupportedHardware"
+      ]
+    },
+    "SupportInterfaceScope": {
+      "kind": "enum",
+      "values": [
+        "project",
+        "perObject"
+      ]
+    },
+    "OptionalSupportInterfaceScope": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "SupportInterfaceScope"
+      }
+    },
+    "SupportRemovalMethod": {
+      "kind": "enum",
+      "values": [
+        "peelOff",
+        "waterSoluble",
+        "solventSoluble"
+      ]
+    },
+    "SupportCandidateSource": {
+      "kind": "enum",
+      "values": [
+        "inProject",
+        "printerUnsynced"
+      ]
+    },
+    "SupportInterfaceCandidate": {
+      "kind": "object",
+      "fields": {
+        "slot": "Counter",
+        "filamentId": "OptionalId",
+        "source": "SupportCandidateSource",
+        "adoptable": "Flag",
+        "matchedPresetId": "OptionalText",
+        "materialFamily": "EditText",
+        "displayName": "EditText",
+        "removalMethod": "SupportRemovalMethod",
+        "priority": "Counter",
+        "blockedReasonCode": "OptionalText"
+      }
+    },
+    "SupportInterfaceCandidateList": {
+      "kind": "array",
+      "items": "SupportInterfaceCandidate",
+      "min": 0,
+      "max": 64
+    },
+    "SupportInterfaceObjectIds": {
+      "kind": "array",
+      "items": "Id",
+      "min": 0,
+      "max": 2048
+    },
+    "SupportInterfacePolymerGroup": {
+      "kind": "object",
+      "fields": {
+        "polymerFamily": "EditText",
+        "activeSlot": "OptionalCounter",
+        "objectIds": "SupportInterfaceObjectIds",
+        "candidates": "SupportInterfaceCandidateList"
+      }
+    },
+    "SupportInterfacePolymerGroupList": {
+      "kind": "array",
+      "items": "SupportInterfacePolymerGroup",
+      "min": 0,
+      "max": 16
+    },
+    "SupportInterfaceLabels": {
+      "kind": "array",
+      "items": "Label",
+      "min": 0,
+      "max": 16
+    },
+    "SupportInterfaceSkippedObject": {
+      "kind": "object",
+      "fields": {
+        "objectId": "Id",
+        "reasonCode": "EditText",
+        "polymers": "SupportInterfaceLabels"
+      }
+    },
+    "SupportInterfaceSkippedObjectList": {
+      "kind": "array",
+      "items": "SupportInterfaceSkippedObject",
+      "min": 0,
+      "max": 2048
+    },
+    "SupportInterfaceDiagnostic": {
+      "kind": "object",
+      "fields": {
+        "code": "EditText",
+        "severity": "EditText",
+        "targetSlot": "OptionalCounter",
+        "objectIds": "SupportInterfaceObjectIds"
+      }
+    },
+    "SupportInterfaceDiagnosticList": {
+      "kind": "array",
+      "items": "SupportInterfaceDiagnostic",
+      "min": 0,
+      "max": 64
+    },
+    "SupportInterfaceImpactCodes": {
+      "kind": "array",
+      "items": "Label",
+      "min": 0,
+      "max": 32
+    },
+    "SupportInterfacePlanReport": {
+      "kind": "object",
+      "fields": {
+        "status": "SupportInterfaceStatus",
+        "customized": "Flag",
+        "scope": "OptionalSupportInterfaceScope",
+        "hardwareClass": "MachineSupportCapability",
+        "groups": "SupportInterfacePolymerGroupList",
+        "skippedObjects": "SupportInterfaceSkippedObjectList",
+        "eligibleUncoveredCount": "Counter",
+        "warnings": "SupportInterfaceDiagnosticList",
+        "conflicts": "SupportInterfaceDiagnosticList",
+        "impactCodes": "SupportInterfaceImpactCodes",
+        "wipeTowerClearanceMm": "OptionalFinite"
+      }
+    },
+    "SupportInterfaceBatchCommands": {
+      "kind": "array",
+      "items": "Command",
+      "min": 0,
+      "max": 2048
+    },
+    "SupportInterfaceEvaluateRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "OptionalId",
+        "externalSlots": "MoonrakerFilamentSlots"
+      }
+    },
+    "SupportInterfacePlanApplyRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "OptionalId",
+        "externalSlots": "MoonrakerFilamentSlots",
+        "candidateSlot": "OptionalCounter",
+        "polymerFamily": "OptionalText",
+        "targetObjectId": "OptionalId"
+      }
+    },
+    "SupportInterfacePlanClearRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "OptionalId",
+        "keepStandardSupports": "Flag"
+      }
+    },
+    "SupportInterfaceRequest": {
+      "kind": "union",
+      "variants": {
+        "evaluate": "SupportInterfaceEvaluateRequest",
+        "planApply": "SupportInterfacePlanApplyRequest",
+        "planClear": "SupportInterfacePlanClearRequest"
+      }
+    },
+    "SupportInterfaceEvaluatedReply": {
+      "kind": "object",
+      "fields": {
+        "report": "SupportInterfacePlanReport"
+      }
+    },
+    "SupportInterfacePlannedReply": {
+      "kind": "object",
+      "fields": {
+        "report": "SupportInterfacePlanReport",
+        "commands": "SupportInterfaceBatchCommands",
+        "undoLabel": "Label",
+        "requiresPrinterConfirm": "Flag",
+        "confirmSlot": "OptionalCounter",
+        "confirmPresetName": "OptionalText"
+      }
+    },
+    "SupportInterfaceRefusedReply": {
+      "kind": "object",
+      "fields": {
+        "report": "SupportInterfacePlanReport",
+        "reasonCode": "EditText"
+      }
+    },
+    "SupportInterfaceReply": {
+      "kind": "union",
+      "variants": {
+        "evaluated": "SupportInterfaceEvaluatedReply",
+        "planned": "SupportInterfacePlannedReply",
+        "refused": "SupportInterfaceRefusedReply"
+      }
+    },
+    "WipeTowerBiasList": {
+      "kind": "array",
+      "items": "WipeTowerBiasName",
+      "min": 0,
+      "max": 4
+    },
+    "ShortPrimeTowerBlockingIds": {
+      "kind": "array",
+      "items": "Id",
+      "min": 0,
+      "max": 64
+    },
+    "ShortPrimeTowerBatchCommands": {
+      "kind": "array",
+      "items": "Command",
+      "min": 1,
+      "max": 8
+    },
+    "ShortPrimeTowerStatus": {
+      "kind": "enum",
+      "values": [
+        "available",
+        "availableWithRelocation",
+        "enabledSafe",
+        "enabledNeedsRelocation",
+        "enabledBlocked",
+        "blocked",
+        "notNeededSingleMaterial",
+        "unavailableUnverifiedPrinter",
+        "unavailableCustomToolchangeGcode",
+        "unavailableIncompatibleMode"
+      ]
+    },
+    "ShortPrimeTowerEvaluateRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "excludedCorners": "WipeTowerBiasList"
+      }
+    },
+    "ShortPrimeTowerPlanEnableRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "excludedCorners": "WipeTowerBiasList",
+        "guard": "SettingsGuard"
+      }
+    },
+    "ShortPrimeTowerPlanDisableRequest": {
+      "kind": "object",
+      "fields": {
+        "plateId": "Id",
+        "guard": "SettingsGuard"
+      }
+    },
+    "ShortPrimeTowerRequest": {
+      "kind": "union",
+      "variants": {
+        "evaluate": "ShortPrimeTowerEvaluateRequest",
+        "planEnable": "ShortPrimeTowerPlanEnableRequest",
+        "planDisable": "ShortPrimeTowerPlanDisableRequest"
+      }
+    },
+    "ShortPrimeTowerEvaluation": {
+      "kind": "object",
+      "fields": {
+        "status": "ShortPrimeTowerStatus",
+        "reasonCode": "OptionalText",
+        "plateId": "Id",
+        "blockingObjectIds": "ShortPrimeTowerBlockingIds",
+        "clearanceDeficitMm": "OptionalFinite",
+        "suggestedPositionMm": "OptionalPlanarPosition",
+        "suggestedRotationDeg": "OptionalFinite",
+        "hardwareProfileLabel": "OptionalText",
+        "envelope": "OptionalClearanceEnvelope"
+      }
+    },
+    "ShortPrimeTowerPlannedReply": {
+      "kind": "object",
+      "fields": {
+        "evaluation": "ShortPrimeTowerEvaluation",
+        "commands": "ShortPrimeTowerBatchCommands",
+        "undoLabel": "Label"
+      }
+    },
+    "ShortPrimeTowerRefusedReply": {
+      "kind": "object",
+      "fields": {
+        "code": "EditText",
+        "evaluation": "ShortPrimeTowerEvaluation"
+      }
+    },
+    "ShortPrimeTowerReply": {
+      "kind": "union",
+      "variants": {
+        "evaluation": "ShortPrimeTowerEvaluation",
+        "plan": "ShortPrimeTowerPlannedReply",
+        "refused": "ShortPrimeTowerRefusedReply"
+      }
+    },
+    "FilamentPresetMatchCandidate": {
+      "kind": "object",
+      "fields": {
+        "presetId": "EditText",
+        "presetName": "EditText",
+        "material": "EditText",
+        "vendor": "OptionalText",
+        "isSupport": "Flag",
+        "isSoluble": "Flag"
+      }
+    },
+    "FilamentPresetMatchCandidates": {
+      "kind": "array",
+      "items": "FilamentPresetMatchCandidate",
+      "min": 0,
+      "max": 2048
+    },
+    "FilamentPresetMatchSlot": {
+      "kind": "object",
+      "fields": {
+        "material": "EditText",
+        "subType": "OptionalText",
+        "vendor": "OptionalText",
+        "materialRaw": "OptionalText"
+      }
+    },
+    "FilamentPresetMatchLookup": {
+      "kind": "object",
+      "fields": {
+        "candidates": "FilamentPresetMatchCandidates",
+        "slot": "FilamentPresetMatchSlot"
+      }
+    },
+    "FilamentPresetAgreesLookup": {
+      "kind": "object",
+      "fields": {
+        "candidate": "FilamentPresetMatchCandidate",
+        "slot": "FilamentPresetMatchSlot"
+      }
+    },
+    "FilamentPresetMatchRequest": {
+      "kind": "union",
+      "variants": {
+        "match": "FilamentPresetMatchLookup",
+        "agrees": "FilamentPresetAgreesLookup"
+      }
+    },
+    "FilamentPresetMatchResult": {
+      "kind": "object",
+      "fields": {
+        "presetId": "EditText",
+        "vendorMatched": "Flag",
+        "gradeMatched": "Flag"
+      }
+    },
+    "FilamentPresetMatchReply": {
+      "kind": "union",
+      "variants": {
+        "matched": "FilamentPresetMatchResult",
+        "unmatched": "Empty",
+        "agrees": "Flag"
+      }
     }
   },
   "roots": [
@@ -8401,7 +8923,13 @@
     "SpoolmanCheckRequest",
     "SpoolmanCheckReply",
     "ModelColorUsageRequest",
-    "ModelColorUsageReply"
+    "ModelColorUsageReply",
+    "SupportInterfaceRequest",
+    "SupportInterfaceReply",
+    "FilamentPresetMatchRequest",
+    "FilamentPresetMatchReply",
+    "ShortPrimeTowerRequest",
+    "ShortPrimeTowerReply"
   ],
   "sessionVersion": 1
 }

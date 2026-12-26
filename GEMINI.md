@@ -74,6 +74,7 @@ engine (`libslic3r` via WASM) as the computational core.
   authored archives through the browser engine; these are reference inputs.
   Shared Rust G-code search is browser-qualified; rendering/device gates stay open; no PCVR.
   Parametric MCP CAD (`orcaxr-cad` on Apache-2.0 `manifold-rust 0.19.8`, 4th lazy `core-cad` WASM `< 4 MiB` excluded from Workbox/COI precache, inline `ProjectObject::extension_data` persistence, 5-tool MCP + tiered on-device AI) is host/unit/determinism verified; see project-contracts, native-core and large-models docs.
+  Clearance-checked Short Prime Tower (`no_sparse_layers`, engine patch `0005-safe-no-sparse-prime-tower.patch` pinned in `cliPatches` + `snapmaker-fork-wasm-port.diff`, Rust `orcaxr_project::placement::short_tower` 1.0 mm heightfield & 9-hook allowlist, streaming `orcaxr_gcode::ShortTowerVerifier` inline slice-admission gate, `orcaxr_printer::workflow` send enforcement) is unit/golden/WASM-E2E verified; physical U1 and Elegoo CC hardware qualification remains open.
 
 ## Stack
 
@@ -488,6 +489,7 @@ npm --prefix server run test:native:container
   credential rotation, independent review/security and supervised U1/CC/Galaxy XR
   qualification. Automated browser/renderer tests are not hardware evidence.
 
+- `CommandBus::execute_batch` captures `batch_entry_snapshot` so `SetProjectSettingsOverrides` / `SetScopedOverrides` validate initial `SettingsGuard` at batch entry, enabling atomic single-undo Easy-Release Support Interface batches (`orcaxr_project::supports::interface`, `SAFE_KEYS` includes `filament_is_support` + `filament_soluble`, BBS 3MF projects sparse physical filaments to `tool_id + 1` with `filament.config` precedence and explicit `enable_prime_tower = "0"` isolation; pinned `slic3r.wasm` E2E verified in `wasm/test_slice_support_interface.mjs`, U1/Galaxy XR hardware gates open).
 ## Related design and patch guidance
 
 - [DESIGN.md](DESIGN.md) — XR UX specifications and baselines.

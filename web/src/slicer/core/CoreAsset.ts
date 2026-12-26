@@ -22,7 +22,7 @@ export interface CoreAssetLoad {
 }
 
 const PREVIEW: CoreAssetLoad = { maxBytes: 8 * 1024 * 1024, component: 'preview' };
-export const PROJECT_CORE_LOAD: CoreAssetLoad = { maxBytes: 12 * 1024 * 1024, component: 'project' };
+export const PROJECT_CORE_LOAD: CoreAssetLoad = { maxBytes: 14 * 1024 * 1024, component: 'project' };
 export const CAD_CORE_LOAD: CoreAssetLoad = { maxBytes: 4 * 1024 * 1024, component: 'cad' };
 
 const SENTENCES = {

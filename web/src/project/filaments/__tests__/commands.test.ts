@@ -5,12 +5,14 @@ import {
   InMemoryAssetRepository,
   ProjectStore,
   RemapFilamentsCommand,
+  RemovePhysicalFilamentCommand,
   SelectionStore,
   SetFilamentAssignmentsCommand,
   SetFilamentEnabledCommand,
   SetLayerRangeFilamentCommand,
   SetObjectFilamentCommand,
   SetVolumeFilamentCommand,
+  SyncPhysicalFilamentsFromPrinterCommand,
   UuidIdSource,
   canonicalStringify,
   cloneProjectState,
@@ -448,6 +450,64 @@ test('remaps Full-Spectrum mixed recipes and collapses degenerate pairs without 
 
   bus.undo();
   assert.equal(bytes(project), before);
+});
+
+test('RemovePhysicalFilamentCommand checks, remaps, or clears support_interface_filament and SyncPhysicalFilaments persists catalog attestation', () => {
+  const fixture = createProjectFixture();
+  const state = cloneProjectState(fixture.state);
+  state.filaments.mixed = [];
+  state.plates[0].objects[0].filamentId = fixture.ids.physical0;
+  state.plates[0].objects[0].volumes[0].filamentId = fixture.ids.physical0;
+  state.plates[0].objects[0].volumes[0].annotations.color = [];
+  state.plates[0].objects[0].layerRanges = [];
+  delete state.plates[0].wipeTower;
+  state.config = { ...state.config, support_interface_filament: '2', support_top_z_distance: '0' };
+  state.settingsBaseConfig = { ...fixture.state.config };
+  state.settingsOverrides = { support_interface_filament: '2', support_top_z_distance: '0' };
+
+  const { project, bus } = harness(state);
+  // Refuses without replacement or clearSupportReferences
+  assert.throws(
+    () => bus.execute(new RemovePhysicalFilamentCommand(fixture.ids.physical1)),
+    /used by support settings/i,
+  );
+  // Clears to "0" when clearSupportReferences is true while preserving Z-distance
+  const before = bytes(project);
+  bus.execute(new RemovePhysicalFilamentCommand(fixture.ids.physical1, undefined, true));
+  const cleared = project.getSnapshot().state;
+  assert.equal(cleared.config.support_interface_filament, '0');
+  assert.equal(cleared.config.support_top_z_distance, '0');
+  assert.equal(cleared.filaments.physical.length, 1);
+  bus.undo();
+  assert.equal(bytes(project), before);
+
+  // SyncPhysicalFilaments persists optional catalog-attested fields on adoption
+  const ids = new UuidIdSource(seededRandom(0x9988));
+  bus.execute(
+    new SyncPhysicalFilamentsFromPrinterCommand(
+      [
+        {
+          toolId: 2,
+          color: '#ffffff',
+          material: 'PLA',
+          subType: 'Breakaway',
+          vendor: 'Snapmaker',
+          presetId: 'filament:Snapmaker Breakaway Support For PLA @U1',
+          presetHash: 'abc123',
+          nozzleDiameterMm: 0.4,
+          config: { filament_is_support: '1', nozzle_temperature: '215' },
+        },
+      ],
+      ids,
+    ),
+  );
+  const adopted = project.getSnapshot().state.filaments.physical.find((f) => f.toolId === 2);
+  assert.ok(adopted);
+  assert.equal(adopted.presetId, 'filament:Snapmaker Breakaway Support For PLA @U1');
+  assert.equal(adopted.presetHash, 'abc123');
+  assert.equal(adopted.nozzleDiameterMm, 0.4);
+  assert.equal(adopted.config.filament_is_support, '1');
+  assert.equal(adopted.config.filament_type, 'PLA');
 });
 
 console.log(`\nFilament commands: ${passed} tests passed.`);

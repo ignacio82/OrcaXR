@@ -103,6 +103,7 @@
   "ui.selectionFilamentBar.default": "Alapértelmezett",
   "ui.selectionFilamentBar.selectedScopes": "kiválasztva",
   "ui.slicePreflightPanel.show": "Megjelenítés",
+  "ui.supportInterface.modeStandard": "Normál",
   "ui.waveOverhangs.advanced": "Haladó",
   "ui.waveOverhangs.modeCustom": "Egyéni",
   "ui.waveOverhangs.reset": "Visszaállítás",

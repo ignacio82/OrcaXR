@@ -30,6 +30,7 @@ import dev.orcaxr.core.ProjectPlatePreflight
 import dev.orcaxr.core.ProjectRevision
 import dev.orcaxr.core.ProjectView
 import dev.orcaxr.core.SharedCredentials
+import dev.orcaxr.core.ShortTowerVerifier
 import dev.orcaxr.core.SliceBinding
 import dev.orcaxr.core.SliceEngine
 import dev.orcaxr.core.SliceFigures
@@ -85,6 +86,17 @@ interface PlateSource {
     fun setPrintabilityHeatmap(enabled: Boolean) {}
     /** Whether any region in the project slices with `wave_overhangs` enabled. */
     fun usesWaveOverhangs(): CompletableFuture<Boolean> = CompletableFuture.completedFuture(false)
+    /** Evaluates Short Prime Tower clearance envelope for [plateId]; null when unavailable. */
+    fun evaluateShortPrimeTower(plateId: String): ProjectIntents.ShortPrimeTowerEvaluation? = null
+    /** Records a post-slice Short Prime Tower verification failure and collision witness for the UI/3D ghost. */
+    fun recordShortTowerVerificationFailure(
+        plateId: String,
+        revision: Long,
+        status: String,
+        witness: ProjectIntents.ShortTowerWitness?,
+    ) {}
+    /** Clears any stored post-slice Short Prime Tower verification failure after a passing slice. */
+    fun clearShortTowerVerificationFailure() {}
 }
 
 /** The active plate's preflight, as the browser's panel shows it, and the state it describes. */
@@ -914,12 +926,108 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
         outputBytes: Long,
         summaryJson: String,
         warnings: Set<String>,
+        shortPrimeTowerVerificationJson: String? = null,
     ): String {
         // An archive with no state to bind to is stale, as publishing it would be.
         val from = revision ?: throw Refusal(PrepareWords.failed(PrepareWords.STALE))
         val snapshot = profiles ?: throw IllegalStateException("The plate's archive carries no profile snapshot.")
         val binding = SliceBinding.of(jobId, plateId, from, inputSha256, outputSha256, snapshot, route)
-        return SliceSidecars.sidecar(binding, snapshot, route, outputBytes, summaryJson, warnings.toList())
+        return SliceSidecars.sidecar(
+            binding,
+            snapshot,
+            route,
+            outputBytes,
+            summaryJson,
+            warnings.toList(),
+            shortPrimeTowerVerificationJson,
+        )
+    }
+
+    /**
+     * Inline causal 2.5D heightmap & 3-bucket macro verification for Short Prime Tower
+     * slices (`wipe_tower_no_sparse_layers == "1"`). Streams [gcodeFile] in <= 64 KiB
+     * UTF-8 chunks through [ShortTowerVerifier], always closing/cancelling native handles
+     * in `finally`, and throws [Refusal] before any sidecar or output handle is published
+     * whenever verification does not pass.
+     */
+    private fun verifyShortPrimeTowerIfEnabled(
+        project: PlateSource,
+        plateId: String,
+        revision: Long,
+        overrides: Map<String, String>,
+        gcodeFile: File,
+        outputSha256Hex: String,
+    ): String? {
+        if (overrides["wipe_tower_no_sparse_layers"] != "1") return null
+        val evaluation = project.evaluateShortPrimeTower(plateId)
+            ?: throw Refusal(
+                PrepareWords.failed("Short Prime Tower clearance envelope unavailable; slice publication blocked."),
+            )
+        val envelope = (evaluation.envelope as? ProjectIntents.OptionalClearanceEnvelope.Value)?.value
+            ?: throw Refusal(
+                PrepareWords.failed("Short Prime Tower clearance envelope missing; slice publication blocked."),
+            )
+        val hwProfileLabel = (evaluation.hardwareProfileLabel as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+        val outputHash = SliceBinding.sha256(outputSha256Hex)
+        val reportJson = ShortTowerVerifier(ShortTowerVerifier.envelopeJson(envelope)).use { verifier ->
+            try {
+                gcodeFile.inputStream().use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        if (synchronized(lock) { cancelRequested }) {
+                            verifier.cancel()
+                            throw Refusal(PrepareWords.failed(PrepareWords.CANCELLED_BY_USER))
+                        }
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        if (read > 0) verifier.pushUtf8(buffer, read)
+                    }
+                }
+                verifier.finishJson()
+            } catch (t: Throwable) {
+                verifier.cancel()
+                throw t
+            }
+        }
+        val parsed = MiniJson.parseMap(reportJson)
+        val status = (parsed["status"] as? String) ?: "unverifiable"
+        val witness = parseShortTowerWitness(parsed["witness"])
+        if (status != "passed") {
+            project.recordShortTowerVerificationFailure(plateId, revision, status, witness)
+            val detail = witness?.let {
+                " (${it.failureMode.name} at line ${it.lineNumber})"
+            } ?: ""
+            throw Refusal(
+                PrepareWords.failed("Short Prime Tower safety check blocked this slice$detail. Try another corner or switch to a full-height prime tower."),
+            )
+        }
+        project.clearShortTowerVerificationFailure()
+        return SliceSidecars.shortTowerVerificationJson(outputHash, hwProfileLabel)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun parseShortTowerWitness(raw: Any?): ProjectIntents.ShortTowerWitness? {
+        val map = raw as? Map<String, Any?> ?: return null
+        val line = (map["lineNumber"] as? Number)?.toLong() ?: return null
+        val modeStr = map["failureMode"] as? String ?: return null
+        val mode = when (modeStr) {
+            "toolheadShroud" -> ProjectIntents.ShortTowerFailureMode.ToolheadShroud
+            "gantryRodBand" -> ProjectIntents.ShortTowerFailureMode.GantryRodBand
+            "opaqueMacroLowZ" -> ProjectIntents.ShortTowerFailureMode.OpaqueMacroLowZ
+            "unknownOpaqueMacro" -> ProjectIntents.ShortTowerFailureMode.UnknownOpaqueMacro
+            "lowZUnknownXy" -> ProjectIntents.ShortTowerFailureMode.LowZUnknownXy
+            "missingLayerMarkers" -> ProjectIntents.ShortTowerFailureMode.MissingLayerMarkers
+            "unclosedPrimeTower" -> ProjectIntents.ShortTowerFailureMode.UnclosedPrimeTower
+            "layerZeroFootprintOverlap" -> ProjectIntents.ShortTowerFailureMode.LayerZeroFootprintOverlap
+            "budgetExceeded" -> ProjectIntents.ShortTowerFailureMode.BudgetExceeded
+            else -> return null
+        }
+        val noz = (map["nozzleXyzMm"] as? List<*>)?.mapNotNull { (it as? Number)?.toDouble() } ?: return null
+        val obs = (map["obstacleXyzMm"] as? List<*>)?.mapNotNull { (it as? Number)?.toDouble() } ?: return null
+        if (noz.size != 3 || obs.size != 3) return null
+        val req = (map["requiredClearanceMm"] as? Number)?.toDouble() ?: return null
+        val act = (map["actualClearanceMm"] as? Number)?.toDouble() ?: return null
+        return ProjectIntents.ShortTowerWitness(line, mode, noz, obs, req, act)
     }
 
     private class Published(val published: SlicedPlate, val plates: List<SlicedPlate>, val status: String)
@@ -1011,6 +1119,13 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
             }).get()
             // The archive must be the state the preflight judged.
             if (archive.revision != preflight.revision) throw Refusal(PrepareWords.failed(PrepareWords.STALE))
+            if (archive.overrides["wipe_tower_no_sparse_layers"] == "1" &&
+                !ExternalSlicerPolicy.supports(resolved.engine, "safe-no-sparse-tower")
+            ) {
+                throw Refusal(
+                    PrepareWords.failed("This external slicer does not attest safe Short Prime Tower support (patch 0005). Disable Short Prime Tower or slice locally."),
+                )
+            }
             checkpoint(generation, endpoint)
 
             progress("Slicing project externally...")
@@ -1033,9 +1148,18 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
                 GcodeThumbnails.embed(part, archive.thumbnails.blocks, tally)
                 tally.figures() to tally.summaryJson()
             }
+            val outputHex = hashed.hex()
+            val shortTowerVerifyJson = verifyShortPrimeTowerIfEnabled(
+                project,
+                plateId,
+                archive.revision?.revision ?: 0L,
+                archive.overrides,
+                staged,
+                outputHex,
+            )
             val warnings = SliceAll.plateWarnings(archive.warnings.map { String(it) }, preflight.issues)
             val sidecar = sidecar(
-                jobId, plateId, archive.revision, archive.profiles, route, SliceOutputs.sha256(archiveFile), hashed.hex(), figures.bytes, summary, warnings,
+                jobId, plateId, archive.revision, archive.profiles, route, SliceOutputs.sha256(archiveFile), outputHex, figures.bytes, summary, warnings, shortTowerVerifyJson,
             )
             return PlateOutput(plateId, plateName, figures, warnings, archive.revision, endpoint, sidecar, route, resolved) { destination, current ->
                 if (current != archive.revision) {
@@ -1135,9 +1259,17 @@ class PrepareModel(application: Application) : AndroidViewModel(application) {
                 val pictured = LocalSlicing.withThumbnails(verified, job, staged, tally)
                 Triple(pictured, tally.figures(), tally.summaryJson())
             }
+            val shortTowerVerifyJson = verifyShortPrimeTowerIfEnabled(
+                project,
+                plateId,
+                job.revision?.revision ?: 0L,
+                job.overrideMap,
+                staged,
+                pictured.sha256,
+            )
             val warnings = SliceAll.plateWarnings(job.warningTexts, preflight.issues)
             val sidecar = sidecar(
-                jobId, plateId, job.revision, job.profiles, route, job.archive.sha256, pictured.sha256, pictured.bytes, summary, warnings,
+                jobId, plateId, job.revision, job.profiles, route, job.archive.sha256, pictured.sha256, pictured.bytes, summary, warnings, shortTowerVerifyJson,
             )
             return PlateOutput(plateId, plateName, figures, warnings, job.revision, "", sidecar, route) { destination, current ->
                 LocalSlicing.publish(pictured, job, current, destination)

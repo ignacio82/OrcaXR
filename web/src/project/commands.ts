@@ -413,33 +413,59 @@ export class SetPlatePrintableCommand extends ProjectDataCommand {
   }
 }
 
+export type WipeTowerNoSparsePatch = 'keep' | 'clear' | boolean;
+
 export class SetPlateWipeTowerCommand extends ProjectDataCommand {
   readonly type = 'set-plate-wipe-tower';
   readonly label: string;
   private readonly nextWipeTower?: WipeTowerState;
+  private readonly noSparsePatch: WipeTowerNoSparsePatch;
   private previousWipeTower?: WipeTowerState;
 
   constructor(
     private readonly plateId: PlateId,
     wipeTower?: WipeTowerState,
     label?: string,
+    noSparsePatch?: WipeTowerNoSparsePatch,
   ) {
     super();
     this.nextWipeTower = wipeTower ? cloneProjectStateFragment(wipeTower) : undefined;
+    this.noSparsePatch =
+      noSparsePatch ?? (wipeTower && wipeTower.noSparseLayers !== undefined ? wipeTower.noSparseLayers : 'keep');
     this.label = label ?? (wipeTower?.enabled ? 'Auto-place wipe tower' : 'Update wipe tower');
+  }
+
+  private resolvedNext(current?: WipeTowerState): WipeTowerState | undefined {
+    if (!this.nextWipeTower) return undefined;
+    const next = cloneProjectStateFragment(this.nextWipeTower);
+    if (this.noSparsePatch === 'keep') {
+      if (current?.noSparseLayers !== undefined) {
+        next.noSparseLayers = current.noSparseLayers;
+      } else {
+        delete next.noSparseLayers;
+      }
+    } else if (this.noSparsePatch === 'clear') {
+      delete next.noSparseLayers;
+    } else {
+      next.noSparseLayers = this.noSparsePatch;
+    }
+    return next;
   }
 
   isNoop(context: CommandContext): boolean {
     const plate = findPlateOrThrow(context.project.getSnapshot().state, this.plateId);
-    return canonicalStringify(plate.wipeTower ?? null) === canonicalStringify(this.nextWipeTower ?? null);
+    return (
+      canonicalStringify(plate.wipeTower ?? null) === canonicalStringify(this.resolvedNext(plate.wipeTower) ?? null)
+    );
   }
 
   apply(context: CommandContext): void {
     const state = cloneProjectState(context.project.getSnapshot().state);
     const plate = findPlateOrThrow(state, this.plateId);
     this.previousWipeTower = plate.wipeTower ? cloneProjectStateFragment(plate.wipeTower) : undefined;
-    if (this.nextWipeTower) {
-      plate.wipeTower = cloneProjectStateFragment(this.nextWipeTower);
+    const next = this.resolvedNext(plate.wipeTower);
+    if (next) {
+      plate.wipeTower = next;
     } else {
       delete plate.wipeTower;
     }

@@ -332,6 +332,27 @@ runtime loading, dependency security/support review and physical-device
 qualification remain required. The fixture comparison does not close the
 engine or release exit gates.
 
+### Safe No-Sparse-Layers Prime Tower Patch (`0005-safe-no-sparse-prime-tower.patch`)
+
+- Pinned directly in `PINNED_ENGINE_PROVENANCE.cliPatches` alongside `0001–0004`
+  and mirrored commit-for-commit into `wasm/patches/snapmaker-fork-wasm-port.diff`
+  (hunk-equivalence checked mechanically in `wasm/verify_artifacts.mjs`), exposing
+  capability `'safe-no-sparse-tower'` on both `wasm` and `cli` engines.
+- Strictly guarded behind `wipe_tower_no_sparse_layers` so off-path slicing
+  (`wipe_tower_no_sparse_layers = 0`) emits timestamp-normalized byte-identical
+  G-code.
+- Fixes `WipeTowerIntegration::append_tcr2`/`append_tcr` with 3-branch safe-Z
+  sequencing (`safe_z = max(current_z, m_max_layer_z) + 2.0`), `G91`/`G90`
+  relative-Z guard in `get_last_z_from_gcode`, Layer-0 exemption in
+  `is_empty_wipe_tower_gcode`, monotonic `m_last_compacted_layer_idx`, safe lift
+  in `finalize()`, single Layer-0 brim (`is_first_layer()`) and compacted
+  rib/cone/chamfer heights in `WipeTower2`, plus `; ORCAXR_SHORT_PRIME_TOWER_V1`
+  marker before `; CONFIG_BLOCK_START`.
+- Verified by `npm --prefix wasm run test:short-prime-tower` (4 deterministic
+  fixtures covering U1 cantilever, soluble PVA merge, Elegoo CC SEMM + arc
+  fitting, and off-path byte equivalence) and 12th native fixture
+  `u1-short-prime-tower`.
+
 
 8. **3MF loader dispatch is BBS-leaning and breaks on Prusa / MakerWorld files.** Use `Model::read_from_archive` which sniffs Prusa-vs-BBS. In browser imports, official BBS multi-plate membership lives in `Metadata/model_settings.config` as `(object_id, instance_id)` pairs; core `<build>` transforms use the global 1.2×-bed plate grid, so resolve exact membership and `printable_area` or fail closed, then subtract the source origin. Canonical transforms stay plate-local; only standard BBS export re-adds that virtual origin. Never guess from thumbnails or spatial clusters. Production-extension `p:path` IDs are model-part-local: key references by normalized package path plus ID, permit external paths only from the root model, recursively compose same-part child components including repeats, and reject missing/conflicting paths or IDs, traversal, cycles, depth over 64, and expansion over 16,384 nodes. Do not preserve original split `.model` members: the generated flattened core absorbs them, so keeping them stores the geometry twice and leaves a stale copy behind (see the large-model section). Remove `p:path` from that generated core, and let the relationship projection drop the now-dangling targets. A read-only `MarbleRunTube_V7.3mf` smoke resolved 26 external parts into 5 plates/28 objects/29 volumes/28 instances and passed in-memory canonical save/reopen; this is headless evidence, not official GUI qualification. Do not add a blanket affine-shear rejection: that real Orca archive contains such build matrices, while arbitrary shear remains an explicit residual of the canonical TRS projection.
 

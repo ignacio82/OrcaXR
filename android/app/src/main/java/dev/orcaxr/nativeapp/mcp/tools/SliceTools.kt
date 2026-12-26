@@ -154,12 +154,26 @@ object SliceTools {
                 )
             }
 
+            val shortEval = context.project?.shortPrimeTowerEvaluation
             val result = mapOf(
                 "has_preflight" to true,
                 "plate_id" to preflight.plateId,
                 "can_slice" to preflight.canSlice,
                 "total_issues" to preflight.total,
                 "cards" to cardsList,
+                "short_prime_tower" to shortEval?.let { eval ->
+                    mapOf(
+                        "status" to eval.status.name,
+                        "reasonCode" to (eval.reasonCode as? dev.orcaxr.core.ProjectIntents.OptionalText.Value)?.let {
+                            String(CharArray(it.value.size) { i -> it.value[i].toChar() })
+                        },
+                        "blockingObjectIds" to eval.blockingObjectIds.map { units ->
+                            String(CharArray(units.size) { i -> units[i].toChar() })
+                        },
+                        "clearanceDeficitMm" to (eval.clearanceDeficitMm as? dev.orcaxr.core.ProjectIntents.OptionalFinite.Value)?.value,
+                        "suggestedPositionMm" to (eval.suggestedPositionMm as? dev.orcaxr.core.ProjectIntents.OptionalPlanarPosition.Value)?.value,
+                    )
+                },
             )
 
             McpToolResult.text(McpJson.stringify(result, indent = 2))

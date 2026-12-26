@@ -111,4 +111,38 @@ class FilamentPresetMatchTest {
             )
         }
     }
+
+    @Test
+    fun supportAwareMatchingPrioritizesBreakawayAndFailsClosedWithoutSupportPreset() {
+        val withSupport = u1Pla + FilamentPresetCandidate(
+            presetId = "snap-breakaway",
+            presetName = "Snapmaker Breakaway Support For PLA @U1",
+            material = "PLA",
+            vendor = "Snapmaker",
+            isSupport = true,
+        )
+        val breakawaySlot = ReportedFilamentSlot(
+            material = "PLA",
+            subType = "Breakaway",
+            vendor = "Snapmaker",
+            materialRaw = "PLA Breakaway",
+        )
+        val matched = FilamentPresetMatching.matchFilamentPreset(withSupport, breakawaySlot)
+        assertEquals("snap-breakaway", matched?.presetId)
+        assertTrue(matched?.gradeMatched == true)
+
+        // Support alias agreement (PLA-S agrees with Breakaway Support For PLA)
+        assertTrue(
+            FilamentPresetMatching.filamentPresetAgreesWithSlot(
+                withSupport.last(),
+                ReportedFilamentSlot(material = "PLA", subType = "PLA-S", vendor = "Snapmaker"),
+            ),
+        )
+        // Plain PLA preset never agrees with support-tagged slot
+        assertFalse(FilamentPresetMatching.filamentPresetAgreesWithSlot(u1Pla[3], breakawaySlot))
+
+        // Fail closed when only plain PLA candidates exist
+        val plainOnly = u1Pla.filterNot { it.presetId == "generic-support" }
+        assertNull(FilamentPresetMatching.matchFilamentPreset(plainOnly, breakawaySlot))
+    }
 }

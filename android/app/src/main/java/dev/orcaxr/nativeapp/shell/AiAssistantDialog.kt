@@ -67,12 +67,16 @@ import dev.orcaxr.nativeapp.ai.DownloadState
 import dev.orcaxr.nativeapp.ai.LlmBackend
 import dev.orcaxr.nativeapp.ai.LlmModelManager
 import dev.orcaxr.nativeapp.ai.OrcaAiAssistant
+import dev.orcaxr.nativeapp.ai.VoiceHandoff
 import dev.orcaxr.nativeapp.ai.VoiceInputManager
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AiAssistantDialog(onDismiss: () -> Unit) {
+fun AiAssistantDialog(
+    onDismiss: () -> Unit,
+    onSupportInterfaceHandoff: ((VoiceHandoff.SupportInterface) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val modelManager = remember { LlmModelManager.getInstance(context) }
@@ -116,6 +120,7 @@ fun AiAssistantDialog(onDismiss: () -> Unit) {
         scope.launch {
             try {
                 val res = assistant.query(userMsg, historySnapshot)
+                res.supportInterfaceHandoff?.let { onSupportInterfaceHandoff?.invoke(it) }
                 messages.add(
                     AssistantMessage(
                         isUser = false,

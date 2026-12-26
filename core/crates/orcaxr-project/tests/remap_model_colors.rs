@@ -742,6 +742,7 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
                 command: wire::Command::RemovePhysicalFilament(wire::RemovePhysicalFilament {
                     filament_id: u("import:filament:1"),
                     replacement_filament_id: wire::OptionalId::Absent(wire::Empty {}),
+                    clear_support_references: false,
                 }),
             },
         }),
@@ -779,6 +780,7 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
                 command: wire::Command::RemovePhysicalFilament(wire::RemovePhysicalFilament {
                     filament_id: u("import:filament:3"),
                     replacement_filament_id: wire::OptionalId::Absent(wire::Empty {}),
+                    clear_support_references: false,
                 }),
             },
         }),
@@ -801,6 +803,7 @@ fn remove_physical_filament_preserves_surviving_ids_remaps_in_use_and_undoes_ato
                 command: wire::Command::RemovePhysicalFilament(wire::RemovePhysicalFilament {
                     filament_id: u("import:filament:3"),
                     replacement_filament_id: wire::OptionalId::Value(u("import:filament:0")),
+                    clear_support_references: false,
                 }),
             },
         }),

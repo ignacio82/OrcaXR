@@ -68,5 +68,5 @@ fn printer_tools_answer_as_the_browser_does() {
             case["requestJson"]
         );
     }
-    assert_eq!((usage.len(), slots.len(), mappings.len()), (100, 20, 1552));
+    assert_eq!((usage.len(), slots.len(), mappings.len()), (100, 20, 1666));
 }

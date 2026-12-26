@@ -105,6 +105,26 @@ export function wipeTowerFootprintMarginMm(config: Readonly<Record<string, unkno
   return brim + ribWidth / 2 + extraRibLength / 2;
 }
 
+export function wipeTowerConeMarginMm(
+  config: Readonly<Record<string, unknown>>,
+  maxModelHeightMm: number,
+  towerW: number,
+  towerD: number,
+): number {
+  if (!Number.isFinite(maxModelHeightMm) || maxModelHeightMm <= 0) return 0;
+  const wallType = String(config['wipe_tower_wall_type'] ?? '')
+    .trim()
+    .toLowerCase();
+  if (wallType !== 'cone') return 0;
+  const angleDeg = numeric(config['wipe_tower_cone_angle']);
+  if (angleDeg === undefined || angleDeg <= 0) return 0;
+  const clamped = Math.min(angleDeg, 89);
+  const rad = ((clamped / 2) * Math.PI) / 180;
+  const coneR = Math.tan(rad) * maxModelHeightMm;
+  const halfMinSide = Math.min(towerW, towerD) / 2;
+  return Math.max(0, coneR - halfMinSide);
+}
+
 /** What an enabled tower occupies on the bed: its body's side and printed footprint. */
 export interface WipeTowerFootprint extends AabbXY {
   /** The body's side: `prime_tower_width`, else `wipe_tower_width`, else 60 mm. */
@@ -127,20 +147,52 @@ export function wipeTowerFootprint(
   state: ProjectState,
   plate: ProjectPlate,
   positionMm: readonly [number, number] | readonly number[],
+  rotationDeg = plate.wipeTower?.rotationDeg ?? 0,
 ): WipeTowerFootprint {
   const config = { ...state.config, ...plate.config };
   const width = Number(config.prime_tower_width ?? config.wipe_tower_width) || 60;
   const margin = wipeTowerFootprintMarginMm(config);
   const x = positionMm[0] ?? 0;
   const y = positionMm[1] ?? 0;
+  const body = rotatedTowerBodyAabb(x, y, width, width, rotationDeg);
   return {
     widthMm: width,
     marginMm: margin,
-    xMin: x - margin,
-    yMin: y - margin,
-    xMax: x + width + margin,
-    yMax: y + width + margin,
+    xMin: body.xMin - margin,
+    yMin: body.yMin - margin,
+    xMax: body.xMax + margin,
+    yMax: body.yMax + margin,
   };
+}
+
+export function rotatedTowerBodyAabb(x: number, y: number, width: number, depth: number, rotationDeg: number): AabbXY {
+  const norm = ((rotationDeg % 360) + 360) % 360;
+  if (norm === 0) return { xMin: x, yMin: y, xMax: x + width, yMax: y + depth };
+  if (norm === 90) return { xMin: x - depth, yMin: y, xMax: x, yMax: y + width };
+  if (norm === 180) return { xMin: x - width, yMin: y - depth, xMax: x, yMax: y };
+  if (norm === 270) return { xMin: x, yMin: y - width, xMax: x + depth, yMax: y };
+  const rad = (rotationDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const corners: ReadonlyArray<readonly [number, number]> = [
+    [0, 0],
+    [width, 0],
+    [0, depth],
+    [width, depth],
+  ];
+  let xMin = Number.POSITIVE_INFINITY;
+  let yMin = Number.POSITIVE_INFINITY;
+  let xMax = Number.NEGATIVE_INFINITY;
+  let yMax = Number.NEGATIVE_INFINITY;
+  for (const [u, v] of corners) {
+    const px = x + u * c - v * s;
+    const py = y + u * s + v * c;
+    if (px < xMin) xMin = px;
+    if (px > xMax) xMax = px;
+    if (py < yMin) yMin = py;
+    if (py > yMax) yMax = py;
+  }
+  return { xMin, yMin, xMax, yMax };
 }
 
 function numeric(value: unknown): number | undefined {
@@ -161,6 +213,8 @@ export interface WipeTowerOpts {
    * the engine reads.
    */
   marginMm?: number;
+  /** Optional bed keep-out rectangle (`bed_exclude_area`); intersecting candidates receive negative clearance. */
+  excludeAreaMm?: AabbXY;
 }
 
 /**
@@ -261,7 +315,13 @@ export function scoreWipeTower(parts: AabbXY[], bed: AabbXY, opts: WipeTowerOpts
     // +X/+Y, so a part to the left of the tower read as `safetyMm` closer than
     // it was and a part to the right as that much further away.
     const guard = expandAabb(footprint, safetyMm);
-    const minClearance = parts.length === 0 ? Infinity : Math.min(...parts.map((p) => aabbLInfClearance(guard, p)));
+    let minClearance = parts.length === 0 ? Infinity : Math.min(...parts.map((p) => aabbLInfClearance(guard, p)));
+    if (opts.excludeAreaMm) {
+      const excludeClearance = aabbLInfClearance(footprint, opts.excludeAreaMm);
+      if (excludeClearance < 0) {
+        minClearance = Math.min(minClearance, excludeClearance);
+      }
+    }
     return { label, x, y, clearance: minClearance, footprint };
   });
 
@@ -358,12 +418,16 @@ export function planWipeTowerPlacement(
 
   const roles = options?.volumeRoles ?? PRINTABLE_ROLES;
   const parts: AabbXY[] = [];
+  let maxModelHeightMm = 0;
 
   for (const object of plate.objects) {
     for (const instance of object.instances) {
       if (!instance.printable) continue;
       try {
         const bounds = computeCanonicalInstanceBounds(state, assets, [instance.id], { volumeRoles: roles });
+        if (Number.isFinite(bounds.max[2]) && bounds.max[2] > maxModelHeightMm) {
+          maxModelHeightMm = bounds.max[2];
+        }
         parts.push({
           xMin: bounds.min[0],
           yMin: bounds.min[1],
@@ -376,11 +440,17 @@ export function planWipeTowerPlacement(
     }
   }
 
+  const mergedConfig = { ...state.config, ...plate.config };
+  const excludeAreaMm =
+    options?.excludeAreaMm ?? printableAreaRect(plate.config.bed_exclude_area ?? state.config.bed_exclude_area);
   const pick = scoreWipeTower(parts, bed, {
     ...options,
     towerW,
     towerD,
-    marginMm: options?.marginMm ?? wipeTowerFootprintMarginMm({ ...state.config, ...plate.config }),
+    marginMm:
+      options?.marginMm ??
+      wipeTowerFootprintMarginMm(mergedConfig) + wipeTowerConeMarginMm(mergedConfig, maxModelHeightMm, towerW, towerD),
+    excludeAreaMm,
   });
 
   const nextState: WipeTowerState = {

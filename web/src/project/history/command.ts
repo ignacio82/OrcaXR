@@ -1,12 +1,14 @@
 import type { AssetRepository } from '../assets';
 import type { DirtyCategory } from '../domain/model';
 import type { SelectionStore } from '../selection';
-import type { ProjectStore } from '../store';
+import type { ProjectSnapshot, ProjectStore } from '../store';
 
 export interface CommandContext {
   project: ProjectStore;
   selection: SelectionStore;
   assets: AssetRepository;
+  /** Snapshot captured at batch/transaction entry so composed guarded commands validate against entry state. */
+  readonly batchEntrySnapshot?: ProjectSnapshot;
 }
 
 /**
@@ -40,7 +42,10 @@ export class CompositeProjectCommand implements ProjectCommand {
   }
 
   apply(context: CommandContext): void {
-    for (const command of this.commands) command.apply(context);
+    const batchContext: CommandContext = context.batchEntrySnapshot
+      ? context
+      : { ...context, batchEntrySnapshot: context.project.getSnapshot() };
+    for (const command of this.commands) command.apply(batchContext);
   }
 
   revert(context: CommandContext): void {

@@ -329,10 +329,19 @@ function command(value: ProjectCommandWire): ProjectCommand {
   if ('renameProject' in value) return new RenameProjectCommand(text(value.renameProject.name));
   if ('setPlateWipeTower' in value) {
     const input = value.setPlateWipeTower;
+    const patch =
+      'value' in input.wipeTower
+        ? 'value' in input.wipeTower.value.noSparseLayers
+          ? input.wipeTower.value.noSparseLayers.value
+          : 'clear' in input.wipeTower.value.noSparseLayers
+            ? ('clear' as const)
+            : ('keep' as const)
+        : undefined;
     return new SetPlateWipeTowerCommand(
       id<'plate'>(input.plateId),
       'value' in input.wipeTower ? wipeTower(input.wipeTower.value) : undefined,
       'value' in input.label ? text(input.label.value) : undefined,
+      patch,
     );
   }
   if ('facetStroke' in value) {
@@ -479,6 +488,7 @@ function command(value: ProjectCommandWire): ProjectCommand {
     return new RemovePhysicalFilamentCommand(
       id<'physical-filament'>(input.filamentId),
       optionalFilament(input.replacementFilamentId) ?? undefined,
+      input.clearSupportReferences,
     );
   }
   if ('adjustLayerHeightProfile' in value) {
@@ -620,6 +630,7 @@ function wipeTower(value: ProjectWipeTowerInputWire): WipeTowerState {
     positionMm: [value.positionMm[0], value.positionMm[1]],
     rotationDeg: value.rotationDeg,
     ...('value' in value.filamentId ? { filamentId: filament(value.filamentId.value) } : {}),
+    ...('value' in value.noSparseLayers ? { noSparseLayers: value.noSparseLayers.value } : {}),
   };
 }
 /** Paint values travel untyped; the stroke's validation refuses one its channel cannot hold. */
@@ -757,12 +768,24 @@ function optionalFilament(value: ProjectOptionalIdWire): FilamentId | null {
   return 'value' in value ? filament(value.value) : null;
 }
 function printerSlot(slot: ProjectPrinterSlotWire): PrinterFilamentSlotFacts {
+  let config: Record<string, import('./domain/model').JsonValue> | undefined;
+  if ('value' in slot.config) {
+    const parsed = JSON.parse(text(slot.config.value)) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Printer slot config must be a JSON object');
+    }
+    config = parsed as Record<string, import('./domain/model').JsonValue>;
+  }
   return {
     toolId: slot.toolId,
     color: text(slot.color),
     material: text(slot.material),
     ...('value' in slot.subType ? { subType: text(slot.subType.value) } : {}),
     ...('value' in slot.vendor ? { vendor: text(slot.vendor.value) } : {}),
+    ...('value' in slot.presetId ? { presetId: text(slot.presetId.value) } : {}),
+    ...('value' in slot.presetHash ? { presetHash: text(slot.presetHash.value) } : {}),
+    ...('value' in slot.nozzleDiameterMm ? { nozzleDiameterMm: slot.nozzleDiameterMm.value } : {}),
+    ...(config !== undefined ? { config } : {}),
   };
 }
 /** Hands out caller-chosen IDs in order; running out is a refusal, not a guess. */

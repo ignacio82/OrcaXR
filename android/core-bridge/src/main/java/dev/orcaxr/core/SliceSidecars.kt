@@ -150,12 +150,23 @@ object SliceSidecars {
      * was past the metadata bound). Thrown as [SliceSidecarRefused] when the
      * parts do not bind one output.
      */
-    fun sidecar(binding: SliceBinding, profiles: SliceProfiles, route: SliceRoute, gcodeBytes: Long, summaryJson: String, warnings: List<String>): String {
+    fun sidecar(
+        binding: SliceBinding,
+        profiles: SliceProfiles,
+        route: SliceRoute,
+        gcodeBytes: Long,
+        summaryJson: String,
+        warnings: List<String>,
+        shortPrimeTowerVerificationJson: String? = null,
+    ): String {
         val request = buildString {
             append("{\"binding\":").append(binding.json())
             append(",\"gcodeBytes\":").append(gcodeBytes)
             append(",\"profiles\":").append(profiles.json)
             append(",\"route\":").append(route.json)
+            if (shortPrimeTowerVerificationJson != null) {
+                append(",\"shortPrimeTowerVerification\":").append(shortPrimeTowerVerificationJson)
+            }
             append(",\"summary\":").append(summaryJson)
             append(",\"warnings\":").append(warnings.joinToString(",", "[", "]") { CanonicalJson.quote(it) })
             append('}')
@@ -163,6 +174,15 @@ object SliceSidecars {
         val document = NativeProject.sliceSidecar(request)
         answer(document)
         return document
+    }
+
+    /** Builds the canonical `shortPrimeTowerVerification` JSON fragment for a passed verification report. */
+    fun shortTowerVerificationJson(gcodeOutputHash: String, hardwareProfileId: String?): String = buildString {
+        append("{\"enabled\":true,\"gcodeOutputHash\":").append(CanonicalJson.quote(gcodeOutputHash))
+        if (!hardwareProfileId.isNullOrBlank()) {
+            append(",\"hardwareProfileId\":").append(CanonicalJson.quote(hardwareProfileId))
+        }
+        append(",\"status\":\"passed\"}")
     }
 
     /** The browser's exchanges over the shared core, for replays of its corpus; a malformed request fails with `invalid_request`. */

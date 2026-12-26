@@ -181,28 +181,17 @@ fun ProcessSettingsCard(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        // ---- Section 2: Supports ----
+        // ---- Section 2: Supports (3-mode Quick Supports + Easy-Release Support Interface) ----
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = minTouch)
-                    .toggleable(
-                        value = settings.enableSupport,
-                        role = Role.Switch,
-                        onValueChange = { project.setPrintSetting(ProcessSettings.KEY_ENABLE_SUPPORT, if (it) "1" else "0") },
-                    ),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_support_enable),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                Switch(checked = settings.enableSupport, onCheckedChange = null)
-            }
+            SupportInterfaceSection(
+                project = project,
+                minTouchTarget = minTouch,
+            )
+
+            ShortPrimeTowerSection(
+                project = project,
+                minTouchTarget = minTouch,
+            )
 
             if (settings.enableSupport) {
                 var typeMenuOpen by remember { mutableStateOf(false) }

@@ -203,6 +203,12 @@ pub fn package_warnings(state: &ProjectState, warnings: &[package::Warning<'_>])
                 settings::Warning::WipeTowerEnabledStates => units(
                     "Per-plate wipe-tower enabled states are retained in the OrcaXR extension; BBS exposes one project-level enable flag",
                 ),
+                settings::Warning::WipeTowerFilaments => units(
+                    "Per-plate wipe-tower filaments are retained in the OrcaXR extension; BBS project settings carry the first enabled filament",
+                ),
+                settings::Warning::WipeTowerNoSparseLayers => units(
+                    "Per-plate short prime tower overrides are retained in the OrcaXR extension; BBS project settings write 0 because enabled plates disagree",
+                ),
                 settings::Warning::ApproximateGradient { mixed } => message(
                     "Mixed gradient {} has OrcaXR Z-range semantics that are retained in the extension; the BBS row is an approximate display/slicer projection",
                     &[state.filaments.mixed[*mixed].id.as_utf16()],

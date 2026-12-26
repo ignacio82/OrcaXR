@@ -44,7 +44,13 @@ const main = resolveHtmlEntryChunk(readFileSync(join(dist, 'index.html'), 'utf8'
 // and Change Model Colors added schema-1 wire codecs, RemapModelColorsCommand,
 // model_color_usage, and live Three.js preview overrides while code-splitting
 // ChangeModelColorsController and ChangeModelColorsPanel into on-demand chunks.
-assert.ok(main.bytes <= 2_400_000, `Main chunk ${main.name} is ${main.bytes} bytes (budget 2,400,000).`);
+// Raised from 2,400,000 to 2,500,000 on 2026-12-26 after Easy-Release Support
+// Interface and Clearance-Checked Short Prime Tower added generated schema-1
+// wire codecs (project-intents.ts), preflight issue composition, controller
+// routing, and Three.js clearance-envelope rendering while code-splitting
+// SupportInterfacePanel, supportInterfaceCopy, and RustShortTowerVerifier into
+// on-demand chunks (main=2,461,595 bytes).
+assert.ok(main.bytes <= 2_500_000, `Main chunk ${main.name} is ${main.bytes} bytes (budget 2,500,000).`);
 for (const file of js) {
   assert.ok(file.bytes <= 5_200_000, `Chunk ${file.name} is ${file.bytes} bytes (budget 5,200,000).`);
 }
@@ -79,6 +85,10 @@ const cssTotal = css.reduce((sum, file) => sum + file.bytes, 0);
 // Raised again from 11,050,000 on 2026-12-18 when Wave Overhangs Phase 1 added
 // on-demand WaveOverhangsPanel (~19 KB), waveOverhangs presets/audit/coupon (~32 KB),
 // and XrWaveOverhangsPanel while main stayed under its 2.40 MB ceiling.
-assert.ok(jsTotal <= 11_150_000, `JavaScript total is ${jsTotal} bytes (budget 11,150,000).`);
+// Raised again from 11,150,000 to 11,250,000 on 2026-12-26 for Easy-Release Support
+// Interface and Clearance-Checked Short Prime Tower (on-demand SupportInterfacePanel,
+// supportInterfaceCopy, RustShortTowerVerifier, XR settings controls, and schema-1
+// wire codecs; JS total=11,189,998 bytes).
+assert.ok(jsTotal <= 11_250_000, `JavaScript total is ${jsTotal} bytes (budget 11,250,000).`);
 assert.ok(cssTotal <= 200_000, `CSS total is ${cssTotal} bytes (budget 200,000).`);
 console.log(`Bundle budgets passed: main=${main.bytes}, JS total=${jsTotal}, CSS total=${cssTotal}.`);

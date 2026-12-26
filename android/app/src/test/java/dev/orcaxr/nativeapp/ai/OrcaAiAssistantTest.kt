@@ -580,8 +580,10 @@ class OrcaAiAssistantTest {
                 override suspend fun query(prompt: String, history: List<AssistantMessage>): AssistantResponse =
                     AssistantResponse(
                         text = "Opening Change Model Colors so you can review and confirm the color mapping.",
-                        colorRemapHandoff = VoiceColorRemapHandoff(
-                            handoffNote = "AMBIGUOUS_FILAMENT: blue matches T1, T3",
+                        handoff = VoiceHandoff.ColorRemap(
+                            VoiceColorRemapHandoff(
+                                handoffNote = "AMBIGUOUS_FILAMENT: blue matches T1, T3",
+                            ),
                         ),
                     )
             },
@@ -633,5 +635,59 @@ class OrcaAiAssistantTest {
         assertEquals(1600, truncated.length)
         assertTrue(truncated.endsWith("..."))
         assertEquals("short", OrcaAiAssistant.truncateToolResultForLlm("short"))
+    }
+
+    @Test
+    fun testEasyReleaseVoicePromptSelectsUpdatePrintSettingsAndEmitsSupportHandoff() = kotlinx.coroutines.runBlocking {
+        val available = listOf(
+            LlmToolDefinition("update_print_settings", "Update slicer print settings", emptyMap()),
+            LlmToolDefinition("model_update_params", "Adjust named numeric parameters on a parametric model", emptyMap()),
+            LlmToolDefinition("model_inspect", "Inspect parametric model dimensions", emptyMap()),
+            LlmToolDefinition("slice_active_plate", "Slice active plate", emptyMap()),
+        )
+
+        val withoutParametric = OrcaAiAssistant.selectToolsForPrompt(
+            prompt = "make supports easier to remove",
+            availableTools = available,
+            hasParametricContext = false,
+        )
+        assertEquals("update_print_settings", withoutParametric.first().name)
+
+        val withParametric = OrcaAiAssistant.selectToolsForPrompt(
+            prompt = "make supports easier to remove",
+            availableTools = available,
+            hasParametricContext = true,
+        )
+        assertEquals("update_print_settings", withParametric.first().name)
+
+        var supportHandoff: VoiceHandoff.SupportInterface? = null
+        val controller = VoiceAssistantController(
+            voice = object : VoiceSessionGateway {
+                override fun startListening(onResult: (String) -> Unit) = onResult("make supports easier to remove")
+                override fun stopListening() {}
+                override fun cancel() {}
+                override fun clearError() {}
+                override fun speak(text: String) {}
+            },
+            assistant = object : VoiceAssistantQueryGateway {
+                override suspend fun query(prompt: String, history: List<AssistantMessage>): AssistantResponse =
+                    AssistantResponse(
+                        text = "Please confirm adding Head 3.",
+                        handoff = VoiceHandoff.SupportInterface(
+                            confirmSlot = 3,
+                            safePresetName = "Snapmaker PETG",
+                            handoffNote = "confirmation_required",
+                        ),
+                    )
+            },
+            scope = this,
+            logSanitizedError = { _, _ -> },
+            onSupportInterfaceHandoff = { supportHandoff = it },
+        )
+        controller.startListening()
+        kotlinx.coroutines.delay(50)
+        val emitted = requireNotNull(supportHandoff)
+        assertEquals(3, emitted.confirmSlot)
+        assertEquals("Snapmaker PETG", emitted.safePresetName)
     }
 }

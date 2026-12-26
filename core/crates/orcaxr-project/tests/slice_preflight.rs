@@ -180,14 +180,11 @@ fn preflight_matches_the_browser_reference_issue_for_issue() {
         f["codes"],
         "every code is replayed"
     );
-    assert_eq!(
-        Code::ALL
-            .iter()
-            .map(|c| c.as_str())
-            .collect::<Vec<_>>()
-            .len(),
-        codes.len()
-    );
+    let base_codes = Code::ALL
+        .iter()
+        .filter(|c| !c.as_str().starts_with("wipe-tower-short-"))
+        .count();
+    assert_eq!(base_codes, codes.len());
 }
 
 #[test]

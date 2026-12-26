@@ -21,7 +21,7 @@ object ProjectPrintWorkflowClientChecks {
         val hex = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         return PrintJobArtifact(
             filename, bytes, "Plate 1",
-            ProjectIntents.GcodeToolUsage(listOf(0L), false, emptyList(), emptyList()),
+            ProjectIntents.GcodeToolUsage(listOf(0L), false, emptyList(), emptyList(), emptyList()),
             "sha256:$hex",
         ) { true }
     }

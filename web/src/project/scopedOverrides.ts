@@ -488,12 +488,14 @@ export class SetScopedOverridesCommand implements ProjectCommand {
   }
 
   private assertInitialGuard(context: CommandContext): void {
-    if (
-      !context.project.isCurrent({
+    const entry = context.batchEntrySnapshot;
+    const isCurrent =
+      context.project.isCurrent({
         revision: this.guard.sourceRevision,
         hash: this.guard.sourceHash,
-      })
-    ) {
+      }) ||
+      (entry !== undefined && entry.revision === this.guard.sourceRevision && entry.hash === this.guard.sourceHash);
+    if (!isCurrent) {
       throw new StaleScopedOverrideError();
     }
   }

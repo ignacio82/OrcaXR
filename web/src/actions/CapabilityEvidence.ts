@@ -136,7 +136,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'reorder_plates',
     'set_plate_printable',
   ],
-  'P5.5': ['arrange_all', 'auto_place_wipe'],
+  'P5.5': ['arrange_all', 'auto_place_wipe', 'short_prime_tower_apply', 'short_prime_tower_disable'],
   'P5.6': ['file_import_model', 'file_import_zip', 'load_model_from_path', 'model_import_external'],
   'P5.7': [
     'file_export_gcode',
@@ -158,7 +158,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
   ],
   'P5.9': ['variable_layer_height'],
   'P6.3': ['file_import_config', 'file_export_config'],
-  'P6.2': ['settings_apply_project'],
+  'P6.2': ['settings_apply_project', 'support_interface_apply', 'support_interface_clear'],
   'P6.5': ['settings_apply_scoped'],
   'P6.4': [
     'help_setup_wizard',

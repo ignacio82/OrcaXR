@@ -16,6 +16,14 @@ import type {
 /** The parts of the project core's WASM module a host uses. */
 export interface RustProjectCore {
   readonly ProjectUpload: new (version: number, documentBytes: number, options: Float64Array) => RustProjectUpload;
+  readonly ProfileCatalogUpload?: new (
+    bytes: number,
+    limits: Float64Array,
+  ) => {
+    append(offset: number, bytes: Uint8Array): void;
+    build(collator?: unknown): RustFreed;
+    free(): void;
+  };
 }
 interface RustFreed {
   free(): void;
@@ -47,9 +55,13 @@ interface RustProjectSession extends RustFreed {
   asset(position: number): RustBytes;
   asset_fingerprint(): string;
   audit_printability?(request: string): string;
+  audit_printability_with_catalog?(request: string, catalog: RustFreed): string;
   audit_printability_overlay?(request: string): RustPrintabilityOverlay;
   suggest_best_orientations?(request: string): string;
   model_color_usage?(request: string): string;
+  support_interface?(request: string): string;
+  support_interface_with_catalog?(request: string, catalog: RustFreed): string;
+  short_prime_tower?(request: string): string;
   dispose(): void;
 }
 interface RustProjectReply extends RustFreed {
@@ -83,10 +95,17 @@ export function hostRustProjectSession(
 ): (request: SessionWorkerRequest) => void {
   let incarnation: number | undefined;
   let session: RustProjectSession | undefined;
+  let loadedCatalog: RustFreed | undefined;
   let failed = false;
   const fail = (message: string) => {
     if (failed) return;
     failed = true;
+    try {
+      loadedCatalog?.free();
+    } catch {
+      // ignore
+    }
+    loadedCatalog = undefined;
     try {
       session?.dispose();
       session?.free();
@@ -130,7 +149,10 @@ export function hostRustProjectSession(
       }
       if (request.kind === 'auditPrintability') {
         if (!session.audit_printability) return fail('audit_printability unavailable in project core');
-        const text = session.audit_printability(request.text);
+        const text =
+          loadedCatalog && session.audit_printability_with_catalog
+            ? session.audit_printability_with_catalog(request.text, loadedCatalog)
+            : session.audit_printability(request.text);
         post({ kind: 'auditPrintability', incarnation, id: request.id, text }, []);
         return;
       }
@@ -158,6 +180,60 @@ export function hostRustProjectSession(
         if (!session.model_color_usage) return fail('model_color_usage unavailable in project core');
         const text = session.model_color_usage(request.text);
         post({ kind: 'modelColorUsage', incarnation, id: request.id, text }, []);
+        return;
+      }
+      if (request.kind === 'loadCatalog') {
+        try {
+          if (loadedCatalog) {
+            loadedCatalog.free();
+            loadedCatalog = undefined;
+          }
+          if (!core.ProfileCatalogUpload) {
+            post({ kind: 'loadCatalog', incarnation, id: request.id, ok: false }, []);
+            return;
+          }
+          const upload = new core.ProfileCatalogUpload(
+            request.bytes.byteLength,
+            new Float64Array([Math.max(8 << 20, request.bytes.byteLength), 1 << 20, 8 << 20, 64, 64]),
+          );
+          try {
+            for (let offset = 0; offset < request.bytes.byteLength; offset += 65536) {
+              upload.append(offset, request.bytes.subarray(offset, offset + 65536));
+            }
+            const collator = new Intl.Collator('en');
+            const decodeUnits = (units: Uint16Array): string => {
+              let out = '';
+              for (let i = 0; i < units.length; i += 4096) {
+                out += String.fromCharCode(...units.subarray(i, i + 4096));
+              }
+              return out;
+            };
+            loadedCatalog = upload.build({
+              compare: (left: Uint16Array, right: Uint16Array) =>
+                collator.compare(decodeUnits(left), decodeUnits(right)),
+            });
+          } finally {
+            upload.free();
+          }
+          post({ kind: 'loadCatalog', incarnation, id: request.id, ok: true }, []);
+        } catch {
+          post({ kind: 'loadCatalog', incarnation, id: request.id, ok: false }, []);
+        }
+        return;
+      }
+      if (request.kind === 'supportInterface') {
+        if (!session.support_interface) return fail('support_interface unavailable in project core');
+        const text =
+          loadedCatalog && session.support_interface_with_catalog
+            ? session.support_interface_with_catalog(request.text, loadedCatalog)
+            : session.support_interface(request.text);
+        post({ kind: 'supportInterface', incarnation, id: request.id, text }, []);
+        return;
+      }
+      if (request.kind === 'shortPrimeTower') {
+        if (!session.short_prime_tower) return fail('short_prime_tower unavailable in project core');
+        const text = session.short_prime_tower(request.text);
+        post({ kind: 'shortPrimeTower', incarnation, id: request.id, text }, []);
         return;
       }
       const checkpoint = capture(session, layout);

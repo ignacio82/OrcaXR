@@ -609,6 +609,27 @@ object ProjectIntents {
             is PatchText.Value -> w.field("value") { writeEditText(w, v.value) }
         } }
     }
+    sealed interface PatchFlag {
+        data class Keep(val value: ProjectIntents.Empty) : PatchFlag
+        data class Clear(val value: ProjectIntents.Empty) : PatchFlag
+        data class Value(val value: Boolean) : PatchFlag
+    }
+    private fun readPatchFlag(v: Any): PatchFlag {
+        val obj = ProjectIntentJson.fields(v, setOf("keep", "clear", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "keep" -> PatchFlag.Keep(readEmpty(obj.get(key)))
+            "clear" -> PatchFlag.Clear(readEmpty(obj.get(key)))
+            "value" -> PatchFlag.Value(readFlag(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writePatchFlag(w: ProjectIntentWriter, v: PatchFlag) {
+        w.obj { when(v) {
+            is PatchFlag.Keep -> w.field("keep") { writeEmpty(w, v.value) }
+            is PatchFlag.Clear -> w.field("clear") { writeEmpty(w, v.value) }
+            is PatchFlag.Value -> w.field("value") { writeFlag(w, v.value) }
+        } }
+    }
     data class AddLayerEvent(val customGcodeId: List<Int>, val plateId: List<Int>, val eventType: LayerEventType, val topZMm: Double, val toolIndex: OptionalFinite, val filamentId: OptionalId, val color: OptionalText, val message: OptionalText, val code: OptionalText)
     private fun readAddLayerEvent(v: Any): AddLayerEvent {
         val obj = ProjectIntentJson.fields(v, setOf("customGcodeId", "plateId", "eventType", "topZMm", "toolIndex", "filamentId", "color", "message", "code"), false)
@@ -966,38 +987,6 @@ object ProjectIntents {
     private fun writeToolSlot(w: ProjectIntentWriter, v: Long) {
         w.integer(v.toLong(), 0L, 9007199254740991L)
     }
-    data class PrinterSlot(val toolId: Long, val color: List<Int>, val material: List<Int>, val subType: OptionalText, val vendor: OptionalText)
-    private fun readPrinterSlot(v: Any): PrinterSlot {
-        val obj = ProjectIntentJson.fields(v, setOf("toolId", "color", "material", "subType", "vendor"), false)
-        return PrinterSlot(readToolSlot(obj.get("toolId")), readEditText(obj.get("color")), readEditText(obj.get("material")), readOptionalText(obj.get("subType")), readOptionalText(obj.get("vendor")))
-    }
-    private fun writePrinterSlot(w: ProjectIntentWriter, v: PrinterSlot) {
-        w.obj {
-            w.field("toolId") { writeToolSlot(w, v.toolId) }
-            w.field("color") { writeEditText(w, v.color) }
-            w.field("material") { writeEditText(w, v.material) }
-            w.field("subType") { writeOptionalText(w, v.subType) }
-            w.field("vendor") { writeOptionalText(w, v.vendor) }
-        }
-    }
-    private fun readPrinterSlots(v: Any): List<PrinterSlot> {
-        val array = ProjectIntentJson.list(v, 0, 1024)
-        return List(array.length()) { readPrinterSlot(array.get(it)) }
-    }
-    private fun writePrinterSlots(w: ProjectIntentWriter, v: List<PrinterSlot>) {
-        w.array(v, 0, 1024) { writePrinterSlot(w, it) }
-    }
-    data class SyncPhysicalFilaments(val slots: List<PrinterSlot>, val newFilamentIds: OptionalIds)
-    private fun readSyncPhysicalFilaments(v: Any): SyncPhysicalFilaments {
-        val obj = ProjectIntentJson.fields(v, setOf("slots", "newFilamentIds"), false)
-        return SyncPhysicalFilaments(readPrinterSlots(obj.get("slots")), readOptionalIds(obj.get("newFilamentIds")))
-    }
-    private fun writeSyncPhysicalFilaments(w: ProjectIntentWriter, v: SyncPhysicalFilaments) {
-        w.obj {
-            w.field("slots") { writePrinterSlots(w, v.slots) }
-            w.field("newFilamentIds") { writeOptionalIds(w, v.newFilamentIds) }
-        }
-    }
     private fun readJsonText(v: Any): List<Int> {
         val array = ProjectIntentJson.list(v, 0, 131072)
         return List(array.length()) { readUnit(array.get(it)) }
@@ -1022,6 +1011,42 @@ object ProjectIntents {
             is OptionalJsonText.Absent -> w.field("absent") { writeEmpty(w, v.value) }
             is OptionalJsonText.Value -> w.field("value") { writeJsonText(w, v.value) }
         } }
+    }
+    data class PrinterSlot(val toolId: Long, val color: List<Int>, val material: List<Int>, val subType: OptionalText, val vendor: OptionalText, val presetId: OptionalText, val presetHash: OptionalText, val nozzleDiameterMm: OptionalFinite, val config: OptionalJsonText)
+    private fun readPrinterSlot(v: Any): PrinterSlot {
+        val obj = ProjectIntentJson.fields(v, setOf("toolId", "color", "material", "subType", "vendor", "presetId", "presetHash", "nozzleDiameterMm", "config"), false)
+        return PrinterSlot(readToolSlot(obj.get("toolId")), readEditText(obj.get("color")), readEditText(obj.get("material")), readOptionalText(obj.get("subType")), readOptionalText(obj.get("vendor")), readOptionalText(obj.get("presetId")), readOptionalText(obj.get("presetHash")), readOptionalFinite(obj.get("nozzleDiameterMm")), readOptionalJsonText(obj.get("config")))
+    }
+    private fun writePrinterSlot(w: ProjectIntentWriter, v: PrinterSlot) {
+        w.obj {
+            w.field("toolId") { writeToolSlot(w, v.toolId) }
+            w.field("color") { writeEditText(w, v.color) }
+            w.field("material") { writeEditText(w, v.material) }
+            w.field("subType") { writeOptionalText(w, v.subType) }
+            w.field("vendor") { writeOptionalText(w, v.vendor) }
+            w.field("presetId") { writeOptionalText(w, v.presetId) }
+            w.field("presetHash") { writeOptionalText(w, v.presetHash) }
+            w.field("nozzleDiameterMm") { writeOptionalFinite(w, v.nozzleDiameterMm) }
+            w.field("config") { writeOptionalJsonText(w, v.config) }
+        }
+    }
+    private fun readPrinterSlots(v: Any): List<PrinterSlot> {
+        val array = ProjectIntentJson.list(v, 0, 1024)
+        return List(array.length()) { readPrinterSlot(array.get(it)) }
+    }
+    private fun writePrinterSlots(w: ProjectIntentWriter, v: List<PrinterSlot>) {
+        w.array(v, 0, 1024) { writePrinterSlot(w, it) }
+    }
+    data class SyncPhysicalFilaments(val slots: List<PrinterSlot>, val newFilamentIds: OptionalIds)
+    private fun readSyncPhysicalFilaments(v: Any): SyncPhysicalFilaments {
+        val obj = ProjectIntentJson.fields(v, setOf("slots", "newFilamentIds"), false)
+        return SyncPhysicalFilaments(readPrinterSlots(obj.get("slots")), readOptionalIds(obj.get("newFilamentIds")))
+    }
+    private fun writeSyncPhysicalFilaments(w: ProjectIntentWriter, v: SyncPhysicalFilaments) {
+        w.obj {
+            w.field("slots") { writePrinterSlots(w, v.slots) }
+            w.field("newFilamentIds") { writeOptionalIds(w, v.newFilamentIds) }
+        }
     }
     private fun readWeights(v: Any): List<Double> {
         val array = ProjectIntentJson.list(v, 0, 4096)
@@ -1298,15 +1323,16 @@ object ProjectIntents {
             w.field("mixedFilamentId") { writeId(w, v.mixedFilamentId) }
         }
     }
-    data class RemovePhysicalFilament(val filamentId: List<Int>, val replacementFilamentId: OptionalId)
+    data class RemovePhysicalFilament(val filamentId: List<Int>, val replacementFilamentId: OptionalId, val clearSupportReferences: Boolean)
     private fun readRemovePhysicalFilament(v: Any): RemovePhysicalFilament {
-        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "replacementFilamentId"), false)
-        return RemovePhysicalFilament(readId(obj.get("filamentId")), readOptionalId(obj.get("replacementFilamentId")))
+        val obj = ProjectIntentJson.fields(v, setOf("filamentId", "replacementFilamentId", "clearSupportReferences"), false)
+        return RemovePhysicalFilament(readId(obj.get("filamentId")), readOptionalId(obj.get("replacementFilamentId")), readFlag(obj.get("clearSupportReferences")))
     }
     private fun writeRemovePhysicalFilament(w: ProjectIntentWriter, v: RemovePhysicalFilament) {
         w.obj {
             w.field("filamentId") { writeId(w, v.filamentId) }
             w.field("replacementFilamentId") { writeOptionalId(w, v.replacementFilamentId) }
+            w.field("clearSupportReferences") { writeFlag(w, v.clearSupportReferences) }
         }
     }
     private fun readSourceRevision(v: Any): Long {
@@ -1564,10 +1590,10 @@ object ProjectIntents {
     private fun writePlanarPosition(w: ProjectIntentWriter, v: List<Double>) {
         w.array(v, 2, 2) { writeFinite(w, it) }
     }
-    data class WipeTowerInput(val enabled: Boolean, val positionMm: List<Double>, val rotationDeg: Double, val filamentId: OptionalId)
+    data class WipeTowerInput(val enabled: Boolean, val positionMm: List<Double>, val rotationDeg: Double, val filamentId: OptionalId, val noSparseLayers: PatchFlag)
     private fun readWipeTowerInput(v: Any): WipeTowerInput {
-        val obj = ProjectIntentJson.fields(v, setOf("enabled", "positionMm", "rotationDeg", "filamentId"), false)
-        return WipeTowerInput(readFlag(obj.get("enabled")), readPlanarPosition(obj.get("positionMm")), readFinite(obj.get("rotationDeg")), readOptionalId(obj.get("filamentId")))
+        val obj = ProjectIntentJson.fields(v, setOf("enabled", "positionMm", "rotationDeg", "filamentId", "noSparseLayers"), false)
+        return WipeTowerInput(readFlag(obj.get("enabled")), readPlanarPosition(obj.get("positionMm")), readFinite(obj.get("rotationDeg")), readOptionalId(obj.get("filamentId")), readPatchFlag(obj.get("noSparseLayers")))
     }
     private fun writeWipeTowerInput(w: ProjectIntentWriter, v: WipeTowerInput) {
         w.obj {
@@ -1575,6 +1601,7 @@ object ProjectIntents {
             w.field("positionMm") { writePlanarPosition(w, v.positionMm) }
             w.field("rotationDeg") { writeFinite(w, v.rotationDeg) }
             w.field("filamentId") { writeOptionalId(w, v.filamentId) }
+            w.field("noSparseLayers") { writePatchFlag(w, v.noSparseLayers) }
         }
     }
     sealed interface OptionalWipeTower {
@@ -2445,12 +2472,12 @@ object ProjectIntents {
             w.field("usedFilamentCount") { writeCounter(w, v.usedFilamentCount) }
         }
     }
-    enum class PreflightCode {InvalidProjectState,UnknownPlate,PlateNotPrintable,NoPrintableInstance,EmptyModelMesh,UnreadableModelMesh,InstanceOutsideBuildVolume,InstanceBelowBuildPlate,InstanceAabbOverlap,DisabledFilamentAssignment,DeletedMixedFilamentAssignment,DisabledMixedComponent,IncompatibleMixedComponents,MixedFilamentUnsupportedPrinter,FilamentToolOutOfRange,FilamentCountExceedsEngineLimit,GradientRecipeOutOfBounds,FilamentNozzleMismatch,UnsupportedFilamentMaterial,InvalidFilamentTemperature,FilamentTemperatureOutOfRange,MissingProfileAttestation,WipeTowerOutsideBuildVolume,WipeTowerRequiresPhysicalFilament,WipeTowerRequiresRelativeE,WipeTowerOozePreventionConflict,WipeTowerMixedExtruderDiameters,UnsafeCustomGcode}
+    enum class PreflightCode {InvalidProjectState,UnknownPlate,PlateNotPrintable,NoPrintableInstance,EmptyModelMesh,UnreadableModelMesh,InstanceOutsideBuildVolume,InstanceBelowBuildPlate,InstanceAabbOverlap,DisabledFilamentAssignment,DeletedMixedFilamentAssignment,DisabledMixedComponent,IncompatibleMixedComponents,MixedFilamentUnsupportedPrinter,FilamentToolOutOfRange,FilamentCountExceedsEngineLimit,GradientRecipeOutOfBounds,FilamentNozzleMismatch,UnsupportedFilamentMaterial,InvalidFilamentTemperature,FilamentTemperatureOutOfRange,MissingProfileAttestation,WipeTowerOutsideBuildVolume,WipeTowerRequiresPhysicalFilament,WipeTowerRequiresRelativeE,WipeTowerOozePreventionConflict,WipeTowerMixedExtruderDiameters,UnsafeCustomGcode,WipeTowerShortClearanceConflict,WipeTowerShortUnverifiedPrinter,WipeTowerShortIncompatibleMode,WipeTowerShortCustomGcode,WipeTowerShortEngineUnsupported}
     private fun readPreflightCode(v: Any): PreflightCode {
-        return when(v) {"invalidProjectState" -> PreflightCode.InvalidProjectState;"unknownPlate" -> PreflightCode.UnknownPlate;"plateNotPrintable" -> PreflightCode.PlateNotPrintable;"noPrintableInstance" -> PreflightCode.NoPrintableInstance;"emptyModelMesh" -> PreflightCode.EmptyModelMesh;"unreadableModelMesh" -> PreflightCode.UnreadableModelMesh;"instanceOutsideBuildVolume" -> PreflightCode.InstanceOutsideBuildVolume;"instanceBelowBuildPlate" -> PreflightCode.InstanceBelowBuildPlate;"instanceAabbOverlap" -> PreflightCode.InstanceAabbOverlap;"disabledFilamentAssignment" -> PreflightCode.DisabledFilamentAssignment;"deletedMixedFilamentAssignment" -> PreflightCode.DeletedMixedFilamentAssignment;"disabledMixedComponent" -> PreflightCode.DisabledMixedComponent;"incompatibleMixedComponents" -> PreflightCode.IncompatibleMixedComponents;"mixedFilamentUnsupportedPrinter" -> PreflightCode.MixedFilamentUnsupportedPrinter;"filamentToolOutOfRange" -> PreflightCode.FilamentToolOutOfRange;"filamentCountExceedsEngineLimit" -> PreflightCode.FilamentCountExceedsEngineLimit;"gradientRecipeOutOfBounds" -> PreflightCode.GradientRecipeOutOfBounds;"filamentNozzleMismatch" -> PreflightCode.FilamentNozzleMismatch;"unsupportedFilamentMaterial" -> PreflightCode.UnsupportedFilamentMaterial;"invalidFilamentTemperature" -> PreflightCode.InvalidFilamentTemperature;"filamentTemperatureOutOfRange" -> PreflightCode.FilamentTemperatureOutOfRange;"missingProfileAttestation" -> PreflightCode.MissingProfileAttestation;"wipeTowerOutsideBuildVolume" -> PreflightCode.WipeTowerOutsideBuildVolume;"wipeTowerRequiresPhysicalFilament" -> PreflightCode.WipeTowerRequiresPhysicalFilament;"wipeTowerRequiresRelativeE" -> PreflightCode.WipeTowerRequiresRelativeE;"wipeTowerOozePreventionConflict" -> PreflightCode.WipeTowerOozePreventionConflict;"wipeTowerMixedExtruderDiameters" -> PreflightCode.WipeTowerMixedExtruderDiameters;"unsafeCustomGcode" -> PreflightCode.UnsafeCustomGcode; else -> throw InvalidProjectIntent()}
+        return when(v) {"invalidProjectState" -> PreflightCode.InvalidProjectState;"unknownPlate" -> PreflightCode.UnknownPlate;"plateNotPrintable" -> PreflightCode.PlateNotPrintable;"noPrintableInstance" -> PreflightCode.NoPrintableInstance;"emptyModelMesh" -> PreflightCode.EmptyModelMesh;"unreadableModelMesh" -> PreflightCode.UnreadableModelMesh;"instanceOutsideBuildVolume" -> PreflightCode.InstanceOutsideBuildVolume;"instanceBelowBuildPlate" -> PreflightCode.InstanceBelowBuildPlate;"instanceAabbOverlap" -> PreflightCode.InstanceAabbOverlap;"disabledFilamentAssignment" -> PreflightCode.DisabledFilamentAssignment;"deletedMixedFilamentAssignment" -> PreflightCode.DeletedMixedFilamentAssignment;"disabledMixedComponent" -> PreflightCode.DisabledMixedComponent;"incompatibleMixedComponents" -> PreflightCode.IncompatibleMixedComponents;"mixedFilamentUnsupportedPrinter" -> PreflightCode.MixedFilamentUnsupportedPrinter;"filamentToolOutOfRange" -> PreflightCode.FilamentToolOutOfRange;"filamentCountExceedsEngineLimit" -> PreflightCode.FilamentCountExceedsEngineLimit;"gradientRecipeOutOfBounds" -> PreflightCode.GradientRecipeOutOfBounds;"filamentNozzleMismatch" -> PreflightCode.FilamentNozzleMismatch;"unsupportedFilamentMaterial" -> PreflightCode.UnsupportedFilamentMaterial;"invalidFilamentTemperature" -> PreflightCode.InvalidFilamentTemperature;"filamentTemperatureOutOfRange" -> PreflightCode.FilamentTemperatureOutOfRange;"missingProfileAttestation" -> PreflightCode.MissingProfileAttestation;"wipeTowerOutsideBuildVolume" -> PreflightCode.WipeTowerOutsideBuildVolume;"wipeTowerRequiresPhysicalFilament" -> PreflightCode.WipeTowerRequiresPhysicalFilament;"wipeTowerRequiresRelativeE" -> PreflightCode.WipeTowerRequiresRelativeE;"wipeTowerOozePreventionConflict" -> PreflightCode.WipeTowerOozePreventionConflict;"wipeTowerMixedExtruderDiameters" -> PreflightCode.WipeTowerMixedExtruderDiameters;"unsafeCustomGcode" -> PreflightCode.UnsafeCustomGcode;"wipeTowerShortClearanceConflict" -> PreflightCode.WipeTowerShortClearanceConflict;"wipeTowerShortUnverifiedPrinter" -> PreflightCode.WipeTowerShortUnverifiedPrinter;"wipeTowerShortIncompatibleMode" -> PreflightCode.WipeTowerShortIncompatibleMode;"wipeTowerShortCustomGcode" -> PreflightCode.WipeTowerShortCustomGcode;"wipeTowerShortEngineUnsupported" -> PreflightCode.WipeTowerShortEngineUnsupported; else -> throw InvalidProjectIntent()}
     }
     private fun writePreflightCode(w: ProjectIntentWriter, v: PreflightCode) {
-        w.literal(when(v) {PreflightCode.InvalidProjectState -> "invalidProjectState";PreflightCode.UnknownPlate -> "unknownPlate";PreflightCode.PlateNotPrintable -> "plateNotPrintable";PreflightCode.NoPrintableInstance -> "noPrintableInstance";PreflightCode.EmptyModelMesh -> "emptyModelMesh";PreflightCode.UnreadableModelMesh -> "unreadableModelMesh";PreflightCode.InstanceOutsideBuildVolume -> "instanceOutsideBuildVolume";PreflightCode.InstanceBelowBuildPlate -> "instanceBelowBuildPlate";PreflightCode.InstanceAabbOverlap -> "instanceAabbOverlap";PreflightCode.DisabledFilamentAssignment -> "disabledFilamentAssignment";PreflightCode.DeletedMixedFilamentAssignment -> "deletedMixedFilamentAssignment";PreflightCode.DisabledMixedComponent -> "disabledMixedComponent";PreflightCode.IncompatibleMixedComponents -> "incompatibleMixedComponents";PreflightCode.MixedFilamentUnsupportedPrinter -> "mixedFilamentUnsupportedPrinter";PreflightCode.FilamentToolOutOfRange -> "filamentToolOutOfRange";PreflightCode.FilamentCountExceedsEngineLimit -> "filamentCountExceedsEngineLimit";PreflightCode.GradientRecipeOutOfBounds -> "gradientRecipeOutOfBounds";PreflightCode.FilamentNozzleMismatch -> "filamentNozzleMismatch";PreflightCode.UnsupportedFilamentMaterial -> "unsupportedFilamentMaterial";PreflightCode.InvalidFilamentTemperature -> "invalidFilamentTemperature";PreflightCode.FilamentTemperatureOutOfRange -> "filamentTemperatureOutOfRange";PreflightCode.MissingProfileAttestation -> "missingProfileAttestation";PreflightCode.WipeTowerOutsideBuildVolume -> "wipeTowerOutsideBuildVolume";PreflightCode.WipeTowerRequiresPhysicalFilament -> "wipeTowerRequiresPhysicalFilament";PreflightCode.WipeTowerRequiresRelativeE -> "wipeTowerRequiresRelativeE";PreflightCode.WipeTowerOozePreventionConflict -> "wipeTowerOozePreventionConflict";PreflightCode.WipeTowerMixedExtruderDiameters -> "wipeTowerMixedExtruderDiameters";PreflightCode.UnsafeCustomGcode -> "unsafeCustomGcode";})
+        w.literal(when(v) {PreflightCode.InvalidProjectState -> "invalidProjectState";PreflightCode.UnknownPlate -> "unknownPlate";PreflightCode.PlateNotPrintable -> "plateNotPrintable";PreflightCode.NoPrintableInstance -> "noPrintableInstance";PreflightCode.EmptyModelMesh -> "emptyModelMesh";PreflightCode.UnreadableModelMesh -> "unreadableModelMesh";PreflightCode.InstanceOutsideBuildVolume -> "instanceOutsideBuildVolume";PreflightCode.InstanceBelowBuildPlate -> "instanceBelowBuildPlate";PreflightCode.InstanceAabbOverlap -> "instanceAabbOverlap";PreflightCode.DisabledFilamentAssignment -> "disabledFilamentAssignment";PreflightCode.DeletedMixedFilamentAssignment -> "deletedMixedFilamentAssignment";PreflightCode.DisabledMixedComponent -> "disabledMixedComponent";PreflightCode.IncompatibleMixedComponents -> "incompatibleMixedComponents";PreflightCode.MixedFilamentUnsupportedPrinter -> "mixedFilamentUnsupportedPrinter";PreflightCode.FilamentToolOutOfRange -> "filamentToolOutOfRange";PreflightCode.FilamentCountExceedsEngineLimit -> "filamentCountExceedsEngineLimit";PreflightCode.GradientRecipeOutOfBounds -> "gradientRecipeOutOfBounds";PreflightCode.FilamentNozzleMismatch -> "filamentNozzleMismatch";PreflightCode.UnsupportedFilamentMaterial -> "unsupportedFilamentMaterial";PreflightCode.InvalidFilamentTemperature -> "invalidFilamentTemperature";PreflightCode.FilamentTemperatureOutOfRange -> "filamentTemperatureOutOfRange";PreflightCode.MissingProfileAttestation -> "missingProfileAttestation";PreflightCode.WipeTowerOutsideBuildVolume -> "wipeTowerOutsideBuildVolume";PreflightCode.WipeTowerRequiresPhysicalFilament -> "wipeTowerRequiresPhysicalFilament";PreflightCode.WipeTowerRequiresRelativeE -> "wipeTowerRequiresRelativeE";PreflightCode.WipeTowerOozePreventionConflict -> "wipeTowerOozePreventionConflict";PreflightCode.WipeTowerMixedExtruderDiameters -> "wipeTowerMixedExtruderDiameters";PreflightCode.UnsafeCustomGcode -> "unsafeCustomGcode";PreflightCode.WipeTowerShortClearanceConflict -> "wipeTowerShortClearanceConflict";PreflightCode.WipeTowerShortUnverifiedPrinter -> "wipeTowerShortUnverifiedPrinter";PreflightCode.WipeTowerShortIncompatibleMode -> "wipeTowerShortIncompatibleMode";PreflightCode.WipeTowerShortCustomGcode -> "wipeTowerShortCustomGcode";PreflightCode.WipeTowerShortEngineUnsupported -> "wipeTowerShortEngineUnsupported";})
     }
     enum class PreflightSeverity {Error,Warning}
     private fun readPreflightSeverity(v: Any): PreflightSeverity {
@@ -2459,12 +2486,12 @@ object ProjectIntents {
     private fun writePreflightSeverity(w: ProjectIntentWriter, v: PreflightSeverity) {
         w.literal(when(v) {PreflightSeverity.Error -> "error";PreflightSeverity.Warning -> "warning";})
     }
-    enum class PreflightActionId {Reveal,DropToBed,MoveInsideBuildVolume,ChooseFilament,ChooseProfile,EditCustomGcode,DisableWipeTower}
+    enum class PreflightActionId {Reveal,DropToBed,MoveInsideBuildVolume,ChooseFilament,ChooseProfile,EditCustomGcode,DisableWipeTower,AutoPlaceShortTower,DisableShortTower}
     private fun readPreflightActionId(v: Any): PreflightActionId {
-        return when(v) {"reveal" -> PreflightActionId.Reveal;"dropToBed" -> PreflightActionId.DropToBed;"moveInsideBuildVolume" -> PreflightActionId.MoveInsideBuildVolume;"chooseFilament" -> PreflightActionId.ChooseFilament;"chooseProfile" -> PreflightActionId.ChooseProfile;"editCustomGcode" -> PreflightActionId.EditCustomGcode;"disableWipeTower" -> PreflightActionId.DisableWipeTower; else -> throw InvalidProjectIntent()}
+        return when(v) {"reveal" -> PreflightActionId.Reveal;"dropToBed" -> PreflightActionId.DropToBed;"moveInsideBuildVolume" -> PreflightActionId.MoveInsideBuildVolume;"chooseFilament" -> PreflightActionId.ChooseFilament;"chooseProfile" -> PreflightActionId.ChooseProfile;"editCustomGcode" -> PreflightActionId.EditCustomGcode;"disableWipeTower" -> PreflightActionId.DisableWipeTower;"autoPlaceShortTower" -> PreflightActionId.AutoPlaceShortTower;"disableShortTower" -> PreflightActionId.DisableShortTower; else -> throw InvalidProjectIntent()}
     }
     private fun writePreflightActionId(w: ProjectIntentWriter, v: PreflightActionId) {
-        w.literal(when(v) {PreflightActionId.Reveal -> "reveal";PreflightActionId.DropToBed -> "dropToBed";PreflightActionId.MoveInsideBuildVolume -> "moveInsideBuildVolume";PreflightActionId.ChooseFilament -> "chooseFilament";PreflightActionId.ChooseProfile -> "chooseProfile";PreflightActionId.EditCustomGcode -> "editCustomGcode";PreflightActionId.DisableWipeTower -> "disableWipeTower";})
+        w.literal(when(v) {PreflightActionId.Reveal -> "reveal";PreflightActionId.DropToBed -> "dropToBed";PreflightActionId.MoveInsideBuildVolume -> "moveInsideBuildVolume";PreflightActionId.ChooseFilament -> "chooseFilament";PreflightActionId.ChooseProfile -> "chooseProfile";PreflightActionId.EditCustomGcode -> "editCustomGcode";PreflightActionId.DisableWipeTower -> "disableWipeTower";PreflightActionId.AutoPlaceShortTower -> "autoPlaceShortTower";PreflightActionId.DisableShortTower -> "disableShortTower";})
     }
     sealed interface PreflightEntity {
         data class Project(val value: ProjectIntents.Empty) : PreflightEntity
@@ -5619,10 +5646,148 @@ object ProjectIntents {
             w.field("plateId") { writeId(w, v.plateId) }
         }
     }
-    data class WipeTowerGhost(val positionMm: List<Double>, val widthMm: Double, val heightMm: Double, val standIn: Boolean, val marginMm: Double)
+    data class ShortTowerExtents(val negX: Double, val posX: Double, val negY: Double, val posY: Double)
+    private fun readShortTowerExtents(v: Any): ShortTowerExtents {
+        val obj = ProjectIntentJson.fields(v, setOf("negX", "posX", "negY", "posY"), false)
+        return ShortTowerExtents(readFinite(obj.get("negX")), readFinite(obj.get("posX")), readFinite(obj.get("negY")), readFinite(obj.get("posY")))
+    }
+    private fun writeShortTowerExtents(w: ProjectIntentWriter, v: ShortTowerExtents) {
+        w.obj {
+            w.field("negX") { writeFinite(w, v.negX) }
+            w.field("posX") { writeFinite(w, v.posX) }
+            w.field("negY") { writeFinite(w, v.negY) }
+            w.field("posY") { writeFinite(w, v.posY) }
+        }
+    }
+    data class GantryYBand(val negY: Double, val posY: Double)
+    private fun readGantryYBand(v: Any): GantryYBand {
+        val obj = ProjectIntentJson.fields(v, setOf("negY", "posY"), false)
+        return GantryYBand(readFinite(obj.get("negY")), readFinite(obj.get("posY")))
+    }
+    private fun writeGantryYBand(w: ProjectIntentWriter, v: GantryYBand) {
+        w.obj {
+            w.field("negY") { writeFinite(w, v.negY) }
+            w.field("posY") { writeFinite(w, v.posY) }
+        }
+    }
+    private fun readWipeTowerRectList(v: Any): List<WipeTowerRect> {
+        val array = ProjectIntentJson.list(v, 0, 8)
+        return List(array.length()) { readWipeTowerRect(array.get(it)) }
+    }
+    private fun writeWipeTowerRectList(w: ProjectIntentWriter, v: List<WipeTowerRect>) {
+        w.array(v, 0, 8) { writeWipeTowerRect(w, it) }
+    }
+    data class ClearanceEnvelope(val bedRectMm: WipeTowerRect, val maxSafeZMm: Double, val shroudExtentsMm: ShortTowerExtents, val gantryRodClearanceMm: Double, val gantryYBandMm: GantryYBand, val dockMacroSafeZMarginMm: Double, val startPurgeKeepoutsMm: List<WipeTowerRect>, val bedExcludeRectsMm: List<WipeTowerRect>, val expectedTowerRectMm: OptionalWipeTowerRect)
+    private fun readClearanceEnvelope(v: Any): ClearanceEnvelope {
+        val obj = ProjectIntentJson.fields(v, setOf("bedRectMm", "maxSafeZMm", "shroudExtentsMm", "gantryRodClearanceMm", "gantryYBandMm", "dockMacroSafeZMarginMm", "startPurgeKeepoutsMm", "bedExcludeRectsMm", "expectedTowerRectMm"), false)
+        return ClearanceEnvelope(readWipeTowerRect(obj.get("bedRectMm")), readFinite(obj.get("maxSafeZMm")), readShortTowerExtents(obj.get("shroudExtentsMm")), readFinite(obj.get("gantryRodClearanceMm")), readGantryYBand(obj.get("gantryYBandMm")), readFinite(obj.get("dockMacroSafeZMarginMm")), readWipeTowerRectList(obj.get("startPurgeKeepoutsMm")), readWipeTowerRectList(obj.get("bedExcludeRectsMm")), readOptionalWipeTowerRect(obj.get("expectedTowerRectMm")))
+    }
+    private fun writeClearanceEnvelope(w: ProjectIntentWriter, v: ClearanceEnvelope) {
+        w.obj {
+            w.field("bedRectMm") { writeWipeTowerRect(w, v.bedRectMm) }
+            w.field("maxSafeZMm") { writeFinite(w, v.maxSafeZMm) }
+            w.field("shroudExtentsMm") { writeShortTowerExtents(w, v.shroudExtentsMm) }
+            w.field("gantryRodClearanceMm") { writeFinite(w, v.gantryRodClearanceMm) }
+            w.field("gantryYBandMm") { writeGantryYBand(w, v.gantryYBandMm) }
+            w.field("dockMacroSafeZMarginMm") { writeFinite(w, v.dockMacroSafeZMarginMm) }
+            w.field("startPurgeKeepoutsMm") { writeWipeTowerRectList(w, v.startPurgeKeepoutsMm) }
+            w.field("bedExcludeRectsMm") { writeWipeTowerRectList(w, v.bedExcludeRectsMm) }
+            w.field("expectedTowerRectMm") { writeOptionalWipeTowerRect(w, v.expectedTowerRectMm) }
+        }
+    }
+    sealed interface OptionalClearanceEnvelope {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalClearanceEnvelope
+        data class Value(val value: ProjectIntents.ClearanceEnvelope) : OptionalClearanceEnvelope
+    }
+    private fun readOptionalClearanceEnvelope(v: Any): OptionalClearanceEnvelope {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalClearanceEnvelope.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalClearanceEnvelope.Value(readClearanceEnvelope(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalClearanceEnvelope(w: ProjectIntentWriter, v: OptionalClearanceEnvelope) {
+        w.obj { when(v) {
+            is OptionalClearanceEnvelope.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalClearanceEnvelope.Value -> w.field("value") { writeClearanceEnvelope(w, v.value) }
+        } }
+    }
+    enum class ShortTowerFailureMode {ToolheadShroud,GantryRodBand,OpaqueMacroLowZ,UnknownOpaqueMacro,LowZUnknownXy,MissingLayerMarkers,UnclosedPrimeTower,LayerZeroFootprintOverlap,BudgetExceeded}
+    private fun readShortTowerFailureMode(v: Any): ShortTowerFailureMode {
+        return when(v) {"toolheadShroud" -> ShortTowerFailureMode.ToolheadShroud;"gantryRodBand" -> ShortTowerFailureMode.GantryRodBand;"opaqueMacroLowZ" -> ShortTowerFailureMode.OpaqueMacroLowZ;"unknownOpaqueMacro" -> ShortTowerFailureMode.UnknownOpaqueMacro;"lowZUnknownXy" -> ShortTowerFailureMode.LowZUnknownXy;"missingLayerMarkers" -> ShortTowerFailureMode.MissingLayerMarkers;"unclosedPrimeTower" -> ShortTowerFailureMode.UnclosedPrimeTower;"layerZeroFootprintOverlap" -> ShortTowerFailureMode.LayerZeroFootprintOverlap;"budgetExceeded" -> ShortTowerFailureMode.BudgetExceeded; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeShortTowerFailureMode(w: ProjectIntentWriter, v: ShortTowerFailureMode) {
+        w.literal(when(v) {ShortTowerFailureMode.ToolheadShroud -> "toolheadShroud";ShortTowerFailureMode.GantryRodBand -> "gantryRodBand";ShortTowerFailureMode.OpaqueMacroLowZ -> "opaqueMacroLowZ";ShortTowerFailureMode.UnknownOpaqueMacro -> "unknownOpaqueMacro";ShortTowerFailureMode.LowZUnknownXy -> "lowZUnknownXy";ShortTowerFailureMode.MissingLayerMarkers -> "missingLayerMarkers";ShortTowerFailureMode.UnclosedPrimeTower -> "unclosedPrimeTower";ShortTowerFailureMode.LayerZeroFootprintOverlap -> "layerZeroFootprintOverlap";ShortTowerFailureMode.BudgetExceeded -> "budgetExceeded";})
+    }
+    data class ShortTowerWitness(val lineNumber: Long, val failureMode: ShortTowerFailureMode, val nozzleXyzMm: List<Double>, val obstacleXyzMm: List<Double>, val requiredClearanceMm: Double, val actualClearanceMm: Double)
+    private fun readShortTowerWitness(v: Any): ShortTowerWitness {
+        val obj = ProjectIntentJson.fields(v, setOf("lineNumber", "failureMode", "nozzleXyzMm", "obstacleXyzMm", "requiredClearanceMm", "actualClearanceMm"), false)
+        return ShortTowerWitness(readCounter(obj.get("lineNumber")), readShortTowerFailureMode(obj.get("failureMode")), readVector(obj.get("nozzleXyzMm")), readVector(obj.get("obstacleXyzMm")), readFinite(obj.get("requiredClearanceMm")), readFinite(obj.get("actualClearanceMm")))
+    }
+    private fun writeShortTowerWitness(w: ProjectIntentWriter, v: ShortTowerWitness) {
+        w.obj {
+            w.field("lineNumber") { writeCounter(w, v.lineNumber) }
+            w.field("failureMode") { writeShortTowerFailureMode(w, v.failureMode) }
+            w.field("nozzleXyzMm") { writeVector(w, v.nozzleXyzMm) }
+            w.field("obstacleXyzMm") { writeVector(w, v.obstacleXyzMm) }
+            w.field("requiredClearanceMm") { writeFinite(w, v.requiredClearanceMm) }
+            w.field("actualClearanceMm") { writeFinite(w, v.actualClearanceMm) }
+        }
+    }
+    sealed interface OptionalShortTowerWitness {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalShortTowerWitness
+        data class Value(val value: ProjectIntents.ShortTowerWitness) : OptionalShortTowerWitness
+    }
+    private fun readOptionalShortTowerWitness(v: Any): OptionalShortTowerWitness {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalShortTowerWitness.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalShortTowerWitness.Value(readShortTowerWitness(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalShortTowerWitness(w: ProjectIntentWriter, v: OptionalShortTowerWitness) {
+        w.obj { when(v) {
+            is OptionalShortTowerWitness.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalShortTowerWitness.Value -> w.field("value") { writeShortTowerWitness(w, v.value) }
+        } }
+    }
+    data class ShortTowerEnvelope(val shroudBoxMm: WipeTowerRect, val gantryBandBoxMm: WipeTowerRect, val safeHeightCeilingMm: Double, val witness: OptionalShortTowerWitness)
+    private fun readShortTowerEnvelope(v: Any): ShortTowerEnvelope {
+        val obj = ProjectIntentJson.fields(v, setOf("shroudBoxMm", "gantryBandBoxMm", "safeHeightCeilingMm", "witness"), false)
+        return ShortTowerEnvelope(readWipeTowerRect(obj.get("shroudBoxMm")), readWipeTowerRect(obj.get("gantryBandBoxMm")), readFinite(obj.get("safeHeightCeilingMm")), readOptionalShortTowerWitness(obj.get("witness")))
+    }
+    private fun writeShortTowerEnvelope(w: ProjectIntentWriter, v: ShortTowerEnvelope) {
+        w.obj {
+            w.field("shroudBoxMm") { writeWipeTowerRect(w, v.shroudBoxMm) }
+            w.field("gantryBandBoxMm") { writeWipeTowerRect(w, v.gantryBandBoxMm) }
+            w.field("safeHeightCeilingMm") { writeFinite(w, v.safeHeightCeilingMm) }
+            w.field("witness") { writeOptionalShortTowerWitness(w, v.witness) }
+        }
+    }
+    sealed interface OptionalShortTowerEnvelope {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalShortTowerEnvelope
+        data class Value(val value: ProjectIntents.ShortTowerEnvelope) : OptionalShortTowerEnvelope
+    }
+    private fun readOptionalShortTowerEnvelope(v: Any): OptionalShortTowerEnvelope {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalShortTowerEnvelope.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalShortTowerEnvelope.Value(readShortTowerEnvelope(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalShortTowerEnvelope(w: ProjectIntentWriter, v: OptionalShortTowerEnvelope) {
+        w.obj { when(v) {
+            is OptionalShortTowerEnvelope.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalShortTowerEnvelope.Value -> w.field("value") { writeShortTowerEnvelope(w, v.value) }
+        } }
+    }
+    data class WipeTowerGhost(val positionMm: List<Double>, val widthMm: Double, val heightMm: Double, val standIn: Boolean, val marginMm: Double, val shortTowerEnvelope: OptionalShortTowerEnvelope)
     private fun readWipeTowerGhost(v: Any): WipeTowerGhost {
-        val obj = ProjectIntentJson.fields(v, setOf("positionMm", "widthMm", "heightMm", "standIn", "marginMm"), false)
-        return WipeTowerGhost(readPlanarPosition(obj.get("positionMm")), readFinite(obj.get("widthMm")), readFinite(obj.get("heightMm")), readFlag(obj.get("standIn")), readFinite(obj.get("marginMm")))
+        val obj = ProjectIntentJson.fields(v, setOf("positionMm", "widthMm", "heightMm", "standIn", "marginMm", "shortTowerEnvelope"), false)
+        return WipeTowerGhost(readPlanarPosition(obj.get("positionMm")), readFinite(obj.get("widthMm")), readFinite(obj.get("heightMm")), readFlag(obj.get("standIn")), readFinite(obj.get("marginMm")), readOptionalShortTowerEnvelope(obj.get("shortTowerEnvelope")))
     }
     private fun writeWipeTowerGhost(w: ProjectIntentWriter, v: WipeTowerGhost) {
         w.obj {
@@ -5631,6 +5796,7 @@ object ProjectIntents {
             w.field("heightMm") { writeFinite(w, v.heightMm) }
             w.field("standIn") { writeFlag(w, v.standIn) }
             w.field("marginMm") { writeFinite(w, v.marginMm) }
+            w.field("shortTowerEnvelope") { writeOptionalShortTowerEnvelope(w, v.shortTowerEnvelope) }
         }
     }
     enum class WipeTowerGhostRefusalCode {UnknownPlate,NonFinite}
@@ -8155,10 +8321,10 @@ object ProjectIntents {
     private fun writeToolIndices(w: ProjectIntentWriter, v: List<Long>) {
         w.array(v, 0, 64) { writeCounter(w, it) }
     }
-    data class GcodeToolUsage(val tools: List<Long>, val multiMaterial: Boolean, val declaredColors: List<List<Int>>, val declaredMaterials: List<List<Int>>)
+    data class GcodeToolUsage(val tools: List<Long>, val multiMaterial: Boolean, val declaredColors: List<List<Int>>, val declaredMaterials: List<List<Int>>, val declaredSupportFlags: List<List<Int>>)
     private fun readGcodeToolUsage(v: Any): GcodeToolUsage {
-        val obj = ProjectIntentJson.fields(v, setOf("tools", "multiMaterial", "declaredColors", "declaredMaterials"), false)
-        return GcodeToolUsage(readToolIndices(obj.get("tools")), readFlag(obj.get("multiMaterial")), readTextList(obj.get("declaredColors")), readTextList(obj.get("declaredMaterials")))
+        val obj = ProjectIntentJson.fields(v, setOf("tools", "multiMaterial", "declaredColors", "declaredMaterials", "declaredSupportFlags"), false)
+        return GcodeToolUsage(readToolIndices(obj.get("tools")), readFlag(obj.get("multiMaterial")), readTextList(obj.get("declaredColors")), readTextList(obj.get("declaredMaterials")), readTextList(obj.get("declaredSupportFlags")))
     }
     private fun writeGcodeToolUsage(w: ProjectIntentWriter, v: GcodeToolUsage) {
         w.obj {
@@ -8166,18 +8332,20 @@ object ProjectIntents {
             w.field("multiMaterial") { writeFlag(w, v.multiMaterial) }
             w.field("declaredColors") { writeTextList(w, v.declaredColors) }
             w.field("declaredMaterials") { writeTextList(w, v.declaredMaterials) }
+            w.field("declaredSupportFlags") { writeTextList(w, v.declaredSupportFlags) }
         }
     }
-    data class MoonrakerFilamentSlot(val slotIndex: Long, val colorHex: List<Int>, val material: List<Int>, val subType: OptionalText, val vendor: List<Int>)
+    data class MoonrakerFilamentSlot(val slotIndex: Long, val colorHex: List<Int>, val material: List<Int>, val materialRaw: OptionalText, val subType: OptionalText, val vendor: List<Int>)
     private fun readMoonrakerFilamentSlot(v: Any): MoonrakerFilamentSlot {
-        val obj = ProjectIntentJson.fields(v, setOf("slotIndex", "colorHex", "material", "subType", "vendor"), false)
-        return MoonrakerFilamentSlot(readCounter(obj.get("slotIndex")), readEditText(obj.get("colorHex")), readEditText(obj.get("material")), readOptionalText(obj.get("subType")), readEditText(obj.get("vendor")))
+        val obj = ProjectIntentJson.fields(v, setOf("slotIndex", "colorHex", "material", "materialRaw", "subType", "vendor"), false)
+        return MoonrakerFilamentSlot(readCounter(obj.get("slotIndex")), readEditText(obj.get("colorHex")), readEditText(obj.get("material")), readOptionalText(obj.get("materialRaw")), readOptionalText(obj.get("subType")), readEditText(obj.get("vendor")))
     }
     private fun writeMoonrakerFilamentSlot(w: ProjectIntentWriter, v: MoonrakerFilamentSlot) {
         w.obj {
             w.field("slotIndex") { writeCounter(w, v.slotIndex) }
             w.field("colorHex") { writeEditText(w, v.colorHex) }
             w.field("material") { writeEditText(w, v.material) }
+            w.field("materialRaw") { writeOptionalText(w, v.materialRaw) }
             w.field("subType") { writeOptionalText(w, v.subType) }
             w.field("vendor") { writeEditText(w, v.vendor) }
         }
@@ -8523,10 +8691,49 @@ object ProjectIntents {
             is OptionalPrintFileIdentity.Value -> w.field("value") { writePrintFileIdentity(w, v.value) }
         } }
     }
-    data class PrintWorkflowIntent(val filename: List<Int>, val byteLength: Long, val plateName: List<Int>, val usage: GcodeToolUsage, val outputHash: List<Int>)
+    enum class ShortTowerVerificationStatus {Passed,Blocked,Unverifiable}
+    private fun readShortTowerVerificationStatus(v: Any): ShortTowerVerificationStatus {
+        return when(v) {"passed" -> ShortTowerVerificationStatus.Passed;"blocked" -> ShortTowerVerificationStatus.Blocked;"unverifiable" -> ShortTowerVerificationStatus.Unverifiable; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeShortTowerVerificationStatus(w: ProjectIntentWriter, v: ShortTowerVerificationStatus) {
+        w.literal(when(v) {ShortTowerVerificationStatus.Passed -> "passed";ShortTowerVerificationStatus.Blocked -> "blocked";ShortTowerVerificationStatus.Unverifiable -> "unverifiable";})
+    }
+    data class ShortPrimeTowerVerification(val enabled: Boolean, val status: ShortTowerVerificationStatus, val gcodeOutputHash: List<Int>, val hardwareProfileId: OptionalText, val witness: OptionalShortTowerWitness)
+    private fun readShortPrimeTowerVerification(v: Any): ShortPrimeTowerVerification {
+        val obj = ProjectIntentJson.fields(v, setOf("enabled", "status", "gcodeOutputHash", "hardwareProfileId", "witness"), false)
+        return ShortPrimeTowerVerification(readFlag(obj.get("enabled")), readShortTowerVerificationStatus(obj.get("status")), readEditText(obj.get("gcodeOutputHash")), readOptionalText(obj.get("hardwareProfileId")), readOptionalShortTowerWitness(obj.get("witness")))
+    }
+    private fun writeShortPrimeTowerVerification(w: ProjectIntentWriter, v: ShortPrimeTowerVerification) {
+        w.obj {
+            w.field("enabled") { writeFlag(w, v.enabled) }
+            w.field("status") { writeShortTowerVerificationStatus(w, v.status) }
+            w.field("gcodeOutputHash") { writeEditText(w, v.gcodeOutputHash) }
+            w.field("hardwareProfileId") { writeOptionalText(w, v.hardwareProfileId) }
+            w.field("witness") { writeOptionalShortTowerWitness(w, v.witness) }
+        }
+    }
+    sealed interface OptionalShortPrimeTowerVerification {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalShortPrimeTowerVerification
+        data class Value(val value: ProjectIntents.ShortPrimeTowerVerification) : OptionalShortPrimeTowerVerification
+    }
+    private fun readOptionalShortPrimeTowerVerification(v: Any): OptionalShortPrimeTowerVerification {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalShortPrimeTowerVerification.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalShortPrimeTowerVerification.Value(readShortPrimeTowerVerification(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalShortPrimeTowerVerification(w: ProjectIntentWriter, v: OptionalShortPrimeTowerVerification) {
+        w.obj { when(v) {
+            is OptionalShortPrimeTowerVerification.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalShortPrimeTowerVerification.Value -> w.field("value") { writeShortPrimeTowerVerification(w, v.value) }
+        } }
+    }
+    data class PrintWorkflowIntent(val filename: List<Int>, val byteLength: Long, val plateName: List<Int>, val usage: GcodeToolUsage, val outputHash: List<Int>, val shortPrimeTowerVerification: OptionalShortPrimeTowerVerification)
     private fun readPrintWorkflowIntent(v: Any): PrintWorkflowIntent {
-        val obj = ProjectIntentJson.fields(v, setOf("filename", "byteLength", "plateName", "usage", "outputHash"), false)
-        return PrintWorkflowIntent(readEditText(obj.get("filename")), readCounter(obj.get("byteLength")), readEditText(obj.get("plateName")), readGcodeToolUsage(obj.get("usage")), readEditText(obj.get("outputHash")))
+        val obj = ProjectIntentJson.fields(v, setOf("filename", "byteLength", "plateName", "usage", "outputHash", "shortPrimeTowerVerification"), false)
+        return PrintWorkflowIntent(readEditText(obj.get("filename")), readCounter(obj.get("byteLength")), readEditText(obj.get("plateName")), readGcodeToolUsage(obj.get("usage")), readEditText(obj.get("outputHash")), readOptionalShortPrimeTowerVerification(obj.get("shortPrimeTowerVerification")))
     }
     private fun writePrintWorkflowIntent(w: ProjectIntentWriter, v: PrintWorkflowIntent) {
         w.obj {
@@ -8535,6 +8742,7 @@ object ProjectIntents {
             w.field("plateName") { writeEditText(w, v.plateName) }
             w.field("usage") { writeGcodeToolUsage(w, v.usage) }
             w.field("outputHash") { writeEditText(w, v.outputHash) }
+            w.field("shortPrimeTowerVerification") { writeOptionalShortPrimeTowerVerification(w, v.shortPrimeTowerVerification) }
         }
     }
     data class PrinterUpload(val path: List<Int>, val operation: List<Int>, val root: List<Int>, val directory: List<Int>, val print: Boolean, val checksum: OptionalText, val filename: List<Int>, val size: Long)
@@ -8717,12 +8925,12 @@ object ProjectIntents {
     private fun writePrintSubmissionPhases(w: ProjectIntentWriter, v: List<PrintSubmissionPhase>) {
         w.array(v, 0, 64) { writePrintSubmissionPhase(w, it) }
     }
-    enum class PrintSubmissionErrorCode {NotReady,EmptyArtifact,UploadFailed,VerificationFailed,StartFailed,Cancelled,ListingFailed,TargetChanged,PreparationUncertain,StartUncertain,StaleContext,InvalidTarget}
+    enum class PrintSubmissionErrorCode {NotReady,EmptyArtifact,UploadFailed,VerificationFailed,StartFailed,Cancelled,ListingFailed,TargetChanged,PreparationUncertain,StartUncertain,StaleContext,InvalidTarget,ShortPrimeTowerBlocked}
     private fun readPrintSubmissionErrorCode(v: Any): PrintSubmissionErrorCode {
-        return when(v) {"notReady" -> PrintSubmissionErrorCode.NotReady;"emptyArtifact" -> PrintSubmissionErrorCode.EmptyArtifact;"uploadFailed" -> PrintSubmissionErrorCode.UploadFailed;"verificationFailed" -> PrintSubmissionErrorCode.VerificationFailed;"startFailed" -> PrintSubmissionErrorCode.StartFailed;"cancelled" -> PrintSubmissionErrorCode.Cancelled;"listingFailed" -> PrintSubmissionErrorCode.ListingFailed;"targetChanged" -> PrintSubmissionErrorCode.TargetChanged;"preparationUncertain" -> PrintSubmissionErrorCode.PreparationUncertain;"startUncertain" -> PrintSubmissionErrorCode.StartUncertain;"staleContext" -> PrintSubmissionErrorCode.StaleContext;"invalidTarget" -> PrintSubmissionErrorCode.InvalidTarget; else -> throw InvalidProjectIntent()}
+        return when(v) {"notReady" -> PrintSubmissionErrorCode.NotReady;"emptyArtifact" -> PrintSubmissionErrorCode.EmptyArtifact;"uploadFailed" -> PrintSubmissionErrorCode.UploadFailed;"verificationFailed" -> PrintSubmissionErrorCode.VerificationFailed;"startFailed" -> PrintSubmissionErrorCode.StartFailed;"cancelled" -> PrintSubmissionErrorCode.Cancelled;"listingFailed" -> PrintSubmissionErrorCode.ListingFailed;"targetChanged" -> PrintSubmissionErrorCode.TargetChanged;"preparationUncertain" -> PrintSubmissionErrorCode.PreparationUncertain;"startUncertain" -> PrintSubmissionErrorCode.StartUncertain;"staleContext" -> PrintSubmissionErrorCode.StaleContext;"invalidTarget" -> PrintSubmissionErrorCode.InvalidTarget;"shortPrimeTowerBlocked" -> PrintSubmissionErrorCode.ShortPrimeTowerBlocked; else -> throw InvalidProjectIntent()}
     }
     private fun writePrintSubmissionErrorCode(w: ProjectIntentWriter, v: PrintSubmissionErrorCode) {
-        w.literal(when(v) {PrintSubmissionErrorCode.NotReady -> "notReady";PrintSubmissionErrorCode.EmptyArtifact -> "emptyArtifact";PrintSubmissionErrorCode.UploadFailed -> "uploadFailed";PrintSubmissionErrorCode.VerificationFailed -> "verificationFailed";PrintSubmissionErrorCode.StartFailed -> "startFailed";PrintSubmissionErrorCode.Cancelled -> "cancelled";PrintSubmissionErrorCode.ListingFailed -> "listingFailed";PrintSubmissionErrorCode.TargetChanged -> "targetChanged";PrintSubmissionErrorCode.PreparationUncertain -> "preparationUncertain";PrintSubmissionErrorCode.StartUncertain -> "startUncertain";PrintSubmissionErrorCode.StaleContext -> "staleContext";PrintSubmissionErrorCode.InvalidTarget -> "invalidTarget";})
+        w.literal(when(v) {PrintSubmissionErrorCode.NotReady -> "notReady";PrintSubmissionErrorCode.EmptyArtifact -> "emptyArtifact";PrintSubmissionErrorCode.UploadFailed -> "uploadFailed";PrintSubmissionErrorCode.VerificationFailed -> "verificationFailed";PrintSubmissionErrorCode.StartFailed -> "startFailed";PrintSubmissionErrorCode.Cancelled -> "cancelled";PrintSubmissionErrorCode.ListingFailed -> "listingFailed";PrintSubmissionErrorCode.TargetChanged -> "targetChanged";PrintSubmissionErrorCode.PreparationUncertain -> "preparationUncertain";PrintSubmissionErrorCode.StartUncertain -> "startUncertain";PrintSubmissionErrorCode.StaleContext -> "staleContext";PrintSubmissionErrorCode.InvalidTarget -> "invalidTarget";PrintSubmissionErrorCode.ShortPrimeTowerBlocked -> "shortPrimeTowerBlocked";})
     }
     data class PrintWorkflowFailure(val code: PrintSubmissionErrorCode, val message: List<Int>)
     private fun readPrintWorkflowFailure(v: Any): PrintWorkflowFailure {
@@ -12031,14 +12239,15 @@ object ProjectIntents {
             w.field("configuration") { writeEmbossConfiguration(w, v.configuration) }
         }
     }
-    data class PrintabilityAuditRequest(val plateId: OptionalId)
+    data class PrintabilityAuditRequest(val plateId: OptionalId, val externalSlots: List<MoonrakerFilamentSlot>)
     private fun readPrintabilityAuditRequest(v: Any): PrintabilityAuditRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("plateId"), false)
-        return PrintabilityAuditRequest(readOptionalId(obj.get("plateId")))
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "externalSlots"), false)
+        return PrintabilityAuditRequest(readOptionalId(obj.get("plateId")), readMoonrakerFilamentSlots(obj.get("externalSlots")))
     }
     private fun writePrintabilityAuditRequest(w: ProjectIntentWriter, v: PrintabilityAuditRequest) {
         w.obj {
             w.field("plateId") { writeOptionalId(w, v.plateId) }
+            w.field("externalSlots") { writeMoonrakerFilamentSlots(w, v.externalSlots) }
         }
     }
     enum class PrintabilityRemediationKind {EnableSupports,EnableBrim,AdjustSupportAngle,ReduceLayerHeight,ConfigureSupportInterface}
@@ -12590,6 +12799,559 @@ object ProjectIntents {
             w.field("entries") { writeModelColorUsageEntries(w, v.entries) }
             w.field("remainingFilamentBudget") { writeCounter(w, v.remainingFilamentBudget) }
         }
+    }
+    enum class SupportInterfaceStatus {EmptyPlate,Unavailable,Off,Active,Partial,Conflict}
+    private fun readSupportInterfaceStatus(v: Any): SupportInterfaceStatus {
+        return when(v) {"emptyPlate" -> SupportInterfaceStatus.EmptyPlate;"unavailable" -> SupportInterfaceStatus.Unavailable;"off" -> SupportInterfaceStatus.Off;"active" -> SupportInterfaceStatus.Active;"partial" -> SupportInterfaceStatus.Partial;"conflict" -> SupportInterfaceStatus.Conflict; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSupportInterfaceStatus(w: ProjectIntentWriter, v: SupportInterfaceStatus) {
+        w.literal(when(v) {SupportInterfaceStatus.EmptyPlate -> "emptyPlate";SupportInterfaceStatus.Unavailable -> "unavailable";SupportInterfaceStatus.Off -> "off";SupportInterfaceStatus.Active -> "active";SupportInterfaceStatus.Partial -> "partial";SupportInterfaceStatus.Conflict -> "conflict";})
+    }
+    enum class MachineSupportCapability {MultiHeadToolchanger,UnsupportedHardware}
+    private fun readMachineSupportCapability(v: Any): MachineSupportCapability {
+        return when(v) {"multiHeadToolchanger" -> MachineSupportCapability.MultiHeadToolchanger;"unsupportedHardware" -> MachineSupportCapability.UnsupportedHardware; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeMachineSupportCapability(w: ProjectIntentWriter, v: MachineSupportCapability) {
+        w.literal(when(v) {MachineSupportCapability.MultiHeadToolchanger -> "multiHeadToolchanger";MachineSupportCapability.UnsupportedHardware -> "unsupportedHardware";})
+    }
+    enum class SupportInterfaceScope {Project,PerObject}
+    private fun readSupportInterfaceScope(v: Any): SupportInterfaceScope {
+        return when(v) {"project" -> SupportInterfaceScope.Project;"perObject" -> SupportInterfaceScope.PerObject; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSupportInterfaceScope(w: ProjectIntentWriter, v: SupportInterfaceScope) {
+        w.literal(when(v) {SupportInterfaceScope.Project -> "project";SupportInterfaceScope.PerObject -> "perObject";})
+    }
+    sealed interface OptionalSupportInterfaceScope {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalSupportInterfaceScope
+        data class Value(val value: ProjectIntents.SupportInterfaceScope) : OptionalSupportInterfaceScope
+    }
+    private fun readOptionalSupportInterfaceScope(v: Any): OptionalSupportInterfaceScope {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalSupportInterfaceScope.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalSupportInterfaceScope.Value(readSupportInterfaceScope(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalSupportInterfaceScope(w: ProjectIntentWriter, v: OptionalSupportInterfaceScope) {
+        w.obj { when(v) {
+            is OptionalSupportInterfaceScope.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalSupportInterfaceScope.Value -> w.field("value") { writeSupportInterfaceScope(w, v.value) }
+        } }
+    }
+    enum class SupportRemovalMethod {PeelOff,WaterSoluble,SolventSoluble}
+    private fun readSupportRemovalMethod(v: Any): SupportRemovalMethod {
+        return when(v) {"peelOff" -> SupportRemovalMethod.PeelOff;"waterSoluble" -> SupportRemovalMethod.WaterSoluble;"solventSoluble" -> SupportRemovalMethod.SolventSoluble; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSupportRemovalMethod(w: ProjectIntentWriter, v: SupportRemovalMethod) {
+        w.literal(when(v) {SupportRemovalMethod.PeelOff -> "peelOff";SupportRemovalMethod.WaterSoluble -> "waterSoluble";SupportRemovalMethod.SolventSoluble -> "solventSoluble";})
+    }
+    enum class SupportCandidateSource {InProject,PrinterUnsynced}
+    private fun readSupportCandidateSource(v: Any): SupportCandidateSource {
+        return when(v) {"inProject" -> SupportCandidateSource.InProject;"printerUnsynced" -> SupportCandidateSource.PrinterUnsynced; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSupportCandidateSource(w: ProjectIntentWriter, v: SupportCandidateSource) {
+        w.literal(when(v) {SupportCandidateSource.InProject -> "inProject";SupportCandidateSource.PrinterUnsynced -> "printerUnsynced";})
+    }
+    data class SupportInterfaceCandidate(val slot: Long, val filamentId: OptionalId, val source: SupportCandidateSource, val adoptable: Boolean, val matchedPresetId: OptionalText, val materialFamily: List<Int>, val displayName: List<Int>, val removalMethod: SupportRemovalMethod, val priority: Long, val blockedReasonCode: OptionalText)
+    private fun readSupportInterfaceCandidate(v: Any): SupportInterfaceCandidate {
+        val obj = ProjectIntentJson.fields(v, setOf("slot", "filamentId", "source", "adoptable", "matchedPresetId", "materialFamily", "displayName", "removalMethod", "priority", "blockedReasonCode"), false)
+        return SupportInterfaceCandidate(readCounter(obj.get("slot")), readOptionalId(obj.get("filamentId")), readSupportCandidateSource(obj.get("source")), readFlag(obj.get("adoptable")), readOptionalText(obj.get("matchedPresetId")), readEditText(obj.get("materialFamily")), readEditText(obj.get("displayName")), readSupportRemovalMethod(obj.get("removalMethod")), readCounter(obj.get("priority")), readOptionalText(obj.get("blockedReasonCode")))
+    }
+    private fun writeSupportInterfaceCandidate(w: ProjectIntentWriter, v: SupportInterfaceCandidate) {
+        w.obj {
+            w.field("slot") { writeCounter(w, v.slot) }
+            w.field("filamentId") { writeOptionalId(w, v.filamentId) }
+            w.field("source") { writeSupportCandidateSource(w, v.source) }
+            w.field("adoptable") { writeFlag(w, v.adoptable) }
+            w.field("matchedPresetId") { writeOptionalText(w, v.matchedPresetId) }
+            w.field("materialFamily") { writeEditText(w, v.materialFamily) }
+            w.field("displayName") { writeEditText(w, v.displayName) }
+            w.field("removalMethod") { writeSupportRemovalMethod(w, v.removalMethod) }
+            w.field("priority") { writeCounter(w, v.priority) }
+            w.field("blockedReasonCode") { writeOptionalText(w, v.blockedReasonCode) }
+        }
+    }
+    private fun readSupportInterfaceCandidateList(v: Any): List<SupportInterfaceCandidate> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSupportInterfaceCandidate(array.get(it)) }
+    }
+    private fun writeSupportInterfaceCandidateList(w: ProjectIntentWriter, v: List<SupportInterfaceCandidate>) {
+        w.array(v, 0, 64) { writeSupportInterfaceCandidate(w, it) }
+    }
+    private fun readSupportInterfaceObjectIds(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 2048)
+        return List(array.length()) { readId(array.get(it)) }
+    }
+    private fun writeSupportInterfaceObjectIds(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 2048) { writeId(w, it) }
+    }
+    data class SupportInterfacePolymerGroup(val polymerFamily: List<Int>, val activeSlot: OptionalCounter, val objectIds: List<List<Int>>, val candidates: List<SupportInterfaceCandidate>)
+    private fun readSupportInterfacePolymerGroup(v: Any): SupportInterfacePolymerGroup {
+        val obj = ProjectIntentJson.fields(v, setOf("polymerFamily", "activeSlot", "objectIds", "candidates"), false)
+        return SupportInterfacePolymerGroup(readEditText(obj.get("polymerFamily")), readOptionalCounter(obj.get("activeSlot")), readSupportInterfaceObjectIds(obj.get("objectIds")), readSupportInterfaceCandidateList(obj.get("candidates")))
+    }
+    private fun writeSupportInterfacePolymerGroup(w: ProjectIntentWriter, v: SupportInterfacePolymerGroup) {
+        w.obj {
+            w.field("polymerFamily") { writeEditText(w, v.polymerFamily) }
+            w.field("activeSlot") { writeOptionalCounter(w, v.activeSlot) }
+            w.field("objectIds") { writeSupportInterfaceObjectIds(w, v.objectIds) }
+            w.field("candidates") { writeSupportInterfaceCandidateList(w, v.candidates) }
+        }
+    }
+    private fun readSupportInterfacePolymerGroupList(v: Any): List<SupportInterfacePolymerGroup> {
+        val array = ProjectIntentJson.list(v, 0, 16)
+        return List(array.length()) { readSupportInterfacePolymerGroup(array.get(it)) }
+    }
+    private fun writeSupportInterfacePolymerGroupList(w: ProjectIntentWriter, v: List<SupportInterfacePolymerGroup>) {
+        w.array(v, 0, 16) { writeSupportInterfacePolymerGroup(w, it) }
+    }
+    private fun readSupportInterfaceLabels(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 16)
+        return List(array.length()) { readLabel(array.get(it)) }
+    }
+    private fun writeSupportInterfaceLabels(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 16) { writeLabel(w, it) }
+    }
+    data class SupportInterfaceSkippedObject(val objectId: List<Int>, val reasonCode: List<Int>, val polymers: List<List<Int>>)
+    private fun readSupportInterfaceSkippedObject(v: Any): SupportInterfaceSkippedObject {
+        val obj = ProjectIntentJson.fields(v, setOf("objectId", "reasonCode", "polymers"), false)
+        return SupportInterfaceSkippedObject(readId(obj.get("objectId")), readEditText(obj.get("reasonCode")), readSupportInterfaceLabels(obj.get("polymers")))
+    }
+    private fun writeSupportInterfaceSkippedObject(w: ProjectIntentWriter, v: SupportInterfaceSkippedObject) {
+        w.obj {
+            w.field("objectId") { writeId(w, v.objectId) }
+            w.field("reasonCode") { writeEditText(w, v.reasonCode) }
+            w.field("polymers") { writeSupportInterfaceLabels(w, v.polymers) }
+        }
+    }
+    private fun readSupportInterfaceSkippedObjectList(v: Any): List<SupportInterfaceSkippedObject> {
+        val array = ProjectIntentJson.list(v, 0, 2048)
+        return List(array.length()) { readSupportInterfaceSkippedObject(array.get(it)) }
+    }
+    private fun writeSupportInterfaceSkippedObjectList(w: ProjectIntentWriter, v: List<SupportInterfaceSkippedObject>) {
+        w.array(v, 0, 2048) { writeSupportInterfaceSkippedObject(w, it) }
+    }
+    data class SupportInterfaceDiagnostic(val code: List<Int>, val severity: List<Int>, val targetSlot: OptionalCounter, val objectIds: List<List<Int>>)
+    private fun readSupportInterfaceDiagnostic(v: Any): SupportInterfaceDiagnostic {
+        val obj = ProjectIntentJson.fields(v, setOf("code", "severity", "targetSlot", "objectIds"), false)
+        return SupportInterfaceDiagnostic(readEditText(obj.get("code")), readEditText(obj.get("severity")), readOptionalCounter(obj.get("targetSlot")), readSupportInterfaceObjectIds(obj.get("objectIds")))
+    }
+    private fun writeSupportInterfaceDiagnostic(w: ProjectIntentWriter, v: SupportInterfaceDiagnostic) {
+        w.obj {
+            w.field("code") { writeEditText(w, v.code) }
+            w.field("severity") { writeEditText(w, v.severity) }
+            w.field("targetSlot") { writeOptionalCounter(w, v.targetSlot) }
+            w.field("objectIds") { writeSupportInterfaceObjectIds(w, v.objectIds) }
+        }
+    }
+    private fun readSupportInterfaceDiagnosticList(v: Any): List<SupportInterfaceDiagnostic> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSupportInterfaceDiagnostic(array.get(it)) }
+    }
+    private fun writeSupportInterfaceDiagnosticList(w: ProjectIntentWriter, v: List<SupportInterfaceDiagnostic>) {
+        w.array(v, 0, 64) { writeSupportInterfaceDiagnostic(w, it) }
+    }
+    private fun readSupportInterfaceImpactCodes(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readLabel(array.get(it)) }
+    }
+    private fun writeSupportInterfaceImpactCodes(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 32) { writeLabel(w, it) }
+    }
+    data class SupportInterfacePlanReport(val status: SupportInterfaceStatus, val customized: Boolean, val scope: OptionalSupportInterfaceScope, val hardwareClass: MachineSupportCapability, val groups: List<SupportInterfacePolymerGroup>, val skippedObjects: List<SupportInterfaceSkippedObject>, val eligibleUncoveredCount: Long, val warnings: List<SupportInterfaceDiagnostic>, val conflicts: List<SupportInterfaceDiagnostic>, val impactCodes: List<List<Int>>, val wipeTowerClearanceMm: OptionalFinite)
+    private fun readSupportInterfacePlanReport(v: Any): SupportInterfacePlanReport {
+        val obj = ProjectIntentJson.fields(v, setOf("status", "customized", "scope", "hardwareClass", "groups", "skippedObjects", "eligibleUncoveredCount", "warnings", "conflicts", "impactCodes", "wipeTowerClearanceMm"), false)
+        return SupportInterfacePlanReport(readSupportInterfaceStatus(obj.get("status")), readFlag(obj.get("customized")), readOptionalSupportInterfaceScope(obj.get("scope")), readMachineSupportCapability(obj.get("hardwareClass")), readSupportInterfacePolymerGroupList(obj.get("groups")), readSupportInterfaceSkippedObjectList(obj.get("skippedObjects")), readCounter(obj.get("eligibleUncoveredCount")), readSupportInterfaceDiagnosticList(obj.get("warnings")), readSupportInterfaceDiagnosticList(obj.get("conflicts")), readSupportInterfaceImpactCodes(obj.get("impactCodes")), readOptionalFinite(obj.get("wipeTowerClearanceMm")))
+    }
+    private fun writeSupportInterfacePlanReport(w: ProjectIntentWriter, v: SupportInterfacePlanReport) {
+        w.obj {
+            w.field("status") { writeSupportInterfaceStatus(w, v.status) }
+            w.field("customized") { writeFlag(w, v.customized) }
+            w.field("scope") { writeOptionalSupportInterfaceScope(w, v.scope) }
+            w.field("hardwareClass") { writeMachineSupportCapability(w, v.hardwareClass) }
+            w.field("groups") { writeSupportInterfacePolymerGroupList(w, v.groups) }
+            w.field("skippedObjects") { writeSupportInterfaceSkippedObjectList(w, v.skippedObjects) }
+            w.field("eligibleUncoveredCount") { writeCounter(w, v.eligibleUncoveredCount) }
+            w.field("warnings") { writeSupportInterfaceDiagnosticList(w, v.warnings) }
+            w.field("conflicts") { writeSupportInterfaceDiagnosticList(w, v.conflicts) }
+            w.field("impactCodes") { writeSupportInterfaceImpactCodes(w, v.impactCodes) }
+            w.field("wipeTowerClearanceMm") { writeOptionalFinite(w, v.wipeTowerClearanceMm) }
+        }
+    }
+    private fun readSupportInterfaceBatchCommands(v: Any): List<Command> {
+        val array = ProjectIntentJson.list(v, 0, 2048)
+        return List(array.length()) { readCommand(array.get(it)) }
+    }
+    private fun writeSupportInterfaceBatchCommands(w: ProjectIntentWriter, v: List<Command>) {
+        w.array(v, 0, 2048) { writeCommand(w, it) }
+    }
+    data class SupportInterfaceEvaluateRequest(val plateId: OptionalId, val externalSlots: List<MoonrakerFilamentSlot>)
+    private fun readSupportInterfaceEvaluateRequest(v: Any): SupportInterfaceEvaluateRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "externalSlots"), false)
+        return SupportInterfaceEvaluateRequest(readOptionalId(obj.get("plateId")), readMoonrakerFilamentSlots(obj.get("externalSlots")))
+    }
+    private fun writeSupportInterfaceEvaluateRequest(w: ProjectIntentWriter, v: SupportInterfaceEvaluateRequest) {
+        w.obj {
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+            w.field("externalSlots") { writeMoonrakerFilamentSlots(w, v.externalSlots) }
+        }
+    }
+    data class SupportInterfacePlanApplyRequest(val plateId: OptionalId, val externalSlots: List<MoonrakerFilamentSlot>, val candidateSlot: OptionalCounter, val polymerFamily: OptionalText, val targetObjectId: OptionalId)
+    private fun readSupportInterfacePlanApplyRequest(v: Any): SupportInterfacePlanApplyRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "externalSlots", "candidateSlot", "polymerFamily", "targetObjectId"), false)
+        return SupportInterfacePlanApplyRequest(readOptionalId(obj.get("plateId")), readMoonrakerFilamentSlots(obj.get("externalSlots")), readOptionalCounter(obj.get("candidateSlot")), readOptionalText(obj.get("polymerFamily")), readOptionalId(obj.get("targetObjectId")))
+    }
+    private fun writeSupportInterfacePlanApplyRequest(w: ProjectIntentWriter, v: SupportInterfacePlanApplyRequest) {
+        w.obj {
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+            w.field("externalSlots") { writeMoonrakerFilamentSlots(w, v.externalSlots) }
+            w.field("candidateSlot") { writeOptionalCounter(w, v.candidateSlot) }
+            w.field("polymerFamily") { writeOptionalText(w, v.polymerFamily) }
+            w.field("targetObjectId") { writeOptionalId(w, v.targetObjectId) }
+        }
+    }
+    data class SupportInterfacePlanClearRequest(val plateId: OptionalId, val keepStandardSupports: Boolean)
+    private fun readSupportInterfacePlanClearRequest(v: Any): SupportInterfacePlanClearRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "keepStandardSupports"), false)
+        return SupportInterfacePlanClearRequest(readOptionalId(obj.get("plateId")), readFlag(obj.get("keepStandardSupports")))
+    }
+    private fun writeSupportInterfacePlanClearRequest(w: ProjectIntentWriter, v: SupportInterfacePlanClearRequest) {
+        w.obj {
+            w.field("plateId") { writeOptionalId(w, v.plateId) }
+            w.field("keepStandardSupports") { writeFlag(w, v.keepStandardSupports) }
+        }
+    }
+    sealed interface SupportInterfaceRequest {
+        data class Evaluate(val value: ProjectIntents.SupportInterfaceEvaluateRequest) : SupportInterfaceRequest
+        data class PlanApply(val value: ProjectIntents.SupportInterfacePlanApplyRequest) : SupportInterfaceRequest
+        data class PlanClear(val value: ProjectIntents.SupportInterfacePlanClearRequest) : SupportInterfaceRequest
+    }
+    private fun readSupportInterfaceRequest(v: Any): SupportInterfaceRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("evaluate", "planApply", "planClear"), true)
+        return when(val key = obj.keys().next()) {
+            "evaluate" -> SupportInterfaceRequest.Evaluate(readSupportInterfaceEvaluateRequest(obj.get(key)))
+            "planApply" -> SupportInterfaceRequest.PlanApply(readSupportInterfacePlanApplyRequest(obj.get(key)))
+            "planClear" -> SupportInterfaceRequest.PlanClear(readSupportInterfacePlanClearRequest(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeSupportInterfaceRequest(w: ProjectIntentWriter, v: SupportInterfaceRequest) {
+        w.obj { when(v) {
+            is SupportInterfaceRequest.Evaluate -> w.field("evaluate") { writeSupportInterfaceEvaluateRequest(w, v.value) }
+            is SupportInterfaceRequest.PlanApply -> w.field("planApply") { writeSupportInterfacePlanApplyRequest(w, v.value) }
+            is SupportInterfaceRequest.PlanClear -> w.field("planClear") { writeSupportInterfacePlanClearRequest(w, v.value) }
+        } }
+    }
+    data class SupportInterfaceEvaluatedReply(val report: SupportInterfacePlanReport)
+    private fun readSupportInterfaceEvaluatedReply(v: Any): SupportInterfaceEvaluatedReply {
+        val obj = ProjectIntentJson.fields(v, setOf("report"), false)
+        return SupportInterfaceEvaluatedReply(readSupportInterfacePlanReport(obj.get("report")))
+    }
+    private fun writeSupportInterfaceEvaluatedReply(w: ProjectIntentWriter, v: SupportInterfaceEvaluatedReply) {
+        w.obj {
+            w.field("report") { writeSupportInterfacePlanReport(w, v.report) }
+        }
+    }
+    data class SupportInterfacePlannedReply(val report: SupportInterfacePlanReport, val commands: List<Command>, val undoLabel: List<Int>, val requiresPrinterConfirm: Boolean, val confirmSlot: OptionalCounter, val confirmPresetName: OptionalText)
+    private fun readSupportInterfacePlannedReply(v: Any): SupportInterfacePlannedReply {
+        val obj = ProjectIntentJson.fields(v, setOf("report", "commands", "undoLabel", "requiresPrinterConfirm", "confirmSlot", "confirmPresetName"), false)
+        return SupportInterfacePlannedReply(readSupportInterfacePlanReport(obj.get("report")), readSupportInterfaceBatchCommands(obj.get("commands")), readLabel(obj.get("undoLabel")), readFlag(obj.get("requiresPrinterConfirm")), readOptionalCounter(obj.get("confirmSlot")), readOptionalText(obj.get("confirmPresetName")))
+    }
+    private fun writeSupportInterfacePlannedReply(w: ProjectIntentWriter, v: SupportInterfacePlannedReply) {
+        w.obj {
+            w.field("report") { writeSupportInterfacePlanReport(w, v.report) }
+            w.field("commands") { writeSupportInterfaceBatchCommands(w, v.commands) }
+            w.field("undoLabel") { writeLabel(w, v.undoLabel) }
+            w.field("requiresPrinterConfirm") { writeFlag(w, v.requiresPrinterConfirm) }
+            w.field("confirmSlot") { writeOptionalCounter(w, v.confirmSlot) }
+            w.field("confirmPresetName") { writeOptionalText(w, v.confirmPresetName) }
+        }
+    }
+    data class SupportInterfaceRefusedReply(val report: SupportInterfacePlanReport, val reasonCode: List<Int>)
+    private fun readSupportInterfaceRefusedReply(v: Any): SupportInterfaceRefusedReply {
+        val obj = ProjectIntentJson.fields(v, setOf("report", "reasonCode"), false)
+        return SupportInterfaceRefusedReply(readSupportInterfacePlanReport(obj.get("report")), readEditText(obj.get("reasonCode")))
+    }
+    private fun writeSupportInterfaceRefusedReply(w: ProjectIntentWriter, v: SupportInterfaceRefusedReply) {
+        w.obj {
+            w.field("report") { writeSupportInterfacePlanReport(w, v.report) }
+            w.field("reasonCode") { writeEditText(w, v.reasonCode) }
+        }
+    }
+    sealed interface SupportInterfaceReply {
+        data class Evaluated(val value: ProjectIntents.SupportInterfaceEvaluatedReply) : SupportInterfaceReply
+        data class Planned(val value: ProjectIntents.SupportInterfacePlannedReply) : SupportInterfaceReply
+        data class Refused(val value: ProjectIntents.SupportInterfaceRefusedReply) : SupportInterfaceReply
+    }
+    private fun readSupportInterfaceReply(v: Any): SupportInterfaceReply {
+        val obj = ProjectIntentJson.fields(v, setOf("evaluated", "planned", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "evaluated" -> SupportInterfaceReply.Evaluated(readSupportInterfaceEvaluatedReply(obj.get(key)))
+            "planned" -> SupportInterfaceReply.Planned(readSupportInterfacePlannedReply(obj.get(key)))
+            "refused" -> SupportInterfaceReply.Refused(readSupportInterfaceRefusedReply(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeSupportInterfaceReply(w: ProjectIntentWriter, v: SupportInterfaceReply) {
+        w.obj { when(v) {
+            is SupportInterfaceReply.Evaluated -> w.field("evaluated") { writeSupportInterfaceEvaluatedReply(w, v.value) }
+            is SupportInterfaceReply.Planned -> w.field("planned") { writeSupportInterfacePlannedReply(w, v.value) }
+            is SupportInterfaceReply.Refused -> w.field("refused") { writeSupportInterfaceRefusedReply(w, v.value) }
+        } }
+    }
+    private fun readWipeTowerBiasList(v: Any): List<WipeTowerBiasName> {
+        val array = ProjectIntentJson.list(v, 0, 4)
+        return List(array.length()) { readWipeTowerBiasName(array.get(it)) }
+    }
+    private fun writeWipeTowerBiasList(w: ProjectIntentWriter, v: List<WipeTowerBiasName>) {
+        w.array(v, 0, 4) { writeWipeTowerBiasName(w, it) }
+    }
+    private fun readShortPrimeTowerBlockingIds(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readId(array.get(it)) }
+    }
+    private fun writeShortPrimeTowerBlockingIds(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 64) { writeId(w, it) }
+    }
+    private fun readShortPrimeTowerBatchCommands(v: Any): List<Command> {
+        val array = ProjectIntentJson.list(v, 1, 8)
+        return List(array.length()) { readCommand(array.get(it)) }
+    }
+    private fun writeShortPrimeTowerBatchCommands(w: ProjectIntentWriter, v: List<Command>) {
+        w.array(v, 1, 8) { writeCommand(w, it) }
+    }
+    enum class ShortPrimeTowerStatus {Available,AvailableWithRelocation,EnabledSafe,EnabledNeedsRelocation,EnabledBlocked,Blocked,NotNeededSingleMaterial,UnavailableUnverifiedPrinter,UnavailableCustomToolchangeGcode,UnavailableIncompatibleMode}
+    private fun readShortPrimeTowerStatus(v: Any): ShortPrimeTowerStatus {
+        return when(v) {"available" -> ShortPrimeTowerStatus.Available;"availableWithRelocation" -> ShortPrimeTowerStatus.AvailableWithRelocation;"enabledSafe" -> ShortPrimeTowerStatus.EnabledSafe;"enabledNeedsRelocation" -> ShortPrimeTowerStatus.EnabledNeedsRelocation;"enabledBlocked" -> ShortPrimeTowerStatus.EnabledBlocked;"blocked" -> ShortPrimeTowerStatus.Blocked;"notNeededSingleMaterial" -> ShortPrimeTowerStatus.NotNeededSingleMaterial;"unavailableUnverifiedPrinter" -> ShortPrimeTowerStatus.UnavailableUnverifiedPrinter;"unavailableCustomToolchangeGcode" -> ShortPrimeTowerStatus.UnavailableCustomToolchangeGcode;"unavailableIncompatibleMode" -> ShortPrimeTowerStatus.UnavailableIncompatibleMode; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeShortPrimeTowerStatus(w: ProjectIntentWriter, v: ShortPrimeTowerStatus) {
+        w.literal(when(v) {ShortPrimeTowerStatus.Available -> "available";ShortPrimeTowerStatus.AvailableWithRelocation -> "availableWithRelocation";ShortPrimeTowerStatus.EnabledSafe -> "enabledSafe";ShortPrimeTowerStatus.EnabledNeedsRelocation -> "enabledNeedsRelocation";ShortPrimeTowerStatus.EnabledBlocked -> "enabledBlocked";ShortPrimeTowerStatus.Blocked -> "blocked";ShortPrimeTowerStatus.NotNeededSingleMaterial -> "notNeededSingleMaterial";ShortPrimeTowerStatus.UnavailableUnverifiedPrinter -> "unavailableUnverifiedPrinter";ShortPrimeTowerStatus.UnavailableCustomToolchangeGcode -> "unavailableCustomToolchangeGcode";ShortPrimeTowerStatus.UnavailableIncompatibleMode -> "unavailableIncompatibleMode";})
+    }
+    data class ShortPrimeTowerEvaluateRequest(val plateId: List<Int>, val excludedCorners: List<WipeTowerBiasName>)
+    private fun readShortPrimeTowerEvaluateRequest(v: Any): ShortPrimeTowerEvaluateRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "excludedCorners"), false)
+        return ShortPrimeTowerEvaluateRequest(readId(obj.get("plateId")), readWipeTowerBiasList(obj.get("excludedCorners")))
+    }
+    private fun writeShortPrimeTowerEvaluateRequest(w: ProjectIntentWriter, v: ShortPrimeTowerEvaluateRequest) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("excludedCorners") { writeWipeTowerBiasList(w, v.excludedCorners) }
+        }
+    }
+    data class ShortPrimeTowerPlanEnableRequest(val plateId: List<Int>, val excludedCorners: List<WipeTowerBiasName>, val guard: SettingsGuard)
+    private fun readShortPrimeTowerPlanEnableRequest(v: Any): ShortPrimeTowerPlanEnableRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "excludedCorners", "guard"), false)
+        return ShortPrimeTowerPlanEnableRequest(readId(obj.get("plateId")), readWipeTowerBiasList(obj.get("excludedCorners")), readSettingsGuard(obj.get("guard")))
+    }
+    private fun writeShortPrimeTowerPlanEnableRequest(w: ProjectIntentWriter, v: ShortPrimeTowerPlanEnableRequest) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("excludedCorners") { writeWipeTowerBiasList(w, v.excludedCorners) }
+            w.field("guard") { writeSettingsGuard(w, v.guard) }
+        }
+    }
+    data class ShortPrimeTowerPlanDisableRequest(val plateId: List<Int>, val guard: SettingsGuard)
+    private fun readShortPrimeTowerPlanDisableRequest(v: Any): ShortPrimeTowerPlanDisableRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("plateId", "guard"), false)
+        return ShortPrimeTowerPlanDisableRequest(readId(obj.get("plateId")), readSettingsGuard(obj.get("guard")))
+    }
+    private fun writeShortPrimeTowerPlanDisableRequest(w: ProjectIntentWriter, v: ShortPrimeTowerPlanDisableRequest) {
+        w.obj {
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("guard") { writeSettingsGuard(w, v.guard) }
+        }
+    }
+    sealed interface ShortPrimeTowerRequest {
+        data class Evaluate(val value: ProjectIntents.ShortPrimeTowerEvaluateRequest) : ShortPrimeTowerRequest
+        data class PlanEnable(val value: ProjectIntents.ShortPrimeTowerPlanEnableRequest) : ShortPrimeTowerRequest
+        data class PlanDisable(val value: ProjectIntents.ShortPrimeTowerPlanDisableRequest) : ShortPrimeTowerRequest
+    }
+    private fun readShortPrimeTowerRequest(v: Any): ShortPrimeTowerRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("evaluate", "planEnable", "planDisable"), true)
+        return when(val key = obj.keys().next()) {
+            "evaluate" -> ShortPrimeTowerRequest.Evaluate(readShortPrimeTowerEvaluateRequest(obj.get(key)))
+            "planEnable" -> ShortPrimeTowerRequest.PlanEnable(readShortPrimeTowerPlanEnableRequest(obj.get(key)))
+            "planDisable" -> ShortPrimeTowerRequest.PlanDisable(readShortPrimeTowerPlanDisableRequest(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeShortPrimeTowerRequest(w: ProjectIntentWriter, v: ShortPrimeTowerRequest) {
+        w.obj { when(v) {
+            is ShortPrimeTowerRequest.Evaluate -> w.field("evaluate") { writeShortPrimeTowerEvaluateRequest(w, v.value) }
+            is ShortPrimeTowerRequest.PlanEnable -> w.field("planEnable") { writeShortPrimeTowerPlanEnableRequest(w, v.value) }
+            is ShortPrimeTowerRequest.PlanDisable -> w.field("planDisable") { writeShortPrimeTowerPlanDisableRequest(w, v.value) }
+        } }
+    }
+    data class ShortPrimeTowerEvaluation(val status: ShortPrimeTowerStatus, val reasonCode: OptionalText, val plateId: List<Int>, val blockingObjectIds: List<List<Int>>, val clearanceDeficitMm: OptionalFinite, val suggestedPositionMm: OptionalPlanarPosition, val suggestedRotationDeg: OptionalFinite, val hardwareProfileLabel: OptionalText, val envelope: OptionalClearanceEnvelope)
+    private fun readShortPrimeTowerEvaluation(v: Any): ShortPrimeTowerEvaluation {
+        val obj = ProjectIntentJson.fields(v, setOf("status", "reasonCode", "plateId", "blockingObjectIds", "clearanceDeficitMm", "suggestedPositionMm", "suggestedRotationDeg", "hardwareProfileLabel", "envelope"), false)
+        return ShortPrimeTowerEvaluation(readShortPrimeTowerStatus(obj.get("status")), readOptionalText(obj.get("reasonCode")), readId(obj.get("plateId")), readShortPrimeTowerBlockingIds(obj.get("blockingObjectIds")), readOptionalFinite(obj.get("clearanceDeficitMm")), readOptionalPlanarPosition(obj.get("suggestedPositionMm")), readOptionalFinite(obj.get("suggestedRotationDeg")), readOptionalText(obj.get("hardwareProfileLabel")), readOptionalClearanceEnvelope(obj.get("envelope")))
+    }
+    private fun writeShortPrimeTowerEvaluation(w: ProjectIntentWriter, v: ShortPrimeTowerEvaluation) {
+        w.obj {
+            w.field("status") { writeShortPrimeTowerStatus(w, v.status) }
+            w.field("reasonCode") { writeOptionalText(w, v.reasonCode) }
+            w.field("plateId") { writeId(w, v.plateId) }
+            w.field("blockingObjectIds") { writeShortPrimeTowerBlockingIds(w, v.blockingObjectIds) }
+            w.field("clearanceDeficitMm") { writeOptionalFinite(w, v.clearanceDeficitMm) }
+            w.field("suggestedPositionMm") { writeOptionalPlanarPosition(w, v.suggestedPositionMm) }
+            w.field("suggestedRotationDeg") { writeOptionalFinite(w, v.suggestedRotationDeg) }
+            w.field("hardwareProfileLabel") { writeOptionalText(w, v.hardwareProfileLabel) }
+            w.field("envelope") { writeOptionalClearanceEnvelope(w, v.envelope) }
+        }
+    }
+    data class ShortPrimeTowerPlannedReply(val evaluation: ShortPrimeTowerEvaluation, val commands: List<Command>, val undoLabel: List<Int>)
+    private fun readShortPrimeTowerPlannedReply(v: Any): ShortPrimeTowerPlannedReply {
+        val obj = ProjectIntentJson.fields(v, setOf("evaluation", "commands", "undoLabel"), false)
+        return ShortPrimeTowerPlannedReply(readShortPrimeTowerEvaluation(obj.get("evaluation")), readShortPrimeTowerBatchCommands(obj.get("commands")), readLabel(obj.get("undoLabel")))
+    }
+    private fun writeShortPrimeTowerPlannedReply(w: ProjectIntentWriter, v: ShortPrimeTowerPlannedReply) {
+        w.obj {
+            w.field("evaluation") { writeShortPrimeTowerEvaluation(w, v.evaluation) }
+            w.field("commands") { writeShortPrimeTowerBatchCommands(w, v.commands) }
+            w.field("undoLabel") { writeLabel(w, v.undoLabel) }
+        }
+    }
+    data class ShortPrimeTowerRefusedReply(val code: List<Int>, val evaluation: ShortPrimeTowerEvaluation)
+    private fun readShortPrimeTowerRefusedReply(v: Any): ShortPrimeTowerRefusedReply {
+        val obj = ProjectIntentJson.fields(v, setOf("code", "evaluation"), false)
+        return ShortPrimeTowerRefusedReply(readEditText(obj.get("code")), readShortPrimeTowerEvaluation(obj.get("evaluation")))
+    }
+    private fun writeShortPrimeTowerRefusedReply(w: ProjectIntentWriter, v: ShortPrimeTowerRefusedReply) {
+        w.obj {
+            w.field("code") { writeEditText(w, v.code) }
+            w.field("evaluation") { writeShortPrimeTowerEvaluation(w, v.evaluation) }
+        }
+    }
+    sealed interface ShortPrimeTowerReply {
+        data class Evaluation(val value: ProjectIntents.ShortPrimeTowerEvaluation) : ShortPrimeTowerReply
+        data class Plan(val value: ProjectIntents.ShortPrimeTowerPlannedReply) : ShortPrimeTowerReply
+        data class Refused(val value: ProjectIntents.ShortPrimeTowerRefusedReply) : ShortPrimeTowerReply
+    }
+    private fun readShortPrimeTowerReply(v: Any): ShortPrimeTowerReply {
+        val obj = ProjectIntentJson.fields(v, setOf("evaluation", "plan", "refused"), true)
+        return when(val key = obj.keys().next()) {
+            "evaluation" -> ShortPrimeTowerReply.Evaluation(readShortPrimeTowerEvaluation(obj.get(key)))
+            "plan" -> ShortPrimeTowerReply.Plan(readShortPrimeTowerPlannedReply(obj.get(key)))
+            "refused" -> ShortPrimeTowerReply.Refused(readShortPrimeTowerRefusedReply(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeShortPrimeTowerReply(w: ProjectIntentWriter, v: ShortPrimeTowerReply) {
+        w.obj { when(v) {
+            is ShortPrimeTowerReply.Evaluation -> w.field("evaluation") { writeShortPrimeTowerEvaluation(w, v.value) }
+            is ShortPrimeTowerReply.Plan -> w.field("plan") { writeShortPrimeTowerPlannedReply(w, v.value) }
+            is ShortPrimeTowerReply.Refused -> w.field("refused") { writeShortPrimeTowerRefusedReply(w, v.value) }
+        } }
+    }
+    data class FilamentPresetMatchCandidate(val presetId: List<Int>, val presetName: List<Int>, val material: List<Int>, val vendor: OptionalText, val isSupport: Boolean, val isSoluble: Boolean)
+    private fun readFilamentPresetMatchCandidate(v: Any): FilamentPresetMatchCandidate {
+        val obj = ProjectIntentJson.fields(v, setOf("presetId", "presetName", "material", "vendor", "isSupport", "isSoluble"), false)
+        return FilamentPresetMatchCandidate(readEditText(obj.get("presetId")), readEditText(obj.get("presetName")), readEditText(obj.get("material")), readOptionalText(obj.get("vendor")), readFlag(obj.get("isSupport")), readFlag(obj.get("isSoluble")))
+    }
+    private fun writeFilamentPresetMatchCandidate(w: ProjectIntentWriter, v: FilamentPresetMatchCandidate) {
+        w.obj {
+            w.field("presetId") { writeEditText(w, v.presetId) }
+            w.field("presetName") { writeEditText(w, v.presetName) }
+            w.field("material") { writeEditText(w, v.material) }
+            w.field("vendor") { writeOptionalText(w, v.vendor) }
+            w.field("isSupport") { writeFlag(w, v.isSupport) }
+            w.field("isSoluble") { writeFlag(w, v.isSoluble) }
+        }
+    }
+    private fun readFilamentPresetMatchCandidates(v: Any): List<FilamentPresetMatchCandidate> {
+        val array = ProjectIntentJson.list(v, 0, 2048)
+        return List(array.length()) { readFilamentPresetMatchCandidate(array.get(it)) }
+    }
+    private fun writeFilamentPresetMatchCandidates(w: ProjectIntentWriter, v: List<FilamentPresetMatchCandidate>) {
+        w.array(v, 0, 2048) { writeFilamentPresetMatchCandidate(w, it) }
+    }
+    data class FilamentPresetMatchSlot(val material: List<Int>, val subType: OptionalText, val vendor: OptionalText, val materialRaw: OptionalText)
+    private fun readFilamentPresetMatchSlot(v: Any): FilamentPresetMatchSlot {
+        val obj = ProjectIntentJson.fields(v, setOf("material", "subType", "vendor", "materialRaw"), false)
+        return FilamentPresetMatchSlot(readEditText(obj.get("material")), readOptionalText(obj.get("subType")), readOptionalText(obj.get("vendor")), readOptionalText(obj.get("materialRaw")))
+    }
+    private fun writeFilamentPresetMatchSlot(w: ProjectIntentWriter, v: FilamentPresetMatchSlot) {
+        w.obj {
+            w.field("material") { writeEditText(w, v.material) }
+            w.field("subType") { writeOptionalText(w, v.subType) }
+            w.field("vendor") { writeOptionalText(w, v.vendor) }
+            w.field("materialRaw") { writeOptionalText(w, v.materialRaw) }
+        }
+    }
+    data class FilamentPresetMatchLookup(val candidates: List<FilamentPresetMatchCandidate>, val slot: FilamentPresetMatchSlot)
+    private fun readFilamentPresetMatchLookup(v: Any): FilamentPresetMatchLookup {
+        val obj = ProjectIntentJson.fields(v, setOf("candidates", "slot"), false)
+        return FilamentPresetMatchLookup(readFilamentPresetMatchCandidates(obj.get("candidates")), readFilamentPresetMatchSlot(obj.get("slot")))
+    }
+    private fun writeFilamentPresetMatchLookup(w: ProjectIntentWriter, v: FilamentPresetMatchLookup) {
+        w.obj {
+            w.field("candidates") { writeFilamentPresetMatchCandidates(w, v.candidates) }
+            w.field("slot") { writeFilamentPresetMatchSlot(w, v.slot) }
+        }
+    }
+    data class FilamentPresetAgreesLookup(val candidate: FilamentPresetMatchCandidate, val slot: FilamentPresetMatchSlot)
+    private fun readFilamentPresetAgreesLookup(v: Any): FilamentPresetAgreesLookup {
+        val obj = ProjectIntentJson.fields(v, setOf("candidate", "slot"), false)
+        return FilamentPresetAgreesLookup(readFilamentPresetMatchCandidate(obj.get("candidate")), readFilamentPresetMatchSlot(obj.get("slot")))
+    }
+    private fun writeFilamentPresetAgreesLookup(w: ProjectIntentWriter, v: FilamentPresetAgreesLookup) {
+        w.obj {
+            w.field("candidate") { writeFilamentPresetMatchCandidate(w, v.candidate) }
+            w.field("slot") { writeFilamentPresetMatchSlot(w, v.slot) }
+        }
+    }
+    sealed interface FilamentPresetMatchRequest {
+        data class Match(val value: ProjectIntents.FilamentPresetMatchLookup) : FilamentPresetMatchRequest
+        data class Agrees(val value: ProjectIntents.FilamentPresetAgreesLookup) : FilamentPresetMatchRequest
+    }
+    private fun readFilamentPresetMatchRequest(v: Any): FilamentPresetMatchRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("match", "agrees"), true)
+        return when(val key = obj.keys().next()) {
+            "match" -> FilamentPresetMatchRequest.Match(readFilamentPresetMatchLookup(obj.get(key)))
+            "agrees" -> FilamentPresetMatchRequest.Agrees(readFilamentPresetAgreesLookup(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeFilamentPresetMatchRequest(w: ProjectIntentWriter, v: FilamentPresetMatchRequest) {
+        w.obj { when(v) {
+            is FilamentPresetMatchRequest.Match -> w.field("match") { writeFilamentPresetMatchLookup(w, v.value) }
+            is FilamentPresetMatchRequest.Agrees -> w.field("agrees") { writeFilamentPresetAgreesLookup(w, v.value) }
+        } }
+    }
+    data class FilamentPresetMatchResult(val presetId: List<Int>, val vendorMatched: Boolean, val gradeMatched: Boolean)
+    private fun readFilamentPresetMatchResult(v: Any): FilamentPresetMatchResult {
+        val obj = ProjectIntentJson.fields(v, setOf("presetId", "vendorMatched", "gradeMatched"), false)
+        return FilamentPresetMatchResult(readEditText(obj.get("presetId")), readFlag(obj.get("vendorMatched")), readFlag(obj.get("gradeMatched")))
+    }
+    private fun writeFilamentPresetMatchResult(w: ProjectIntentWriter, v: FilamentPresetMatchResult) {
+        w.obj {
+            w.field("presetId") { writeEditText(w, v.presetId) }
+            w.field("vendorMatched") { writeFlag(w, v.vendorMatched) }
+            w.field("gradeMatched") { writeFlag(w, v.gradeMatched) }
+        }
+    }
+    sealed interface FilamentPresetMatchReply {
+        data class Matched(val value: ProjectIntents.FilamentPresetMatchResult) : FilamentPresetMatchReply
+        data class Unmatched(val value: ProjectIntents.Empty) : FilamentPresetMatchReply
+        data class Agrees(val value: Boolean) : FilamentPresetMatchReply
+    }
+    private fun readFilamentPresetMatchReply(v: Any): FilamentPresetMatchReply {
+        val obj = ProjectIntentJson.fields(v, setOf("matched", "unmatched", "agrees"), true)
+        return when(val key = obj.keys().next()) {
+            "matched" -> FilamentPresetMatchReply.Matched(readFilamentPresetMatchResult(obj.get(key)))
+            "unmatched" -> FilamentPresetMatchReply.Unmatched(readEmpty(obj.get(key)))
+            "agrees" -> FilamentPresetMatchReply.Agrees(readFlag(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeFilamentPresetMatchReply(w: ProjectIntentWriter, v: FilamentPresetMatchReply) {
+        w.obj { when(v) {
+            is FilamentPresetMatchReply.Matched -> w.field("matched") { writeFilamentPresetMatchResult(w, v.value) }
+            is FilamentPresetMatchReply.Unmatched -> w.field("unmatched") { writeEmpty(w, v.value) }
+            is FilamentPresetMatchReply.Agrees -> w.field("agrees") { writeFlag(w, v.value) }
+        } }
     }
     fun decodeIntent(text: String): Intent = readIntent(ProjectIntentJson.parse(text))
     fun encodeIntent(value: Intent): String = ProjectIntentWriter().also { writeIntent(it, value) }.finish()
@@ -13179,4 +13941,16 @@ object ProjectIntents {
     fun encodeModelColorUsageRequest(value: ModelColorUsageRequest): String = ProjectIntentWriter().also { writeModelColorUsageRequest(it, value) }.finish()
     fun decodeModelColorUsageReply(text: String): ModelColorUsageReply = readModelColorUsageReply(ProjectIntentJson.parse(text))
     fun encodeModelColorUsageReply(value: ModelColorUsageReply): String = ProjectIntentWriter().also { writeModelColorUsageReply(it, value) }.finish()
+    fun decodeSupportInterfaceRequest(text: String): SupportInterfaceRequest = readSupportInterfaceRequest(ProjectIntentJson.parse(text, BULK))
+    fun encodeSupportInterfaceRequest(value: SupportInterfaceRequest): String = ProjectIntentWriter(BULK).also { writeSupportInterfaceRequest(it, value) }.finish()
+    fun decodeSupportInterfaceReply(text: String): SupportInterfaceReply = readSupportInterfaceReply(ProjectIntentJson.parse(text, BULK))
+    fun encodeSupportInterfaceReply(value: SupportInterfaceReply): String = ProjectIntentWriter(BULK).also { writeSupportInterfaceReply(it, value) }.finish()
+    fun decodeFilamentPresetMatchRequest(text: String): FilamentPresetMatchRequest = readFilamentPresetMatchRequest(ProjectIntentJson.parse(text, BULK))
+    fun encodeFilamentPresetMatchRequest(value: FilamentPresetMatchRequest): String = ProjectIntentWriter(BULK).also { writeFilamentPresetMatchRequest(it, value) }.finish()
+    fun decodeFilamentPresetMatchReply(text: String): FilamentPresetMatchReply = readFilamentPresetMatchReply(ProjectIntentJson.parse(text, BULK))
+    fun encodeFilamentPresetMatchReply(value: FilamentPresetMatchReply): String = ProjectIntentWriter(BULK).also { writeFilamentPresetMatchReply(it, value) }.finish()
+    fun decodeShortPrimeTowerRequest(text: String): ShortPrimeTowerRequest = readShortPrimeTowerRequest(ProjectIntentJson.parse(text, BULK))
+    fun encodeShortPrimeTowerRequest(value: ShortPrimeTowerRequest): String = ProjectIntentWriter(BULK).also { writeShortPrimeTowerRequest(it, value) }.finish()
+    fun decodeShortPrimeTowerReply(text: String): ShortPrimeTowerReply = readShortPrimeTowerReply(ProjectIntentJson.parse(text, BULK))
+    fun encodeShortPrimeTowerReply(value: ShortPrimeTowerReply): String = ProjectIntentWriter(BULK).also { writeShortPrimeTowerReply(it, value) }.finish()
 }

@@ -422,6 +422,10 @@ export const PROJECT_SHAPE_RECORDS: Readonly<Record<string, readonly (readonly [
     [
       "filamentId",
       "Option<FilamentId>"
+    ],
+    [
+      "noSparseLayers",
+      "Option<bool>"
     ]
   ],
   "ProjectPlate": [

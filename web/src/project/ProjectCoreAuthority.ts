@@ -244,6 +244,60 @@ export class ProjectSessionBridge {
     });
   }
 
+  /**
+   * Single tagged Easy-Release Support Interface RPC on the Rust WASM authority.
+   * Returns `undefined` under `?project-core=typescript` or degraded fallback
+   * (matching `auditPrintability`).
+   */
+  supportInterface(requestJson: string): Promise<string | undefined> {
+    if (!this.isRustActive()) return Promise.resolve(undefined);
+    return this.enqueue(async () => {
+      if (!(await this.readyForRust())) return undefined;
+      try {
+        return await this.supervisor!.supportInterface(requestJson);
+      } catch (error) {
+        if (error instanceof SessionWorkerFailure) {
+          this.triggerFallback(error.message);
+          return undefined;
+        }
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * Clearance-checked Short Prime Tower (No Sparse Layers) RPC on the Rust WASM
+   * authority. Returns `undefined` under `?project-core=typescript` or degraded
+   * fallback so callers fail closed with `unavailableTypescriptFallback`.
+   */
+  shortPrimeTower(requestJson: string): Promise<string | undefined> {
+    if (!this.isRustActive()) return Promise.resolve(undefined);
+    return this.enqueue(async () => {
+      if (!(await this.readyForRust())) return undefined;
+      try {
+        return await this.supervisor!.shortPrimeTower(requestJson);
+      } catch (error) {
+        if (error instanceof SessionWorkerFailure) {
+          this.triggerFallback(error.message);
+          return undefined;
+        }
+        throw error;
+      }
+    });
+  }
+
+  loadCatalog(bytes: Uint8Array): Promise<boolean> {
+    if (!this.isRustActive()) return Promise.resolve(false);
+    return this.enqueue(async () => {
+      if (!(await this.readyForRust())) return false;
+      try {
+        return await this.supervisor!.loadCatalog(bytes);
+      } catch {
+        return false;
+      }
+    });
+  }
+
   configureStaging(limits: ProjectStagingLimits): void {
     this.local.configureStaging(limits);
   }

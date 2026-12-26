@@ -118,6 +118,7 @@ pub struct ToolUsageScanner {
     colour: Matcher,
     color: Matcher,
     material: Matcher,
+    support_flag: Matcher,
 }
 impl Default for ToolUsageScanner {
     fn default() -> Self {
@@ -129,6 +130,7 @@ impl Default for ToolUsageScanner {
             colour: Matcher::new("filament_colour"),
             color: Matcher::new("filament_color"),
             material: Matcher::new("filament_type"),
+            support_flag: Matcher::new("filament_is_support"),
         }
     }
 }
@@ -155,7 +157,12 @@ impl ToolUsageScanner {
             } else if self.line_start && unit == u16::from(b'T') {
                 self.tool = Some(None);
             }
-            for matcher in [&mut self.colour, &mut self.color, &mut self.material] {
+            for matcher in [
+                &mut self.colour,
+                &mut self.color,
+                &mut self.material,
+                &mut self.support_flag,
+            ] {
                 matcher.feed(unit, self.line_start);
             }
             self.line_start = terminator(unit);
@@ -191,6 +198,7 @@ impl ToolUsageScanner {
             tools: self.tools.into_iter().collect(),
             declared_colors: list(colors),
             declared_materials: list(self.material.finish()),
+            declared_support_flags: list(self.support_flag.finish()),
         }
     }
 }
@@ -225,7 +233,7 @@ fn safe_label(text: &[u16]) -> Vec<u16> {
 /// `normalizeFilamentMaterial`: the family a printer and the slicer agree on.
 pub fn normalize_material(text: &[u16]) -> Vec<u16> {
     let material = upper(&safe_label(text));
-    for known in ["PETG", "PLA", "ABS", "ASA", "TPU", "PVA"] {
+    for known in ["PETG", "PLA", "ABS", "ASA", "TPU", "PVA", "BVOH", "HIPS"] {
         if material.starts_with(&units(known)) {
             return units(known);
         }
@@ -234,10 +242,56 @@ pub fn normalize_material(text: &[u16]) -> Vec<u16> {
         return units("PA");
     }
     if material.is_empty() {
-        units("PLA")
+        units("UNKNOWN")
     } else {
         material
     }
+}
+
+fn is_ascii_alnum(u: u16) -> bool {
+    matches!(u, 0x30..=0x39 | 0x41..=0x5a | 0x61..=0x7a)
+}
+
+fn has_word_token(haystack: &[u16], token: &[u16]) -> bool {
+    if token.is_empty() || haystack.len() < token.len() {
+        return false;
+    }
+    for idx in 0..=haystack.len() - token.len() {
+        if &haystack[idx..idx + token.len()] == token {
+            let before_ok = idx == 0 || !is_ascii_alnum(haystack[idx - 1]);
+            let after_idx = idx + token.len();
+            let after_ok = after_idx == haystack.len() || !is_ascii_alnum(haystack[after_idx]);
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn has_support_tag(text: &[u16]) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let up = upper(text);
+    has_word_token(&up, &units("BREAKAWAY"))
+        || has_word_token(&up, &units("SUPPORT"))
+        || has_word_token(&up, &units("PLA-S"))
+}
+
+fn is_support_tagged_slot(slot: &wire::MoonrakerFilamentSlot) -> bool {
+    if let wire::OptionalText::Value(raw) = &slot.material_raw
+        && has_support_tag(raw)
+    {
+        return true;
+    }
+    if let wire::OptionalText::Value(sub) = &slot.sub_type
+        && has_support_tag(sub)
+    {
+        return true;
+    }
+    let family = normalize_material(&slot.material);
+    family == units("PVA") || family == units("BVOH") || family == units("HIPS")
 }
 /// `normalizedColor`: the first six hex digits, else white.
 fn slot_color(text: &[u16]) -> Vec<u16> {
@@ -333,11 +387,17 @@ pub(crate) fn filament_slots_of(result: &Value) -> wire::FilamentSlotsReply {
         if exists.is_some_and(|e| index < e.len() && !loaded(&e[index])) {
             continue;
         }
+        let raw_material = safe_label(&at(&types, index));
         let sub_type = safe_label(&at(&sub_types, index));
         slots.push(wire::MoonrakerFilamentSlot {
             slot_index: index as u64,
             color_hex: slot_color(&colors[index]),
             material: normalize_material(&at(&types, index)),
+            material_raw: if raw_material.is_empty() {
+                wire::OptionalText::Absent(wire::Empty {})
+            } else {
+                wire::OptionalText::Value(raw_material)
+            },
             sub_type: if sub_type.is_empty() {
                 wire::OptionalText::Absent(wire::Empty {})
             } else {
@@ -394,10 +454,12 @@ pub fn mapping(request: &wire::ToolMappingRequest) -> wire::ToolMappingReport {
             continue;
         };
         let declared = usage.declared_materials.get(tool as usize);
+        let mut material_mismatch_warned = false;
         if let Some(material) = declared.filter(|m| !m.is_empty())
             && !slot.material.is_empty()
             && normalize_material(material) != normalize_material(&slot.material)
         {
+            material_mismatch_warned = true;
             warnings.push(notice(
                 wire::ToolMappingNoticeCode::MaterialMismatch,
                 cat(&[
@@ -409,6 +471,54 @@ pub fn mapping(request: &wire::ToolMappingRequest) -> wire::ToolMappingReport {
                 ]),
                 Some(tool),
             ));
+        }
+        let support_flag = usage.declared_support_flags.get(tool as usize);
+        let flag_is_one = support_flag.is_some_and(|f| f.as_slice() == units("1").as_slice());
+        let flag_is_zero = support_flag.is_some_and(|f| f.as_slice() == units("0").as_slice());
+        if !material_mismatch_warned && (flag_is_one || flag_is_zero) {
+            let slot_is_support = is_support_tagged_slot(slot);
+            let slot_display = match &slot.sub_type {
+                wire::OptionalText::Value(sub) if !sub.is_empty() => {
+                    cat(&[&slot.material, &units(" ("), sub, &units(")")])
+                }
+                _ => match &slot.material_raw {
+                    wire::OptionalText::Value(raw) if !raw.is_empty() => raw.clone(),
+                    _ => slot.material.clone(),
+                },
+            };
+            if flag_is_one && !slot_is_support {
+                let mat_label = declared
+                    .filter(|m| !m.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| units("support"));
+                warnings.push(notice(
+                    wire::ToolMappingNoticeCode::MaterialMismatch,
+                    cat(&[
+                        &units(&format!("T{tool} was sliced for a dedicated support filament (")),
+                        &mat_label,
+                        &units(&format!("), but slot {} holds ", tool + 1)),
+                        &slot_display,
+                        &units("."),
+                    ]),
+                    Some(tool),
+                ));
+            } else if flag_is_zero && slot_is_support {
+                let mat_label = declared
+                    .filter(|m| !m.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| units("standard filament"));
+                warnings.push(notice(
+                    wire::ToolMappingNoticeCode::MaterialMismatch,
+                    cat(&[
+                        &units(&format!("T{tool} was sliced for ")),
+                        &mat_label,
+                        &units(&format!(", but slot {} holds support filament (", tool + 1)),
+                        &slot_display,
+                        &units(")."),
+                    ]),
+                    Some(tool),
+                ));
+            }
         }
         let color = usage
             .declared_colors

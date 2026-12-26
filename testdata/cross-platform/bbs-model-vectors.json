@@ -3,15 +3,15 @@
   "sources": {
     "tools/cross-platform/bbs-model-vectors.mjs": "515d2f505cdb0afb5a0b75e4ab48cbc276352f89a80a9615d809321b77e69986",
     "web/src/project/__tests__/fixtures.ts": "ed0ced7a9c80be9e872988f5d2352176d814d59eae9ee94263f2fc8984a143ba",
-    "web/src/project/serialization/bbsCore.ts": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194",
+    "web/src/project/serialization/bbsCore.ts": "3d70924b8cb0acd71a0ff937b02103a1626abdc837b69e0bb5860b42466a0f33",
     "web/src/project/serialization/bbsNumbers.ts": "21673b9e047996636e248c8b5907b42c641a3c1f668299ef2e06d59d0e0f5111",
     "web/src/project/serialization/bbsXml.ts": "783335f452cc1336444fef7545aa7564bd1ec0679ccbf91d251e6a64b628aac4",
     "web/src/project/serialization/embossTextConfig.ts": "daadc9748cc9dc7e852af3f1d6079ae9fa5b110173398ceb18dedc538833df71",
     "web/src/project/serialization/bbsFacetCodec.ts": "3ba3023537f080b8f385f4b9e1058707b3867e091a1be58b492196a77250109f",
     "web/src/project/meshCodec.ts": "8b60584a77dbd88455e58e832633935b98787f765dd680aefdd897cfc845b6cc",
-    "web/src/project/domain/model.ts": "5f1111fbc29eced4af7a21fc6d51b4d1de2ed9f08f550efce2a2b8ffc5b741d7",
+    "web/src/project/domain/model.ts": "7fced2c0666c89b2f4af5aa744e0982746c62b75dcd6bc2491994679df959287",
     "web/src/project/domain/canonical.ts": "af4d5f18228dcc903a54d9fa56f187bf7f928a0ad69becfc305248c181218922",
-    "web/src/project/domain/validation.ts": "bedf6b36fff6c882b9d3ac8e1014c431cc3110cfb52d712c079787494fe00449"
+    "web/src/project/domain/validation.ts": "89899ad67c5da1dbac36ab2fb5ba5a4b5928cf919d4b561a4160231cf8f2fdd8"
   },
   "cases": [
     {

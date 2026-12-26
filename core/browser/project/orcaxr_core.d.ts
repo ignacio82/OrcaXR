@@ -1021,6 +1021,11 @@ export class ProjectSession {
      * `ProjectPrintabilityOverlay` carrying the reply JSON and raw mask bytes.
      */
     audit_printability_overlay(request: string): ProjectPrintabilityOverlay;
+    /**
+     * Runs the deterministic geometry printability analyzer with an optional
+     * loaded `ProfileCatalog` for external-slot adoptability checks.
+     */
+    audit_printability_with_catalog(request: string, catalog: ProfileCatalog): string;
     begin_open(): ProjectOpen;
     /**
      * One object's ears, the stranded ones and the base a placed ear sits
@@ -1176,6 +1181,11 @@ export class ProjectSession {
     run_next(): ProjectReply | undefined;
     select(guard: ProjectGuard, input: ProjectSelectionInput, primary: number): ProjectEffects;
     selection(): CapturedSelection;
+    /**
+     * Clearance-checked Short Prime Tower (No Sparse Layers) query and planner:
+     * a `ShortPrimeTowerRequest` -> `ShortPrimeTowerReply`.
+     */
+    short_prime_tower(request: string): string;
     snapshot(): CapturedProject;
     /**
      * Stages an `Auxiliaries/` binary attachment for `executeStaged`.
@@ -1234,6 +1244,16 @@ export class ProjectSession {
      * a `BestOrientationRequest`; returns a `BestOrientationReply`.
      */
     suggest_best_orientations(request: string): string;
+    /**
+     * Single tagged Easy-Release Support Interface RPC: a `SupportInterfaceRequest`
+     * without a loaded `ProfileCatalog`; returns a `SupportInterfaceReply`.
+     */
+    support_interface(request: string): string;
+    /**
+     * Single tagged Easy-Release Support Interface RPC with a loaded `ProfileCatalog`;
+     * returns a `SupportInterfaceReply`.
+     */
+    support_interface_with_catalog(request: string, catalog: ProfileCatalog): string;
     /**
      * Decimate one volume's mesh on the state `guard` captured: a
      * `VolumeSimplifyRequest`. Its `reply` gives the summary, unchanged or
@@ -1709,6 +1729,12 @@ export function layer_range_messages(request: string): string;
  * A typed split height (`layerRangeSplitExchange`).
  */
 export function layer_range_split(request: string): string;
+
+/**
+ * Support-aware filament preset matching (`FilamentPresetMatchRequest` →
+ * `FilamentPresetMatchReply`) shared across web and native hosts.
+ */
+export function match_filament_preset(request: string): string;
 
 /**
  * The workspace's measurement of two features: a `MeasureRequest`; returns
@@ -2332,6 +2358,7 @@ export interface InitOutput {
     readonly layer_range_bounds: (a: number, b: number) => [number, number, number, number];
     readonly layer_range_messages: (a: number, b: number) => [number, number, number, number];
     readonly layer_range_split: (a: number, b: number) => [number, number, number, number];
+    readonly match_filament_preset: (a: number, b: number) => [number, number, number, number];
     readonly measure_features: (a: number, b: number) => [number, number, number, number];
     readonly moonraker_credentials: (a: number, b: number) => [number, number, number, number];
     readonly moonraker_endpoint: (a: number, b: number) => [number, number, number, number];
@@ -2576,6 +2603,7 @@ export interface InitOutput {
     readonly projectsession_asset_fingerprint: (a: number) => [number, number];
     readonly projectsession_audit_printability: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_audit_printability_overlay: (a: number, b: number, c: number) => [number, number, number];
+    readonly projectsession_audit_printability_with_catalog: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly projectsession_begin_open: (a: number) => [number, number, number];
     readonly projectsession_brim_ear_view: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_cancel_open: (a: number, b: number) => number;
@@ -2624,6 +2652,7 @@ export interface InitOutput {
     readonly projectsession_run_next: (a: number) => number;
     readonly projectsession_select: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_selection: (a: number) => number;
+    readonly projectsession_short_prime_tower: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_snapshot: (a: number) => number;
     readonly projectsession_stage_auxiliary: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly projectsession_stage_commands: (a: number, b: number) => [number, number, number];
@@ -2638,6 +2667,8 @@ export interface InitOutput {
     readonly projectsession_stranded_brim_ears: (a: number, b: number, c: number) => [number, number, number, number];
     readonly projectsession_submit: (a: number, b: number, c: number) => number;
     readonly projectsession_suggest_best_orientations: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectsession_support_interface: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly projectsession_support_interface_with_catalog: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly projectsession_volume_simplify: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_volume_split: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly projectsession_wipe_tower_ghost: (a: number, b: number, c: number) => [number, number, number, number];

@@ -603,6 +603,33 @@ export class ActionContext {
   slice(): Promise<void> {
     return this.workspace.sliceNow();
   }
+  async applySupportInterface(invocation?: ActionInvocation): Promise<void> {
+    const opts = invocation?.supportInterface;
+    await this.workspace.applySupportInterface?.({
+      plateId: invocation?.plateId,
+      candidateSlot: opts?.candidateSlot,
+      polymerFamily: opts?.polymerFamily,
+      targetObjectId: opts?.targetObjectId,
+    });
+  }
+  async clearSupportInterface(invocation?: ActionInvocation): Promise<void> {
+    const opts = invocation?.supportInterface;
+    await this.workspace.clearSupportInterface?.({
+      plateId: invocation?.plateId,
+      keepStandardSupports: opts?.keepStandardSupports ?? true,
+    });
+  }
+  async applyShortPrimeTower(invocation?: ActionInvocation): Promise<void> {
+    await this.workspace.applyShortPrimeTower?.({
+      plateId: invocation?.plateId,
+      excludedCorners: invocation?.shortPrimeTower?.excludedCorners,
+    });
+  }
+  async disableShortPrimeTower(invocation?: ActionInvocation): Promise<void> {
+    await this.workspace.disableShortPrimeTower?.({
+      plateId: invocation?.plateId,
+    });
+  }
   /** Registry handler seam. Presentation callers must use togglePreview(). */
   async applyTogglePreview(): Promise<void> {
     await this.workspace.togglePreview();

@@ -311,6 +311,7 @@ def main():
         if (adapter.inputs() if args.adapter else engine.inputs()) != package_manifest["inputs"]:
             raise RuntimeError("Native engine recipe changed during fixture comparison")
         (output / "manifest.json").write_text(json.dumps(report, indent=2) + "\n")
+        base.prune_old_results(HERE / "results", "slices-", keep=3)
         print(f"Verified native fixture comparison: {output}", flush=True)
 
 

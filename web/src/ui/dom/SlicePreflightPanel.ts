@@ -11,6 +11,14 @@ export type SupportedSlicePreflightAction =
   | (SlicePreflightAction & {
       readonly id: 'drop-to-bed';
       readonly entity: Extract<ObjectTreeEntityRef, { kind: 'instance' }>;
+    })
+  | (SlicePreflightAction & {
+      readonly id: 'auto-place-short-tower';
+      readonly entity: Extract<ObjectTreeEntityRef, { kind: 'plate' }>;
+    })
+  | (SlicePreflightAction & {
+      readonly id: 'disable-short-tower';
+      readonly entity: Extract<ObjectTreeEntityRef, { kind: 'plate' }>;
     });
 
 export interface SlicePreflightActionRequest {
@@ -280,6 +288,12 @@ function supportedAction(action: SlicePreflightAction): SupportedSlicePreflightA
     return action as SupportedSlicePreflightAction;
   }
   if (action.id === 'reveal' && action.entity && isObjectTreeEntity(action.entity)) {
+    return action as SupportedSlicePreflightAction;
+  }
+  if (
+    (action.id === 'auto-place-short-tower' || action.id === 'disable-short-tower') &&
+    action.entity?.kind === 'plate'
+  ) {
     return action as SupportedSlicePreflightAction;
   }
   return undefined;

@@ -64,6 +64,8 @@ object AppActions {
         "activate_plate", "rename_plate", "reorder_plates", "set_plate_printable",
         "toggle_preview", "view_open_gcode", "preview_configure",
         "filament_virtual_mutate", "settings_apply_project", "settings_apply_scoped",
+        "support_interface_apply", "support_interface_clear",
+        "short_prime_tower_apply", "short_prime_tower_disable",
     )
 
     /** Panel actions that open their tool on the Workspace: automatic brim ears, choosing a font or a drawing, and the assembly's. */

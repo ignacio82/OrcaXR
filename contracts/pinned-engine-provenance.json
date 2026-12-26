@@ -10,7 +10,7 @@
     },
     {
       "name": "slic3r.wasm",
-      "sha256": "9312e372cceaaf2da722857c703aa03c904ff01854a8dbc9e512dae11d132d46"
+      "sha256": "02d0ef31a0c6c25603e79cfa2aaa062f2e70699ade475a973c97b78c6c9ea9e3"
     }
   ],
   "cliPatches": [
@@ -29,12 +29,19 @@
     {
       "name": "0004-cli-safe-plate-name-texture.patch",
       "sha256": "8d6df350cba4a0d3ec4b18cc71ba790129d0c00c0a3e5eb1c4a430f323ca1646"
+    },
+    {
+      "name": "0005-safe-no-sparse-prime-tower.patch",
+      "sha256": "d6cf33b86bf9282aebe5f8a42842a361dcf3dbca6a20f65f30e20dbf94f02701"
     }
   ],
   "features": {
     "wasm": [
-      "wave-overhangs"
+      "wave-overhangs",
+      "safe-no-sparse-tower"
     ],
-    "cli": []
+    "cli": [
+      "safe-no-sparse-tower"
+    ]
   }
 }

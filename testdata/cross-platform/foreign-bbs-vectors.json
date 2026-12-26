@@ -7,7 +7,7 @@
     },
     {
       "path": "web/src/project/serialization/bbsCore.ts",
-      "sha256": "930e8dd003dda02db67c96e80002799b8a3837722da5b74f30edb6836bf77194"
+      "sha256": "b868385753f44a84b3106e31dc3e9a1ef76999529d08399e4da973889d55415e"
     },
     {
       "path": "web/src/project/serialization/bbsXml.ts",

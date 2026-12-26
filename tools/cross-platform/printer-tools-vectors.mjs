@@ -252,7 +252,7 @@ slotCase(
 slotCase(
   "materials",
   config({
-    filament_color_rgba: Array(9).fill("FFFFFF"),
+    filament_color_rgba: Array(11).fill("FFFFFF"),
     filament_type: [
       "petg",
       "Pa6-CF",
@@ -260,6 +260,8 @@ slotCase(
       "asa",
       "TPU",
       "pva",
+      "bvoh-natural",
+      "hips-white",
       "PC",
       "",
       "Nylon",
@@ -328,6 +330,7 @@ const SLOT_SETS = [
       slotIndex: 0,
       colorHex: units("#FF0000"),
       material: units("PLA"),
+      materialRaw: { value: units("PLA") },
       subType: { absent: {} },
       vendor: [],
     },
@@ -335,6 +338,7 @@ const SLOT_SETS = [
       slotIndex: 0,
       colorHex: units("#00FF00"),
       material: units("PETG"),
+      materialRaw: { value: units("PETG") },
       subType: { absent: {} },
       vendor: [],
     },
@@ -342,6 +346,7 @@ const SLOT_SETS = [
       slotIndex: 1,
       colorHex: units("#\ufb00\ufb00\ufb00"),
       material: [],
+      materialRaw: { absent: {} },
       subType: { absent: {} },
       vendor: [],
     },
@@ -349,8 +354,27 @@ const SLOT_SETS = [
       slotIndex: 2,
       colorHex: units("#00FFFF"),
       material: units("\ud800"),
+      materialRaw: { absent: {} },
       subType: { value: units("Matte") },
       vendor: units("x"),
+    },
+  ],
+  [
+    {
+      slotIndex: 0,
+      colorHex: units("#FF0000"),
+      material: units("PLA"),
+      materialRaw: { value: units("PLA") },
+      subType: { value: units("Basic") },
+      vendor: units("Snapmaker"),
+    },
+    {
+      slotIndex: 1,
+      colorHex: units("#EEEEEE"),
+      material: units("PLA"),
+      materialRaw: { value: units("PLA") },
+      subType: { value: units("Breakaway") },
+      vendor: units("Snapmaker"),
     },
   ],
 ];
@@ -360,18 +384,28 @@ const extraUsages = [
     multiMaterial: true,
     declaredColors: [units("#ff0000ff"), units("#ABCDEF"), units(" #00ffff ")],
     declaredMaterials: [units("PLA-CF"), units("petg"), [0xd800]],
+    declaredSupportFlags: [],
   },
   {
     tools: [5],
     multiMaterial: false,
     declaredColors: [],
     declaredMaterials: [],
+    declaredSupportFlags: [],
   },
   {
     tools: [0, 1],
     multiMaterial: true,
     declaredColors: [units("#\ufb00\ufb00\ufb00"), units("bogus")],
     declaredMaterials: [[], units("ABS")],
+    declaredSupportFlags: [],
+  },
+  {
+    tools: [0, 1],
+    multiMaterial: true,
+    declaredColors: [units("#FF0000"), units("#EEEEEE")],
+    declaredMaterials: [units("PLA"), units("PLA")],
+    declaredSupportFlags: [units("0"), units("1")],
   },
 ];
 const distinct = new Map();

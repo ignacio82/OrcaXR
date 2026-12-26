@@ -93,6 +93,8 @@ const APP_ACTIONS = [
   "calib_apply_result", "calib_delete_result", "calib_choose", "calib_configure", "calib_reset_parameters",
   "calib_place_geometry", "calib_sweep_export", "calib_session_discard", "calib_session_keep", "calib_export_history",
   "filament_virtual_mutate", "settings_apply_project", "settings_apply_scoped", "add_magnet", "auto_place_wipe",
+  "support_interface_apply", "support_interface_clear",
+  "short_prime_tower_apply", "short_prime_tower_disable",
   "scan_network", "printer_test_connection", "printer_inspect_filaments", "printer_pause_print", "printer_resume_print",
   "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart", "printer_browse_storage", "printer_print_stored_file",
   "printer_rename_stored_file", "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send", "printer_run_macro",

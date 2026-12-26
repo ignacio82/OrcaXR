@@ -18,7 +18,13 @@ import java.security.MessageDigest
  * held in memory. Closing the artifact lets the file go.
  */
 object PrintJobArtifacts {
-    fun open(file: File, filename: String, plateName: String, isCurrent: () -> Boolean): PrintJobArtifact {
+    fun open(
+        file: File,
+        filename: String,
+        plateName: String,
+        isCurrent: () -> Boolean,
+        shortPrimeTowerVerification: ProjectIntents.ShortPrimeTowerVerification? = null,
+    ): PrintJobArtifact {
         val channel = FileInputStream(file).channel
         try {
             val length = channel.size()
@@ -36,7 +42,17 @@ object PrintJobArtifacts {
                 scanner.finish()
             }
             val hash = "sha256:" + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            return PrintJobArtifact(filename, length, { HeldFile(channel, length) }, plateName, usage, hash, isCurrent, channel::close)
+            return PrintJobArtifact(
+                filename,
+                length,
+                { HeldFile(channel, length) },
+                plateName,
+                usage,
+                hash,
+                isCurrent,
+                channel::close,
+                shortPrimeTowerVerification,
+            )
         } catch (failure: Throwable) {
             channel.close()
             throw failure

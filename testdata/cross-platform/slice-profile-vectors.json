@@ -19,7 +19,7 @@
     },
     {
       "path": "web/src/project/slicing/preflight.ts",
-      "sha256": "f7e04820d4ae60d9a33238ea17f1497b0cc6be57a5eb20babf3528ed056a2800"
+      "sha256": "ca282d376ec15a34da2bf773238bc341141b40ea4494e15f568b1a287b801107"
     },
     {
       "path": "web/src/project/__tests__/fixtures.ts",
@@ -27,7 +27,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "fca97798261b8ec60c68db77a3bcf87059143c11619cfcbf7821ea85fc8963f3"
+      "sha256": "5545d67f2e7f038a3382dc0aba511f63d3f1bf11f44192e960a5855594622e8b"
     }
   ],
   "stringVectorKeys": [

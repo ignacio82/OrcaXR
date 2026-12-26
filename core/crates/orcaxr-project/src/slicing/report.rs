@@ -248,12 +248,15 @@ fn code(code: Code) -> wire::PreflightCode {
         WipeTowerOutsideBuildVolume, WipeTowerRequiresPhysicalFilament,
         WipeTowerRequiresRelativeE, WipeTowerOozePreventionConflict,
         WipeTowerMixedExtruderDiameters, UnsafeCustomGcode,
+        WipeTowerShortClearanceConflict, WipeTowerShortUnverifiedPrinter,
+        WipeTowerShortIncompatibleMode, WipeTowerShortCustomGcode,
+        WipeTowerShortEngineUnsupported,
     })
 }
 fn action(id: ActionId) -> wire::PreflightActionId {
     same_variants!(id, ActionId => wire::PreflightActionId {
         Reveal, DropToBed, MoveInsideBuildVolume, ChooseFilament, ChooseProfile,
-        EditCustomGcode, DisableWipeTower,
+        EditCustomGcode, DisableWipeTower, AutoPlaceShortTower, DisableShortTower,
     })
 }
 fn issue(issue: &Issue) -> wire::PreflightIssue {

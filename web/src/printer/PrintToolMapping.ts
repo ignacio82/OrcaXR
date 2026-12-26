@@ -14,6 +14,8 @@ export interface GcodeToolUsage {
   readonly declaredColors: readonly string[];
   /** Per-tool material declared in the artifact's config block, when present. */
   readonly declaredMaterials: readonly string[];
+  /** Per-tool `filament_is_support` flags (`"0"` / `"1"`) declared in G-code, when present. */
+  readonly declaredSupportFlags?: readonly string[];
 }
 
 export interface ToolMappingNotice {
@@ -45,12 +47,14 @@ export function summarizeGcodeToolUsage(gcode: string): GcodeToolUsage {
 
   const declaredColors = declaredList(gcode, 'filament_colour') ?? declaredList(gcode, 'filament_color') ?? [];
   const declaredMaterials = declaredList(gcode, 'filament_type') ?? [];
+  const declaredSupportFlags = declaredList(gcode, 'filament_is_support') ?? [];
 
   return Object.freeze({
     tools: Object.freeze([...tools].sort((left, right) => left - right)),
     multiMaterial: tools.size > 1,
     declaredColors: Object.freeze(declaredColors),
     declaredMaterials: Object.freeze(declaredMaterials),
+    declaredSupportFlags: Object.freeze(declaredSupportFlags),
   });
 }
 
@@ -94,12 +98,32 @@ export function validateToolMapping(
     // Both sides collapse to a family first: a slot reported as "PLA" and an
     // artifact sliced for "PLA-CF" are compatible, and warning about that would
     // train the operator to click through real mismatches.
+    let materialMismatchWarned = false;
     if (material && slot.material && !sameFamily(material, slot.material)) {
+      materialMismatchWarned = true;
       warnings.push({
         code: 'material-mismatch',
         toolIndex: tool,
         message: `T${tool} was sliced for ${material}, but slot ${tool + 1} holds ${slot.material}.`,
       });
+    }
+    const supportFlag = usage.declaredSupportFlags?.[tool];
+    if (!materialMismatchWarned && (supportFlag === '1' || supportFlag === '0')) {
+      const slotIsSupport = isSupportTaggedSlot(slot);
+      const slotDisplay = slot.subType ? `${slot.material} (${slot.subType})` : slot.materialRaw || slot.material;
+      if (supportFlag === '1' && !slotIsSupport) {
+        warnings.push({
+          code: 'material-mismatch',
+          toolIndex: tool,
+          message: `T${tool} was sliced for a dedicated support filament (${material || 'support'}), but slot ${tool + 1} holds ${slotDisplay}.`,
+        });
+      } else if (supportFlag === '0' && slotIsSupport) {
+        warnings.push({
+          code: 'material-mismatch',
+          toolIndex: tool,
+          message: `T${tool} was sliced for ${material || 'standard filament'}, but slot ${tool + 1} holds support filament (${slotDisplay}).`,
+        });
+      }
     }
     const color = normalizeColor(usage.declaredColors[tool]);
     const slotColor = normalizeColor(slot.colorHex);
@@ -128,6 +152,36 @@ function declaredList(gcode: string, key: string): string[] | null {
 
 function sameFamily(left: string, right: string): boolean {
   return normalizeFilamentMaterial(left) === normalizeFilamentMaterial(right);
+}
+
+function hasSupportTag(text: string | undefined): boolean {
+  if (!text) return false;
+  const upper = text.toUpperCase();
+  return hasWordToken(upper, 'BREAKAWAY') || hasWordToken(upper, 'SUPPORT') || hasWordToken(upper, 'PLA-S');
+}
+
+function hasWordToken(haystack: string, token: string): boolean {
+  let from = 0;
+  while (from <= haystack.length - token.length) {
+    const idx = haystack.indexOf(token, from);
+    if (idx < 0) return false;
+    const beforeOk = idx === 0 || !isAsciiAlnum(haystack.charCodeAt(idx - 1));
+    const afterIdx = idx + token.length;
+    const afterOk = afterIdx === haystack.length || !isAsciiAlnum(haystack.charCodeAt(afterIdx));
+    if (beforeOk && afterOk) return true;
+    from = idx + 1;
+  }
+  return false;
+}
+
+function isAsciiAlnum(code: number): boolean {
+  return (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+}
+
+function isSupportTaggedSlot(slot: MoonrakerFilamentSlot): boolean {
+  if (hasSupportTag(slot.materialRaw) || hasSupportTag(slot.subType)) return true;
+  const family = normalizeFilamentMaterial(slot.material);
+  return family === 'PVA' || family === 'BVOH' || family === 'HIPS';
 }
 
 function normalizeColor(value: string | undefined): string | undefined {

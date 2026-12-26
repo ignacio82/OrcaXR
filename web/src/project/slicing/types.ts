@@ -1,6 +1,7 @@
 import type { JsonValue, ProjectState } from '../domain/model';
 import type { PlateId } from '../domain/ids';
 import type { ProjectArchiveSnapshot } from '../ports';
+import type { ShortPrimeTowerVerification } from '../objects/shortPrimeTower';
 import type { SlicePreflightIssue } from './preflight';
 
 export const SLICE_PROTOCOL_VERSION = 1 as const;
@@ -192,6 +193,17 @@ export interface SlicePlateResult {
   readonly warnings: readonly string[];
   readonly statistics: Readonly<Record<string, JsonValue>>;
   readonly attempts: number;
+  readonly shortPrimeTowerVerification?: ShortPrimeTowerVerification;
+}
+
+export interface SliceOutputVerifierPort {
+  verify(input: {
+    readonly state: ProjectState;
+    readonly plateId: PlateId;
+    readonly gcode: Uint8Array;
+    readonly outputHash: string;
+    readonly signal: AbortSignal;
+  }): Promise<ShortPrimeTowerVerification | undefined>;
 }
 
 export interface CanonicalSliceJobResult {

@@ -12,11 +12,11 @@
       "wasm/slic3r_wasm.cpp",
       "wasm/build_wasm_module_snapmaker.sh"
     ],
-    "aggregateSha256": "42af52238cfee5b065fa63bad3ef45333e7ee6736eab89e9e5396b59f24a0bcf"
+    "aggregateSha256": "80b4f9f2b2179b8fd177b1911a295abd9230a56a86bce97db4a9f74219f51ba9"
   },
   "outputs": {
     "slic3r.mjs": "b90d06ccfeb526a4d0d7e08a56ebb5401175f7337f7d9b35c039bd738448f03e",
-    "slic3r.wasm": "9312e372cceaaf2da722857c703aa03c904ff01854a8dbc9e512dae11d132d46"
+    "slic3r.wasm": "02d0ef31a0c6c25603e79cfa2aaa062f2e70699ade475a973c97b78c6c9ea9e3"
   },
   "publishedCopies": [
     "wasm/dist",

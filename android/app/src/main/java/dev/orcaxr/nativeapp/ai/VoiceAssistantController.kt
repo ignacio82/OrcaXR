@@ -64,6 +64,7 @@ class VoiceAssistantController(
     private val clockMs: () -> Long = System::currentTimeMillis,
     private val captureUtteranceContext: (() -> VoiceUtteranceContext?)? = null,
     private val onColorRemapHandoff: ((VoiceColorRemapHandoff) -> Unit)? = null,
+    private val onSupportInterfaceHandoff: ((VoiceHandoff.SupportInterface) -> Unit)? = null,
 ) {
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
@@ -137,6 +138,9 @@ class VoiceAssistantController(
                         capturedGuard = rawHandoff.capturedGuard ?: captured?.guard,
                     )
                     onColorRemapHandoff?.invoke(enriched)
+                }
+                res.supportInterfaceHandoff?.let { handoff ->
+                    onSupportInterfaceHandoff?.invoke(handoff)
                 }
                 voice.speak(res.text)
                 _state.value = _state.value.copy(

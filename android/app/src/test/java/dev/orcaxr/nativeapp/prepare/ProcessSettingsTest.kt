@@ -126,11 +126,16 @@ class ProcessSettingsTest {
     }
 
     @Test
-    fun withoutOverridesRemovesProcessKeys() {
+    fun withoutOverridesRemovesProcessAndEasyReleaseKeys() {
         val initialOverrides = """
             {
                 "brim_type": "no_brim",
                 "enable_support": "1",
+                "support_interface_filament": "2",
+                "support_top_z_distance": "0",
+                "support_interface_pattern": "rectilinear_interlaced",
+                "enable_prime_tower": "1",
+                "wipe_tower_filament": "1",
                 "custom_other_key": "some_value"
             }
         """.trimIndent()
@@ -139,6 +144,11 @@ class ProcessSettingsTest {
         val map = MiniJson.parseMap(stripped)
         assertFalse(map.containsKey(ProcessSettings.KEY_BRIM_TYPE))
         assertFalse(map.containsKey(ProcessSettings.KEY_ENABLE_SUPPORT))
+        assertFalse(map.containsKey(ProcessSettings.KEY_SUPPORT_INTERFACE_FILAMENT))
+        assertFalse(map.containsKey(ProcessSettings.KEY_SUPPORT_TOP_Z_DISTANCE))
+        assertFalse(map.containsKey(ProcessSettings.KEY_SUPPORT_INTERFACE_PATTERN))
+        assertFalse(map.containsKey(ProcessSettings.KEY_ENABLE_PRIME_TOWER))
+        assertFalse(map.containsKey(ProcessSettings.KEY_WIPE_TOWER_FILAMENT))
         assertEquals("some_value", map["custom_other_key"])
     }
 }

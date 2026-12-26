@@ -116,6 +116,7 @@
   "ui.selectionFilamentBar.selectedScopes": "已選取",
   "ui.semanticObjectEditor.heightRanges": "高度範圍",
   "ui.slicePreflightPanel.show": "顯示",
+  "ui.supportInterface.modeStandard": "標準模式（100%）",
   "ui.waveOverhangs.advanced": "進階",
   "ui.waveOverhangs.modeCustom": "自訂",
   "ui.waveOverhangs.reset": "重設",

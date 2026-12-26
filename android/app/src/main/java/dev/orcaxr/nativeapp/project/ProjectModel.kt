@@ -18,10 +18,12 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import dev.orcaxr.nativeapp.prepare.PrintProcessSettings
 import dev.orcaxr.nativeapp.prepare.ProcessSettings
 import dev.orcaxr.nativeapp.prepare.WaveOverhangs
 import dev.orcaxr.nativeapp.prepare.WaveSettingsState
+import dev.orcaxr.nativeapp.prepare.hasActionableCandidate
 import dev.orcaxr.core.ActionArrangement
 import dev.orcaxr.core.ActionPresentation
 import dev.orcaxr.core.AssemblyAligned
@@ -1249,6 +1251,10 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                     material = s.material,
                     subType = s.subType,
                     vendor = if (s.vendor.isEmpty()) ProjectIntents.OptionalText.Absent(ProjectIntents.Empty) else ProjectIntents.OptionalText.Value(s.vendor),
+                    presetId = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    presetHash = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    nozzleDiameterMm = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty),
+                    config = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
                 )
             }
             val newIds = List(32) { java.util.UUID.randomUUID().toString() }
@@ -1298,6 +1304,10 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
                     material = s.material,
                     subType = s.subType,
                     vendor = if (s.vendor.isEmpty()) ProjectIntents.OptionalText.Absent(ProjectIntents.Empty) else ProjectIntents.OptionalText.Value(s.vendor),
+                    presetId = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    presetHash = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                    nozzleDiameterMm = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty),
+                    config = ProjectIntents.OptionalJsonText.Absent(ProjectIntents.Empty),
                 )
             }
             val plan = RecreateModelColorsEngine.planRecreateModelColorsFromUsage(view, usage, convertedSlots)
@@ -1910,6 +1920,19 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     override fun applyPrintabilityRemediation(remediation: ProjectIntents.PrintabilityRemediation): CompletableFuture<Boolean> =
         started.thenCompose { workspace ->
             fun decode(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+            if (remediation.kind == ProjectIntents.PrintabilityRemediationKind.ConfigureSupportInterface) {
+                val targetObjectId = (remediation.targetObjectId as? ProjectIntents.OptionalId.Value)
+                    ?.let { decode(it.value) }
+                    ?.ifEmpty { null }
+                val candidateSlot = (remediation.extruderSlot as? ProjectIntents.OptionalCounter.Value)?.value?.toInt()
+                return@thenCompose applySupportInterfaceAsync(
+                    candidateSlot = candidateSlot,
+                    targetObjectId = targetObjectId,
+                ).thenApply { ok ->
+                    if (ok && overhangOn) refreshPrintabilityHeatmap()
+                    ok
+                }
+            }
             val overridesList = if (remediation.overrides.isNotEmpty()) {
                 remediation.overrides.map { decode(it.settingKey) to decode(it.value) }
             } else {
@@ -2073,6 +2096,10 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
             "svg_load_drawing" -> drawn.requestDrawing()
             "svg_apply" -> drawn.applySvg()
             "auto_place_wipe" -> autoPlaceWipeTower()
+            "support_interface_apply" -> applySupportInterface()
+            "support_interface_clear" -> clearSupportInterface(keepStandardSupports = true)
+            "short_prime_tower_apply" -> applyShortPrimeTower()
+            "short_prime_tower_disable" -> disableShortPrimeTower()
             "variable_layer_height" -> variableLayerHeight(!variableLayerHeighting)
             "add_magnet" -> addMagnetHole()
             "view_show_wireframe" -> wireframeOn = !wireframeOn
@@ -3548,7 +3575,23 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
 
     /** Reads the ghost again ([ProjectWorkspace.wipeTowerGhost]), as the browser rebuilds it after every change of the project. */
     fun refreshWipeTowerGhost() = quietly {
-        val ghost = workspace.wipeTowerGhost().await()
+        val rawGhost = workspace.wipeTowerGhost().await()
+        val rev = workspace.view.revision?.revision
+        val failure = shortPrimeTowerLastFailure?.takeIf { rev != null && it.revision == rev }
+        val ghost = if (rawGhost != null && failure?.witness != null) {
+            val env = (rawGhost.shortTowerEnvelope as? ProjectIntents.OptionalShortTowerEnvelope.Value)?.value
+            if (env != null) {
+                rawGhost.copy(
+                    shortTowerEnvelope = ProjectIntents.OptionalShortTowerEnvelope.Value(
+                        env.copy(witness = ProjectIntents.OptionalShortTowerWitness.Value(failure.witness)),
+                    ),
+                )
+            } else {
+                rawGhost
+            }
+        } else {
+            rawGhost
+        }
         main.post { wipeTowerGhost = ghost }
     }
 
@@ -3757,11 +3800,658 @@ class ProjectModel(application: Application) : AndroidViewModel(application), Pl
     var printSettings by mutableStateOf(PrintProcessSettings())
         private set
 
+    /** Latest passive Easy-Release Support Interface evaluation report from Rust `orcaxr-project`. */
+    var supportInterfaceReport by mutableStateOf<ProjectIntents.SupportInterfacePlanReport?>(null)
+        private set
+
+    /** Last refusal code from applying/clearing Easy-Release Support Interface, surfaced inline. */
+    var supportInterfaceError by mutableStateOf<String?>(null)
+        private set
+
+    @Volatile private var passivePrinterSlots: List<ProjectIntents.MoonrakerFilamentSlot> = emptyList()
+    @Volatile private var printerSessionGeneration: Long = 0L
+    @Volatile private var inFlightSlotVerify: CompletableFuture<List<ProjectIntents.MoonrakerFilamentSlot>?>? = null
+
+    /** Optional live printer slot verification hook installed by [MainActivity]. */
+    @Volatile var fetchPrinterFilamentSlots: (() -> CompletableFuture<List<ProjectIntents.MoonrakerFilamentSlot>>)? = null
+
+    /** Updates read-only passive Moonraker slot snapshots without mutating [ProjectState]. */
+    fun updatePassivePrinterSlots(slots: List<ProjectIntents.MoonrakerFilamentSlot>) {
+        passivePrinterSlots = slots.toList()
+        refreshSupportInterface()
+    }
+
+    /** Bumps printer connection generation on disconnect/host switch so stale click-time verifies abort cleanly. */
+    fun bumpPrinterSessionGeneration() {
+        printerSessionGeneration += 1L
+        passivePrinterSlots = emptyList()
+        refreshSupportInterface()
+    }
+
+    private fun utf16Units(value: String): List<Int> = List(value.length) { value[it].code }
+    private fun decodeUtf16(units: List<Int>): String = String(CharArray(units.size) { units[it].toChar() })
+
+    private fun verifyPrinterSlotsCoalesced(timeoutMs: Long = 2500L): List<ProjectIntents.MoonrakerFilamentSlot> {
+        val fetcher = fetchPrinterFilamentSlots ?: return passivePrinterSlots
+        val existing = inFlightSlotVerify
+        val task = existing ?: CompletableFuture.supplyAsync {
+            runCatching { fetcher().get(timeoutMs, TimeUnit.MILLISECONDS) }.getOrNull()
+        }.also { created ->
+            inFlightSlotVerify = created
+            created.whenComplete { _, _ ->
+                if (inFlightSlotVerify === created) inFlightSlotVerify = null
+            }
+        }
+        val fresh = runCatching { task.get(timeoutMs, TimeUnit.MILLISECONDS) }.getOrNull()
+        if (!fresh.isNullOrEmpty()) {
+            passivePrinterSlots = fresh.toList()
+        }
+        return passivePrinterSlots
+    }
+
+    /** Re-evaluates read-only Easy-Release Support Interface status against current project + passive printer slots. */
+    fun refreshSupportInterface() = quietly {
+        val req = ProjectIntents.SupportInterfaceRequest.Evaluate(
+            ProjectIntents.SupportInterfaceEvaluateRequest(
+                plateId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                externalSlots = passivePrinterSlots,
+            ),
+        )
+        val reply = workspace.supportInterface(req, profiles.loadedCatalog).await()
+        val report = when (reply) {
+            is ProjectIntents.SupportInterfaceReply.Evaluated -> reply.value.report
+            is ProjectIntents.SupportInterfaceReply.Planned -> reply.value.report
+            is ProjectIntents.SupportInterfaceReply.Refused -> reply.value.report
+        }
+        main.post { supportInterfaceReport = report }
+        refreshShortPrimeTower()
+    }
+
+    // ---- Short Prime Tower (No Sparse Layers) -------------------------------
+
+    data class ShortTowerVerificationFailure(
+        val plateId: String,
+        val revision: Long,
+        val status: String,
+        val witness: ProjectIntents.ShortTowerWitness?,
+    )
+
+    data class ShortPrimeTowerToolOutcome(
+        val ok: Boolean,
+        val evaluation: ProjectIntents.ShortPrimeTowerEvaluation?,
+        val reasonCode: String? = null,
+        val message: String,
+    )
+
+    var shortPrimeTowerEvaluation by mutableStateOf<ProjectIntents.ShortPrimeTowerEvaluation?>(null)
+        private set
+
+    var shortPrimeTowerLastFailure by mutableStateOf<ShortTowerVerificationFailure?>(null)
+        private set
+
+    private val shortPrimeTowerExcludedCorners = mutableListOf<ProjectIntents.WipeTowerBiasName>()
+
+    fun refreshShortPrimeTower() = quietly {
+        val plateId = workspace.view.activePlate?.id ?: return@quietly
+        val req = ProjectIntents.ShortPrimeTowerRequest.Evaluate(
+            ProjectIntents.ShortPrimeTowerEvaluateRequest(
+                plateId = utf16Units(plateId),
+                excludedCorners = emptyList(),
+            ),
+        )
+        val reply = workspace.shortPrimeTower(req).await()
+        val evaluation = when (reply) {
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> reply.value
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> reply.value.evaluation
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> reply.value.evaluation
+        }
+        main.post {
+            shortPrimeTowerEvaluation = evaluation
+            if (shortPrimeTowerLastFailure != null && shortPrimeTowerLastFailure?.revision != workspace.view.revision?.revision) {
+                shortPrimeTowerLastFailure = null
+            }
+        }
+        refreshWipeTowerGhost()
+    }
+
+    override fun evaluateShortPrimeTower(plateId: String): ProjectIntents.ShortPrimeTowerEvaluation? = runCatching {
+        val req = ProjectIntents.ShortPrimeTowerRequest.Evaluate(
+            ProjectIntents.ShortPrimeTowerEvaluateRequest(
+                plateId = utf16Units(plateId),
+                excludedCorners = emptyList(),
+            ),
+        )
+        when (val reply = workspace.shortPrimeTower(req).get()) {
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> reply.value
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> reply.value.evaluation
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> reply.value.evaluation
+        }
+    }.getOrNull()
+
+    override fun recordShortTowerVerificationFailure(
+        plateId: String,
+        revision: Long,
+        status: String,
+        witness: ProjectIntents.ShortTowerWitness?,
+    ) {
+        main.post {
+            shortPrimeTowerLastFailure = ShortTowerVerificationFailure(plateId, revision, status, witness)
+        }
+        refreshWipeTowerGhost()
+    }
+
+    override fun clearShortTowerVerificationFailure() {
+        main.post {
+            shortPrimeTowerLastFailure = null
+        }
+        shortPrimeTowerExcludedCorners.clear()
+        refreshWipeTowerGhost()
+    }
+
+    fun applyShortPrimeTower(
+        excludedCorners: List<ProjectIntents.WipeTowerBiasName> = emptyList(),
+    ) = work {
+        val plateId = workspace.view.activePlate?.id ?: return@work
+        val snap = workspace.projectSettingsOverrideSnapshot().await()
+        val req = ProjectIntents.ShortPrimeTowerRequest.PlanEnable(
+            ProjectIntents.ShortPrimeTowerPlanEnableRequest(
+                plateId = utf16Units(plateId),
+                excludedCorners = excludedCorners.take(4),
+                guard = ProjectIntents.SettingsGuard(snap.sourceRevision, utf16Units(snap.sourceHash)),
+            ),
+        )
+        when (val reply = workspace.shortPrimeTower(req).await()) {
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> {
+                main.post { shortPrimeTowerEvaluation = reply.value.evaluation }
+                towerStatus("Short Prime Tower unavailable (${decodeUtf16(reply.value.code)})")
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> {
+                val cmds = reply.value.commands
+                if (cmds.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), cmds).await()
+                }
+                main.post {
+                    shortPrimeTowerEvaluation = reply.value.evaluation
+                    shortPrimeTowerLastFailure = null
+                }
+                refreshPrintSettings()
+                refreshWipeTowerGhost()
+                refreshShortPrimeTower()
+                towerStatus("Short Prime Tower enabled")
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> {
+                main.post { shortPrimeTowerEvaluation = reply.value }
+            }
+        }
+    }
+
+    fun disableShortPrimeTower() = work {
+        val plateId = workspace.view.activePlate?.id ?: return@work
+        val snap = workspace.projectSettingsOverrideSnapshot().await()
+        val req = ProjectIntents.ShortPrimeTowerRequest.PlanDisable(
+            ProjectIntents.ShortPrimeTowerPlanDisableRequest(
+                plateId = utf16Units(plateId),
+                guard = ProjectIntents.SettingsGuard(snap.sourceRevision, utf16Units(snap.sourceHash)),
+            ),
+        )
+        when (val reply = workspace.shortPrimeTower(req).await()) {
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> {
+                main.post { shortPrimeTowerEvaluation = reply.value.evaluation }
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> {
+                val cmds = reply.value.commands
+                if (cmds.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), cmds).await()
+                }
+                shortPrimeTowerExcludedCorners.clear()
+                main.post {
+                    shortPrimeTowerEvaluation = reply.value.evaluation
+                    shortPrimeTowerLastFailure = null
+                }
+                refreshPrintSettings()
+                refreshWipeTowerGhost()
+                refreshShortPrimeTower()
+                towerStatus("Full-height prime tower restored")
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> {
+                main.post { shortPrimeTowerEvaluation = reply.value }
+            }
+        }
+    }
+
+    fun retryShortPrimeTowerAnotherCorner(onReadyToSlice: () -> Unit) = work {
+        val eval = shortPrimeTowerEvaluation
+        val env = (eval?.envelope as? ProjectIntents.OptionalClearanceEnvelope.Value)?.value
+        val ghost = wipeTowerGhost
+        if (env != null && ghost != null && ghost.positionMm.size >= 2) {
+            val midX = (env.bedRectMm.xMin + env.bedRectMm.xMax) * 0.5
+            val midY = (env.bedRectMm.yMin + env.bedRectMm.yMax) * 0.5
+            val corner = if (ghost.positionMm[0] < midX) {
+                if (ghost.positionMm[1] >= midY) ProjectIntents.WipeTowerBiasName.BackLeft else ProjectIntents.WipeTowerBiasName.FrontLeft
+            } else {
+                if (ghost.positionMm[1] >= midY) ProjectIntents.WipeTowerBiasName.BackRight else ProjectIntents.WipeTowerBiasName.FrontRight
+            }
+            if (corner !in shortPrimeTowerExcludedCorners && shortPrimeTowerExcludedCorners.size < 4) {
+                shortPrimeTowerExcludedCorners.add(corner)
+            }
+        }
+        val plateId = workspace.view.activePlate?.id ?: return@work
+        val snap = workspace.projectSettingsOverrideSnapshot().await()
+        val req = ProjectIntents.ShortPrimeTowerRequest.PlanEnable(
+            ProjectIntents.ShortPrimeTowerPlanEnableRequest(
+                plateId = utf16Units(plateId),
+                excludedCorners = shortPrimeTowerExcludedCorners.take(4),
+                guard = ProjectIntents.SettingsGuard(snap.sourceRevision, utf16Units(snap.sourceHash)),
+            ),
+        )
+        when (val reply = workspace.shortPrimeTower(req).await()) {
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> {
+                if (reply.value.commands.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), reply.value.commands).await()
+                }
+                main.post {
+                    shortPrimeTowerEvaluation = reply.value.evaluation
+                    shortPrimeTowerLastFailure = null
+                }
+                refreshPrintSettings()
+                refreshWipeTowerGhost()
+                refreshShortPrimeTower()
+                main.post { onReadyToSlice() }
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> {
+                main.post { shortPrimeTowerEvaluation = reply.value.evaluation }
+                towerStatus("No other clear corner found (${decodeUtf16(reply.value.code)})")
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> {
+                main.post { shortPrimeTowerEvaluation = reply.value }
+            }
+        }
+    }
+
+    fun applyShortPrimeTowerForTool(
+        enabled: Boolean,
+        excludedCorners: List<ProjectIntents.WipeTowerBiasName> = emptyList(),
+    ): ShortPrimeTowerToolOutcome {
+        val plateId = workspace.view.activePlate?.id
+            ?: return ShortPrimeTowerToolOutcome(false, null, "noActivePlate", "No active plate.")
+        val snap = workspace.projectSettingsOverrideSnapshot().get()
+        val guard = ProjectIntents.SettingsGuard(snap.sourceRevision, utf16Units(snap.sourceHash))
+        val req = if (enabled) {
+            ProjectIntents.ShortPrimeTowerRequest.PlanEnable(
+                ProjectIntents.ShortPrimeTowerPlanEnableRequest(utf16Units(plateId), excludedCorners.take(4), guard),
+            )
+        } else {
+            ProjectIntents.ShortPrimeTowerRequest.PlanDisable(
+                ProjectIntents.ShortPrimeTowerPlanDisableRequest(utf16Units(plateId), guard),
+            )
+        }
+        return when (val reply = workspace.shortPrimeTower(req).get()) {
+            is ProjectIntents.ShortPrimeTowerReply.Refused -> {
+                val code = decodeUtf16(reply.value.code)
+                main.post { shortPrimeTowerEvaluation = reply.value.evaluation }
+                ShortPrimeTowerToolOutcome(false, reply.value.evaluation, code, "Short Prime Tower refused ($code).")
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Plan -> {
+                if (reply.value.commands.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), reply.value.commands).get()
+                }
+                main.post {
+                    shortPrimeTowerEvaluation = reply.value.evaluation
+                    shortPrimeTowerLastFailure = null
+                }
+                refreshPrintSettings()
+                refreshWipeTowerGhost()
+                refreshShortPrimeTower()
+                ShortPrimeTowerToolOutcome(
+                    true,
+                    reply.value.evaluation,
+                    null,
+                    if (enabled) "Short Prime Tower enabled." else "Full-height prime tower restored.",
+                )
+            }
+            is ProjectIntents.ShortPrimeTowerReply.Evaluation -> {
+                main.post { shortPrimeTowerEvaluation = reply.value }
+                ShortPrimeTowerToolOutcome(true, reply.value, null, "Short Prime Tower state unchanged.")
+            }
+        }
+    }
+
+    /** Blocking read-only evaluation helper for MCP tools (`get_print_settings`, `audit_printability`). */
+    fun evaluateSupportInterfaceNow(plateId: String? = null): ProjectIntents.SupportInterfacePlanReport? = runCatching {
+        val req = ProjectIntents.SupportInterfaceRequest.Evaluate(
+            ProjectIntents.SupportInterfaceEvaluateRequest(
+                plateId = if (!plateId.isNullOrBlank()) {
+                    ProjectIntents.OptionalId.Value(utf16Units(plateId))
+                } else {
+                    ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+                },
+                externalSlots = passivePrinterSlots,
+            ),
+        )
+        when (val reply = workspace.supportInterface(req, profiles.loadedCatalog).get()) {
+            is ProjectIntents.SupportInterfaceReply.Evaluated -> reply.value.report
+            is ProjectIntents.SupportInterfaceReply.Planned -> reply.value.report
+            is ProjectIntents.SupportInterfaceReply.Refused -> reply.value.report
+        }
+    }.getOrNull()
+
+    data class SupportInterfacePlanOutcome(
+        val applied: Boolean,
+        val confirmationRequired: Boolean = false,
+        val confirmSlot: Int? = null,
+        val confirmPresetName: String? = null,
+        val message: String,
+        val report: ProjectIntents.SupportInterfacePlanReport? = null,
+    )
+
+    /**
+     * Synchronous MCP / Voice entry point for Easy-Release Support Interface.
+     * When [allowUnsyncedAdoption] is false and adopting a printer spool is needed,
+     * returns `confirmationRequired = true` WITHOUT mutating canonical state.
+     */
+    fun applySupportInterfaceForTool(
+        mode: String,
+        candidateSlot: Int? = null,
+        allowUnsyncedAdoption: Boolean = false,
+    ): SupportInterfacePlanOutcome {
+        if (mode == "off" || mode == "standard") {
+            val keepStandard = mode == "standard"
+            val req = ProjectIntents.SupportInterfaceRequest.PlanClear(
+                ProjectIntents.SupportInterfacePlanClearRequest(
+                    plateId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                    keepStandardSupports = keepStandard,
+                ),
+            )
+            return when (val reply = workspace.supportInterface(req, profiles.loadedCatalog).get()) {
+                is ProjectIntents.SupportInterfaceReply.Refused -> SupportInterfacePlanOutcome(
+                    applied = false,
+                    message = "Could not clear support interface (${decodeUtf16(reply.value.reasonCode)}).",
+                    report = reply.value.report,
+                )
+                is ProjectIntents.SupportInterfaceReply.Planned -> {
+                    val cmds = reply.value.commands
+                    if (cmds.isNotEmpty()) {
+                        workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), cmds).get()
+                        profiles.follow(workspace.view.filamentSlots)
+                    } else {
+                        val snap = workspace.projectSettingsOverrideSnapshot().get()
+                        val next = ProcessSettings.withValue(
+                            snap.overridesJson,
+                            ProcessSettings.KEY_ENABLE_SUPPORT,
+                            if (keepStandard) "1" else "0",
+                        )
+                        workspace.applyProjectSettingsOverrides(
+                            snap.inheritedConfigJson,
+                            next,
+                            snap.sourceRevision,
+                            snap.sourceHash,
+                        ).get()
+                    }
+                    DiagnosticsLog.record(
+                        Diagnostics.Level.INFO,
+                        "support_interface.clear",
+                        "Cleared easy-release support interface (keepStandardSupports=$keepStandard).",
+                    )
+                    refreshPrintSettings()
+                    refreshSupportInterface()
+                    SupportInterfacePlanOutcome(
+                        applied = true,
+                        message = if (keepStandard) "Switched to standard supports." else "Supports turned off.",
+                        report = reply.value.report,
+                    )
+                }
+                is ProjectIntents.SupportInterfaceReply.Evaluated -> SupportInterfacePlanOutcome(
+                    applied = false,
+                    message = "No support changes required.",
+                    report = reply.value.report,
+                )
+            }
+        }
+
+        val sessionGen = printerSessionGeneration
+        val slots = verifyPrinterSlotsCoalesced(2500L)
+        if (printerSessionGeneration != sessionGen) {
+            DiagnosticsLog.record(
+                Diagnostics.Level.WARNING,
+                "support_interface.drift_detected",
+                "Printer connection changed during support interface verification (selectedHead=${candidateSlot ?: 0}).",
+            )
+            return SupportInterfacePlanOutcome(
+                applied = false,
+                message = "Printer connection changed while verifying loaded spools. Please try again.",
+            )
+        }
+        val req = ProjectIntents.SupportInterfaceRequest.PlanApply(
+            ProjectIntents.SupportInterfacePlanApplyRequest(
+                plateId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                externalSlots = slots,
+                candidateSlot = if (candidateSlot != null) {
+                    ProjectIntents.OptionalCounter.Value(candidateSlot.toLong())
+                } else {
+                    ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty)
+                },
+                polymerFamily = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty),
+                targetObjectId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+            ),
+        )
+        return when (val reply = workspace.supportInterface(req, profiles.loadedCatalog).get()) {
+            is ProjectIntents.SupportInterfaceReply.Refused -> {
+                val code = decodeUtf16(reply.value.reasonCode)
+                if (code == "PresetUnmatched") {
+                    DiagnosticsLog.record(
+                        Diagnostics.Level.WARNING,
+                        "support_interface.slot_adopt_failed",
+                        "Failed to adopt printer spool (selectedHead=${candidateSlot ?: 0}, reason=$code).",
+                    )
+                }
+                SupportInterfacePlanOutcome(
+                    applied = false,
+                    message = "Easy-release support interface refused ($code).",
+                    report = reply.value.report,
+                )
+            }
+            is ProjectIntents.SupportInterfaceReply.Planned -> {
+                val head = (reply.value.confirmSlot as? ProjectIntents.OptionalCounter.Value)?.value?.toInt()
+                    ?: candidateSlot
+                val presetName = (reply.value.confirmPresetName as? ProjectIntents.OptionalText.Value)
+                    ?.let { decodeUtf16(it.value) }
+                if (reply.value.requiresPrinterConfirm && !allowUnsyncedAdoption) {
+                    DiagnosticsLog.record(
+                        Diagnostics.Level.INFO,
+                        "support_interface.plan",
+                        "Planned unsynced spool adoption awaiting confirmation (selectedHead=${head ?: 0}).",
+                    )
+                    return SupportInterfacePlanOutcome(
+                        applied = false,
+                        confirmationRequired = true,
+                        confirmSlot = head,
+                        confirmPresetName = presetName,
+                        message = "Confirmation required to add Head ${head ?: 1} (${presetName ?: "support spool"}) from the printer to the project.",
+                        report = reply.value.report,
+                    )
+                }
+                if (reply.value.commands.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), reply.value.commands).get()
+                    profiles.follow(workspace.view.filamentSlots)
+                }
+                DiagnosticsLog.record(
+                    Diagnostics.Level.INFO,
+                    "support_interface.apply",
+                    "Applied easy-release support interface (selectedHead=${head ?: 0}, commands=${reply.value.commands.size}).",
+                )
+                refreshPrintSettings()
+                refreshSupportInterface()
+                SupportInterfacePlanOutcome(
+                    applied = true,
+                    confirmSlot = head,
+                    confirmPresetName = presetName,
+                    message = "Easy-release support interface enabled.",
+                    report = reply.value.report,
+                )
+            }
+            is ProjectIntents.SupportInterfaceReply.Evaluated -> SupportInterfacePlanOutcome(
+                applied = false,
+                message = "No support changes planned.",
+                report = reply.value.report,
+            )
+        }
+    }
+
+    fun applySupportInterfaceAsync(
+        candidateSlot: Int? = null,
+        polymerFamily: String? = null,
+        targetObjectId: String? = null,
+    ): CompletableFuture<Boolean> = started.thenApplyAsync { ws ->
+        val sessionGen = printerSessionGeneration
+        val slots = verifyPrinterSlotsCoalesced(2500L)
+        if (printerSessionGeneration != sessionGen) {
+            DiagnosticsLog.record(
+                Diagnostics.Level.WARNING,
+                "support_interface.drift_detected",
+                "Printer connection changed during support interface verification (selectedHead=${candidateSlot ?: 0}).",
+            )
+            main.post { reportMessage("Printer connection changed while checking loaded spools. Please try again.") }
+            return@thenApplyAsync false
+        }
+        val req = ProjectIntents.SupportInterfaceRequest.PlanApply(
+            ProjectIntents.SupportInterfacePlanApplyRequest(
+                plateId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                externalSlots = slots,
+                candidateSlot = if (candidateSlot != null) {
+                    ProjectIntents.OptionalCounter.Value(candidateSlot.toLong())
+                } else {
+                    ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty)
+                },
+                polymerFamily = if (!polymerFamily.isNullOrBlank()) {
+                    ProjectIntents.OptionalText.Value(utf16Units(polymerFamily))
+                } else {
+                    ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+                },
+                targetObjectId = if (!targetObjectId.isNullOrBlank()) {
+                    ProjectIntents.OptionalId.Value(utf16Units(targetObjectId))
+                } else {
+                    ProjectIntents.OptionalId.Absent(ProjectIntents.Empty)
+                },
+            ),
+        )
+        val reply = ws.supportInterface(req, profiles.loadedCatalog).get()
+        when (reply) {
+            is ProjectIntents.SupportInterfaceReply.Refused -> {
+                val code = decodeUtf16(reply.value.reasonCode)
+                main.post {
+                    supportInterfaceReport = reply.value.report
+                    supportInterfaceError = code
+                    reportMessage("Could not enable easy-release support interface ($code).")
+                }
+                false
+            }
+            is ProjectIntents.SupportInterfaceReply.Planned -> {
+                val head = (reply.value.confirmSlot as? ProjectIntents.OptionalCounter.Value)?.value?.toInt()
+                    ?: candidateSlot
+                DiagnosticsLog.record(
+                    Diagnostics.Level.INFO,
+                    "support_interface.apply",
+                    "Applied easy-release support interface (selectedHead=${head ?: 0}, commands=${reply.value.commands.size}).",
+                )
+                if (reply.value.commands.isNotEmpty()) {
+                    ws.executeCommandBatch(decodeUtf16(reply.value.undoLabel), reply.value.commands).get()
+                    profiles.follow(ws.view.filamentSlots)
+                }
+                main.post { supportInterfaceError = null }
+                refreshPrintSettings()
+                refreshSupportInterface()
+                refreshShortPrimeTower()
+                true
+            }
+            is ProjectIntents.SupportInterfaceReply.Evaluated -> {
+                main.post { supportInterfaceReport = reply.value.report }
+                false
+            }
+        }
+    }
+
+    fun applySupportInterface(
+        candidateSlot: Int? = null,
+        polymerFamily: String? = null,
+        targetObjectId: String? = null,
+    ) = work {
+        applySupportInterfaceAsync(candidateSlot, polymerFamily, targetObjectId).await()
+    }
+
+    fun clearSupportInterface(keepStandardSupports: Boolean) = work {
+        val req = ProjectIntents.SupportInterfaceRequest.PlanClear(
+            ProjectIntents.SupportInterfacePlanClearRequest(
+                plateId = ProjectIntents.OptionalId.Absent(ProjectIntents.Empty),
+                keepStandardSupports = keepStandardSupports,
+            ),
+        )
+        when (val reply = workspace.supportInterface(req, profiles.loadedCatalog).await()) {
+            is ProjectIntents.SupportInterfaceReply.Planned -> {
+                if (reply.value.commands.isNotEmpty()) {
+                    workspace.executeCommandBatch(decodeUtf16(reply.value.undoLabel), reply.value.commands).await()
+                    profiles.follow(workspace.view.filamentSlots)
+                } else {
+                    val snapshot = workspace.projectSettingsOverrideSnapshot().await()
+                    val nextOverrides = ProcessSettings.withValue(
+                        snapshot.overridesJson,
+                        ProcessSettings.KEY_ENABLE_SUPPORT,
+                        if (keepStandardSupports) "1" else "0",
+                    )
+                    workspace.applyProjectSettingsOverrides(
+                        inheritedConfigJson = snapshot.inheritedConfigJson,
+                        overridesJson = nextOverrides,
+                        sourceRevision = snapshot.sourceRevision,
+                        sourceHash = snapshot.sourceHash,
+                    ).await()
+                }
+                DiagnosticsLog.record(
+                    Diagnostics.Level.INFO,
+                    "support_interface.clear",
+                    "Cleared easy-release support interface (keepStandardSupports=$keepStandardSupports).",
+                )
+                main.post { supportInterfaceError = null }
+                refreshPrintSettings()
+                refreshSupportInterface()
+                refreshShortPrimeTower()
+            }
+            is ProjectIntents.SupportInterfaceReply.Refused -> {
+                val code = decodeUtf16(reply.value.reasonCode)
+                main.post {
+                    supportInterfaceReport = reply.value.report
+                    supportInterfaceError = code
+                    reportMessage("Could not clear support interface ($code).")
+                }
+            }
+            is ProjectIntents.SupportInterfaceReply.Evaluated -> {
+                main.post { supportInterfaceReport = reply.value.report }
+            }
+        }
+    }
+
+    fun fixSupportInterfaceConflict(code: String) {
+        when (code) {
+            "RaftWeldConflict" -> setPrintSetting("raft_layers", "0")
+            "WaveOverhangsConflict" -> setPrintSetting("wave_overhangs", "0")
+            "MissingWipeTower" -> applySupportInterface()
+            "UnsupportedHardwareConflict" -> clearSupportInterface(keepStandardSupports = true)
+            else -> {
+                val report = supportInterfaceReport
+                if (hasActionableCandidate(report)) {
+                    applySupportInterface()
+                } else {
+                    clearSupportInterface(keepStandardSupports = true)
+                }
+            }
+        }
+    }
+
     /** Re-resolves print settings against current project overrides and profile config. */
     fun refreshPrintSettings() = quietly {
         val snapshot = workspace.projectSettingsOverrideSnapshot().await()
-        val state = ProcessSettings.resolve(snapshot)
-        main.post { printSettings = state }
+        val resolved = ProcessSettings.resolve(snapshot)
+        main.post { printSettings = resolved }
+        refreshSupportInterface()
+        refreshShortPrimeTower()
     }
 
     /** Sets one print setting as a canonical project settings override. */

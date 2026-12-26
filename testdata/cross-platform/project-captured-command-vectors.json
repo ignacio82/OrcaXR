@@ -15,15 +15,15 @@
     },
     {
       "path": "web/src/project/PreparedProjectCommands.ts",
-      "sha256": "a43fcae77f09857d7bf61a564f55e1ba0c766123be06b6ac42a1e59af4ae49f0"
+      "sha256": "d2dd714098b896d04a5d6244fce449b71dd06a36f4c770dd6e649e033a218951"
     },
     {
       "path": "web/src/project/history/command.ts",
-      "sha256": "cecaab7e19255d0adddbbe1d9de4f395b54a6b4bc1bbba2aa835a462f2c69eac"
+      "sha256": "027c1c26ac62ed13dd43ae0920998279cc8fcef165564d59e7dc28a1aa469881"
     },
     {
       "path": "web/src/project/history/commandBus.ts",
-      "sha256": "1ceb7e35e92ab0cdc18db529c3ad3f487edac2b3a25f42545abad925a541e86c"
+      "sha256": "3a4f551dffbeceecd7b313cce6121e891e4a061f39719abef66bbe62f34b72bb"
     },
     {
       "path": "web/src/project/domain/model.ts",

@@ -1,6 +1,7 @@
 import type { AssetRepositoryInternalSnapshot } from '../assets';
 import type { DirtyCategory, ProjectState } from '../domain/model';
 import type { SelectionSnapshot } from '../selection';
+import type { ProjectSnapshot } from '../store';
 import { CompositeProjectCommand, type CommandContext, type ProjectCommand } from './command';
 
 const DIRTY_CATEGORIES: readonly DirtyCategory[] = ['projectData', 'presets', 'printerDevice'];
@@ -52,6 +53,7 @@ export interface CommandBusPort {
 interface ActiveTransaction {
   label: string;
   atomic: AtomicSnapshot;
+  batchEntrySnapshot: ProjectSnapshot;
   beforeSelection: SelectionSnapshot;
   beforeDirty: DirtyTokens;
   commands: ProjectCommand[];
@@ -92,8 +94,11 @@ export class CommandBus implements CommandBusPort {
           throw new Error(`Unknown dirty category ${category}`);
         }
       }
-      if (command.isNoop?.(this.context)) return;
-      command.apply(this.context);
+      const execContext: CommandContext = this.activeTransaction
+        ? { ...this.context, batchEntrySnapshot: this.activeTransaction.batchEntrySnapshot }
+        : this.context;
+      if (command.isNoop?.(execContext)) return;
+      command.apply(execContext);
       this.advanceDirty(command.dirtyCategories);
       const entry: HistoryEntry = {
         command,
@@ -187,6 +192,7 @@ export class CommandBus implements CommandBusPort {
     const transaction: ActiveTransaction = {
       label,
       atomic: this.captureAtomic(),
+      batchEntrySnapshot: this.context.project.getSnapshot(),
       beforeSelection: this.context.selection.getSnapshot(),
       beforeDirty: cloneTokens(this.dirtyTokens),
       commands: [],

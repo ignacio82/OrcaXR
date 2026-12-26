@@ -278,16 +278,33 @@ pub fn layer_event_filament_id<'a>(
         return None;
     }
     let slot = tool as usize;
+    let is_sparse = state
+        .filaments
+        .physical
+        .iter()
+        .enumerate()
+        .any(|(i, f)| (f.tool_id.get() - i as f64).abs() >= 1e-9);
     if let Some(physical) = state
         .filaments
         .physical
         .iter()
         .find(|f| (f.tool_id.get() + 1.0 - tool).abs() < 1e-9)
-        .or_else(|| state.filaments.physical.get(slot - 1))
+        .or_else(|| (!is_sparse).then(|| state.filaments.physical.get(slot - 1)).flatten())
     {
         return Some(physical.id.as_utf16());
     }
-    let mixed_index = slot.checked_sub(1 + state.filaments.physical.len())?;
+    let physical_span = if is_sparse {
+        state
+            .filaments
+            .physical
+            .iter()
+            .map(|f| f.tool_id.get().max(0.0) as usize + 1)
+            .max()
+            .unwrap_or(0)
+    } else {
+        state.filaments.physical.len()
+    };
+    let mixed_index = slot.checked_sub(1 + physical_span)?;
     state
         .filaments
         .mixed

@@ -346,6 +346,12 @@ assert.deepEqual(schema.roots, [
   "SpoolmanCheckReply",
   "ModelColorUsageRequest",
   "ModelColorUsageReply",
+  "SupportInterfaceRequest",
+  "SupportInterfaceReply",
+  "FilamentPresetMatchRequest",
+  "FilamentPresetMatchReply",
+  "ShortPrimeTowerRequest",
+  "ShortPrimeTowerReply",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

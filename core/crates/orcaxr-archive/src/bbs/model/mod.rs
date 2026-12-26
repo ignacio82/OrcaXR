@@ -134,6 +134,102 @@ fn check(cancelled: &mut impl FnMut() -> bool) -> Result<(), Error> {
         Ok(())
     }
 }
+pub(super) struct PhysicalExportEntry<'a> {
+    pub filament: &'a PhysicalFilament,
+    pub inert: bool,
+}
+
+pub(super) struct PhysicalExportLayout<'a> {
+    pub is_single_extruder_mm: bool,
+    pub is_multi_head_toolchanger: bool,
+    pub base_nozzle_len: usize,
+    pub entries: Vec<PhysicalExportEntry<'a>>,
+    pub slot_by_id: BTreeMap<&'a [u16], usize>,
+}
+
+pub(super) fn truthy_config_flag(v: Option<&Value>) -> bool {
+    match v {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => *n == 1.0,
+        Some(Value::String(s)) => eq(s, "1") || eq(s, "true"),
+        _ => false,
+    }
+}
+
+pub(super) fn build_physical_export_layout<'a>(state: &'a ProjectState) -> PhysicalExportLayout<'a> {
+    let is_single_extruder_mm =
+        truthy_config_flag(field(state.config.value(), "single_extruder_multi_material"));
+    let base_nozzle_len = match field(state.config.value(), "nozzle_diameter") {
+        Some(Value::Array(items)) => items.len(),
+        Some(Value::Null) | None => 0,
+        Some(_) => 1,
+    };
+    let is_multi_head_toolchanger =
+        !is_single_extruder_mm && (base_nozzle_len >= 2 || state.printer.tool_count.get() >= 2.0);
+    let physical = &state.filaments.physical;
+    let mut seen_tools = BTreeSet::new();
+    let mut all_valid_tools = true;
+    let mut max_tool: usize = 0;
+    for f in physical.iter() {
+        let t = f.tool_id.get();
+        if !t.is_finite() || t.fract() != 0.0 || t < 0.0 || t >= 64.0 {
+            all_valid_tools = false;
+            break;
+        }
+        let tu = t as usize;
+        if !seen_tools.insert(tu) {
+            all_valid_tools = false;
+            break;
+        }
+        max_tool = max_tool.max(tu);
+    }
+    let sparse = is_multi_head_toolchanger
+        && !physical.is_empty()
+        && all_valid_tools
+        && max_tool + 1 > physical.len();
+
+    let mut entries = Vec::new();
+    let mut slot_by_id = BTreeMap::new();
+    if !sparse {
+        for (idx, f) in physical.iter().enumerate() {
+            entries.push(PhysicalExportEntry {
+                filament: f,
+                inert: false,
+            });
+            slot_by_id.insert(f.id.as_utf16(), idx + 1);
+        }
+    } else {
+        let fallback = physical
+            .iter()
+            .find(|f| f.enabled)
+            .unwrap_or(&physical[0]);
+        for slot in 0..=max_tool {
+            if let Some(matched) = physical
+                .iter()
+                .find(|f| (f.tool_id.get() - slot as f64).abs() < 1e-9)
+            {
+                entries.push(PhysicalExportEntry {
+                    filament: matched,
+                    inert: false,
+                });
+                slot_by_id.insert(matched.id.as_utf16(), slot + 1);
+            } else {
+                entries.push(PhysicalExportEntry {
+                    filament: fallback,
+                    inert: true,
+                });
+            }
+        }
+    }
+    PhysicalExportLayout {
+        is_single_extruder_mm,
+        is_multi_head_toolchanger,
+        base_nozzle_len,
+        entries,
+        slot_by_id,
+    }
+}
+
 fn eq(units: &[u16], s: &str) -> bool {
     units.iter().copied().eq(s.encode_utf16())
 }
@@ -277,27 +373,37 @@ impl<'a> Authoring<'a> {
                 return Err(Error::DuplicateAsset);
             }
         }
+        let physical_layout = build_physical_export_layout(state);
         let mut materials = Vec::new();
         let mut slots = BTreeMap::new();
-        for (enabled, id, name, color) in state
-            .filaments
-            .physical
-            .iter()
-            .map(|f| (true, f.id.as_utf16(), f.name.units(), f.color.units()))
-            .chain(state.filaments.mixed.iter().map(|f| {
-                (
-                    f.enabled,
-                    f.id.as_utf16(),
-                    f.name.units(),
-                    f.display_color.units(),
-                )
-            }))
-        {
+        for (idx, entry) in physical_layout.entries.iter().enumerate() {
             check(&mut cancelled)?;
             budget.record()?;
-            if !enabled {
+            let id = entry.filament.id.as_utf16();
+            let name = entry.filament.name.units();
+            let color = entry.filament.color.units();
+            if !entry.inert {
+                budget.text(id)?;
+            }
+            budget.text(name)?;
+            budget.text(color)?;
+            materials.push(Material {
+                name,
+                color: layout::color(color),
+            });
+            if !entry.inert {
+                slots.insert(id, idx + 1);
+            }
+        }
+        for f in state.filaments.mixed.iter() {
+            check(&mut cancelled)?;
+            budget.record()?;
+            if !f.enabled {
                 continue;
             }
+            let id = f.id.as_utf16();
+            let name = f.name.units();
+            let color = f.display_color.units();
             budget.text(id)?;
             budget.text(name)?;
             budget.text(color)?;
