@@ -28,25 +28,28 @@ if (inputHash !== manifest.inputs.aggregateSha256) {
   throw new Error(`WASM source/patch provenance drift: ${inputHash}`);
 }
 
-// Verify short-prime-tower C++ patch hunks in server/patches/0005 match wasm/patches/snapmaker-fork-wasm-port.diff.
-const patch0005 = readFileSync(
-  join(root, "server/patches/0005-safe-no-sparse-prime-tower.patch"),
-  "utf8",
-);
-const wasmDiff = readFileSync(
-  join(root, "wasm/patches/snapmaker-fork-wasm-port.diff"),
-  "utf8",
-);
-const wasmDiffLines = new Set(wasmDiff.split("\n"));
-for (const line of patch0005.split("\n")) {
-  if (
-    (line.startsWith("+") && !line.startsWith("+++")) ||
-    (line.startsWith("-") && !line.startsWith("---"))
-  ) {
-    if (!wasmDiffLines.has(line)) {
-      throw new Error(
-        `Short prime tower C++ hunk drift between server/patches/0005 and wasm/patches/snapmaker-fork-wasm-port.diff: ${line}`,
-      );
+// Verify short-prime-tower C++ patch hunks in server/patches/0005 match wasm/patches/snapmaker-fork-wasm-port.diff
+// whenever the repo's tracked wasm/patches directory is present (skipped only in isolated synthetic test fixtures).
+if (tracked.includes("wasm/patches/snapmaker-fork-wasm-port.diff")) {
+  const patch0005 = readFileSync(
+    join(root, "server/patches/0005-safe-no-sparse-prime-tower.patch"),
+    "utf8",
+  );
+  const wasmDiff = readFileSync(
+    join(root, "wasm/patches/snapmaker-fork-wasm-port.diff"),
+    "utf8",
+  );
+  const wasmDiffLines = new Set(wasmDiff.split("\n"));
+  for (const line of patch0005.split("\n")) {
+    if (
+      (line.startsWith("+") && !line.startsWith("+++")) ||
+      (line.startsWith("-") && !line.startsWith("---"))
+    ) {
+      if (!wasmDiffLines.has(line)) {
+        throw new Error(
+          `Short prime tower C++ hunk drift between server/patches/0005 and wasm/patches/snapmaker-fork-wasm-port.diff: ${line}`,
+        );
+      }
     }
   }
 }
