@@ -155,6 +155,10 @@ export class PrintWorkflow {
     busy(): boolean;
     cancel(): string;
     dispose(): string;
+    /**
+     * Re-evaluate Spoolman warnings against cached `Facts.spoolman` during `Confirming`.
+     */
+    evaluate_spoolman(tool_head_map: string): string;
     constructor();
     /**
      * A `PrintWorkflowOutcome` answering effect `id`.
@@ -172,6 +176,10 @@ export class PrintWorkflow {
      * A `PrinterText` naming a stored file to start.
      */
     start_stored(path: string): string;
+    /**
+     * A `PrintWorkflowStoredIntent`: start a stored file with extended Wave 2 flow.
+     */
+    start_stored_with_intent(intent: string): string;
 }
 
 /**
@@ -858,11 +866,13 @@ export interface InitOutput {
     readonly printworkflow_busy: (a: number) => number;
     readonly printworkflow_cancel: (a: number) => [number, number, number, number];
     readonly printworkflow_dispose: (a: number) => [number, number, number, number];
+    readonly printworkflow_evaluate_spoolman: (a: number, b: number, c: number) => [number, number, number, number];
     readonly printworkflow_new: () => number;
     readonly printworkflow_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly printworkflow_resolve_reply: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly printworkflow_run: (a: number, b: number, c: number) => [number, number, number, number];
     readonly printworkflow_start_stored: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly printworkflow_start_stored_with_intent: (a: number, b: number, c: number) => [number, number, number, number];
     readonly sanitize_gcode_filename: (a: number, b: number) => [number, number, number, number];
     readonly server_components: (a: number, b: number) => [number, number, number, number];
     readonly tool_mapping: (a: number, b: number) => [number, number, number, number];

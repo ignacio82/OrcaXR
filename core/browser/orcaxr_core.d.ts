@@ -41,6 +41,20 @@ export class GcodeSession {
 }
 
 /**
+ * Streaming single-pass G-code plan builder and query owner for live print telemetry.
+ */
+export class LivePrintPlan {
+    free(): void;
+    [Symbol.dispose](): void;
+    close(): void;
+    finish(): string;
+    layerAtFilamentMm(filament_used_mm: number): number;
+    constructor(file_size: number);
+    push(bytes: Uint8Array): void;
+    queryLive(file_position: number, print_duration_s: number, progress: number, speed_factor: number, active_tool_map_json: string): string;
+}
+
+/**
  * Standalone streaming UTF-8 causal 2.5D heightmap & 3-bucket macro verifier
  * for Short Prime Tower (No Sparse Layers). Callers push <= 64 KiB UTF-8 chunks.
  */
@@ -61,6 +75,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_gcodesession_free: (a: number, b: number) => void;
+    readonly __wbg_liveprintplan_free: (a: number, b: number) => void;
     readonly __wbg_shorttowerverifier_free: (a: number, b: number) => void;
     readonly core_info: () => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
@@ -76,6 +91,12 @@ export interface InitOutput {
     readonly gcodesession_waveScan: (a: number) => [number, number, number, number];
     readonly gcodesession_whole: (a: number) => [number, number, number, number];
     readonly gcodesession_window: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly liveprintplan_close: (a: number) => void;
+    readonly liveprintplan_finish: (a: number) => [number, number, number, number];
+    readonly liveprintplan_layerAtFilamentMm: (a: number, b: number) => [number, number, number];
+    readonly liveprintplan_new: (a: number) => [number, number, number];
+    readonly liveprintplan_push: (a: number, b: number, c: number) => [number, number];
+    readonly liveprintplan_queryLive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly shorttowerverifier_finish: (a: number) => [number, number, number, number];
     readonly shorttowerverifier_new: (a: number, b: number) => [number, number, number];
     readonly shorttowerverifier_pushUtf8: (a: number, b: number, c: number) => [number, number];

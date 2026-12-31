@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "7b77dbb7d78766c2bc9bffe7bd3626b52bd55276",
+  "sourceCommit": "0f9960fa38a9e13be51fb155287266eb2ac0ca9a",
   "sources": {
-    "docs/parity/release-report.json": "8befb0d2ece8866d2eb875abd22b116ce2d41f8cdc483c874b5439c1d70c1091",
+    "docs/parity/release-report.json": "33060070b8e24918a4ea7442baa87b216e4b489e62370d7b9fa4e822c7b32eec",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
     "web/src/actions/ActionContext.ts": "23cd7f67ff6af4005b9834a460766a39a92e6c7a3d715fbc84d06e0d47120074",
-    "web/src/actions/ActionRegistry.ts": "9ff5c77b7f2f329469a92bad8661bada1dd943275c0cfc872c0b5323cde45560",
-    "web/src/actions/CapabilityEvidence.ts": "6e9d5cc7c2238dfd8b04ef6f32dcdb0f7695172866075a52cb48469b56a705a3",
+    "web/src/actions/ActionRegistry.ts": "13952071edd7ba97168e6b3268f617056d88e707da3ad9d62c235f0e34ca4643",
+    "web/src/actions/CapabilityEvidence.ts": "0e90355fbca0791f9618251359e533877ac0bf73975a7b9dcb6681ea70e21a19",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
     "web/src/actions/UiState.ts": "a87431275ada7739e091cf940901583140e1b2b446546cce798d086ca23b08e0",
     "web/src/actions/canonicalUiFacts.ts": "c03cda577a6606496e3f4cce8f85e0c73501b3c6d8de391247ce1df5f64b3893",
     "web/src/actions/catalog.ts": "555ce21dcafb1c2d863ba4d6bfe2ee91ea165320b8d50700415768c46704c893",
-    "web/src/actions/groups/advanced.ts": "b0ef04dcde87dacf68d43aa88d940375175485575a87f97b4f7651946a86be34",
+    "web/src/actions/groups/advanced.ts": "f803f56647ead37b3b1e2851383eaaf65585bbf85bc559ec653b373809e73ff6",
     "web/src/actions/groups/calibration.ts": "b58e3d4859341a8bd6356e41cc25a7276cda73c650fdf767c9b24044aa142047",
     "web/src/actions/groups/edit.ts": "d81c2c445fc27b71d5119dc928994c95b3792eecbe646a7ba7478ec2c48636e7",
     "web/src/actions/groups/file.ts": "a794edc00f442b0ea2e0c0e58ac7f236d9ed3e5308669403f4fb2c46e2db76e0",
     "web/src/actions/groups/gizmos.ts": "0dfd331f11867be5836dacf20af97cd091b4c8fb61040a37867733933c603714",
     "web/src/actions/groups/help.ts": "3c8c1cdc2c97da06a886a1f17b286b94f144b810bd09e7c500ff2d4d5187b724",
     "web/src/actions/groups/objects.ts": "0cadd454c791f259d7a94b3166b234ae0c77f8eea7387d544cf8ae5ef26ecdd8",
-    "web/src/actions/groups/output.ts": "f614e70c6785e536652d01b34b73fb57b80ed757a04dd132d4ee25819d5a5c4e",
+    "web/src/actions/groups/output.ts": "a270daa6f942dfbb90d70f2cb82035ea006e1de78b69e9c89af2d55231b4d3ac",
     "web/src/actions/groups/painting.ts": "6469c4b93643cd34300d64a745d9b02df1ad800caba5cb3c9f5a9d21f881cccd",
     "web/src/actions/groups/presets.ts": "a312478fe985703bb7c6266597d11dc7c11eb13e5a382130259ebcb1803bb469",
     "web/src/actions/groups/scene.ts": "d5bb6a36fe7e518da86f3267e0c6ec2273bf353c3a428775edef2bedef2ad68f",
@@ -27,14 +27,14 @@
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "aa55a856e63d306b0ef393bf6441f40965529ec64e7374deda0bb0eb086b1532",
+    "web/src/l10n/generated/catalog-manifest.json": "fb65f12a63a677717a4e4a512c28e2f38ecd859a1671fdbfa0712913f60c3bf1",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 240,
+  "actionCount": 241,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 235,
+    "partial": 236,
     "blocked": 0,
     "unavailable": 5
   },
@@ -5448,7 +5448,6 @@
       "group": "output",
       "disclosure": "menu",
       "menuSection": "tools",
-      "webXrUnsupportedReason": "Send to Printer is withheld in immersive XR until its preflight and two-button confirmation are available as an XR-native dialog.",
       "hasWebHandler": true,
       "webCapability": {
         "status": "partial",
@@ -5456,6 +5455,7 @@
         "surfaces": [
           "command-palette",
           "dom-menu",
+          "xr-menu",
           "dom-inspector"
         ],
         "prerequisites": [
@@ -6843,6 +6843,36 @@
         "prerequisites": [],
         "testIds": [
           "actions.registry.metadata-only.p9.5.printer_print_stored_file"
+        ],
+        "parityTaskId": "P9.5",
+        "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "printer_preview_stored_file",
+      "label": "Preview Stored File",
+      "group": "advanced",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.5.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [],
+        "testIds": [
+          "actions.registry.metadata-only.p9.5.printer_preview_stored_file"
         ],
         "parityTaskId": "P9.5",
         "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"

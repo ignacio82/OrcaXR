@@ -242,6 +242,109 @@ export class GcodeSession {
 if (Symbol.dispose) GcodeSession.prototype[Symbol.dispose] = GcodeSession.prototype.free;
 
 /**
+ * Streaming single-pass G-code plan builder and query owner for live print telemetry.
+ */
+export class LivePrintPlan {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        LivePrintPlanFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_liveprintplan_free(ptr, 0);
+    }
+    close() {
+        wasm.liveprintplan_close(this.__wbg_ptr);
+    }
+    /**
+     * @returns {string}
+     */
+    finish() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.liveprintplan_finish(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {number} filament_used_mm
+     * @returns {number}
+     */
+    layerAtFilamentMm(filament_used_mm) {
+        const ret = wasm.liveprintplan_layerAtFilamentMm(this.__wbg_ptr, filament_used_mm);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {number} file_size
+     */
+    constructor(file_size) {
+        const ret = wasm.liveprintplan_new(file_size);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        LivePrintPlanFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {Uint8Array} bytes
+     */
+    push(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.liveprintplan_push(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {number} file_position
+     * @param {number} print_duration_s
+     * @param {number} progress
+     * @param {number} speed_factor
+     * @param {string} active_tool_map_json
+     * @returns {string}
+     */
+    queryLive(file_position, print_duration_s, progress, speed_factor, active_tool_map_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(active_tool_map_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.liveprintplan_queryLive(this.__wbg_ptr, file_position, print_duration_s, progress, speed_factor, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) LivePrintPlan.prototype[Symbol.dispose] = LivePrintPlan.prototype.free;
+
+/**
  * Standalone streaming UTF-8 causal 2.5D heightmap & 3-bucket macro verifier
  * for Short Prime Tower (No Sparse Layers). Callers push <= 64 KiB UTF-8 chunks.
  */
@@ -369,6 +472,9 @@ function __wbg_get_imports() {
 const GcodeSessionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_gcodesession_free(ptr, 1));
+const LivePrintPlanFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_liveprintplan_free(ptr, 1));
 const ShortTowerVerifierFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_shorttowerverifier_free(ptr, 1));

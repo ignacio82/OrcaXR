@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_gcodesession_free: (a: number, b: number) => void;
+export const __wbg_liveprintplan_free: (a: number, b: number) => void;
 export const __wbg_shorttowerverifier_free: (a: number, b: number) => void;
 export const core_info: () => [number, number];
 export const evaluate: (a: number, b: number) => [number, number];
@@ -17,6 +18,12 @@ export const gcodesession_view: (a: number, b: number, c: number) => [number, nu
 export const gcodesession_waveScan: (a: number) => [number, number, number, number];
 export const gcodesession_whole: (a: number) => [number, number, number, number];
 export const gcodesession_window: (a: number, b: number, c: number) => [number, number, number, number];
+export const liveprintplan_close: (a: number) => void;
+export const liveprintplan_finish: (a: number) => [number, number, number, number];
+export const liveprintplan_layerAtFilamentMm: (a: number, b: number) => [number, number, number];
+export const liveprintplan_new: (a: number) => [number, number, number];
+export const liveprintplan_push: (a: number, b: number, c: number) => [number, number];
+export const liveprintplan_queryLive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const shorttowerverifier_finish: (a: number) => [number, number, number, number];
 export const shorttowerverifier_new: (a: number, b: number) => [number, number, number];
 export const shorttowerverifier_pushUtf8: (a: number, b: number, c: number) => [number, number];
