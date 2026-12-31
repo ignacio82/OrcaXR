@@ -232,6 +232,7 @@ export const printer_directory_remove: (a: number, b: number) => [number, number
 export const printer_directory_save: (a: number, b: number) => [number, number, number, number];
 export const printer_directory_set_default: (a: number, b: number) => [number, number, number, number];
 export const printer_directory_update: (a: number, b: number) => [number, number, number, number];
+export const printer_evaluate_alert: (a: number, b: number) => [number, number, number, number];
 export const printer_objects: (a: number, b: number) => [number, number, number, number];
 export const printer_status_summary: (a: number, b: number) => [number, number, number, number];
 export const printer_storage_finish: (a: number, b: number) => [number, number, number, number];

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "0f9960fa38a9e13be51fb155287266eb2ac0ca9a",
+  "sourceCommit": "7dcbd6192309aa1e4d0864876a9b2460f00fdc28",
   "sources": {
-    "docs/parity/release-report.json": "33060070b8e24918a4ea7442baa87b216e4b489e62370d7b9fa4e822c7b32eec",
+    "docs/parity/release-report.json": "19fdf6daf381ec42155672cb8c82306be1c9769a1111e0d1dfb55e4db0833871",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
-    "web/src/actions/ActionContext.ts": "23cd7f67ff6af4005b9834a460766a39a92e6c7a3d715fbc84d06e0d47120074",
-    "web/src/actions/ActionRegistry.ts": "13952071edd7ba97168e6b3268f617056d88e707da3ad9d62c235f0e34ca4643",
-    "web/src/actions/CapabilityEvidence.ts": "0e90355fbca0791f9618251359e533877ac0bf73975a7b9dcb6681ea70e21a19",
+    "web/src/actions/ActionContext.ts": "4629db3305bf4bba216d2afb3ce2bdc2e07ac41d17fd4b55bc5ed8264a11255a",
+    "web/src/actions/ActionRegistry.ts": "207e76415d725756cb44315a933f52c7573dbec443b63aadeed213d0f94761fd",
+    "web/src/actions/CapabilityEvidence.ts": "b6cc4a9a0246d3312212f80c595605517a123f303573981334cee09f4ade2624",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
     "web/src/actions/UiState.ts": "a87431275ada7739e091cf940901583140e1b2b446546cce798d086ca23b08e0",
     "web/src/actions/canonicalUiFacts.ts": "c03cda577a6606496e3f4cce8f85e0c73501b3c6d8de391247ce1df5f64b3893",
     "web/src/actions/catalog.ts": "555ce21dcafb1c2d863ba4d6bfe2ee91ea165320b8d50700415768c46704c893",
-    "web/src/actions/groups/advanced.ts": "f803f56647ead37b3b1e2851383eaaf65585bbf85bc559ec653b373809e73ff6",
+    "web/src/actions/groups/advanced.ts": "3b51c102b0d3a14dbd084413be9d19e5e5d24d415cf28eab5c9bceaf2b0806de",
     "web/src/actions/groups/calibration.ts": "b58e3d4859341a8bd6356e41cc25a7276cda73c650fdf767c9b24044aa142047",
     "web/src/actions/groups/edit.ts": "d81c2c445fc27b71d5119dc928994c95b3792eecbe646a7ba7478ec2c48636e7",
     "web/src/actions/groups/file.ts": "a794edc00f442b0ea2e0c0e58ac7f236d9ed3e5308669403f4fb2c46e2db76e0",
@@ -27,14 +27,14 @@
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "fb65f12a63a677717a4e4a512c28e2f38ecd859a1671fdbfa0712913f60c3bf1",
+    "web/src/l10n/generated/catalog-manifest.json": "d6ae4d5ca74c6a370412227ab374661adcffb56ff2cdbae5c78d0a963be2f8b6",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 241,
+  "actionCount": 242,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 236,
+    "partial": 237,
     "blocked": 0,
     "unavailable": 5
   },
@@ -6779,6 +6779,38 @@
         ],
         "testIds": [
           "actions.registry.metadata-only.p9.4.printer_pause_after_layer"
+        ],
+        "parityTaskId": "P9.4",
+        "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "printer_toggle_follow",
+      "label": "Follow Print Alerts",
+      "group": "advanced",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [
+          "printer-connected"
+        ],
+        "testIds": [
+          "actions.registry.metadata-only.p9.4.printer_toggle_follow"
         ],
         "parityTaskId": "P9.4",
         "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"

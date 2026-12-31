@@ -665,6 +665,11 @@ export function printer_directory_set_default(request: string): string;
 export function printer_directory_update(request: string): string;
 
 /**
+ * A `PrintAlertEvaluateRequest`; the `PrintAlertEvaluateReply` with updated checkpoint and alert decision.
+ */
+export function printer_evaluate_alert(request: string): string;
+
+/**
  * `/printer/objects/list` reply text; the objects, or unknown.
  */
 export function printer_objects(text: string): string;
@@ -831,6 +836,7 @@ export interface InitOutput {
     readonly printer_directory_save: (a: number, b: number) => [number, number, number, number];
     readonly printer_directory_set_default: (a: number, b: number) => [number, number, number, number];
     readonly printer_directory_update: (a: number, b: number) => [number, number, number, number];
+    readonly printer_evaluate_alert: (a: number, b: number) => [number, number, number, number];
     readonly printer_objects: (a: number, b: number) => [number, number, number, number];
     readonly printer_status_summary: (a: number, b: number) => [number, number, number, number];
     readonly printer_storage_finish: (a: number, b: number) => [number, number, number, number];
