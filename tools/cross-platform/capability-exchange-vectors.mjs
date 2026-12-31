@@ -133,8 +133,6 @@ const flags = [
   "isSlicing",
   "gcodeReady",
   "preflightBlocked",
-  "hasCavityLed",
-  "hasPauseAtLayer",
 ];
 const wireHost = (h) => ({
   initialization: h.initialization
@@ -153,6 +151,8 @@ const wireHost = (h) => ({
   mode: h.mode,
   ...Object.fromEntries(flags.map((k) => [k, h[k] === true])),
   printerJobState: h.printerJobState,
+  hasCavityLed: h.hasCavityLed === true,
+  hasPauseAtLayer: h.hasPauseAtLayer === true,
 });
 const uiHost = (h) => ({
   ...INITIAL_UI_STATE,
@@ -160,6 +160,8 @@ const uiHost = (h) => ({
   mode: h.mode,
   ...Object.fromEntries(flags.map((k) => [k, h[k] === true])),
   printerJobState: h.printerJobState,
+  hasCavityLed: h.hasCavityLed === true,
+  hasPauseAtLayer: h.hasPauseAtLayer === true,
 });
 const SURFACES = [
   "dom-scene",

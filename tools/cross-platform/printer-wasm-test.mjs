@@ -68,7 +68,7 @@ const result = {
 };
 assert.deepEqual(
   [result.printJobSnapshots, result.printJobIgnored, result.printJobRefusals],
-  [790, 76, 7],
+  [858, 8, 7],
 );
 assert.deepEqual(
   [
@@ -103,7 +103,7 @@ assert.deepEqual(
   ],
   [80, 3259, 563, 8],
 );
-assert.equal(result.moonrakerPolicyAnswers, 853);
+assert.equal(result.moonrakerPolicyAnswers, 865);
 assert.deepEqual(
   [
     result.moonrakerTransportScenarios,
@@ -112,12 +112,12 @@ assert.deepEqual(
     result.moonrakerTransportRefusals,
     result.moonrakerTransportTexts,
   ],
-  [88, 2533, 94, 20, 64],
+  [88, 2534, 94, 19, 64],
 );
 assert.deepEqual(result.printerStorageAnswers, [218, 1460, 326, 64]);
 assert.deepEqual(result.printHistoryAnswers, [290, 1363, 258, 55, 55, 76, 23, 39]);
 assert.deepEqual(result.printerConsoleAnswers, [408, 44, 284, 51, 76, 33, 34, 28]);
-assert.deepEqual(result.printerCameraAnswers, [62, 12, 462, 462, 616, 308, 154, 154]);
+assert.deepEqual(result.printerCameraAnswers, [64, 12, 471, 471, 942, 314, 157, 157]);
 assert.deepEqual(result.printerDirectoryAnswers, [37, 25, 160, 60, 44, 41, 15]);
 assert.deepEqual(result.rememberedCredentialsAnswers, [79, 63]);
 assert.deepEqual(result.externalSlicerAnswers, [72, 230, 156, 247, 196, 44, 49, 102]);

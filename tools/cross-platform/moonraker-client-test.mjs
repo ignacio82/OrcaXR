@@ -38,7 +38,7 @@ const printers = [];
 try {
   const transport = await simulator({ holdFirstUpload: true });
   printers.push(transport);
-  assert.equal(jvm.call("moonrakerClientChecks", transport.url), 23);
+  assert.equal(jvm.call("moonrakerClientChecks", transport.url), 24);
   const received = await transport.summary();
   assert.deepEqual(received.stored, ["android.gcode", "held.gcode"]);
   assert.equal(received.started, "android.gcode");
@@ -162,7 +162,7 @@ try {
       deviceSendChecks: 28,
       lanPolicyChecks: 21,
       localNetworkChecks: 28,
-      moonrakerClientChecks: 23,
+      moonrakerClientChecks: 24,
       printerSessionClientChecks: 17,
       printWorkflowClientChecks: 12,
       requests:

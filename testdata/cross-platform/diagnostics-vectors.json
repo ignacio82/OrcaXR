@@ -15,7 +15,7 @@
     },
     {
       "path": "web/src/printer/SessionCredentials.ts",
-      "sha256": "8dcb02a7ca153dc4d1e6215722ba25d25b66a325cdec477fb11581d33f3ead23"
+      "sha256": "1e671b4661166ba88ea493c133f8bc4531ffc720f054d2b5f17ab804ce7d1741"
     },
     {
       "path": "web/src/actions/catalog.ts",

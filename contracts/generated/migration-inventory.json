@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "35e66ed23c093b8daf10d816b75650712691bcd5",
+  "sourceCommit": "7b77dbb7d78766c2bc9bffe7bd3626b52bd55276",
   "sources": {
-    "docs/parity/release-report.json": "4cbebf662cb42a8632007867a229b3a887ec88811a3b56672670ebf1badbce3b",
+    "docs/parity/release-report.json": "8befb0d2ece8866d2eb875abd22b116ce2d41f8cdc483c874b5439c1d70c1091",
     "web/public/profiles/catalog.json": "718c50745b8083febaa555d88c20487bc81eb44f951f505cd74a99d64a6833f0",
     "web/public/profiles/manifest.json": "980db93551c0541928061f0edc35d61b434f82161a6db55a352b8e67dee0b958",
-    "web/src/actions/ActionContext.ts": "ed5312bfb83af631af1756943724b07d177545c5a1d0ea70b794272987d64207",
-    "web/src/actions/ActionRegistry.ts": "7d8c0427e64ff6483f75df78ea07800e27d9a4e98597ba1dc3b3a0e39bcec639",
-    "web/src/actions/CapabilityEvidence.ts": "d34f8e47b678bdb637c19dc218d5150c9944503d73bb7a2df86ec3933b66ad14",
+    "web/src/actions/ActionContext.ts": "23cd7f67ff6af4005b9834a460766a39a92e6c7a3d715fbc84d06e0d47120074",
+    "web/src/actions/ActionRegistry.ts": "9ff5c77b7f2f329469a92bad8661bada1dd943275c0cfc872c0b5323cde45560",
+    "web/src/actions/CapabilityEvidence.ts": "6e9d5cc7c2238dfd8b04ef6f32dcdb0f7695172866075a52cb48469b56a705a3",
     "web/src/actions/ShortcutCatalog.ts": "c241c559bbcee7a3cd2c791e163b105d7010c4ce5c439708840d392159f162fa",
-    "web/src/actions/UiState.ts": "d569041f8f2bc27ce7b87d2595644442b20cd5205f7bda2833b3ffa1bf4a7429",
+    "web/src/actions/UiState.ts": "a87431275ada7739e091cf940901583140e1b2b446546cce798d086ca23b08e0",
     "web/src/actions/canonicalUiFacts.ts": "c03cda577a6606496e3f4cce8f85e0c73501b3c6d8de391247ce1df5f64b3893",
     "web/src/actions/catalog.ts": "555ce21dcafb1c2d863ba4d6bfe2ee91ea165320b8d50700415768c46704c893",
-    "web/src/actions/groups/advanced.ts": "448b9933ab8f908b53ba047554e182608071b35c6dd1cf75925165a91cccbdf9",
+    "web/src/actions/groups/advanced.ts": "b0ef04dcde87dacf68d43aa88d940375175485575a87f97b4f7651946a86be34",
     "web/src/actions/groups/calibration.ts": "b58e3d4859341a8bd6356e41cc25a7276cda73c650fdf767c9b24044aa142047",
     "web/src/actions/groups/edit.ts": "d81c2c445fc27b71d5119dc928994c95b3792eecbe646a7ba7478ec2c48636e7",
     "web/src/actions/groups/file.ts": "a794edc00f442b0ea2e0c0e58ac7f236d9ed3e5308669403f4fb2c46e2db76e0",
@@ -27,14 +27,14 @@
     "web/src/actions/groups/view.ts": "28bb16722b6fa0205d6fc79ee57ba21e8938e435bba524b2e1998d510902e15a",
     "web/src/actions/helpContent.ts": "f61afdedce967e7c668f71abc2a613d67274b01978c2e5f7774045ce3d4e014e",
     "web/src/actions/upstreamSurfaces.ts": "0f4acdfefe6412436c12ed70326a8682eeece89b7b0e836db6f3f8a7d14b0949",
-    "web/src/l10n/generated/catalog-manifest.json": "4c9b8edd0b92ff80010abcf57c454aef16bf87bbcf42775f0304ecd9bbe1b87a",
+    "web/src/l10n/generated/catalog-manifest.json": "aa55a856e63d306b0ef393bf6441f40965529ec64e7374deda0bb0eb086b1532",
     "web/src/settings/generated/engine-options.schema.json": "3467b829a5d5ede2bc5bf6fa0c888b63d82ade17684eedae2a8b81bb5fe39f18"
   },
   "policy": "Metadata inventory only. Existing partial web and hardware gates remain open; this does not establish native support.",
-  "actionCount": 238,
+  "actionCount": 240,
   "webStatusCounts": {
     "implemented": 0,
-    "partial": 233,
+    "partial": 235,
     "blocked": 0,
     "unavailable": 5
   },
@@ -6715,6 +6715,70 @@
         "prerequisites": [],
         "testIds": [
           "actions.registry.metadata-only.p9.4.printer_firmware_restart"
+        ],
+        "parityTaskId": "P9.4",
+        "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "printer_toggle_light",
+      "label": "Toggle Chamber Light",
+      "group": "advanced",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [
+          "printer-connected"
+        ],
+        "testIds": [
+          "actions.registry.metadata-only.p9.4.printer_toggle_light"
+        ],
+        "parityTaskId": "P9.4",
+        "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"
+      },
+      "nativeFlat": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      },
+      "nativeXr": {
+        "status": "unavailable",
+        "reason": "Native workflow is not implemented."
+      }
+    },
+    {
+      "id": "printer_pause_after_layer",
+      "label": "Pause After Layer",
+      "group": "advanced",
+      "disclosure": "inspector",
+      "hasWebHandler": true,
+      "webCapability": {
+        "status": "partial",
+        "reason": "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        "surfaces": [
+          "command-palette",
+          "dom-inspector",
+          "xr-inspector"
+        ],
+        "prerequisites": [
+          "printer-job-active"
+        ],
+        "testIds": [
+          "actions.registry.metadata-only.p9.4.printer_pause_after_layer"
         ],
         "parityTaskId": "P9.4",
         "helpHref": "docs/parity.md#15-p9--moonraker-printers-and-print-operations"

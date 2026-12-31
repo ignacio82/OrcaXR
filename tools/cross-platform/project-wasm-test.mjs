@@ -296,7 +296,7 @@ if (isMainThread) {
     // The print job status model: every trace step and the snapshot after it.
     assert.deepEqual(
       [result.printJobSnapshots, result.printJobIgnored, result.printJobRefusals],
-      [790, 76, 7],
+      [858, 8, 7],
     );
     // Printer control: availability, plans, failures, summaries, guarded actions, holds.
     assert.deepEqual(
@@ -333,7 +333,7 @@ if (isMainThread) {
       [80, 3259, 563, 8],
     );
     // The Moonraker transport policy.
-    assert.equal(result.moonrakerPolicyAnswers, 853);
+    assert.equal(result.moonrakerPolicyAnswers, 865);
     // The Moonraker transport, step and state or reply for each input.
     assert.deepEqual(
       [
@@ -343,7 +343,7 @@ if (isMainThread) {
         result.moonrakerTransportRefusals,
         result.moonrakerTransportTexts,
       ],
-      [88, 2533, 94, 20, 64],
+      [88, 2534, 94, 19, 64],
     );
     // Printer storage: plans, finished exchanges, replies read and sizes.
     assert.deepEqual(result.printerStorageAnswers, [218, 1460, 326, 64]);
@@ -352,7 +352,7 @@ if (isMainThread) {
     // The printer console: assessments, plans, reads, invocations and lines.
     assert.deepEqual(result.printerConsoleAnswers, [408, 44, 284, 51, 76, 33, 34, 28]);
     // Printer cameras: listings, frame routes and failures, and descriptions.
-    assert.deepEqual(result.printerCameraAnswers, [62, 12, 462, 462, 616, 308, 154, 154]);
+    assert.deepEqual(result.printerCameraAnswers, [64, 12, 471, 471, 942, 314, 157, 157]);
     // The printer directory: loads, saves and every edit.
     assert.deepEqual(result.printerDirectoryAnswers, [37, 25, 160, 60, 44, 41, 15]);
     // Remembered credentials: stored records loaded and records saved.
@@ -1042,9 +1042,10 @@ if (isMainThread) {
     async (bytes) => createHash("sha256").update(bytes).digest("hex"),
   );
   // File → Export Diagnostics…: bundles, previews, recorded events and facts.
-  const diagnostics = replayDiagnostics(
+  const diagnostics = await replayDiagnostics(
     core,
     JSON.parse(await readFile(new URL("testdata/cross-platform/diagnostics-vectors.json", root))),
+    async (bytes) => createHash("sha256").update(bytes).digest("hex"),
   );
   const editors = replayEditor(core, editorFixture, [collator, {
     fold: (units) => {

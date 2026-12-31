@@ -155,6 +155,32 @@ export class MoonrakerTransport {
         }
     }
     /**
+     * A `MoonrakerRpcRequest`.
+     * @param {string} request_json
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    call_rpc(request_json, now_ms) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.moonrakertransport_call_rpc(this.__wbg_ptr, ptr0, len0, now_ms);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * @param {number} now_ms
      */
     clear_credentials(now_ms) {
@@ -466,6 +492,32 @@ export class MoonrakerTransport {
             const ptr0 = passStringToWasm0(credentials, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
             const ret = wasm.moonrakertransport_set_credentials(this.__wbg_ptr, ptr0, len0, now_ms);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * A `MoonrakerTransportSessionPolicy`; the `MoonrakerTransportStepReply`.
+     * @param {string} policy_json
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    set_session_policy(policy_json, now_ms) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(policy_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.moonrakertransport_set_session_policy(this.__wbg_ptr, ptr0, len0, now_ms);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -1298,6 +1350,28 @@ export class PrinterSession {
         }
     }
     /**
+     * Latch `hasU1CameraMonitor = false` for the current connection generation.
+     * @returns {string}
+     */
+    report_camera_monitor_unsupported() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.printersession_report_camera_monitor_unsupported(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * A `PrinterSessionOutcome` answering effect `id`.
      * @param {number} id
      * @param {string} outcome
@@ -1362,6 +1436,56 @@ export class PrinterSession {
             const ptr0 = passStringToWasm0(selection, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
             const ret = wasm.printersession_select(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * A `SubscriptionProfile`.
+     * @param {string} profile_json
+     * @returns {string}
+     */
+    set_subscription_profile(profile_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(profile_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.printersession_set_subscription_profile(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * A `LiveMachineControlCommand`.
+     * @param {string} command_json
+     * @returns {string}
+     */
+    submit_live_control(command_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(command_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.printersession_submit_live_control(this.__wbg_ptr, ptr0, len0);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {

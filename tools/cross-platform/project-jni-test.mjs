@@ -829,7 +829,11 @@ try {
   const diagnosticsFixture = JSON.parse(
     await readFile(new URL("testdata/cross-platform/diagnostics-vectors.json", root)),
   );
-  const diagnostics = replayDiagnostics(projectJniCore(jvm.call), diagnosticsFixture);
+  const diagnostics = await replayDiagnostics(
+    projectJniCore(jvm.call),
+    diagnosticsFixture,
+    async (bytes) => createHash("sha256").update(bytes).digest("hex"),
+  );
   assert.deepEqual(diagnostics.diagnosticsAnswers, [12, 15, 11, 7]);
   // Then through the Kotlin owner: the facts, every event a host records and
   // every bundle of an Android host's facts.
@@ -1642,7 +1646,7 @@ try {
   const printJobs = replayPrintJobStatus(projectJniCore(jvm.call), printJobFixture);
   assert.deepEqual(
     [printJobs.printJobSnapshots, printJobs.printJobIgnored, printJobs.printJobRefusals],
-    [790, 76, 7],
+    [858, 8, 7],
   );
   const printJobChecks = jvm.call(
     "printJobStatusChecks",
@@ -1799,14 +1803,14 @@ try {
   const policyFixture = JSON.parse(
     await readFile(new URL("testdata/cross-platform/moonraker-policy-vectors.json", root)),
   );
-  assert.equal(replayMoonrakerPolicy(projectJniCore(jvm.call), policyFixture).moonrakerPolicyAnswers, 853);
+  assert.equal(replayMoonrakerPolicy(projectJniCore(jvm.call), policyFixture).moonrakerPolicyAnswers, 865);
   const policyScript = [
     ...["endpoints", "paths", "credentials", "errors", "handshakes", "policies", "subscriptions", "methods"].flatMap(
       (section) => policyFixture[section].map((c) => [section, c.requestJson, c.replyJson].join("\t")),
     ),
     ...policyFixture.delays.map((c) => ["delays", c.requestJson, String(c.delayMs)].join("\t")),
   ];
-  assert.equal(jvm.call("moonrakerPolicyChecks", policyScript.join("\n")), 853);
+  assert.equal(jvm.call("moonrakerPolicyChecks", policyScript.join("\n")), 865);
   // Printer storage through the real JNI exports, then the Kotlin wrapper.
   const storageFixture = JSON.parse(
     await readFile(new URL("testdata/cross-platform/printer-storage-vectors.json", root)),
@@ -1870,7 +1874,7 @@ try {
   );
   assert.deepEqual(
     replayPrinterCamera(projectJniCore(jvm.call), cameraFixture).printerCameraAnswers,
-    [62, 12, 462, 462, 616, 308, 154, 154],
+    [64, 12, 471, 471, 942, 314, 157, 157],
   );
   const cameraScript = [
     ["listPlan", "", cameraFixture.listPlan.replyJson].join("\t"),
@@ -1880,7 +1884,7 @@ try {
     ...cameraFixture.listReads.map((c) => ["listReads", c.requestJson, c.reply, c.replyJson].join("\t")),
     ...cameraFixture.pollIntervals.map((c) => ["pollIntervals", c.requestJson, String(c.intervalMs)].join("\t")),
   ];
-  assert.equal(jvm.call("printerCameraChecks", cameraScript.join("\n")), 2231);
+  assert.equal(jvm.call("printerCameraChecks", cameraScript.join("\n")), 2589);
   // The printer directory through the real JNI exports, then the Kotlin wrapper.
   const directoryFixture = JSON.parse(
     await readFile(new URL("testdata/cross-platform/printer-directory-vectors.json", root)),
@@ -2005,7 +2009,7 @@ try {
   );
   assert.deepEqual(
     Object.values(replayMoonrakerTransport(projectJniCore(jvm.call), transportFixture)),
-    [88, 2533, 94, 20, 64],
+    [88, 2534, 94, 19, 64],
   );
   const transportScript = transportFixture.scenarios.flatMap((scenario) =>
     scenario.records.map((record) => {

@@ -820,6 +820,8 @@ for (let seed = 1; seed <= SEEDS; seed++) {
                 gcodeReady: false,
                 preflightBlocked: false,
                 printerJobState: "disconnected",
+                hasCavityLed: false,
+                hasPauseAtLayer: false,
               },
               query: { page: { start: 0, count: 1 } },
             }),

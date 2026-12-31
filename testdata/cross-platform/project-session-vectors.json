@@ -13,7 +13,7 @@
     },
     {
       "path": "testdata/cross-platform/project-command-vectors.json",
-      "sha256": "867c4d428eb5ef54a2bffc8937fda377de0e20503203fca2e6dc14edc9a40afd"
+      "sha256": "e003b4baea9327c59a3207822fd38fcf12fb09a248bef3ff9e368b39072a0fc5"
     },
     {
       "path": "web/src/project/session.ts",
@@ -69,7 +69,7 @@
     },
     {
       "path": "contracts/generated/project-intents.ts",
-      "sha256": "966b35330323acd7685fd71689b5ecef1ae05fe287bbd79b9182f5b81ae375b6"
+      "sha256": "af20000217bbbf39ebf61160540e5da2a51f181a86e398864c4ae9e88de2d566"
     },
     {
       "path": "contracts/runtime/project-intents.ts",
@@ -77,7 +77,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "05e875294da5ac889aa0bfdc82ce62f7fc3a4a6113aa8677fedac3d86a3993d3"
+      "sha256": "961e2d6ea3e58d15546cc00ac49baa119c502de902444a9095a22274ad68c217"
     }
   ],
   "contents": [

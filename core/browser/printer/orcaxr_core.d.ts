@@ -31,6 +31,10 @@ export class MoonrakerTransport {
      * The live signal of task `task` aborts.
      */
     abort(task: number, now_ms: number): string;
+    /**
+     * A `MoonrakerRpcRequest`.
+     */
+    call_rpc(request_json: string, now_ms: number): string;
     clear_credentials(now_ms: number): void;
     /**
      * No object subscription.
@@ -85,6 +89,10 @@ export class MoonrakerTransport {
      * `MoonrakerCredentials`; an `OptionalMoonrakerTransportFault`.
      */
     set_credentials(credentials: string, now_ms: number): string;
+    /**
+     * A `MoonrakerTransportSessionPolicy`; the `MoonrakerTransportStepReply`.
+     */
+    set_session_policy(policy_json: string, now_ms: number): string;
     /**
      * A `MoonrakerObjectSubscription`; the `MoonrakerTransportStepReply`.
      */
@@ -206,6 +214,10 @@ export class PrinterSession {
     notification(transport: number, method: string, params: string, now_ms: number): string;
     refresh(): string;
     /**
+     * Latch `hasU1CameraMonitor = false` for the current connection generation.
+     */
+    report_camera_monitor_unsupported(): string;
+    /**
      * A `PrinterSessionOutcome` answering effect `id`.
      */
     resolve(id: number, outcome: string): string;
@@ -217,6 +229,14 @@ export class PrinterSession {
      * A `PrinterSelection`.
      */
     select(selection: string): string;
+    /**
+     * A `SubscriptionProfile`.
+     */
+    set_subscription_profile(profile_json: string): string;
+    /**
+     * A `LiveMachineControlCommand`.
+     */
+    submit_live_control(command_json: string): string;
     /**
      * A `ConnectionSignal` from transport `transport`.
      */
@@ -748,6 +768,7 @@ export interface InitOutput {
     readonly moonraker_reconnect_policy: (a: number, b: number) => [number, number, number, number];
     readonly moonraker_subscription: (a: number, b: number) => [number, number, number, number];
     readonly moonrakertransport_abort: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly moonrakertransport_call_rpc: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly moonrakertransport_clear_credentials: (a: number, b: number) => void;
     readonly moonrakertransport_clear_subscription: (a: number, b: number) => [number, number, number, number];
     readonly moonrakertransport_configure: (a: number, b: number) => [number, number, number, number];
@@ -764,6 +785,7 @@ export interface InitOutput {
     readonly moonrakertransport_resolve: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly moonrakertransport_resolve_text: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly moonrakertransport_set_credentials: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly moonrakertransport_set_session_policy: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly moonrakertransport_set_subscription: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly moonrakertransport_socket_close: (a: number, b: number, c: number) => [number, number, number, number];
     readonly moonrakertransport_socket_error: (a: number, b: number, c: number) => [number, number, number, number];
@@ -819,9 +841,12 @@ export interface InitOutput {
     readonly printersession_new: () => number;
     readonly printersession_notification: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly printersession_refresh: (a: number) => [number, number, number, number];
+    readonly printersession_report_camera_monitor_unsupported: (a: number) => [number, number, number, number];
     readonly printersession_resolve: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly printersession_resolve_reply: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly printersession_select: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly printersession_set_subscription_profile: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly printersession_submit_live_control: (a: number, b: number, c: number) => [number, number, number, number];
     readonly printersession_transport_state: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly printersession_view: (a: number) => [number, number, number, number];
     readonly printjobstatus_apply_notification: (a: number, b: number, c: number, d: number) => [number, number, number, number];
