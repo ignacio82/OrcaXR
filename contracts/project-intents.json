@@ -2881,7 +2881,9 @@
         "isSlicing": "Flag",
         "gcodeReady": "Flag",
         "preflightBlocked": "Flag",
-        "printerJobState": "PrinterJobUiState"
+        "printerJobState": "PrinterJobUiState",
+        "hasCavityLed": "Flag",
+        "hasPauseAtLayer": "Flag"
       }
     },
     "CapabilityContextPage": {
@@ -5182,6 +5184,81 @@
         "value": "PrintJobTemperature"
       }
     },
+    "PrinterCapabilities": {
+      "kind": "object",
+      "fields": {
+        "headCount": "Counter",
+        "hasMultiHead": "Flag",
+        "hasU1ControlRpc": "Flag",
+        "hasU1StartParameters": "Flag",
+        "hasPauseAtLayer": "Flag",
+        "cavityLedObject": "OptionalText",
+        "hasMotionReport": "Flag",
+        "hasU1CameraMonitor": "Flag",
+        "u1FirmwareTooOld": "Flag"
+      }
+    },
+    "OptionalPrinterCapabilities": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "PrinterCapabilities"
+      }
+    },
+    "ToolHeadDocking": {
+      "kind": "enum",
+      "values": [
+        "unknown",
+        "active",
+        "parked"
+      ]
+    },
+    "ToolHeadStatus": {
+      "kind": "object",
+      "fields": {
+        "headIndex": "Counter",
+        "actualC": "OptionalFinite",
+        "targetC": "OptionalFinite",
+        "docking": "ToolHeadDocking",
+        "switchCount": "OptionalCounter",
+        "filamentType": "OptionalText",
+        "colorRgba": "OptionalText",
+        "hasFilament": "OptionalFlag"
+      }
+    },
+    "ToolHeadStatusList": {
+      "kind": "array",
+      "items": "ToolHeadStatus",
+      "min": 0,
+      "max": 16
+    },
+    "OptionalToolHeadStatusList": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ToolHeadStatusList"
+      }
+    },
+    "ToolHeadMappingEntry": {
+      "kind": "object",
+      "fields": {
+        "logicalSlot": "Counter",
+        "physicalHead": "Counter"
+      }
+    },
+    "ToolHeadMappingList": {
+      "kind": "array",
+      "items": "ToolHeadMappingEntry",
+      "min": 0,
+      "max": 32
+    },
+    "OptionalToolHeadMappingList": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ToolHeadMappingList"
+      }
+    },
     "PrintJobSnapshot": {
       "kind": "object",
       "fields": {
@@ -5199,7 +5276,16 @@
         "estimatedRemainingS": "OptionalFinite",
         "extruder": "OptionalPrintJobTemperature",
         "bed": "OptionalPrintJobTemperature",
-        "updatedAtMs": "Finite"
+        "updatedAtMs": "Finite",
+        "capabilities": "OptionalPrinterCapabilities",
+        "heads": "OptionalToolHeadStatusList",
+        "filePosition": "OptionalCounter",
+        "activePhysicalHead": "OptionalCounter",
+        "speedFactor": "OptionalFinite",
+        "fanSpeed": "OptionalFinite",
+        "cavityLedOn": "OptionalFlag",
+        "pauseAfterLayer": "OptionalCounter",
+        "activeToolMap": "OptionalToolHeadMappingList"
       }
     },
     "OptionalPrintJobSnapshot": {
@@ -5955,7 +6041,8 @@
         "name": "OptionalText",
         "endpoint": "EditText",
         "port": "Counter",
-        "apiKey": "OptionalText"
+        "apiKey": "OptionalText",
+        "enableExtendedCapabilities": "OptionalFlag"
       }
     },
     "ConnectionStatus": {
@@ -5973,7 +6060,8 @@
       "fields": {
         "status": "ConnectionStatus",
         "generation": "Counter",
-        "socketEpoch": "OptionalCounter"
+        "socketEpoch": "OptionalCounter",
+        "serverComponents": "OptionalTextList"
       }
     },
     "PrintJobIdentity": {
@@ -6065,6 +6153,101 @@
         "command": "PrintJobCommand"
       }
     },
+    "MoonrakerSubscriptionEntry": {
+      "kind": "object",
+      "fields": {
+        "name": "EditText",
+        "fields": "OptionalTextList"
+      }
+    },
+    "MoonrakerObjectSubscription": {
+      "kind": "array",
+      "items": "MoonrakerSubscriptionEntry",
+      "min": 0,
+      "max": 256
+    },
+    "RpcMethodText": {
+      "kind": "array",
+      "items": "Unit",
+      "min": 1,
+      "max": 128
+    },
+    "RpcIdText": {
+      "kind": "array",
+      "items": "Unit",
+      "min": 1,
+      "max": 64
+    },
+    "RpcParamsText": {
+      "kind": "array",
+      "items": "Unit",
+      "min": 0,
+      "max": 4096
+    },
+    "MoonrakerRpcRequest": {
+      "kind": "object",
+      "fields": {
+        "method": "RpcMethodText",
+        "paramsJson": "RpcParamsText",
+        "timeoutMs": "OptionalFinite"
+      }
+    },
+    "PrinterSessionRpc": {
+      "kind": "object",
+      "fields": {
+        "transport": "Counter",
+        "epoch": "Counter",
+        "request": "MoonrakerRpcRequest"
+      }
+    },
+    "PrinterSessionSubscription": {
+      "kind": "object",
+      "fields": {
+        "transport": "Counter",
+        "epoch": "Counter",
+        "entries": "MoonrakerObjectSubscription"
+      }
+    },
+    "RpcFailure": {
+      "kind": "object",
+      "fields": {
+        "code": "OptionalFinite",
+        "detail": "OptionalText"
+      }
+    },
+    "HeadTempSetpoint": {
+      "kind": "object",
+      "fields": {
+        "headIndex": "Counter",
+        "targetC": "Finite"
+      }
+    },
+    "SubscriptionProfile": {
+      "kind": "enum",
+      "values": [
+        "foreground",
+        "liveTwin",
+        "backgroundAlert"
+      ]
+    },
+    "LiveMachineControlCommand": {
+      "kind": "union",
+      "variants": {
+        "setSpeedPercent": "Finite",
+        "setFanPercent": "Finite",
+        "setHeadTemp": "HeadTempSetpoint",
+        "setBedTemp": "Finite",
+        "setCavityLight": "Flag",
+        "setPauseAfterLayer": "OptionalCounter"
+      }
+    },
+    "MoonrakerTransportSessionPolicy": {
+      "kind": "object",
+      "fields": {
+        "heartbeatIntervalMs": "OptionalFinite",
+        "unboundedReconnect": "Flag"
+      }
+    },
     "PrinterSessionEffect": {
       "kind": "union",
       "variants": {
@@ -6072,7 +6255,9 @@
         "connect": "PrinterTransportRef",
         "request": "PrinterSessionRequest",
         "recovery": "PrinterSessionRecovery",
-        "confirmCommand": "PrintJobCommandIntent"
+        "confirmCommand": "PrintJobCommandIntent",
+        "callRpc": "PrinterSessionRpc",
+        "setSubscription": "PrinterSessionSubscription"
       }
     },
     "PrinterSessionPendingEffect": {
@@ -6094,7 +6279,9 @@
         "state": "ConnectionSignal",
         "connected": "Empty",
         "failed": "TransportFailure",
-        "confirmed": "Flag"
+        "confirmed": "Flag",
+        "done": "Empty",
+        "rpcFailed": "RpcFailure"
       }
     },
     "PrinterTaskResult": {
@@ -6349,7 +6536,8 @@
         "initialDelayMs": "OptionalFinite",
         "maximumDelayMs": "OptionalFinite",
         "maximumAttempts": "OptionalFinite",
-        "jitterRatio": "OptionalFinite"
+        "jitterRatio": "OptionalFinite",
+        "unboundedReconnect": "OptionalFlag"
       }
     },
     "MoonrakerReconnectPolicy": {
@@ -6358,7 +6546,8 @@
         "initialDelayMs": "Finite",
         "maximumDelayMs": "Finite",
         "maximumAttempts": "Finite",
-        "jitterRatio": "Finite"
+        "jitterRatio": "Finite",
+        "unboundedReconnect": "Flag"
       }
     },
     "MoonrakerReconnectPolicyReply": {
@@ -6375,19 +6564,6 @@
         "policy": "MoonrakerReconnectPolicy",
         "random": "Finite"
       }
-    },
-    "MoonrakerSubscriptionEntry": {
-      "kind": "object",
-      "fields": {
-        "name": "EditText",
-        "fields": "OptionalTextList"
-      }
-    },
-    "MoonrakerObjectSubscription": {
-      "kind": "array",
-      "items": "MoonrakerSubscriptionEntry",
-      "min": 0,
-      "max": 256
     },
     "MoonrakerSubscriptionReply": {
       "kind": "union",
@@ -6425,7 +6601,9 @@
         "socketOpenTimeoutMs": "OptionalFinite",
         "heartbeatIntervalMs": "OptionalFinite",
         "heartbeatTimeoutMs": "OptionalFinite",
-        "reconnect": "MoonrakerReconnectPolicyInput"
+        "reconnect": "MoonrakerReconnectPolicyInput",
+        "enableExtendedCapabilities": "OptionalFlag",
+        "supportsSocketHeaders": "OptionalFlag"
       }
     },
     "MoonrakerDisconnectReason": {
@@ -6541,13 +6719,31 @@
         "units": "Counter"
       }
     },
+    "OptionalMoonrakerResultText": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "MoonrakerResultText"
+      }
+    },
+    "MoonrakerRpcReply": {
+      "kind": "object",
+      "fields": {
+        "id": "RpcIdText",
+        "ok": "Flag",
+        "errorCode": "OptionalFinite",
+        "result": "OptionalMoonrakerResultText",
+        "errorDetail": "OptionalText"
+      }
+    },
     "MoonrakerTaskResult": {
       "kind": "union",
       "variants": {
         "handshake": "MoonrakerHandshake",
         "result": "MoonrakerResultText",
         "bytes": "Counter",
-        "refused": "MoonrakerTransportFault"
+        "refused": "MoonrakerTransportFault",
+        "rpcResult": "MoonrakerRpcReply"
       }
     },
     "MoonrakerTaskFinished": {
@@ -6607,7 +6803,8 @@
       "kind": "object",
       "fields": {
         "id": "Counter",
-        "url": "EditText"
+        "url": "EditText",
+        "headers": "MoonrakerHeaders"
       }
     },
     "MoonrakerRandom": {
@@ -7202,7 +7399,7 @@
     },
     "CameraService": {
       "kind": "enum",
-      "values": ["mjpegstreamer", "mjpegstreamerAdaptive", "uv4lMjpeg", "hlsstream", "ipstream", "webrtcCamerastreamer", "webrtcGo2rtc", "webrtcMediamtx", "unknown"]
+      "values": ["mjpegstreamer", "mjpegstreamerAdaptive", "uv4lMjpeg", "hlsstream", "ipstream", "webrtcCamerastreamer", "webrtcGo2rtc", "webrtcMediamtx", "snapmakerMonitor", "unknown"]
     },
     "PrinterCamera": {
       "kind": "object",
@@ -7230,7 +7427,8 @@
     "CameraListRequest": {
       "kind": "object",
       "fields": {
-        "endpoint": "OptionalText"
+        "endpoint": "OptionalText",
+        "hasU1CameraMonitor": "OptionalFlag"
       }
     },
     "CameraErrorCode": {
@@ -7260,7 +7458,7 @@
     },
     "CameraMechanism": {
       "kind": "enum",
-      "values": ["image", "direct", "transport"]
+      "values": ["image", "direct", "transport", "snapmakerMonitor"]
     },
     "OptionalCameraMechanism": {
       "kind": "union",
@@ -7273,7 +7471,7 @@
       "kind": "array",
       "items": "CameraMechanism",
       "min": 0,
-      "max": 3
+      "max": 4
     },
     "CameraSnapshotRequest": {
       "kind": "object",
@@ -7325,7 +7523,8 @@
       "kind": "object",
       "fields": {
         "camera": "PrinterCamera",
-        "pageProtocol": "OptionalText"
+        "pageProtocol": "OptionalText",
+        "authenticated": "OptionalFlag"
       }
     },
     "CameraDescribeRequest": {
@@ -8095,7 +8294,8 @@
         "objectName": "EditText",
         "observedState": "ExcludeObjectState",
         "observedFilename": "OptionalText",
-        "active": "Flag"
+        "active": "Flag",
+        "busy": "OptionalFlag"
       }
     },
     "ExcludeObjectCommandSend": {
@@ -8929,7 +9129,12 @@
     "FilamentPresetMatchRequest",
     "FilamentPresetMatchReply",
     "ShortPrimeTowerRequest",
-    "ShortPrimeTowerReply"
+    "ShortPrimeTowerReply",
+    "MoonrakerRpcRequest",
+    "MoonrakerRpcReply",
+    "MoonrakerTransportSessionPolicy",
+    "SubscriptionProfile",
+    "LiveMachineControlCommand"
   ],
   "sessionVersion": 1
 }

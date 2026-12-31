@@ -108,6 +108,7 @@ export interface MoonrakerReconnectPolicy {
   readonly maximumDelayMs: number;
   readonly maximumAttempts: number;
   readonly jitterRatio: number;
+  readonly unboundedReconnect?: boolean;
 }
 
 export interface MoonrakerTransportConfig {
@@ -118,6 +119,8 @@ export interface MoonrakerTransportConfig {
   readonly versionPolicy?: Partial<MoonrakerVersionPolicy>;
   readonly clientName?: string;
   readonly clientVersion?: string;
+  readonly enableExtendedCapabilities?: boolean;
+  readonly supportsSocketHeaders?: boolean;
 }
 
 export interface MoonrakerTransportDependencies {
@@ -190,10 +193,19 @@ export function calculateMoonrakerReconnectDelay(
  * the Android app runs — and is what production selects. This one stays as the
  * reference the core is replayed against and as the rollback adapter.
  */
+export interface MoonrakerRpcCallReply {
+  readonly id: string;
+  readonly ok: boolean;
+  readonly errorCode?: number;
+  readonly result?: unknown;
+  readonly errorDetail?: string;
+}
+
 export interface MoonrakerConnection {
   readonly endpoint: NormalizedMoonrakerEndpoint;
   readonly state: MoonrakerConnectionState;
   readonly credentialMetadata: MoonrakerCredentialMetadata;
+  readonly wsAuthMode?: 'oneshotToken' | 'header' | 'none';
   setSessionCredentials(credentials: MoonrakerSessionCredentials): void;
   clearSessionCredentials(): void;
   subscribeState(listener: MoonrakerStateListener): () => void;
@@ -206,6 +218,8 @@ export interface MoonrakerConnection {
   requestRecoveryCommand(command: 'emergency-stop' | 'firmware-restart', signal?: AbortSignal): Promise<unknown>;
   upload<T>(path: string, body: FormData, options?: MoonrakerRequestOptions): Promise<T>;
   download(path: string, options?: MoonrakerRequestOptions): Promise<Uint8Array>;
+  callRpc?(method: string, params?: unknown, timeoutMs?: number): Promise<MoonrakerRpcCallReply>;
+  setSessionPolicy?(policy: { readonly heartbeatIntervalMs?: number; readonly unboundedReconnect: boolean }): void;
 }
 
 export class MoonrakerTransport implements MoonrakerConnection {
@@ -1208,7 +1222,9 @@ export function cloneObjectSubscription(subscription: MoonrakerObjectSubscriptio
   const result = Object.create(null) as Record<string, readonly string[] | null>;
   for (const [objectName, fields] of Object.entries(subscription)) {
     if (
-      !/^[a-z0-9_.-]{1,128}$/i.test(objectName) ||
+      objectName.length < 1 ||
+      objectName.length > 128 ||
+      !/^[a-z0-9_.-]+(?: [a-z0-9_.-]+)*$/i.test(objectName) ||
       objectName === '__proto__' ||
       objectName === 'prototype' ||
       objectName === 'constructor'

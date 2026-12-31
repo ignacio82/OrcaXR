@@ -115,4 +115,8 @@
     <string name="change_colors_apply">Použít</string>
     <string name="parametric_override_cancel">Zrušit</string>
     <string name="support_interface_mode_standard">Běžné</string>
+    <string name="device_live_pending">Čeká</string>
+    <string name="device_live_clear_pause">Vymazat</string>
+    <string name="device_live_layer_number_label">Číslo vrstvy</string>
+    <string name="device_exclude_cancel_instead">Zrušit tisk</string>
 </resources>

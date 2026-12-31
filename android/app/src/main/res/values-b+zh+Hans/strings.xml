@@ -125,4 +125,8 @@
     <string name="change_colors_apply">应用</string>
     <string name="parametric_override_cancel">取消</string>
     <string name="support_interface_mode_standard">标准</string>
+    <string name="device_live_pending">等待中</string>
+    <string name="device_live_clear_pause">清除</string>
+    <string name="device_live_layer_number_label">层编号</string>
+    <string name="device_exclude_cancel_instead">取消打印</string>
 </resources>

@@ -55,6 +55,8 @@ const STATE: Readonly<UiStateShape> = {
   progress: null,
   preflightBlocked: false,
   printerJobState: 'printing',
+  hasCavityLed: false,
+  hasPauseAtLayer: false,
 };
 
 function host(): FakePanel {

@@ -699,6 +699,14 @@ export class ActionContext {
     return this.workspace.controlPrintJob(command, options);
   }
 
+  togglePrinterLight(): Promise<void> {
+    return this.workspace.togglePrinterLight();
+  }
+
+  promptPauseAfterLayer(): Promise<void> {
+    return this.workspace.promptPauseAfterLayer();
+  }
+
   // ---- Advanced Features ----------------------------------------------
   async autoPlaceWipeTower(options?: { readonly enabled?: boolean; readonly plateId?: PlateId }): Promise<void> {
     if (options?.enabled !== undefined) {

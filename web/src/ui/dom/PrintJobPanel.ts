@@ -212,6 +212,7 @@ export class PrintJobPanel {
         heading.style.cssText = 'margin:0;font-size:12px;font-weight:600;';
         heading.textContent = t('ui.printJobPanel.excludeObjectHeading', 'Exclude object (Klipper)');
         nodes.push(heading);
+        const remainingCount = eo.objects.filter((o) => !o.excluded).length;
         for (const obj of eo.objects) {
           const row = doc.createElement('div');
           row.dataset.excludeObjectRow = obj.name;
@@ -223,9 +224,20 @@ export class PrintJobPanel {
           btn.type = 'button';
           btn.className = 'action-btn';
           btn.dataset.excludeObjectAction = obj.name;
-          btn.textContent = t('ui.printJobPanel.excludeAction', 'Exclude');
-          btn.disabled = obj.excluded || !this.adapter.onExcludeObject;
-          btn.onclick = () => void this.adapter.onExcludeObject?.(obj.name);
+          const isLastRemaining = !obj.excluded && remainingCount <= 1;
+          if (isLastRemaining) {
+            btn.textContent = t('ui.printJobPanel.cancelPrintInstead', 'Cancel print');
+            btn.title = t(
+              'ui.printJobPanel.lastObjectCancelHint',
+              'This is the last remaining object. Cancel the print instead.',
+            );
+            btn.disabled = false;
+            btn.onclick = () => void this.adapter.onCommand('cancel');
+          } else {
+            btn.textContent = t('ui.printJobPanel.excludeAction', 'Exclude');
+            btn.disabled = obj.excluded || !this.adapter.onExcludeObject;
+            btn.onclick = () => void this.adapter.onExcludeObject?.(obj.name);
+          }
           row.append(label, btn);
           nodes.push(row);
         }

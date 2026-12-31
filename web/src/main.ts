@@ -434,6 +434,9 @@ function setupDomUI(
         defaultPort: selection.port,
         clientName: 'OrcaXR Web',
         clientVersion: window.ORCAXR_VERSION,
+        ...(selection.enableExtendedCapabilities !== undefined
+          ? { enableExtendedCapabilities: selection.enableExtendedCapabilities }
+          : {}),
       },
       {
         requestTimeoutMs: 240_000,
@@ -463,9 +466,12 @@ function setupDomUI(
     printerSession.subscribe(() => {
       printJobSnapshot = printerSession.snapshot;
       printerConnectionState = printerSession.state;
+      const connected = printerConnectionState?.status === 'connected';
+      const caps = connected ? (printerSession.capabilities ?? printJobSnapshot?.capabilities ?? null) : null;
       uiState.update({
-        printerJobState:
-          printerConnectionState?.status === 'connected' ? (printJobSnapshot?.state ?? 'unknown') : 'disconnected',
+        printerJobState: connected ? (printJobSnapshot?.state ?? 'unknown') : 'disconnected',
+        hasCavityLed: Boolean(caps?.cavityLedObject),
+        hasPauseAtLayer: caps?.hasPauseAtLayer === true,
       });
       for (const listener of printJobListeners) listener();
     }),
@@ -521,6 +527,7 @@ function setupDomUI(
       endpoint,
       port: printerCfg.port,
       apiKey: printerApiKey.value.trim() || undefined,
+      enableExtendedCapabilities: true,
     });
   };
 
@@ -1211,6 +1218,12 @@ function setupDomUI(
     message?: string;
     /** The last frame fetch that failed, cleared by the next one that works. */
     failure?: string;
+    /** How many times we reset exhausted routes during static backoff (capped at 3). */
+    routeResetCount: number;
+    /** Whether a Snapmaker U1 monitor session is currently armed on the printer. */
+    u1MonitorActive: boolean;
+    /** Keepalive timer id for `camera.start_monitor` (4 min cadence). */
+    u1MonitorKeepalive?: number;
     /**
      * How each camera's frames are being obtained, and what has already been
      * ruled out. A printer's cameras can sit on Moonraker, on nginx, or on a
@@ -1218,7 +1231,41 @@ function setupDomUI(
      * tried in turn and the one that works is kept.
      */
     routes: Map<string, { readonly tried: Set<CameraMechanism>; current?: CameraMechanism; proven?: boolean }>;
-  } = { cameras: [], busy: false, routes: new Map() };
+  } = { cameras: [], busy: false, routeResetCount: 0, u1MonitorActive: false, routes: new Map() };
+
+  const stopU1CameraMonitor = () => {
+    if (cameraState.u1MonitorKeepalive !== undefined) {
+      window.clearInterval(cameraState.u1MonitorKeepalive);
+      cameraState.u1MonitorKeepalive = undefined;
+    }
+    if (!cameraState.u1MonitorActive) return;
+    cameraState.u1MonitorActive = false;
+    const transport = printerSession.transport;
+    if (transport?.callRpc) {
+      void transport.callRpc('camera.stop_monitor', { domain: 'lan' }).catch(() => {});
+    }
+  };
+  surfaces.defer(stopU1CameraMonitor);
+
+  const ensureU1CameraMonitor = async (transport: MoonrakerConnection): Promise<void> => {
+    if (cameraState.u1MonitorActive || !transport.callRpc) return;
+    try {
+      await transport.callRpc('camera.start_monitor', { domain: 'lan', interval: 1 });
+      cameraState.u1MonitorActive = true;
+      if (cameraState.u1MonitorKeepalive !== undefined) window.clearInterval(cameraState.u1MonitorKeepalive);
+      cameraState.u1MonitorKeepalive = window.setInterval(() => {
+        const activeTransport = printerSession.transport;
+        if (!cameraState.u1MonitorActive || !activeTransport?.callRpc) return;
+        void activeTransport.callRpc('camera.start_monitor', { domain: 'lan', interval: 1 }).catch(() => {});
+      }, 240_000);
+    } catch (error) {
+      const code = (error as { rpcCode?: number; code?: number })?.rpcCode;
+      if (code === -32601) {
+        printerSession.reportCameraMonitorUnsupported();
+      }
+      throw error;
+    }
+  };
 
   /**
    * The next route to try for this camera, or undefined when none is left.
@@ -1233,7 +1280,8 @@ function setupDomUI(
       cameraState.routes.set(camera.uid, state);
     }
     if (state.current && !state.tried.has(state.current)) return state.current;
-    const next = cameraMechanisms(camera).find((mechanism) => !state.tried.has(mechanism));
+    const authenticated = Boolean(printerApiKey.value.trim());
+    const next = cameraMechanisms(camera, undefined, authenticated).find((mechanism) => !state.tried.has(mechanism));
     state.current = next;
     return next;
   };
@@ -1321,10 +1369,18 @@ function setupDomUI(
     notifyCamera();
     try {
       const { transport } = await connectConfiguredPrinter();
+      const hasU1CameraMonitor =
+        (printerSession.capabilities ?? printJobSnapshot?.capabilities)?.hasU1CameraMonitor === true;
       // The endpoint goes in because most Klipper boxes serve the camera from
       // another port of the same machine, and without something to compare
       // against, such a URL is indistinguishable from one on Moonraker itself.
-      cameraState.cameras = await listPrinterCameras(transport, undefined, transport.endpoint.directHttpUrl);
+      cameraState.cameras = await listPrinterCameras(
+        transport,
+        undefined,
+        transport.endpoint.directHttpUrl,
+        hasU1CameraMonitor,
+      );
+      cameraState.routeResetCount = 0;
       // Prefer a camera that can actually be shown, so the first thing anyone
       // sees is a picture rather than an explanation.
       const requested = uid ?? cameraState.selected;
@@ -1361,6 +1417,7 @@ function setupDomUI(
     const devicePage = document.getElementById('page-device');
     const visibilityListeners = new Set<() => void>();
     const announceVisibility = () => {
+      if (!isCameraVisible()) stopU1CameraMonitor();
       for (const listener of visibilityListeners) listener();
     };
     announcePrinterCameraVisibility = announceVisibility;
@@ -1414,7 +1471,9 @@ function setupDomUI(
             return () => cameraListeners.delete(listener);
           },
           select: (uid) => {
+            if (cameraState.selected !== uid) stopU1CameraMonitor();
             cameraState.selected = uid;
+            cameraState.routeResetCount = 0;
             releaseFrame();
             notifyCamera();
           },
@@ -1426,7 +1485,12 @@ function setupDomUI(
             const current = () =>
               !scope.signal.aborted && !signal?.aborted && selectedCamera()?.uid === camera?.uid && isCameraVisible();
             if (!camera || !cameraCanShowFrames(camera) || !current()) return;
-            const route = cameraRoute(camera);
+            let route = cameraRoute(camera);
+            if (!route && cameraState.routeResetCount < 3) {
+              cameraState.routeResetCount += 1;
+              cameraState.routes.delete(camera.uid);
+              route = cameraRoute(camera);
+            }
             if (!route) {
               // Every route has been tried. Whatever the last one said stands;
               // saying "waiting" on top of it would only invite more waiting.
@@ -1447,6 +1511,10 @@ function setupDomUI(
             try {
               const { transport } = await scope.load(connectConfiguredPrinter());
               if (!current()) return;
+              if (camera.service === 'snapmakerMonitor') {
+                await scope.load(ensureU1CameraMonitor(transport));
+                if (!current()) return;
+              }
               const bytes = await scope.load(fetchCameraSnapshot(transport, camera, signal, route));
               if (!current()) return;
               releaseFrame();
@@ -1523,6 +1591,133 @@ function setupDomUI(
     surfaces.own(panel);
     panel.mount();
   }
+
+  let openPauseAfterLayerDialog: (() => void) | undefined;
+  const printerLiveControlHost = document.getElementById('printer-live-control-host');
+  if (printerLiveControlHost) {
+    void initialization.mount('printer-live-control', 'Printer live controls', async (scope) => {
+      surfaces.attach(scope);
+      const { LiveControlPanel } = await scope.import(import('./ui/dom/LiveControlPanel'));
+      const livePanel = new LiveControlPanel(printerLiveControlHost, {
+        getSnapshot: () => printJobSnapshot,
+        getCapabilities: () => printerSession.capabilities ?? printJobSnapshot?.capabilities ?? null,
+        subscribe: (listener) => {
+          printJobListeners.add(listener);
+          return () => printJobListeners.delete(listener);
+        },
+        submitControl: async (command) => {
+          try {
+            await printerSession.submitLiveControl(command);
+          } catch (error) {
+            workspace.setStatus((error as Error).message);
+            throw error;
+          }
+        },
+        onPauseAfterLayerDialogReady: (openDialog) => {
+          openPauseAfterLayerDialog = openDialog;
+        },
+      });
+      scope.own(livePanel);
+      livePanel.mount();
+      scope.defer(() => {
+        openPauseAfterLayerDialog = undefined;
+      });
+    });
+  }
+
+  surfaces.bind(workspace, 'onTogglePrinterLight', async () => {
+    try {
+      const nextOn = !(printJobSnapshot?.cavityLedOn === true);
+      await printerSession.submitLiveControl({ kind: 'setCavityLight', on: nextOn });
+      workspace.setStatus(
+        nextOn
+          ? t('app.main.chamberLightOn', 'Chamber light turned on.')
+          : t('app.main.chamberLightOff', 'Chamber light turned off.'),
+      );
+    } catch (error) {
+      workspace.setStatus((error as Error).message);
+    }
+  });
+
+  surfaces.bind(workspace, 'onPromptPauseAfterLayer', async () => {
+    if (openPauseAfterLayerDialog) {
+      openPauseAfterLayerDialog();
+      return;
+    }
+    const suggested = printJobSnapshot?.pauseAfterLayer ?? (printJobSnapshot?.currentLayer ?? 0) + 1;
+    const raw = window.prompt(
+      t('app.main.pauseAfterLayerPrompt', 'Pause after layer number (blank to clear):'),
+      String(Math.max(1, Math.floor(suggested))),
+    );
+    if (raw === null) return;
+    const trimmed = raw.trim();
+    try {
+      if (!trimmed) {
+        await printerSession.submitLiveControl({ kind: 'setPauseAfterLayer', layer: null });
+        workspace.setStatus(t('app.main.pauseAfterLayerCleared', 'Cleared scheduled layer pause.'));
+      } else {
+        const layer = Number.parseInt(trimmed, 10);
+        if (!Number.isInteger(layer) || layer < 1) return;
+        await printerSession.submitLiveControl({ kind: 'setPauseAfterLayer', layer });
+        workspace.setStatus(
+          t('app.main.pauseAfterLayerArmed', 'Will pause after layer {layer}.', { layer: String(layer) }),
+        );
+      }
+    } catch (error) {
+      workspace.setStatus((error as Error).message);
+    }
+  });
+
+  surfaces.bind(workspace, 'onReadPrinterStatusForMcp', () => {
+    const snap = printJobSnapshot;
+    const caps = printerSession.capabilities ?? snap?.capabilities ?? null;
+    const selectedCam = selectedCamera();
+    const activeCamMechanism = selectedCam ? cameraState.routes.get(selectedCam.uid)?.current : undefined;
+    return {
+      configured: Boolean(printerCfg.host.trim()),
+      connected: printerConnectionState?.status === 'connected',
+      connection_state: printerConnectionState?.status ?? 'disconnected',
+      state: snap?.state ?? 'disconnected',
+      klippy_state: snap?.klippyState ?? null,
+      filename: snap?.filename ?? null,
+      progress: snap?.progress ?? null,
+      current_layer: snap?.currentLayer ?? null,
+      total_layers: snap?.totalLayers ?? null,
+      print_duration_s: snap?.printDurationS ?? null,
+      estimated_remaining_s: snap?.estimatedRemainingS ?? null,
+      extruder: snap?.extruder ? { actual_c: snap.extruder.actualC, target_c: snap.extruder.targetC } : null,
+      bed: snap?.bed ? { actual_c: snap.bed.actualC, target_c: snap.bed.targetC } : null,
+      active_physical_head: snap?.activePhysicalHead ?? null,
+      heads: (snap?.heads ?? []).map((h) => ({
+        index: h.headIndex,
+        actual_c: h.actualC ?? null,
+        target_c: h.targetC ?? null,
+        docking: h.docking,
+        loaded: h.hasFilament ?? null,
+        material: h.filamentType ?? null,
+        color_hex: h.colorRgba ?? null,
+        switch_count: h.switchCount ?? null,
+      })),
+      speed_factor: snap?.speedFactor ?? null,
+      fan_speed: snap?.fanSpeed ?? null,
+      cavity_led_on: snap?.cavityLedOn ?? null,
+      pause_after_layer: snap?.pauseAfterLayer ?? null,
+      active_camera_mechanism: activeCamMechanism ?? null,
+      capabilities: caps
+        ? {
+            head_count: caps.headCount,
+            has_multi_head: caps.hasMultiHead,
+            has_u1_control_rpc: caps.hasU1ControlRpc,
+            has_u1_start_parameters: caps.hasU1StartParameters,
+            has_pause_at_layer: caps.hasPauseAtLayer,
+            cavity_led_object: caps.cavityLedObject ?? null,
+            has_motion_report: caps.hasMotionReport,
+            has_u1_camera_monitor: caps.hasU1CameraMonitor,
+            u1_firmware_too_old: caps.u1FirmwareTooOld,
+          }
+        : null,
+    };
+  });
 
   // The glanceable printer status (P9.7). It follows the live job on its own;
   // the override only decides whether the operator has pinned or dismissed it,
@@ -1622,6 +1817,7 @@ function setupDomUI(
           container: printerDrawerHost,
           cameraHost: printerCameraHost,
           jobHost: printJobHost,
+          liveControlHost: printerLiveControlHost,
           getPrinterLabel: () => printerCfg.host.trim() || undefined,
           isSceneView: () => activeWorkspaceView === 'prepare' || activeWorkspaceView === 'preview',
           onOpenChange: () => {
@@ -4755,11 +4951,27 @@ function setupDomUI(
           ...(navigator.hardwareConcurrency ? { hardwareConcurrency: navigator.hardwareConcurrency } : {}),
           crossOriginIsolated: globalThis.crossOriginIsolated === true,
         },
-        printer: {
-          configured: Boolean(printerCfg.host.trim()),
-          connected: printerConnectionState?.status === 'connected',
-          ...(printJobSnapshot?.state ? { jobState: printJobSnapshot.state } : {}),
-        },
+        printer: (() => {
+          const caps = printerSession.capabilities ?? printJobSnapshot?.capabilities ?? null;
+          const capTokens: string[] = [];
+          if (caps?.hasMultiHead) capTokens.push(`heads:${caps.headCount}`);
+          if (caps?.hasU1ControlRpc) capTokens.push('u1-rpc');
+          if (caps?.cavityLedObject) capTokens.push('led');
+          if (caps?.hasPauseAtLayer) capTokens.push('pause@layer');
+          if (caps?.hasU1CameraMonitor) capTokens.push('u1-cam');
+          const selectedCam = selectedCamera();
+          const activeMechanism = selectedCam ? cameraState.routes.get(selectedCam.uid)?.current : undefined;
+          const wsAuthMode = printerApiKey.value.trim() ? 'oneshot_token' : 'none';
+          return {
+            configured: Boolean(printerCfg.host.trim()),
+            connected: printerConnectionState?.status === 'connected',
+            ...(printJobSnapshot?.state ? { jobState: printJobSnapshot.state } : {}),
+            ...(capTokens.length > 0 ? { capabilitiesSummary: capTokens.join('+') } : {}),
+            subscriptionProfile: 'foreground',
+            wsAuthMode,
+            ...(activeMechanism ? { activeCameraMechanism: activeMechanism } : {}),
+          };
+        })(),
         capabilities: diagnosticsCapabilities(registry.all()),
         project: workspace.diagnosticsProjectSummary(),
         log: diagnostics.snapshot(),

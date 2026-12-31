@@ -556,6 +556,36 @@ pub(super) fn printer_session_execute(
     let step = with_session(handle, |s| Ok(s.execute(request)))?;
     session_step(env, step)
 }
+/// A `SubscriptionProfile`.
+pub(super) fn printer_session_set_subscription_profile(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    profile: JString<'_>,
+) -> Result<jstring> {
+    let profile = wire::decode_subscription_profile(&intent_text(env, &profile)?)
+        .map_err(|_| "invalid_request")?;
+    let step = with_session(handle, |s| Ok(s.set_subscription_profile(profile)))?;
+    session_step(env, step)
+}
+/// A `LiveMachineControlCommand`.
+pub(super) fn printer_session_submit_live_control(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    command: JString<'_>,
+) -> Result<jstring> {
+    let command = wire::decode_live_machine_control_command(&intent_text(env, &command)?)
+        .map_err(|_| "invalid_request")?;
+    let step = with_session(handle, |s| Ok(s.submit_live_control(command)))?;
+    session_step(env, step)
+}
+/// Latch `hasU1CameraMonitor = false` for the current connection generation.
+pub(super) fn printer_session_report_camera_monitor_unsupported(
+    _: &mut JNIEnv<'_>,
+    handle: jlong,
+) -> Result<()> {
+    let _ = with_session(handle, |s| Ok(s.report_camera_monitor_unsupported()))?;
+    Ok(())
+}
 /// A `ConnectionSignal` from transport `transport`.
 pub(super) fn printer_session_state(
     env: &mut JNIEnv<'_>,
@@ -1480,6 +1510,36 @@ pub(super) fn moonraker_transport_timer(
     let timer = effect_id(timer)?;
     let step = with_transport(handle, |t| Ok(t.timer(timer, now_ms)))?;
     transport_step(env, step)
+}
+/// A `MoonrakerRpcRequest`.
+pub(super) fn moonraker_transport_call_rpc(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    request: JString<'_>,
+    now_ms: f64,
+) -> Result<jstring> {
+    let request = wire::decode_moonraker_rpc_request(&intent_text(env, &request)?)
+        .map_err(|_| "invalid_request")?;
+    let step = with_transport(handle, |t| Ok(t.call_rpc(&request, now_ms)))?;
+    transport_step(env, step)
+}
+/// A `MoonrakerTransportSessionPolicy`; the `MoonrakerTransportStepReply`.
+pub(super) fn moonraker_transport_set_session_policy(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    policy: JString<'_>,
+    now_ms: f64,
+) -> Result<jstring> {
+    let policy = wire::decode_moonraker_transport_session_policy(&intent_text(env, &policy)?)
+        .map_err(|_| "invalid_request")?;
+    let reply = with_transport(handle, |t| {
+        Ok(match t.set_session_policy(&policy, now_ms) {
+            Ok(step) => wire::MoonrakerTransportStepReply::Step(step),
+            Err(fault) => wire::MoonrakerTransportStepReply::Refused(fault),
+        })
+    })?;
+    let json = wire::encode_moonraker_transport_step_reply(&reply).map_err(|_| "output_limit")?;
+    string(env, json)
 }
 
 /// An `ExternalSlicerEndpointRequest`; the `ExternalSlicerEndpoint`.

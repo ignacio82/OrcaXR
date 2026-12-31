@@ -22,10 +22,13 @@ import {
   decodeProjectPrinterSessionStep,
   decodeProjectPrinterSessionView,
   encodeProjectConnectionSignal,
+  encodeProjectLiveMachineControlCommand,
   encodeProjectPrintJobExecuteRequest,
   encodeProjectPrinterSelection,
   encodeProjectPrinterSessionLease,
   encodeProjectPrinterSessionOutcome,
+  encodeProjectSubscriptionProfile,
+  type ProjectLiveMachineControlCommandWire,
   type ProjectPrintJobCommandIntentWire,
   type ProjectPrinterSessionEffectWire,
   type ProjectPrinterSessionOutcomeWire,
@@ -34,17 +37,19 @@ import {
   type ProjectPrinterTaskResultWire,
   type ProjectTransportFailureWire,
 } from '../../../contracts/generated/project-intents';
-import type { MoonrakerTransport } from './MoonrakerTransport';
+import type { MoonrakerObjectSubscription, MoonrakerTransport } from './MoonrakerTransport';
 import { MoonrakerTransportError, type MoonrakerConnectionState, type MoonrakerHandshake } from './MoonrakerTypes';
 import { PrintJobCommandError, type PrintJobCommand, type PrintJobCommandDescriptor } from './PrintJobControl';
-import { PRINT_JOB_OBJECTS, type PrintJobSnapshot } from './PrintJobStatus';
+import type { PrintJobSnapshot } from './PrintJobStatus';
 import type {
+  LiveMachineControlCommand,
   PrintJobCommandIntent,
   PrintJobConfirmation,
   PrinterSelection,
   PrinterSession,
   PrinterSessionLease,
   PrinterSessionTransport,
+  SubscriptionProfile,
 } from './PrinterSessionController';
 import {
   fromUnits,
@@ -66,6 +71,9 @@ export interface PrinterSessionMachine {
   connect(): string;
   refresh(): string;
   execute(request: string): string;
+  set_subscription_profile?(profileJson: string): string;
+  submit_live_control?(commandJson: string): string;
+  report_camera_monitor_unsupported?(): string;
   transport_state(transport: number, signal: string): string;
   notification(transport: number, method: string, params: string, nowMs: number): string;
   resolve(id: number, outcome: string): string;
@@ -91,10 +99,15 @@ const FAILURE_MEMORY = 32;
 
 /** What the core reads of a transport's state. */
 function signalWire(state: MoonrakerConnectionState): string {
+  const components =
+    state.status === 'connected' && Array.isArray(state.handshake?.server?.components)
+      ? { value: state.handshake.server.components.map(units) }
+      : absent;
   return encodeProjectConnectionSignal({
     status: state.status,
     generation: state.generation,
     socketEpoch: state.status === 'connected' ? { value: state.socketEpoch } : absent,
+    serverComponents: components,
   });
 }
 
@@ -111,7 +124,7 @@ function failureWire(error: unknown): ProjectTransportFailureWire {
 interface Task {
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: unknown) => void;
-  readonly kind: 'connect' | 'refresh' | 'execute';
+  readonly kind: 'connect' | 'refresh' | 'execute' | 'liveControl';
   readonly command?: PrintJobCommand;
 }
 
@@ -185,6 +198,10 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
           endpoint: units(selection.endpoint),
           port: selection.port,
           apiKey: optionalTextWire(selection.apiKey),
+          enableExtendedCapabilities:
+            selection.enableExtendedCapabilities === undefined
+              ? absent
+              : { value: selection.enableExtendedCapabilities },
         }),
       );
     } catch (error) {
@@ -204,6 +221,24 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
 
   refresh(): Promise<void> {
     return this.start(() => this.machine.refresh(), 'refresh') as Promise<void>;
+  }
+
+  setSubscriptionProfile(profile: SubscriptionProfile): void {
+    if (!this.machine.set_subscription_profile) return;
+    this.input(() => this.machine.set_subscription_profile!(encodeProjectSubscriptionProfile(profile)));
+  }
+
+  submitLiveControl(command: LiveMachineControlCommand): Promise<void> {
+    if (!this.machine.submit_live_control) {
+      return Promise.reject(new Error('Live machine controls require the shared printer core.'));
+    }
+    const wire = encodeProjectLiveMachineControlCommand(liveControlWire(command));
+    return this.start(() => this.machine.submit_live_control!(wire), 'liveControl') as Promise<void>;
+  }
+
+  reportCameraMonitorUnsupported(): void {
+    if (!this.machine.report_camera_monitor_unsupported) return;
+    this.input(() => this.machine.report_camera_monitor_unsupported!());
   }
 
   captureLease(): PrinterSessionLease<T> {
@@ -383,6 +418,62 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
       this.exchange(id, () => transport!.requestRecoveryCommand(recovery, this.epoch(epoch).signal));
       return undefined;
     }
+    if ('callRpc' in effect) {
+      const { transport: transportId, request } = effect.callRpc;
+      const transport = this.transports.get(transportId)?.transport;
+      if (!transport?.callRpc) {
+        this.answer(id, {
+          rpcFailed: { code: absent, detail: optionalTextWire('Transport does not support callRpc.') },
+        });
+        return undefined;
+      }
+      const method = fromUnits(request.method);
+      const paramsJson = fromUnits(request.paramsJson);
+      const timeoutMs = 'value' in request.timeoutMs ? request.timeoutMs.value : undefined;
+      transport.callRpc(method, paramsJson, timeoutMs).then(
+        (reply) => {
+          if (reply.ok) this.answer(id, { done: {} });
+          else {
+            this.answer(id, {
+              rpcFailed: {
+                code: reply.errorCode === undefined ? absent : { value: reply.errorCode },
+                detail: optionalTextWire(reply.errorDetail),
+              },
+            });
+          }
+        },
+        (error: unknown) => {
+          this.remember(error);
+          this.answer(id, {
+            rpcFailed: {
+              code: absent,
+              detail: optionalTextWire(error instanceof Error ? error.message : String(error)),
+            },
+          });
+        },
+      );
+      return undefined;
+    }
+    if ('setSubscription' in effect) {
+      const { transport: transportId, entries } = effect.setSubscription;
+      const transport = this.transports.get(transportId)?.transport;
+      if (!transport) {
+        this.answer(id, { failed: failureWire(undefined) });
+        return undefined;
+      }
+      try {
+        const sub: Record<string, readonly string[] | null> = Object.create(null);
+        for (const entry of entries) {
+          sub[fromUnits(entry.name)] = 'value' in entry.fields ? entry.fields.value.map(fromUnits) : null;
+        }
+        transport.setObjectSubscription(sub as MoonrakerObjectSubscription);
+        this.answer(id, { done: {} });
+      } catch (error) {
+        this.remember(error);
+        this.answer(id, { failed: failureWire(error) });
+      }
+      return undefined;
+    }
     // A confirmation dialog for the command a call is executing.
     const wire = effect.confirmCommand;
     const intent = hint?.intent ?? this.intent(wire);
@@ -423,11 +514,22 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
   }
 
   private open(id: number, transportId: number, selection: ProjectPrinterSelectionWire): string {
-    const transport = this.createTransport(this.selectionFromWire(selection));
+    const decoded = this.selectionFromWire(selection);
+    const transport = this.createTransport(decoded);
     const stops: (() => void)[] = [];
     this.transports.set(transportId, { transport, stops });
     this.current = transportId;
-    transport.setObjectSubscription(PRINT_JOB_OBJECTS);
+    if (!decoded.enableExtendedCapabilities) {
+      transport.setObjectSubscription({
+        webhooks: null,
+        print_stats: null,
+        virtual_sdcard: null,
+        display_status: null,
+        extruder: null,
+        heater_bed: null,
+        exclude_object: null,
+      });
+    }
     stops.push(
       transport.subscribeNotifications((notification) => {
         if (!this.transports.has(transportId)) return;
@@ -552,12 +654,15 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
   private selectionFromWire(wire: ProjectPrinterSelectionWire): PrinterSelection {
     const name = optionalTextFromWire(wire.name);
     const apiKey = optionalTextFromWire(wire.apiKey);
+    const enableExtendedCapabilities =
+      'value' in wire.enableExtendedCapabilities ? wire.enableExtendedCapabilities.value : undefined;
     return Object.freeze({
       id: fromUnits(wire.id),
       ...(name === undefined ? {} : { name }),
       endpoint: fromUnits(wire.endpoint),
       port: wire.port,
       ...(apiKey === undefined ? {} : { apiKey }),
+      ...(enableExtendedCapabilities === undefined ? {} : { enableExtendedCapabilities }),
     });
   }
 
@@ -570,5 +675,22 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
         view.availability.map((descriptor) => Object.freeze(printJobCommandDescriptorFromWire(descriptor))),
       ),
     };
+  }
+}
+
+function liveControlWire(command: LiveMachineControlCommand): ProjectLiveMachineControlCommandWire {
+  switch (command.kind) {
+    case 'setSpeedPercent':
+      return { setSpeedPercent: command.percent };
+    case 'setFanPercent':
+      return { setFanPercent: command.percent };
+    case 'setHeadTemp':
+      return { setHeadTemp: { headIndex: command.headIndex, targetC: command.targetC } };
+    case 'setBedTemp':
+      return { setBedTemp: command.targetC };
+    case 'setCavityLight':
+      return { setCavityLight: command.on };
+    case 'setPauseAfterLayer':
+      return { setPauseAfterLayer: command.layer === null ? absent : { value: command.layer } };
   }
 }

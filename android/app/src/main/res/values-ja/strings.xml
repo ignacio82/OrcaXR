@@ -106,4 +106,7 @@
     <string name="change_colors_apply">適用</string>
     <string name="parametric_override_cancel">取消し</string>
     <string name="support_interface_mode_standard">標準</string>
+    <string name="device_live_clear_pause">クリア</string>
+    <string name="device_live_layer_number_label">レイヤーナンバー</string>
+    <string name="device_exclude_cancel_instead">造形を取消し</string>
 </resources>

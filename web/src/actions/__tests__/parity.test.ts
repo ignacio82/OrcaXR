@@ -153,6 +153,8 @@ const FULL_STATE = {
   preflightBlocked: false,
   // A connected, printing machine so the lifecycle actions are reachable.
   printerJobState: 'printing',
+  hasCavityLed: true,
+  hasPauseAtLayer: true,
 } as const;
 
 test('all audited status-only placeholders are explicitly unavailable', () => {

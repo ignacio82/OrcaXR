@@ -53,6 +53,8 @@ fn ui_state(state: &Value) -> UiState {
         preflight_blocked: flag(state, "preflightBlocked"),
         printer_job_state: PrinterJobState::from_id(state["printerJobState"].as_str().unwrap())
             .unwrap(),
+        has_cavity_led: flag(state, "hasCavityLed"),
+        has_pause_at_layer: flag(state, "hasPauseAtLayer"),
     }
 }
 /// A reason as the browser reports it: code, prerequisite and text.

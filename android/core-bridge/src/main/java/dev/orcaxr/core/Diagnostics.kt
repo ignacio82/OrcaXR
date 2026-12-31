@@ -37,8 +37,16 @@ object Diagnostics {
     /** A written bundle: the file, its preview's words, and the events it keeps. */
     data class Bundle(val file: String, val description: String, val logEntries: Int)
 
-    /** The printer's part of a bundle: whether one is set up, whether it is connected, and its job's state. */
-    data class Printer(val configured: Boolean, val connected: Boolean, val jobState: String? = null)
+    /** The printer's part of a bundle: whether one is set up, whether it is connected, its job's state, and Wave 1 telemetry. */
+    data class Printer(
+        val configured: Boolean,
+        val connected: Boolean,
+        val jobState: String? = null,
+        val capabilitiesSummary: String? = null,
+        val subscriptionProfile: String? = null,
+        val wsAuthMode: String? = null,
+        val activeCameraMechanism: String? = null,
+    )
 
     /**
      * The facts a bundle is written from (`DiagnosticsInput`, the parts a
@@ -103,6 +111,10 @@ object Diagnostics {
         input.printer?.let { printer ->
             append(",\"printer\":{\"configured\":").append(printer.configured).append(",\"connected\":").append(printer.connected)
             printer.jobState?.let { append(",\"jobState\":").append(quote(it)) }
+            printer.capabilitiesSummary?.let { append(",\"capabilitiesSummary\":").append(quote(it)) }
+            printer.subscriptionProfile?.let { append(",\"subscriptionProfile\":").append(quote(it)) }
+            printer.wsAuthMode?.let { append(",\"wsAuthMode\":").append(quote(it)) }
+            printer.activeCameraMechanism?.let { append(",\"activeCameraMechanism\":").append(quote(it)) }
             append("}")
         }
         append(",\"capabilities\":{\"actionCount\":").append(input.actionCount)

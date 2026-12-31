@@ -76,9 +76,11 @@ test('merges partial status notifications instead of replacing the model', () =>
 test('ignores notifications for objects this model does not read', () => {
   const model = new PrintJobStatusModel();
   model.applyQuery(QUERY, 1_000);
-  assert.equal(model.applyNotification([{ gcode_move: { speed_factor: 1.2 } }], 2_000), null);
+  assert.equal(model.applyNotification([{ stepper_x: { enabled: true } }], 2_000), null);
   assert.equal(model.applyNotification('not a status update', 2_000), null);
   assert.equal(model.snapshot.progress, 0.25, 'the snapshot is untouched');
+  const withSpeed = model.applyNotification([{ gcode_move: { speed_factor: 1.2 } }], 2_500);
+  assert.equal(withSpeed?.speedFactor, 1.2, 'gcode_move updates speedFactor');
 });
 
 test('reports an unreadable state as unknown rather than idle', () => {

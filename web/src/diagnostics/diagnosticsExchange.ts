@@ -98,6 +98,10 @@ function readInput(value: unknown): DiagnosticsInput {
       ['connected', 'flag', true],
       ['capabilities', 'texts', false],
       ['jobState', 'text', false],
+      ['capabilitiesSummary', 'text', false],
+      ['subscriptionProfile', 'text', false],
+      ['wsAuthMode', 'text', false],
+      ['activeCameraMechanism', 'text', false],
     ]);
   read.capabilities = section(value.capabilities, [
     ['actionCount', 'number', true],

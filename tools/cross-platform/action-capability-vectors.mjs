@@ -110,6 +110,8 @@ for (const job of [
     modelCount: 1,
     gcodeReady: true,
     printerJobState: job,
+    hasCavityLed: job === "printing" || job === "standby",
+    hasPauseAtLayer: job === "printing" || job === "paused",
   });
 state("optional-flags-absent", {
   modelCount: 1,
@@ -182,6 +184,8 @@ for (let i = 0; i < 64; i += 1)
       "error",
       "unknown",
     ]),
+    hasCavityLed: flag(),
+    hasPauseAtLayer: flag(),
     ...(random() < 0.3
       ? {
           initialization: initialization(

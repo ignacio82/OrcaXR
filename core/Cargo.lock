@@ -473,6 +473,7 @@ dependencies = [
  "orcaxr-gcode",
  "orcaxr-project",
  "serde_json",
+ "sha2",
  "url",
 ]
 

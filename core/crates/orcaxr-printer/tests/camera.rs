@@ -110,5 +110,5 @@ fn cameras_answer_as_the_browser_does() {
     .iter()
     .map(|name| section(name).len())
     .collect();
-    assert_eq!(counts, [62, 12, 462, 462, 616, 308, 154, 154]);
+    assert_eq!(counts, [64, 12, 471, 471, 942, 314, 157, 157]);
 }

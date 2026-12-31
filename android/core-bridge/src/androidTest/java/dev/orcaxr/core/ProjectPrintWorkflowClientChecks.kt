@@ -44,6 +44,7 @@ object ProjectPrintWorkflowClientChecks {
                 ProjectIntents.PrinterSelection(
                     units("simulator"), ProjectIntents.OptionalText.Value(units("Simulator")), units(endpoint), 7125,
                     ProjectIntents.OptionalText.Value(units("android-key")),
+                    ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty),
                 ),
             )
             PrintWorkflowClient(

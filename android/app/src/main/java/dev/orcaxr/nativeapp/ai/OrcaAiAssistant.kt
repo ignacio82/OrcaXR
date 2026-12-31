@@ -197,12 +197,12 @@ class OrcaAiAssistant(
             "get_print_settings" to listOf("brim", "support", "supports", "infill", "wall", "setting", "settings", "current"),
             "audit_printability" to listOf("printability", "print cleanly", "overhang", "bridge", "floating", "thin wall", "audit", "check"),
             "disable_wipe_tower" to listOf("wipe tower", "prime tower", "tower"),
-            "get_printer_status" to listOf("printer", "print", "finish", "done", "remaining", "time left", "how long", "status", "progress", "temperature", "nozzle", "bed", "temp", "heating"),
+            "get_printer_status" to listOf("printer", "print", "finish", "done", "remaining", "time left", "how long", "status", "progress", "temperature", "nozzle", "bed", "temp", "heating", "head", "heads", "fan", "speed", "light", "led", "layer"),
             "control_printer" to listOf("pause", "resume", "cancel", "stop", "emergency", "printer", "print"),
             "connect_printer" to listOf("connect", "printer", "moonraker", "klipper"),
             "disconnect_printer" to listOf("disconnect", "printer"),
             "send_to_printer" to listOf("send", "upload", "print now", "start print", "printer"),
-            "invoke_action" to listOf("undo", "redo", "repair", "split", "center", "drop", "arrange", "action"),
+            "invoke_action" to listOf("undo", "redo", "repair", "split", "center", "drop", "arrange", "action", "light", "led", "pause after layer"),
         )
 
         /**

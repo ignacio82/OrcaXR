@@ -123,4 +123,8 @@
     <string name="change_colors_apply">Aplicar</string>
     <string name="parametric_override_cancel">Cancel·lar</string>
     <string name="support_interface_mode_standard">Estàndard</string>
+    <string name="device_live_pending">Pendent</string>
+    <string name="device_live_clear_pause">Buidar</string>
+    <string name="device_live_layer_number_label">Número de capa</string>
+    <string name="device_exclude_cancel_instead">Cancel·la la impressió</string>
 </resources>

@@ -352,6 +352,11 @@ assert.deepEqual(schema.roots, [
   "FilamentPresetMatchReply",
   "ShortPrimeTowerRequest",
   "ShortPrimeTowerReply",
+  "MoonrakerRpcRequest",
+  "MoonrakerRpcReply",
+  "MoonrakerTransportSessionPolicy",
+  "SubscriptionProfile",
+  "LiveMachineControlCommand",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

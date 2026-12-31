@@ -42,10 +42,14 @@ const failed = (code, httpStatus) => ({
     detail: absent,
   },
 });
-const signal = (status, generation, socketEpoch) => ({
+const signal = (status, generation, socketEpoch, serverComponents) => ({
   status,
   generation,
   socketEpoch: socketEpoch === undefined ? absent : { value: socketEpoch },
+  serverComponents:
+    serverComponents === undefined
+      ? absent
+      : { value: serverComponents.map(units) },
 });
 const selection = (id, overrides = {}) => ({
   id: units(id),
@@ -53,6 +57,7 @@ const selection = (id, overrides = {}) => ({
   endpoint: units(`http://${id}`),
   port: 7125,
   apiKey: absent,
+  enableExtendedCapabilities: absent,
   ...overrides,
 });
 

@@ -13,6 +13,36 @@ export interface PrintJobTemperature {
   readonly targetC: number;
 }
 
+export interface PrinterCapabilities {
+  readonly headCount: number;
+  readonly hasMultiHead: boolean;
+  readonly hasU1ControlRpc: boolean;
+  readonly hasU1StartParameters: boolean;
+  readonly hasPauseAtLayer: boolean;
+  readonly cavityLedObject?: string;
+  readonly hasMotionReport: boolean;
+  readonly hasU1CameraMonitor: boolean;
+  readonly u1FirmwareTooOld: boolean;
+}
+
+export type ToolHeadDocking = 'unknown' | 'active' | 'parked';
+
+export interface ToolHeadStatus {
+  readonly headIndex: number;
+  readonly actualC?: number;
+  readonly targetC?: number;
+  readonly docking: ToolHeadDocking;
+  readonly switchCount?: number;
+  readonly filamentType?: string;
+  readonly colorRgba?: string;
+  readonly hasFilament?: boolean;
+}
+
+export interface ToolHeadMappingEntry {
+  readonly logicalSlot: number;
+  readonly physicalHead: number;
+}
+
 export interface PrintJobSnapshot {
   readonly state: PrintJobState;
   /** Klippy's own readiness, which gates every lifecycle command. */
@@ -38,6 +68,15 @@ export interface PrintJobSnapshot {
   readonly extruder?: PrintJobTemperature;
   readonly bed?: PrintJobTemperature;
   readonly updatedAtMs: number;
+  readonly capabilities?: PrinterCapabilities;
+  readonly heads?: readonly ToolHeadStatus[];
+  readonly filePosition?: number;
+  readonly activePhysicalHead?: number;
+  readonly speedFactor?: number;
+  readonly fanSpeed?: number;
+  readonly cavityLedOn?: boolean;
+  readonly pauseAfterLayer?: number;
+  readonly activeToolMap?: readonly ToolHeadMappingEntry[];
 }
 
 /** Exactly the objects this model reads; the subscription mirrors the query. */
@@ -113,7 +152,7 @@ export class PrintJobStatusModel {
     if (!isRecord(status)) return null;
     // Own keys only: `in` would also find Object.prototype names such as
     // `constructor`, so an unrelated patch would refresh the snapshot.
-    if (!Object.keys(status).some((key) => Object.hasOwn(PRINT_JOB_OBJECTS, key))) return null;
+    if (!Object.keys(status).some((key) => isTrackedObject(key))) return null;
     return this.applyStatus(status, nowMs);
   }
 
@@ -224,7 +263,79 @@ function projectSnapshot(raw: Readonly<Record<string, Record<string, unknown>>>,
   assign(snapshot, 'estimatedRemainingS', estimateRemaining(progress, printDurationS));
   assign(snapshot, 'extruder', temperature(raw.extruder));
   assign(snapshot, 'bed', temperature(raw.heater_bed));
+  const filePos = positiveInteger(virtualSd.file_position);
+  if (filePos !== undefined && filePos <= Number.MAX_SAFE_INTEGER) {
+    snapshot.filePosition = filePos;
+  }
+  const gcodeMove = raw.gcode_move ?? {};
+  const speedFactor = finiteOrUndefined(gcodeMove.speed_factor);
+  if (speedFactor !== undefined && speedFactor >= 0) {
+    snapshot.speedFactor = speedFactor;
+  }
+  const fan = raw.fan ?? {};
+  const fanSpeed = finiteOrUndefined(fan.speed);
+  if (fanSpeed !== undefined && fanSpeed >= 0) {
+    snapshot.fanSpeed = clamp01(fanSpeed);
+  }
+  const cavityLed = raw['led cavity_led'];
+  if (isRecord(cavityLed) && Array.isArray(cavityLed.color_data) && Array.isArray(cavityLed.color_data[0])) {
+    const channels = cavityLed.color_data[0] as unknown[];
+    let sawNum = false;
+    let on = false;
+    for (const ch of channels) {
+      if (typeof ch === 'number' && Number.isFinite(ch)) {
+        sawNum = true;
+        if (ch > 0.01) on = true;
+      }
+    }
+    if (sawNum) snapshot.cavityLedOn = on;
+  }
+  const pauseMacro = raw['gcode_macro SET_PRINT_STATS_INFO'];
+  if (isRecord(pauseMacro)) {
+    const pal = pauseMacro.pause_at_layer;
+    if (isRecord(pal)) {
+      if (pal.enable === true) {
+        const layer = positiveInteger(pal.layer);
+        if (layer !== undefined && layer >= 1) snapshot.pauseAfterLayer = layer - 1;
+      }
+    } else {
+      const layer = positiveInteger(pal);
+      if (layer !== undefined && layer >= 1) snapshot.pauseAfterLayer = layer - 1;
+    }
+  }
   return Object.freeze(snapshot) as PrintJobSnapshot;
+}
+
+function isTrackedObject(key: string): boolean {
+  if (Object.hasOwn(PRINT_JOB_OBJECTS, key)) return true;
+  if (
+    key === 'exclude_object' ||
+    key === 'gcode_move' ||
+    key === 'fan' ||
+    key === 'toolhead' ||
+    key === 'print_task_config' ||
+    key === 'filament_detect' ||
+    key === 'motion_report' ||
+    key === 'gcode_macro SET_PRINT_STATS_INFO'
+  ) {
+    return true;
+  }
+  if (key.startsWith('extruder')) {
+    const suffix = key.slice('extruder'.length);
+    if (/^[1-9][0-9]*$/.test(suffix)) {
+      const idx = Number.parseInt(suffix, 10);
+      return idx >= 1 && idx <= 15;
+    }
+  }
+  if (
+    key.startsWith('led ') ||
+    key.startsWith('neopixel ') ||
+    key.startsWith('output_pin ') ||
+    key.startsWith('filament_motion_sensor ')
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /** True when the machine is running or holding a job the operator can control. */

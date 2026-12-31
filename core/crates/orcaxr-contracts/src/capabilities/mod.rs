@@ -65,6 +65,8 @@ pub struct UiState {
     pub gcode_ready: bool,
     pub preflight_blocked: bool,
     pub printer_job_state: PrinterJobState,
+    pub has_cavity_led: bool,
+    pub has_pause_at_layer: bool,
 }
 
 impl Default for UiState {
@@ -89,6 +91,8 @@ impl Default for UiState {
             gcode_ready: false,
             preflight_blocked: false,
             printer_job_state: PrinterJobState::Disconnected,
+            has_cavity_led: false,
+            has_pause_at_layer: false,
         }
     }
 }

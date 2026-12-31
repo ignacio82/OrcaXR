@@ -1,4 +1,4 @@
-import type { MoonrakerTransport, MoonrakerObjectSubscription } from './MoonrakerTransport';
+import type { MoonrakerTransport, MoonrakerObjectSubscription, MoonrakerRpcCallReply } from './MoonrakerTransport';
 import type { MoonrakerConnectionState, MoonrakerHandshake, MoonrakerNotification } from './MoonrakerTypes';
 import {
   executePrintJobCommand,
@@ -22,16 +22,29 @@ export interface PrinterSelection {
   readonly endpoint: string;
   readonly port: number;
   readonly apiKey?: string;
+  readonly enableExtendedCapabilities?: boolean;
 }
+
+export type SubscriptionProfile = 'foreground' | 'liveTwin' | 'backgroundAlert';
+
+export type LiveMachineControlCommand =
+  | { readonly kind: 'setSpeedPercent'; readonly percent: number }
+  | { readonly kind: 'setFanPercent'; readonly percent: number }
+  | { readonly kind: 'setHeadTemp'; readonly headIndex: number; readonly targetC: number }
+  | { readonly kind: 'setBedTemp'; readonly targetC: number }
+  | { readonly kind: 'setCavityLight'; readonly on: boolean }
+  | { readonly kind: 'setPauseAfterLayer'; readonly layer: number | null };
 
 export interface PrinterSessionTransport extends PrintJobCommandTransport {
   readonly state: MoonrakerConnectionState;
+  readonly wsAuthMode?: 'oneshotToken' | 'header' | 'none';
   connect(options?: { readonly signal?: AbortSignal }): Promise<MoonrakerHandshake>;
   dispose(): void;
   setObjectSubscription(subscription: MoonrakerObjectSubscription | null): void;
   subscribeState(listener: (state: MoonrakerConnectionState) => void): () => void;
   subscribeNotifications(listener: (notification: MoonrakerNotification) => void): () => void;
   requestRecoveryCommand(command: 'emergency-stop' | 'firmware-restart', signal?: AbortSignal): Promise<unknown>;
+  callRpc?(method: string, params?: unknown, timeoutMs?: number): Promise<MoonrakerRpcCallReply>;
 }
 
 export interface PrinterSessionLease<T extends PrinterSessionTransport = MoonrakerTransport> {
@@ -97,6 +110,9 @@ export interface PrinterSession<T extends PrinterSessionTransport = MoonrakerTra
     confirmation?: PrintJobConfirmation | ((intent: PrintJobCommandIntent, signal: AbortSignal) => Promise<boolean>),
   ): Promise<void>;
   refresh(): Promise<void>;
+  setSubscriptionProfile?(profile: SubscriptionProfile): void;
+  submitLiveControl?(command: LiveMachineControlCommand): Promise<void>;
+  reportCameraMonitorUnsupported?(): void;
 }
 
 /** Owns one selected printer and every query, subscription, and command in its session. */

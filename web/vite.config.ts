@@ -176,6 +176,7 @@ export default defineConfig({
       '^/moonraker/.*': {
         target: 'http://localhost', // target will be rewritten
         changeOrigin: true,
+        ws: true,
         router: (req) => {
           const parts = req?.url?.split('/') || [];
           const target = parts[2];
@@ -189,6 +190,10 @@ export default defineConfig({
         configure: (proxy) => {
           proxy.on('proxyReq', (proxyReq) => {
             // Strip the origin header to avoid Moonraker's CORS check
+            proxyReq.removeHeader('origin');
+          });
+          proxy.on('proxyReqWs', (proxyReq) => {
+            // Strip the origin header so Moonraker accepts local dev WS upgrades without 403.
             proxyReq.removeHeader('origin');
           });
         },

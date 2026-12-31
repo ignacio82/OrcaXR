@@ -9,7 +9,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +40,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -50,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -506,6 +513,7 @@ internal fun Connection(state: DeviceState, model: DeviceModel) {
                 }
             }
             if (state.connected) {
+                LiveControlsSection(state, model)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -524,6 +532,271 @@ internal fun Connection(state: DeviceState, model: DeviceModel) {
                 ExcludeObjectSection(state.excludeObject, model)
             }
         }
+    }
+}
+
+private fun parseColorHex(hex: String?): Color? {
+    if (hex.isNullOrBlank()) return null
+    val cleaned = hex.trim().removePrefix("#")
+    return runCatching {
+        when (cleaned.length) {
+            6 -> Color(("FF$cleaned").toLong(16).toInt())
+            8 -> {
+                // RRGGBBAA -> AARRGGBB
+                val rgb = cleaned.substring(0, 6)
+                val alpha = cleaned.substring(6, 8)
+                Color(("$alpha$rgb").toLong(16).toInt())
+            }
+            else -> null
+        }
+    }.getOrNull()
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LiveControlsSection(state: DeviceState, model: DeviceModel) {
+    val minTouch = LocalMinimumInteractiveComponentSize.current
+    if (state.u1FirmwareTooOld) {
+        OutlinedCard(
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
+        ) {
+            Text(
+                text = stringResource(R.string.device_live_u1_firmware_too_old),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(10.dp),
+            )
+        }
+    }
+
+    if (state.heads.isNotEmpty()) {
+        var headsExpanded by rememberSaveable(state.activeId) { mutableStateOf(false) }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            for (head in state.heads) {
+                val isActive = state.activePhysicalHead == head.headIndex
+                val hex = (head.colorRgba as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }
+                val swatch = parseColorHex(hex) ?: MaterialTheme.colorScheme.outline
+                val loaded = (head.hasFilament as? ProjectIntents.OptionalFlag.Value)?.value
+                val actualC = (head.actualC as? ProjectIntents.OptionalFinite.Value)?.value ?: 0.0
+                val targetC = (head.targetC as? ProjectIntents.OptionalFinite.Value)?.value ?: 0.0
+                OutlinedCard(
+                    onClick = { headsExpanded = !headsExpanded },
+                    border = BorderStroke(
+                        if (isActive) 1.5.dp else 1.dp,
+                        if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (loaded == false) swatch.copy(alpha = 0.35f) else swatch),
+                            )
+                            Text(
+                                stringResource(R.string.device_live_head_chip, (head.headIndex + 1).toString()),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        val tempText = if (targetC > 0.0) {
+                            "${actualC.toInt()}/${targetC.toInt()} °C"
+                        } else {
+                            "${actualC.toInt()} °C"
+                        }
+                        Text(tempText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        dev.orcaxr.nativeapp.ui.studio.StudioCollapsibleCard(
+            title = stringResource(R.string.device_live_heads_detail),
+            expanded = headsExpanded,
+            onToggle = { headsExpanded = !headsExpanded },
+        ) {
+            for (head in state.heads) {
+                val key = "head_${head.headIndex}"
+                val targetC = (head.targetC as? ProjectIntents.OptionalFinite.Value)?.value ?: 0.0
+                LiveCommitSlider(
+                    label = stringResource(R.string.device_live_head_target, (head.headIndex + 1).toString()),
+                    value = targetC.toFloat().coerceIn(0f, 300f),
+                    range = 0f..300f,
+                    pending = key in state.liveControlPending,
+                    formatValue = { v -> if (v <= 0f) stringResource(R.string.device_live_temp_off) else "${v.toInt()} °C" },
+                    onCommit = { v ->
+                        val target = if (v > 0f && v < 30f) 30.0 else v.toInt().toDouble()
+                        model.submitLiveControl(
+                            key,
+                            ProjectIntents.LiveMachineControlCommand.SetHeadTemp(
+                                ProjectIntents.HeadTempSetpoint(head.headIndex, target),
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    val speedPct = ((state.speedFactor ?: 1.0) * 100.0).toFloat().coerceIn(10f, 300f)
+    LiveCommitSlider(
+        label = stringResource(R.string.device_live_speed_label),
+        value = speedPct,
+        range = 10f..300f,
+        pending = "speed" in state.liveControlPending,
+        formatValue = { "${it.toInt()}%" },
+        onCommit = { v ->
+            model.submitLiveControl("speed", ProjectIntents.LiveMachineControlCommand.SetSpeedPercent(v.toInt().toDouble()))
+        },
+    )
+
+    val fanPct = ((state.fanSpeed ?: 0.0) * 100.0).toFloat().coerceIn(0f, 100f)
+    LiveCommitSlider(
+        label = stringResource(R.string.device_live_fan_label),
+        value = fanPct,
+        range = 0f..100f,
+        pending = "fan" in state.liveControlPending,
+        formatValue = { "${it.toInt()}%" },
+        onCommit = { v ->
+            model.submitLiveControl("fan", ProjectIntents.LiveMachineControlCommand.SetFanPercent(v.toInt().toDouble()))
+        },
+    )
+
+    val bedTarget = (state.snapshot?.bed as? ProjectIntents.OptionalPrintJobTemperature.Value)?.value?.targetC?.toFloat()?.coerceIn(0f, 100f) ?: 0f
+    LiveCommitSlider(
+        label = stringResource(R.string.device_live_bed_temp_label),
+        value = bedTarget,
+        range = 0f..100f,
+        pending = "bed" in state.liveControlPending,
+        formatValue = { v -> if (v <= 0f) stringResource(R.string.device_live_temp_off) else "${v.toInt()} °C" },
+        onCommit = { v ->
+            val target = if (v > 0f && v < 30f) 30.0 else v.toInt().toDouble()
+            model.submitLiveControl("bed", ProjectIntents.LiveMachineControlCommand.SetBedTemp(target))
+        },
+    )
+
+    if (state.hasCavityLed) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = minTouch)
+                .toggleable(
+                    value = state.cavityLedOn == true,
+                    role = Role.Switch,
+                    onValueChange = { next ->
+                        model.submitLiveControl("light", ProjectIntents.LiveMachineControlCommand.SetCavityLight(next))
+                    },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Switch(checked = state.cavityLedOn == true, onCheckedChange = null)
+            Text(stringResource(R.string.device_live_chamber_light), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if ("light" in state.liveControlPending) {
+                Text(stringResource(R.string.device_live_pending), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+            }
+        }
+    }
+
+    if (state.hasPauseAtLayer) {
+        val jobState = state.snapshot?.state
+        val activePrint = jobState == ProjectIntents.PrintJobState.Printing || jobState == ProjectIntents.PrintJobState.Paused
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = minTouch),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val statusText = state.pauseAfterLayer?.let {
+                stringResource(R.string.device_live_pause_armed, it.toString())
+            } ?: stringResource(R.string.device_live_pause_idle)
+            Text(statusText, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(
+                onClick = model::openPauseAfterLayerPrompt,
+                enabled = activePrint,
+                shape = MaterialTheme.shapes.small,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            ) { Text(stringResource(R.string.device_live_pause_after_layer)) }
+            if (state.pauseAfterLayer != null) {
+                TextButton(onClick = { model.setPauseAfterLayer(null) }) {
+                    Text(stringResource(R.string.device_live_clear_pause))
+                }
+            }
+        }
+    }
+
+    if (model.pauseAfterLayerPromptOpen) {
+        val currentLayer = (state.snapshot?.currentLayer as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+        var layerDraft by rememberSaveable(model.pauseAfterLayerPromptOpen) {
+            mutableStateOf((state.pauseAfterLayer ?: (currentLayer + 1L)).coerceAtLeast(1L).toString())
+        }
+        AlertDialog(
+            onDismissRequest = model::dismissPauseAfterLayerPrompt,
+            title = { Text(stringResource(R.string.device_live_pause_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.device_live_pause_dialog_desc), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = layerDraft,
+                        onValueChange = { layerDraft = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.device_live_layer_number_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val parsed = layerDraft.toLongOrNull()
+                    if (parsed != null && parsed >= 1L) model.setPauseAfterLayer(parsed)
+                    model.dismissPauseAfterLayerPrompt()
+                }) { Text(stringResource(R.string.device_live_arm_pause)) }
+            },
+            dismissButton = {
+                TextButton(onClick = model::dismissPauseAfterLayerPrompt) { Text(stringResource(R.string.device_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LiveCommitSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    pending: Boolean,
+    formatValue: @Composable (Float) -> String,
+    onCommit: (Float) -> Unit,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    var draft by remember(value) { mutableStateOf(value) }
+    val shown = if (dragging) draft else value
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (pending) {
+                    Text(stringResource(R.string.device_live_pending), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                }
+                Text(formatValue(shown), style = dev.orcaxr.nativeapp.theme.OrcaThemes.numericStyle)
+            }
+        }
+        Slider(
+            value = shown.coerceIn(range.start, range.endInclusive),
+            onValueChange = {
+                dragging = true
+                draft = it
+            },
+            onValueChangeFinished = {
+                dragging = false
+                onCommit(draft)
+            },
+            valueRange = range,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -548,6 +821,7 @@ private fun ExcludeObjectSection(
         stringResource(R.string.device_exclude_objects_heading),
         style = MaterialTheme.typography.titleSmall,
     )
+    val remainingCount = excludeState.objects.count { !it.excluded }
     for (obj in excludeState.objects) {
         val name = text(obj.name)
         Row(
@@ -561,11 +835,19 @@ private fun ExcludeObjectSection(
                 else -> stringResource(R.string.device_exclude_status_active)
             }
             Text("$name · $tag", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            val isLastRemaining = !obj.excluded && remainingCount <= 1
             TextButton(
-                onClick = { model.requestExcludeObject(name) },
+                onClick = {
+                    if (isLastRemaining) model.command(ProjectIntents.PrintJobCommand.Cancel)
+                    else model.requestExcludeObject(name)
+                },
                 enabled = !obj.excluded,
             ) {
-                Text(stringResource(R.string.device_exclude_action))
+                Text(
+                    stringResource(
+                        if (isLastRemaining) R.string.device_exclude_cancel_instead else R.string.device_exclude_action,
+                    ),
+                )
             }
         }
     }

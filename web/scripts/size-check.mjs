@@ -89,6 +89,8 @@ const cssTotal = css.reduce((sum, file) => sum + file.bytes, 0);
 // Interface and Clearance-Checked Short Prime Tower (on-demand SupportInterfacePanel,
 // supportInterfaceCopy, RustShortTowerVerifier, XR settings controls, and schema-1
 // wire codecs; JS total=11,189,998 bytes).
-assert.ok(jsTotal <= 11_250_000, `JavaScript total is ${jsTotal} bytes (budget 11,250,000).`);
+// Raised from 11,250,000 to 11,450,000 for Wave 1 Snapmaker U1 native controls,
+// WebSocket auth, 4-head telemetry, U1 camera monitor fallback, and schema-1 wire codecs.
+assert.ok(jsTotal <= 11_450_000, `JavaScript total is ${jsTotal} bytes (budget 11,450,000).`);
 assert.ok(cssTotal <= 200_000, `CSS total is ${cssTotal} bytes (budget 200,000).`);
 console.log(`Bundle budgets passed: main=${main.bytes}, JS total=${jsTotal}, CSS total=${cssTotal}.`);

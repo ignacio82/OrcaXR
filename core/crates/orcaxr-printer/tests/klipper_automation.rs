@@ -48,6 +48,7 @@ fn exclude_object_query_and_patch_populate_bounded_state_and_guard_commands() {
         observed_state: eo.clone(),
         observed_filename: wire::OptionalText::Value(u("plate1.gcode")),
         active: true,
+        busy: wire::OptionalFlag::Absent(wire::Empty {}),
     });
     match plan {
         wire::ExcludeObjectCommandPlan::Send(send) => {
@@ -73,8 +74,39 @@ fn exclude_object_query_and_patch_populate_bounded_state_and_guard_commands() {
             observed_state: eo.clone(),
             observed_filename: wire::OptionalText::Value(u("plate1.gcode")),
             active: true,
+            busy: wire::OptionalFlag::Absent(wire::Empty {}),
         }),
         wire::ExcludeObjectCommandPlan::Refused(_)
+    ));
+
+    // Refuses when another exclude command is already in flight (`busy = true`).
+    assert!(matches!(
+        control::plan_exclude_object(&wire::ExcludeObjectCommandRequest {
+            printer_epoch: 7,
+            job_filename: wire::OptionalText::Value(u("plate1.gcode")),
+            object_name: u("Part_B"),
+            observed_state: eo.clone(),
+            observed_filename: wire::OptionalText::Value(u("plate1.gcode")),
+            active: true,
+            busy: wire::OptionalFlag::Value(true),
+        }),
+        wire::ExcludeObjectCommandPlan::Refused(r) if r.code == wire::PrintJobCommandErrorCode::Busy
+    ));
+
+    // Refuses excluding the last remaining active object.
+    let mut one_left = eo.clone();
+    one_left.objects[1].excluded = true;
+    assert!(matches!(
+        control::plan_exclude_object(&wire::ExcludeObjectCommandRequest {
+            printer_epoch: 7,
+            job_filename: wire::OptionalText::Value(u("plate1.gcode")),
+            object_name: u("Part_A"),
+            observed_state: one_left,
+            observed_filename: wire::OptionalText::Value(u("plate1.gcode")),
+            active: true,
+            busy: wire::OptionalFlag::Absent(wire::Empty {}),
+        }),
+        wire::ExcludeObjectCommandPlan::Refused(r) if r.code == wire::PrintJobCommandErrorCode::NotAllowed
     ));
 
     // Refuses job filename drift.
@@ -86,6 +118,7 @@ fn exclude_object_query_and_patch_populate_bounded_state_and_guard_commands() {
             observed_state: eo.clone(),
             observed_filename: wire::OptionalText::Value(u("other.gcode")),
             active: true,
+            busy: wire::OptionalFlag::Absent(wire::Empty {}),
         }),
         wire::ExcludeObjectCommandPlan::Refused(r) if r.code == wire::PrintJobCommandErrorCode::JobChanged
     ));
@@ -115,6 +148,7 @@ fn exclude_object_query_and_patch_populate_bounded_state_and_guard_commands() {
                     observed_state: fake,
                     observed_filename: wire::OptionalText::Value(u("plate1.gcode")),
                     active: true,
+                    busy: wire::OptionalFlag::Absent(wire::Empty {}),
                 }),
                 wire::ExcludeObjectCommandPlan::Refused(_)
             ),

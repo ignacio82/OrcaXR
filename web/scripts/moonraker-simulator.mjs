@@ -72,10 +72,21 @@ export async function startMoonrakerSimulator(options = {}) {
     requireSnapshotKey: options.requireSnapshotKey ?? false,
     /** A key every request must carry, as a Moonraker that trusts no client asks for one. */
     requiredApiKey: options.requiredApiKey ?? null,
+    /** Hardware profile preset: 'default' | 'snapmaker-u1' | 'elegoo-cc'. */
+    profile: options.profile ?? 'default',
+    /** Whether `/access/oneshot_token` is supported (default true). */
+    oneshotToken: options.oneshotToken ?? true,
+    /** U1 camera monitor state toggled by `camera.start_monitor` / `camera.stop_monitor`. */
+    u1MonitorActive: false,
+    speedFactor: options.speedFactor ?? 1.0,
+    fanSpeed: options.fanSpeed ?? 0.0,
+    cavityLedOn: options.cavityLedOn ?? false,
+    pauseAtLayer: options.pauseAtLayer ?? null,
   };
   let snapshotRequests = 0;
   let unauthenticatedSnapshots = 0;
   const commands = [];
+  const rpcCalls = [];
   const stored = new Map();
   const requests = [];
   const apiKeys = [];
@@ -188,13 +199,43 @@ export async function startMoonrakerSimulator(options = {}) {
       return;
     }
 
+    if (url.pathname === '/access/oneshot_token') {
+      if (!state.oneshotToken) {
+        response.writeHead(404, { ...cors, 'content-type': 'application/json' });
+        response.end(JSON.stringify({ error: { code: 404, message: 'Not Found' } }));
+        return;
+      }
+      return json(`sim-oneshot-${Date.now()}`);
+    }
+    if (url.pathname === '/server/files/camera/monitor.jpg') {
+      snapshotRequests += 1;
+      if (!request.headers['x-api-key']) unauthenticatedSnapshots += 1;
+      response.writeHead(200, { ...cors, 'content-type': 'image/png' });
+      response.end(SNAPSHOT_PNG);
+      return;
+    }
     if (url.pathname === '/server/info') {
+      const components =
+        state.profile === 'snapmaker-u1'
+          ? [
+              'authorization',
+              'file_manager',
+              'history',
+              'job_queue',
+              'klippy_apis',
+              'timelapse',
+              'webcam',
+              'camera',
+              'machine_control',
+              'print_task_config',
+            ]
+          : ['authorization', 'file_manager', 'history', 'job_queue', 'klippy_apis', 'timelapse'];
       return json({
-        api_version: [1, 0, 5],
-        moonraker_version: 'v0.9.3-simulator',
+        api_version: state.profile === 'snapmaker-u1' ? [1, 4, 0] : [1, 0, 5],
+        moonraker_version: state.profile === 'snapmaker-u1' ? 'v1.6.0-simulator' : 'v0.9.3-simulator',
         // `timelapse` is here because a real Moonraker with the plugin lists it,
         // and the send flow offers the recording option only when it does.
-        components: ['authorization', 'file_manager', 'history', 'job_queue', 'klippy_apis', 'timelapse'],
+        components,
         klippy_connected: state.klippy === 'ready',
         klippy_state: state.klippy,
         warnings: [],
@@ -203,14 +244,68 @@ export async function startMoonrakerSimulator(options = {}) {
     // What the machine is configured with, and what it will answer to. The
     // send flow reads both to decide which pre-print options it may offer.
     if (url.pathname === '/printer/objects/list') {
-      return json({ objects: ['webhooks', 'configfile', 'toolhead', 'extruder', 'bed_mesh', 'print_stats'] });
+      const objects =
+        state.profile === 'snapmaker-u1'
+          ? [
+              'webhooks',
+              'configfile',
+              'toolhead',
+              'extruder',
+              'extruder1',
+              'extruder2',
+              'extruder3',
+              'heater_bed',
+              'fan',
+              'gcode_move',
+              'motion_report',
+              'bed_mesh',
+              'print_stats',
+              'virtual_sdcard',
+              'display_status',
+              'exclude_object',
+              'print_task_config',
+              'filament_detect',
+              'filament_motion_sensor e0_filament',
+              'filament_motion_sensor e1_filament',
+              'filament_motion_sensor e2_filament',
+              'filament_motion_sensor e3_filament',
+              'led cavity_led',
+              'gcode_macro SET_PRINT_STATS_INFO',
+            ]
+          : state.profile === 'elegoo-cc'
+            ? [
+                'webhooks',
+                'configfile',
+                'toolhead',
+                'extruder',
+                'heater_bed',
+                'fan',
+                'gcode_move',
+                'bed_mesh',
+                'print_stats',
+                'virtual_sdcard',
+                'display_status',
+                'exclude_object',
+              ]
+            : ['webhooks', 'configfile', 'toolhead', 'extruder', 'bed_mesh', 'print_stats'];
+      return json({ objects });
     }
     if (url.pathname === '/printer/gcode/help') {
-      return json({
-        G28: 'Home the axes',
-        BED_MESH_CALIBRATE: 'Probe the bed and build a mesh',
-        SET_PRESSURE_ADVANCE: 'Set pressure advance',
-      });
+      return json(
+        state.profile === 'snapmaker-u1'
+          ? {
+              G28: 'Home the axes',
+              BED_MESH_CALIBRATE: 'Probe the bed and build a mesh',
+              SET_PRESSURE_ADVANCE: 'Set pressure advance',
+              SET_PAUSE_AT_LAYER: 'Enable/disable pause at layer',
+              SDCARD_PRINT_FILE_WITH_PARAMETERS: 'Start print with U1 parameters',
+            }
+          : {
+              G28: 'Home the axes',
+              BED_MESH_CALIBRATE: 'Probe the bed and build a mesh',
+              SET_PRESSURE_ADVANCE: 'Set pressure advance',
+            },
+      );
     }
     if (url.pathname === '/machine/timelapse/settings') {
       if (request.method === 'POST') {
@@ -508,7 +603,28 @@ export async function startMoonrakerSimulator(options = {}) {
           continue;
         }
         if (message && message.id !== undefined) {
-          socket.write(encodeWebSocketText(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: {} })));
+          if (typeof message.method === 'string') {
+            rpcCalls.push({ method: message.method, params: message.params ?? {} });
+            if (message.method === 'camera.start_monitor') {
+              state.u1MonitorActive = true;
+            } else if (message.method === 'camera.stop_monitor') {
+              state.u1MonitorActive = false;
+            } else if (
+              message.method === 'printer.control.print_speed' &&
+              typeof message.params?.percentage === 'number'
+            ) {
+              state.speedFactor = message.params.percentage / 100;
+              notifyStatus();
+            } else if (message.method === 'printer.control.main_fan' && typeof message.params?.speed === 'number') {
+              state.fanSpeed = message.params.speed / 100;
+              notifyStatus();
+            }
+          }
+          const result =
+            message.method === 'printer.objects.subscribe'
+              ? { status: jobStatusObjects(state), eventtime: Date.now() / 1000 }
+              : {};
+          socket.write(encodeWebSocketText(JSON.stringify({ jsonrpc: '2.0', id: message.id, result })));
         }
       }
     });
@@ -531,6 +647,10 @@ export async function startMoonrakerSimulator(options = {}) {
     /** Lifecycle commands the printer received, in order. */
     get commands() {
       return commands;
+    },
+    /** WebSocket JSON-RPC calls the printer received, in order. */
+    get rpcCalls() {
+      return rpcCalls;
     },
     get state() {
       return state;
@@ -585,6 +705,7 @@ export async function startMoonrakerSimulator(options = {}) {
       requests.length = 0;
       apiKeys.length = 0;
       commands.length = 0;
+      rpcCalls.length = 0;
       started = null;
     },
     async close() {

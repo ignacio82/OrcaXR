@@ -17,6 +17,7 @@ object ProjectPrinterSessionClientChecks {
     private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
     private fun absentFinite() = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
     private fun absentText() = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+    private fun absentFlag() = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
 
     /** The client a selection opens: its endpoint, port and session key. */
     fun clientFor(selection: ProjectIntents.PrinterSelection): MoonrakerClient {
@@ -29,7 +30,8 @@ object ProjectPrinterSessionClientChecks {
                 ProjectIntents.OptionalText.Value(units("OrcaXR Android")), ProjectIntents.OptionalText.Value(units("test")),
                 ProjectIntents.OptionalFinite.Value(5_000.0), ProjectIntents.OptionalFinite.Value(5_000.0),
                 absentFinite(), absentFinite(),
-                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite()),
+                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite(), absentFlag()),
+                absentFlag(), ProjectIntents.OptionalFlag.Value(true),
             ),
         )
         (selection.apiKey as? ProjectIntents.OptionalText.Value)?.let { client.setCredentials(apiKey = text(it.value)) }
@@ -63,6 +65,7 @@ object ProjectPrinterSessionClientChecks {
             val selection = ProjectIntents.PrinterSelection(
                 units("simulator"), ProjectIntents.OptionalText.Value(units("Simulator")), units(endpoint), 7125,
                 ProjectIntents.OptionalText.Value(units("android-key")),
+                absentFlag(),
             )
             val client = session.select(selection)
             check(session.select(selection) === client && opened.get() == 1) { "same_selection" }; checks++

@@ -57,6 +57,7 @@ const SERVICES: readonly CameraService[] = [
   'webrtc-camerastreamer',
   'webrtc-go2rtc',
   'webrtc-mediamtx',
+  'snapmakerMonitor',
   'unknown',
 ];
 
@@ -123,8 +124,9 @@ async function list(
   signal?: AbortSignal,
 ): Promise<ProjectCameraListResultWire> {
   const endpoint = read(request.endpoint);
+  const hasU1CameraMonitor = 'value' in request.hasU1CameraMonitor ? request.hasU1CameraMonitor.value : false;
   try {
-    return { cameras: (await listPrinterCameras(transport, signal, endpoint)).map(cameraWire) };
+    return { cameras: (await listPrinterCameras(transport, signal, endpoint, hasU1CameraMonitor)).map(cameraWire) };
   } catch (error) {
     if (error instanceof PrinterCameraError) return { failed: failureWire(error) };
     throw error;
@@ -206,7 +208,8 @@ export function answerCameraSnapshotFailure(request: ProjectCameraSnapshotFinish
 }
 
 export function answerCameraMechanisms(request: ProjectCameraMechanismsRequestWire): ProjectCameraMechanismsWire {
-  return [...cameraMechanisms(cameraFromWire(request.camera), read(request.pageProtocol))];
+  const authenticated = 'value' in request.authenticated ? request.authenticated.value : false;
+  return [...cameraMechanisms(cameraFromWire(request.camera), read(request.pageProtocol), authenticated)];
 }
 
 export function answerCameraDescribe(request: ProjectCameraDescribeRequestWire): ProjectPrinterTextWire {

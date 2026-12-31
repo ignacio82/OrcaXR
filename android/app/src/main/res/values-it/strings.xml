@@ -123,4 +123,8 @@
     <string name="change_colors_apply">Applica</string>
     <string name="parametric_override_cancel">Annulla</string>
     <string name="support_interface_mode_standard">Standard</string>
+    <string name="device_live_pending">In attesa</string>
+    <string name="device_live_clear_pause">Cancella</string>
+    <string name="device_live_layer_number_label">Numero dello strato</string>
+    <string name="device_exclude_cancel_instead">Annulla la stampa</string>
 </resources>

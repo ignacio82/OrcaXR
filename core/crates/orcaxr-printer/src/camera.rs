@@ -244,8 +244,50 @@ pub fn list_plan() -> wire::PrinterSend {
     }
 }
 
+const SNAPMAKER_MONITOR_PATH: &str = "/server/files/camera/monitor.jpg";
+const SNAPMAKER_MONITOR_UID: &str = "snapmaker-u1-monitor";
+const SNAPMAKER_MONITOR_NAME: &str = "Snapmaker U1 Camera";
+/// 700 ms cadence expressed as fps so `poll_interval_ms` resolves to 700 ms.
+const SNAPMAKER_MONITOR_FPS: f64 = 1000.0 / 700.0;
+
+fn synthesize_snapmaker_monitor(endpoint: Option<&[u16]>) -> wire::PrinterCamera {
+    let snapshot_url = endpoint
+        .filter(|e| !e.is_empty())
+        .and_then(parse)
+        .map(|parsed| {
+            let base = parsed.as_str().trim_end_matches('/');
+            units(&format!("{base}{SNAPMAKER_MONITOR_PATH}"))
+        });
+    wire::PrinterCamera {
+        uid: units(SNAPMAKER_MONITOR_UID),
+        name: units(SNAPMAKER_MONITOR_NAME),
+        service: wire::CameraService::SnapmakerMonitor,
+        enabled: true,
+        snapshot_path: optional_reply_text(Some(units(SNAPMAKER_MONITOR_PATH))),
+        snapshot_url: optional_reply_text(snapshot_url),
+        stream_path: optional_reply_text(None),
+        target_fps: SNAPMAKER_MONITOR_FPS,
+        rotation_degrees: 0.0,
+        flip_horizontal: false,
+        flip_vertical: false,
+        unsupported_reason: optional_reply_text(None),
+    }
+}
+
 /// A listing's result once its exchange ended without a reply to read.
 pub fn list_finish(request: &wire::CameraListFinish) -> wire::CameraListResult {
+    if matches!(
+        request.request.has_u1_camera_monitor,
+        wire::OptionalFlag::Value(true)
+    ) && matches!(
+        &request.outcome,
+        wire::PrinterExchangeOutcome::Failed(f)
+            if f.http_status == wire::OptionalFinite::Value(404.0)
+    ) {
+        return wire::CameraListResult::Cameras(vec![synthesize_snapmaker_monitor(optional_text(
+            &request.request.endpoint,
+        ))]);
+    }
     let failed = wire::CameraListResult::Failed;
     match ending(&request.outcome) {
         Ending::Done => unreadable(),
@@ -277,12 +319,20 @@ pub fn list_read(request: &wire::CameraListRequest, reply: &str) -> wire::Camera
         return unreadable();
     };
     let endpoint = optional_text(&request.endpoint);
-    wire::CameraListResult::Cameras(
-        array(field(&payload, "webcams"))
-            .iter()
-            .filter_map(|entry| camera(entry, endpoint))
-            .collect(),
-    )
+    let mut cameras: Vec<wire::PrinterCamera> = array(field(&payload, "webcams"))
+        .iter()
+        .filter_map(|entry| camera(entry, endpoint))
+        .collect();
+    if matches!(
+        request.has_u1_camera_monitor,
+        wire::OptionalFlag::Value(true)
+    ) && !cameras
+        .iter()
+        .any(|c| c.service == wire::CameraService::SnapmakerMonitor)
+    {
+        cameras.push(synthesize_snapmaker_monitor(endpoint));
+    }
+    wire::CameraListResult::Cameras(cameras)
 }
 
 fn snapshot_path(camera: &wire::PrinterCamera) -> Option<&[u16]> {
@@ -296,6 +346,28 @@ fn snapshot_url(camera: &wire::PrinterCamera) -> Option<&[u16]> {
 /// the first fetchable one.
 pub fn snapshot_plan(request: &wire::CameraSnapshotRequest) -> wire::CameraSnapshotPlan {
     let camera = &request.camera;
+    if camera.service == wire::CameraService::SnapmakerMonitor {
+        let route = match request.mechanism {
+            wire::OptionalCameraMechanism::Value(m) => m,
+            wire::OptionalCameraMechanism::Absent(_) => wire::CameraMechanism::SnapmakerMonitor,
+        };
+        if route == wire::CameraMechanism::Image {
+            return wire::CameraSnapshotPlan::Refused(failure(
+                Code::NoSnapshot,
+                &units("An image route is loaded by the browser, not fetched here."),
+            ));
+        }
+        let Some(path) = snapshot_path(camera) else {
+            return wire::CameraSnapshotPlan::Refused(failure(
+                Code::NoSnapshot,
+                &units("This camera has no snapshot endpoint."),
+            ));
+        };
+        return wire::CameraSnapshotPlan::Transport(wire::CameraDownload {
+            path: path.to_vec(),
+            operation: units("camera_snapshot"),
+        });
+    }
     let route = match request.mechanism {
         wire::OptionalCameraMechanism::Value(m) => m,
         wire::OptionalCameraMechanism::Absent(_) => {
@@ -417,6 +489,24 @@ pub fn mechanisms(
     camera: &wire::PrinterCamera,
     page_protocol: Option<&[u16]>,
 ) -> Vec<wire::CameraMechanism> {
+    mechanisms_with_auth(camera, page_protocol, false)
+}
+
+fn mechanisms_with_auth(
+    camera: &wire::PrinterCamera,
+    page_protocol: Option<&[u16]>,
+    authenticated: bool,
+) -> Vec<wire::CameraMechanism> {
+    if camera.service == wire::CameraService::SnapmakerMonitor {
+        let mut routes = vec![wire::CameraMechanism::SnapmakerMonitor];
+        if page_protocol == Some(&units("http:")[..])
+            && !authenticated
+            && snapshot_url(camera).is_some()
+        {
+            routes.push(wire::CameraMechanism::Image);
+        }
+        return routes;
+    }
     let as_image = loads_as_image(camera, page_protocol);
     let mut routes = Vec::new();
     if as_image {
@@ -445,6 +535,7 @@ pub fn poll_interval_ms(camera: &wire::PrinterCamera) -> f64 {
 pub fn describe(request: &wire::CameraDescribeRequest) -> Vec<u16> {
     let camera = &request.camera;
     let service = match camera.service {
+        wire::CameraService::SnapmakerMonitor => "Snapmaker U1 camera monitor",
         wire::CameraService::Unknown => "an unrecognised service",
         known => SERVICES
             .iter()
@@ -463,7 +554,9 @@ pub fn describe(request: &wire::CameraDescribeRequest) -> Vec<u16> {
                 .copied()
         }
     };
-    units(&if route == Some(wire::CameraMechanism::Transport) {
+    units(&if route == Some(wire::CameraMechanism::SnapmakerMonitor) {
+        format!("{service}, shown as authenticated Moonraker monitor snapshots {rate}")
+    } else if route == Some(wire::CameraMechanism::Transport) {
         format!("{service}, shown as authenticated snapshots {rate}")
     } else {
         format!("{service}, shown as snapshots {rate}")
@@ -472,7 +565,12 @@ pub fn describe(request: &wire::CameraDescribeRequest) -> Vec<u16> {
 
 /// `cameraMechanisms` for a request: the camera and the page it is shown on.
 pub fn mechanisms_for(request: &wire::CameraMechanismsRequest) -> Vec<wire::CameraMechanism> {
-    mechanisms(&request.camera, optional_text(&request.page_protocol))
+    let authenticated = matches!(request.authenticated, wire::OptionalFlag::Value(true));
+    mechanisms_with_auth(
+        &request.camera,
+        optional_text(&request.page_protocol),
+        authenticated,
+    )
 }
 
 /// [`frame_url`] on the wire.

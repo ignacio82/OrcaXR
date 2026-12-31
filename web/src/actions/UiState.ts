@@ -69,6 +69,10 @@ export interface UiStateShape {
   preflightBlocked: boolean;
   /** Live job state of the connected printer; gates the lifecycle actions. */
   printerJobState: PrinterJobUiState;
+  /** True when the connected printer advertises a controllable chamber LED. */
+  hasCavityLed: boolean;
+  /** True when the connected printer supports SET_PAUSE_AT_LAYER on an active print or armed pause. */
+  hasPauseAtLayer: boolean;
 }
 
 /**
@@ -107,6 +111,8 @@ export const INITIAL_UI_STATE: Readonly<UiStateShape> = Object.freeze({
   progress: null,
   preflightBlocked: false,
   printerJobState: 'disconnected',
+  hasCavityLed: false,
+  hasPauseAtLayer: false,
 });
 
 export type UiStateListener = (s: Readonly<UiStateShape>) => void;

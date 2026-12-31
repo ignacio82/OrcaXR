@@ -210,6 +210,8 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'printer_cancel_print',
     'printer_emergency_stop',
     'printer_firmware_restart',
+    'printer_toggle_light',
+    'printer_pause_after_layer',
   ],
   'P9.5': [
     'printer_browse_storage',

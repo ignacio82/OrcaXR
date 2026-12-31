@@ -293,6 +293,9 @@ final class NativeProject {
     static native String printerSessionConnect(long handle);
     static native String printerSessionRefresh(long handle);
     static native String printerSessionExecute(long handle, String request);
+    static native String printerSessionSetSubscriptionProfile(long handle, String profileJson);
+    static native String printerSessionSubmitLiveControl(long handle, String commandJson);
+    static native void printerSessionReportCameraMonitorUnsupported(long handle);
     static native String printerSessionState(long handle, long transport, String signal);
     static native String printerSessionNotification(long handle, long transport, String method, String params, double nowMs);
     static native String printerSessionResolve(long handle, long id, String outcome);
@@ -331,6 +334,8 @@ final class NativeProject {
     static native String moonrakerTransportSocketClose(long handle, long socket, double nowMs);
     static native String moonrakerTransportSocketMessage(long handle, long socket, String text, double nowMs);
     static native String moonrakerTransportTimer(long handle, long timer, double nowMs);
+    static native String moonrakerTransportCallRpc(long handle, String requestJson, double nowMs);
+    static native String moonrakerTransportSetSessionPolicy(long handle, String policyJson, double nowMs);
     // Moonraker transport policy: each request answers its reply.
     static native String moonrakerEndpoint(String request);
     static native String moonrakerPath(String request);

@@ -14,6 +14,15 @@ import { tokens } from '../tokens';
 
 const C = tokens.color;
 
+export interface XrDeviceHeadTelemetry {
+  readonly index: number;
+  readonly actualC: number;
+  readonly targetC: number;
+  readonly active?: boolean;
+  readonly loaded?: boolean;
+  readonly colorHex?: string;
+}
+
 export interface XrDeviceTelemetry {
   readonly hotendTempC: number;
   readonly hotendTargetC: number;
@@ -21,6 +30,12 @@ export interface XrDeviceTelemetry {
   readonly bedTargetC: number;
   readonly chamberTempC?: number;
   readonly fanPercent?: number;
+  readonly speedPercent?: number;
+  readonly cavityLedOn?: boolean;
+  readonly hasCavityLed?: boolean;
+  readonly hasPauseAtLayer?: boolean;
+  readonly pauseAfterLayer?: number;
+  readonly heads?: readonly XrDeviceHeadTelemetry[];
   readonly state: 'printing' | 'paused' | 'idle' | 'error' | 'disconnected';
   readonly stateMessage?: string;
   readonly progressPercent?: number;
@@ -49,6 +64,7 @@ export interface XrDeviceContext {
   readonly printerName: string;
   readonly telemetry: XrDeviceTelemetry;
   readonly cameraFrameUrl?: string;
+  readonly cameraNonCorsNotice?: string;
   readonly storedFiles?: readonly XrDeviceStoredFile[];
   readonly historyJobs?: readonly XrDeviceHistoryJob[];
   onEmergencyStop?(): void;
@@ -56,6 +72,10 @@ export interface XrDeviceContext {
   onResumePrint?(): void;
   onCancelPrint?(): void;
   onRefreshCamera?(): void;
+  onAdjustSpeed?(deltaPercent: number): void;
+  onAdjustFan?(deltaPercent: number): void;
+  onToggleLight?(): void;
+  onPauseAfterLayer?(): void;
   onRunMacro?(macroName: string): void;
   onPrintStoredFile?(filename: string): void;
   onClose?(): void;
@@ -169,6 +189,89 @@ export function renderXrDeviceWorkspace<PanelNode, ImageNode, TextNode>(
       telemSection,
       createMetricCard('Layer', `${ctx.telemetry.currentLayer} / ${ctx.telemetry.totalLayers}`),
     );
+  }
+
+  if (ctx.telemetry.speedPercent !== undefined) {
+    ui.appendChild(telemSection, createMetricCard('Speed', `${Math.round(ctx.telemetry.speedPercent)}%`));
+  }
+
+  if (ctx.telemetry.heads && ctx.telemetry.heads.length > 0) {
+    const headsHeading = createXrSectionHeading(ui, 'Print Heads');
+    ui.appendChild(container, headsHeading);
+    const headsRow = ui.createPanel({
+      width: '100%',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    });
+    for (const head of ctx.telemetry.heads) {
+      const targetStr = head.targetC > 0 ? `Target ${Math.round(head.targetC)}°C` : 'Off';
+      const label = head.active ? `Head ${head.index + 1} (Active)` : `Head ${head.index + 1}`;
+      ui.appendChild(headsRow, createMetricCard(label, `${Math.round(head.actualC)}°C`, targetStr));
+    }
+    ui.appendChild(container, headsRow);
+  }
+
+  if (ctx.cameraNonCorsNotice) {
+    const notice = ui.createText(ctx.cameraNonCorsNotice, { fontSize: 11, color: C.warn });
+    ui.appendChild(container, notice);
+  }
+
+  // Live Controls (gaze/pinch steppers + LED toggle + pause after layer)
+  if (ctx.onAdjustSpeed || ctx.onAdjustFan || ctx.onToggleLight || ctx.onPauseAfterLayer) {
+    const liveHeading = createXrSectionHeading(ui, 'Live Controls');
+    ui.appendChild(container, liveHeading);
+    const liveRow = ui.createPanel({
+      width: '100%',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    });
+    if (ctx.onAdjustSpeed) {
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, { label: 'Speed -10%', fontSize: 12, onClick: () => ctx.onAdjustSpeed?.(-10) }).root,
+      );
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, { label: 'Speed +10%', fontSize: 12, onClick: () => ctx.onAdjustSpeed?.(10) }).root,
+      );
+    }
+    if (ctx.onAdjustFan) {
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, { label: 'Fan -10%', fontSize: 12, onClick: () => ctx.onAdjustFan?.(-10) }).root,
+      );
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, { label: 'Fan +10%', fontSize: 12, onClick: () => ctx.onAdjustFan?.(10) }).root,
+      );
+    }
+    if (ctx.telemetry.hasCavityLed && ctx.onToggleLight) {
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, {
+          label: ctx.telemetry.cavityLedOn ? 'Light: On' : 'Light: Off',
+          fontSize: 12,
+          primary: ctx.telemetry.cavityLedOn,
+          onClick: ctx.onToggleLight,
+        }).root,
+      );
+    }
+    if (ctx.telemetry.hasPauseAtLayer && ctx.onPauseAfterLayer) {
+      ui.appendChild(
+        liveRow,
+        createXrButton(ui, {
+          label:
+            ctx.telemetry.pauseAfterLayer !== undefined
+              ? `Pause @ L${ctx.telemetry.pauseAfterLayer}`
+              : 'Pause After Layer',
+          fontSize: 12,
+          onClick: ctx.onPauseAfterLayer,
+        }).root,
+      );
+    }
+    ui.appendChild(container, liveRow);
   }
 
   // Section 2: Print Controls (Emergency Stop, Pause, Resume, Cancel)

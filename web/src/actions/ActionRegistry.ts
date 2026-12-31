@@ -639,7 +639,10 @@ function prerequisitesFor(action: ActionDefinition): PrerequisiteId[] {
   }
   if (action.id === 'printer_pause_print') prerequisites.push('printer-printing');
   if (action.id === 'printer_resume_print') prerequisites.push('printer-paused');
-  if (action.id === 'printer_cancel_print') prerequisites.push('printer-job-active');
+  if (action.id === 'printer_cancel_print' || action.id === 'printer_pause_after_layer') {
+    prerequisites.push('printer-job-active');
+  }
+  if (action.id === 'printer_toggle_light') prerequisites.push('printer-connected');
   // Deliberately not gated on a job: a hard stop is what an operator reaches
   // for when the machine is doing something it should not be doing at all.
   return [...new Set(prerequisites)];

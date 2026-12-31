@@ -50,6 +50,7 @@ const absent = { absent: {} };
 const text = (value) =>
   value === undefined ? absent : { value: units(value) };
 const number = (value) => (value === undefined ? absent : { value });
+const flag = (value) => (value === undefined ? absent : { value });
 
 // --- Endpoints ------------------------------------------------------------------------
 const endpoints = [];
@@ -277,6 +278,7 @@ const bodies = [
   "x".repeat(3000),
   "see http://printer.local/x?api_key=abc for help",
   "api_key=secret123 rest",
+  "token=secret123 rest",
   "Bearer: abc",
   "x-api-key = zz",
   "token secret123 echoed",
@@ -452,6 +454,8 @@ const policyInputs = [
   { initialDelayMs: 0, maximumDelayMs: 0, maximumAttempts: 0, jitterRatio: 1 },
   { maximumAttempts: 32 },
   { maximumDelayMs: 100 },
+  { unboundedReconnect: true },
+  { unboundedReconnect: false, maximumAttempts: 6 },
 ];
 const policyCases = policyInputs.map((input) => {
   const wire = {
@@ -459,6 +463,7 @@ const policyCases = policyInputs.map((input) => {
     maximumDelayMs: number(input.maximumDelayMs),
     maximumAttempts: number(input.maximumAttempts),
     jitterRatio: number(input.jitterRatio),
+    unboundedReconnect: flag(input.unboundedReconnect),
   };
   return {
     requestJson: encodeProjectMoonrakerReconnectPolicyInput(wire),
@@ -474,24 +479,28 @@ for (const policy of [
     maximumDelayMs: 30000,
     maximumAttempts: 6,
     jitterRatio: 0.2,
+    unboundedReconnect: false,
   },
   {
     initialDelayMs: 10,
     maximumDelayMs: 25,
     maximumAttempts: 3,
     jitterRatio: 0,
+    unboundedReconnect: false,
   },
   {
     initialDelayMs: 333,
     maximumDelayMs: 1e9,
     maximumAttempts: 32,
     jitterRatio: 1,
+    unboundedReconnect: false,
   },
   {
     initialDelayMs: 0.7,
     maximumDelayMs: 99.9,
     maximumAttempts: 5,
     jitterRatio: 0.33,
+    unboundedReconnect: true,
   },
 ])
   for (const attempt of [1, 2, 3, 6, 10, 0, -5, 2.7, 40, 31, 32])
@@ -529,6 +538,12 @@ const subscriptions = [
   [entry("x", ["bad field"])],
   [entry("x".repeat(129), null)],
   [entry("display status", null)],
+  [entry("led cavity_led", ["color_data"])],
+  [entry("filament_motion_sensor e0_filament", ["filament_detected"])],
+  [entry("display  status", null)],
+  [entry(" led cavity_led", null)],
+  [entry("led cavity_led ", null)],
+  [entry("led\tcavity_led", null)],
   [],
   [entry("x", [])],
   [entry("é", null)],

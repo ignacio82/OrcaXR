@@ -15,6 +15,7 @@ export interface WorkspacePrinterDrawerOptions {
   readonly container: HTMLElement;
   readonly cameraHost: HTMLElement | null;
   readonly jobHost: HTMLElement | null;
+  readonly liveControlHost?: HTMLElement | null;
   readonly getPrinterLabel?: () => string | undefined;
   readonly isSceneView?: () => boolean;
   readonly onOpenChange?: (open: boolean) => void;
@@ -149,7 +150,7 @@ export class WorkspacePrinterDrawer {
   private reparentIntoDrawer(): void {
     if (!this.body || this.reparented.length > 0) return;
     const doc = this.options.container.ownerDocument;
-    for (const element of [this.options.cameraHost, this.options.jobHost]) {
+    for (const element of [this.options.cameraHost, this.options.jobHost, this.options.liveControlHost ?? null]) {
       if (!element || !element.parentNode) continue;
       const anchor = doc.createComment('printer-drawer-anchor');
       element.parentNode.insertBefore(anchor, element);

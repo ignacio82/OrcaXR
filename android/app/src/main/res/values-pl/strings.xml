@@ -123,4 +123,8 @@
     <string name="change_colors_apply">Zastosuj</string>
     <string name="parametric_override_cancel">Anuluj</string>
     <string name="support_interface_mode_standard">Standard</string>
+    <string name="device_live_pending">W toku</string>
+    <string name="device_live_clear_pause">Wyczyść</string>
+    <string name="device_live_layer_number_label">Numer warstwy</string>
+    <string name="device_exclude_cancel_instead">Anuluj drukowanie</string>
 </resources>

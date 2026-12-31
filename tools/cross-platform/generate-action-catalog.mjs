@@ -96,6 +96,8 @@ const FIELDS = {
     kind: "enum",
     type: "PrinterJobState",
   },
+  hasCavityLed: { rust: "has_cavity_led", kind: "flag" },
+  hasPauseAtLayer: { rust: "has_pause_at_layer", kind: "flag" },
 };
 
 // One rule, `(s) => <expression>`, as a Rust expression over `s: &UiState`.

@@ -156,21 +156,32 @@ fn entry(value: &Value) -> Result<Json, &'static str> {
 }
 
 /// `redactMoonrakerDiagnostic` over the assembled bundle: no secrets, every
-/// string redacted, every array its first 32 items. No key of a bundle is
-/// one `SENSITIVE_KEY` names, and none nests deeper than its limit.
-fn redacted(value: Json) -> Json {
+/// string redacted, every array its first 32 items except top-level `log`
+/// (`depth == 1, key == Some("log")`) which keeps up to `MAX_LOG_ENTRIES` (200).
+/// No key of a bundle is one `SENSITIVE_KEY` names, and none nests deeper than its limit.
+fn redacted_at(depth: usize, key: Option<&str>, value: Json) -> Json {
     match value {
         Json::String(s) => Json::String(redact_text(&s, &[])),
-        Json::Array(items) => Json::Array(
-            items
+        Json::Array(items) => {
+            let limit = if depth == 1 && key == Some("log") {
+                MAX_LOG_ENTRIES
+            } else {
+                MAX_ARRAY_ITEMS
+            };
+            Json::Array(
+                items
+                    .into_iter()
+                    .take(limit)
+                    .map(|item| redacted_at(depth + 1, None, item))
+                    .collect(),
+            )
+        }
+        Json::Object(members) => Json::Object(
+            members
                 .into_iter()
-                .take(MAX_ARRAY_ITEMS)
-                .map(redacted)
+                .map(|(k, v)| (k, redacted_at(depth + 1, Some(k), v)))
                 .collect(),
         ),
-        Json::Object(members) => {
-            Json::Object(members.into_iter().map(|(k, v)| (k, redacted(v))).collect())
-        }
         other => other,
     }
 }
@@ -358,6 +369,10 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                     ("connected", Flag, true),
                     ("capabilities", Texts, false),
                     ("jobState", Text, false),
+                    ("capabilitiesSummary", Text, false),
+                    ("subscriptionProfile", Text, false),
+                    ("wsAuthMode", Text, false),
+                    ("activeCameraMechanism", Text, false),
                 ],
             )?,
         ));
@@ -439,7 +454,7 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                 .collect(),
         ),
     ));
-    let bundle = redacted(Json::Object(bundle));
+    let bundle = redacted_at(0, None, Json::Object(bundle));
     let mut file = Vec::new();
     pretty(&bundle, 0, &mut file);
     file.push(u16::from(b'\n'));

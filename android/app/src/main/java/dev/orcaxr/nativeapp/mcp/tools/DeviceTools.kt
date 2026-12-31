@@ -32,6 +32,33 @@ object DeviceTools {
                 label to value
             }.orEmpty()
 
+            val snap = state.snapshot
+            val caps = state.capabilities
+            val headsList = state.heads.map { h ->
+                mapOf(
+                    "index" to h.headIndex,
+                    "actual_c" to (h.actualC as? ProjectIntents.OptionalFinite.Value)?.value,
+                    "target_c" to (h.targetC as? ProjectIntents.OptionalFinite.Value)?.value,
+                    "docking" to h.docking.name.lowercase(),
+                    "loaded" to (h.hasFilament as? ProjectIntents.OptionalFlag.Value)?.value,
+                    "material" to (h.filamentType as? ProjectIntents.OptionalText.Value)?.let { u -> String(CharArray(u.value.size) { i -> u.value[i].toChar() }) },
+                    "color_hex" to (h.colorRgba as? ProjectIntents.OptionalText.Value)?.let { u -> String(CharArray(u.value.size) { i -> u.value[i].toChar() }) },
+                    "switch_count" to (h.switchCount as? ProjectIntents.OptionalCounter.Value)?.value,
+                )
+            }
+            val capabilitiesMap = caps?.let { c ->
+                mapOf(
+                    "head_count" to c.headCount,
+                    "has_multi_head" to c.hasMultiHead,
+                    "has_u1_control_rpc" to c.hasU1ControlRpc,
+                    "has_u1_start_parameters" to c.hasU1StartParameters,
+                    "has_pause_at_layer" to c.hasPauseAtLayer,
+                    "cavity_led_object" to (c.cavityLedObject as? ProjectIntents.OptionalText.Value)?.let { u -> String(CharArray(u.value.size) { i -> u.value[i].toChar() }) },
+                    "has_motion_report" to c.hasMotionReport,
+                    "has_u1_camera_monitor" to c.hasU1CameraMonitor,
+                    "u1_firmware_too_old" to c.u1FirmwareTooOld,
+                )
+            }
             val statusMap = mapOf(
                 "connected" to state.connected,
                 "connecting" to state.connecting,
@@ -45,6 +72,20 @@ object DeviceTools {
                 "present" to (summary?.present ?: false),
                 "stale" to (summary?.stale ?: false),
                 "tone" to (summary?.tone?.name ?: "disconnected"),
+                "state" to (snap?.state?.name?.lowercase() ?: "disconnected"),
+                "klippy_state" to (snap?.klippyState as? ProjectIntents.OptionalText.Value)?.let { u -> String(CharArray(u.value.size) { i -> u.value[i].toChar() }) },
+                "filename" to (snap?.filename as? ProjectIntents.OptionalText.Value)?.let { u -> String(CharArray(u.value.size) { i -> u.value[i].toChar() }) },
+                "current_layer" to (snap?.currentLayer as? ProjectIntents.OptionalFinite.Value)?.value,
+                "total_layers" to (snap?.totalLayers as? ProjectIntents.OptionalFinite.Value)?.value,
+                "active_physical_head" to state.activePhysicalHead,
+                "heads" to headsList,
+                "speed_factor" to state.speedFactor,
+                "fan_speed" to state.fanSpeed,
+                "cavity_led_on" to state.cavityLedOn,
+                "pause_after_layer" to state.pauseAfterLayer,
+                "capabilities" to capabilitiesMap,
+                "ws_auth_mode" to device.wsAuthMode(),
+                "active_camera_mechanism" to device.activeCameraMechanism(),
             )
 
             McpToolResult.text(McpJson.stringify(statusMap, indent = 2))

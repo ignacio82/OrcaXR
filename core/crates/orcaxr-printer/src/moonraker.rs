@@ -415,11 +415,15 @@ pub fn join(base: &str, path: &[u16]) -> Result<String, wire::MoonrakerTransport
 
 // --- Credentials -------------------------------------------------------------------------------------
 
+/// Maximum transient WebSocket one-shot tokens retained for log/error redaction.
+pub const MAX_TRANSIENT_TOKENS: usize = 8;
+
 /// `MoonrakerSessionCredentialStore`: per-transport memory only.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Credentials {
     api_key: Option<Vec<u16>>,
     bearer_token: Option<Vec<u16>>,
+    transient_tokens: std::collections::VecDeque<Vec<u16>>,
 }
 fn normalize_credential(
     value: &wire::OptionalText,
@@ -447,7 +451,29 @@ impl Credentials {
         Ok(Credentials {
             api_key,
             bearer_token,
+            transient_tokens: std::collections::VecDeque::new(),
         })
+    }
+    /// Record a short-lived WebSocket oneshot token in the bounded redaction ring buffer.
+    pub fn record_transient_token(&mut self, token: Vec<u16>) {
+        if token.is_empty() {
+            return;
+        }
+        if self
+            .transient_tokens
+            .iter()
+            .any(|existing| existing == &token)
+        {
+            return;
+        }
+        if self.transient_tokens.len() >= MAX_TRANSIENT_TOKENS {
+            self.transient_tokens.pop_front();
+        }
+        self.transient_tokens.push_back(token);
+    }
+    /// Drop all recorded transient tokens (e.g. on credential clear or dispose).
+    pub fn clear_transient_tokens(&mut self) {
+        self.transient_tokens.clear();
     }
     /// The header the session's requests carry, if any.
     pub fn request_headers(&self) -> Vec<wire::MoonrakerHeader> {
@@ -479,6 +505,13 @@ impl Credentials {
         if self.api_key.as_deref() == Some(value) {
             return true;
         }
+        if self
+            .transient_tokens
+            .iter()
+            .any(|tok| tok.as_slice() == value)
+        {
+            return true;
+        }
         self.bearer_token.as_ref().is_some_and(|token| {
             value == &token[..] || value == [&t("Bearer ")[..], token].concat()
         })
@@ -486,11 +519,16 @@ impl Credentials {
     /// `redact` over a server's text: no control runs, URLs, secrets or
     /// credential-shaped assignments, at most 512 units.
     pub fn redact(&self, text: &[u16]) -> Vec<u16> {
-        let secrets: Vec<&[u16]> = [self.api_key.as_deref(), self.bearer_token.as_deref()]
+        let mut secrets: Vec<&[u16]> = [self.api_key.as_deref(), self.bearer_token.as_deref()]
             .into_iter()
             .flatten()
             .filter(|s| !s.is_empty())
             .collect();
+        for tok in &self.transient_tokens {
+            if !tok.is_empty() {
+                secrets.push(tok.as_slice());
+            }
+        }
         redact_string(text, &secrets)
     }
 }
@@ -575,7 +613,7 @@ fn redact_assignments(text: &[u16]) -> Vec<u16> {
 /// tried in the pattern's order. Spaces a `\s*` or `\s+` gives back never make
 /// the `\S+` that follows it, so each run of spaces is taken whole.
 fn credential_at(text: &[u16], at: usize) -> Option<usize> {
-    for name in ["bearer", "x-api-key", "api_key", "access_token"] {
+    for name in ["bearer", "x-api-key", "api_key", "access_token", "token"] {
         if ascii_ci_at(text, at, name)
             && let Some(value) = assigned(text, at + name.len())
             && let Some(end) = non_spaces(text, value)
@@ -703,13 +741,106 @@ pub fn error_detail(body: &[u16]) -> Option<Vec<u16>> {
     }
     Some(text.to_vec())
 }
+/// Extract a human-readable message from nested Klipper Python-dict error
+/// strings (`{'code': ..., 'msg': '...'}`), routing extracted text through
+/// `Credentials::redact` and `summarize_detail` with a bounded scan.
+pub fn unwrap_klipper_error(raw: &[u16], credentials: &Credentials) -> Option<Vec<u16>> {
+    let slice = &raw[..raw.len().min(2048)];
+    let trimmed = trim_utf16(slice);
+    if trimmed.is_empty() {
+        return None;
+    }
+    let extracted = extract_python_dict_message(trimmed, 0);
+    let candidate = extracted.as_deref().unwrap_or(trimmed);
+    let redacted = credentials.redact(candidate);
+    summarize_detail(&redacted)
+}
+
+fn extract_python_dict_message(text: &[u16], depth: usize) -> Option<Vec<u16>> {
+    if depth >= 4 {
+        return None;
+    }
+    let trimmed = trim_utf16(text);
+    let open = trimmed.iter().position(|&u| u == u16::from(b'{'))?;
+    let close = trimmed.iter().rposition(|&u| u == u16::from(b'}'))?;
+    if close <= open {
+        return None;
+    }
+    let body = &trimmed[open + 1..close];
+    for key in ["message", "msg"] {
+        if let Some(value) = find_python_dict_string(body, key) {
+            if let Some(nested) = extract_python_dict_message(&value, depth + 1) {
+                return Some(nested);
+            }
+            if !trim_utf16(&value).is_empty() {
+                return Some(value);
+            }
+        }
+    }
+    None
+}
+
+fn find_python_dict_string(body: &[u16], key: &str) -> Option<Vec<u16>> {
+    let key_units = t(key);
+    let mut i = 0;
+    while i < body.len() {
+        let quote = body[i];
+        if quote == u16::from(b'\'') || quote == u16::from(b'"') {
+            let start = i + 1;
+            let mut end = start;
+            while end < body.len() && body[end] != quote {
+                if body[end] == u16::from(b'\\') && end + 1 < body.len() {
+                    end += 2;
+                } else {
+                    end += 1;
+                }
+            }
+            if end < body.len() && &body[start..end] == key_units.as_slice() {
+                let mut cur = skip_spaces(body, end + 1);
+                if cur < body.len() && body[cur] == u16::from(b':') {
+                    cur = skip_spaces(body, cur + 1);
+                    if cur < body.len()
+                        && (body[cur] == u16::from(b'\'') || body[cur] == u16::from(b'"'))
+                    {
+                        let vq = body[cur];
+                        let mut j = cur + 1;
+                        let mut out = Vec::new();
+                        while j < body.len() {
+                            let u = body[j];
+                            if u == u16::from(b'\\') && j + 1 < body.len() {
+                                let next = body[j + 1];
+                                match next as u8 {
+                                    b'n' if next < 0x80 => out.push(u16::from(b' ')),
+                                    b'r' if next < 0x80 => {}
+                                    b't' if next < 0x80 => out.push(u16::from(b' ')),
+                                    _ => out.push(next),
+                                }
+                                j += 2;
+                            } else if u == vq {
+                                return Some(out);
+                            } else {
+                                out.push(u);
+                                j += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            i = end.saturating_add(1);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
 /// `httpStatusError` for a refused response, its text read, redacted and
 /// summarized.
 pub fn error_response(response: &wire::MoonrakerErrorResponse) -> wire::MoonrakerTransportFault {
     let store = Credentials::set(&response.credentials).unwrap_or_default();
     let detail = read_text(&response.body)
         .and_then(error_detail)
-        .map(|detail| store.redact(&detail));
+        .and_then(|detail| unwrap_klipper_error(&detail, &store));
     status_fault(
         response.status,
         &utf16(&response.operation),
@@ -952,6 +1083,7 @@ pub fn reconnect_policy(
         maximum_delay_ms: read_finite(&input.maximum_delay_ms).unwrap_or(30_000.0),
         maximum_attempts: read_finite(&input.maximum_attempts).unwrap_or(6.0),
         jitter_ratio: read_finite(&input.jitter_ratio).unwrap_or(0.2),
+        unbounded_reconnect: matches!(input.unbounded_reconnect, wire::OptionalFlag::Value(true)),
     };
     let valid = policy.initial_delay_ms >= 0.0
         && policy.maximum_delay_ms >= policy.initial_delay_ms
@@ -984,12 +1116,74 @@ pub fn reconnect_delay(request: &wire::MoonrakerReconnectDelayRequest) -> f64 {
     ))
 }
 
-fn protocol_name(text: &[u16]) -> bool {
-    (1..=128).contains(&text.len())
-        && text.iter().all(|&u| {
-            u < 0x80
-                && matches!(u as u8, b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'.' | b'-')
-        })
+fn is_protocol_token_unit(u: u16) -> bool {
+    u < 0x80 && matches!(u as u8, b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'.' | b'-')
+}
+/// Strict Klipper object field identifier: `[a-zA-Z0-9_.-]`, length 1–128.
+pub fn field_name(text: &[u16]) -> bool {
+    (1..=128).contains(&text.len()) && text.iter().all(|&u| is_protocol_token_unit(u))
+}
+/// Klipper object identifier: `[a-zA-Z0-9_.-]` plus single interior ASCII
+/// spaces (`0x20`) separating non-empty tokens (`led cavity_led`,
+/// `gcode_macro SET_PRINT_STATS_INFO`), length 1–128, rejecting
+/// `__proto__`/`prototype`/`constructor`.
+pub fn object_name(text: &[u16]) -> bool {
+    if !(1..=128).contains(&text.len()) {
+        return false;
+    }
+    if text[0] == 0x20 || text[text.len() - 1] == 0x20 {
+        return false;
+    }
+    if *text == t("__proto__") || *text == t("prototype") || *text == t("constructor") {
+        return false;
+    }
+    let mut prev_space = false;
+    for &u in text {
+        if u == 0x20 {
+            if prev_space {
+                return false;
+            }
+            prev_space = true;
+        } else if is_protocol_token_unit(u) {
+            prev_space = false;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+/// Percent-encode interior ASCII spaces (`0x20`) as `%20` for HTTP
+/// `/printer/objects/query?...` paths.
+pub fn encode_object_query_name(name: &[u16]) -> String {
+    let mut out = String::with_capacity(name.len() + 8);
+    for &u in name {
+        if u == 0x20 {
+            out.push_str("%20");
+        } else if u < 0x80 {
+            out.push(u as u8 as char);
+        }
+    }
+    out
+}
+/// Strict unquoted Klipper macro parameter value allowlist (`0x21..=0x7e`,
+/// rejecting `*`, `;`, `#`, `"`, `'`, `=`, `{`, `}`, `%`, `\`).
+pub fn is_safe_macro_param_value(value: &[u16]) -> bool {
+    if value.is_empty() || value.len() > 256 {
+        return false;
+    }
+    for &u in value {
+        if !(0x21..=0x7e).contains(&u) {
+            return false;
+        }
+        let b = u as u8;
+        if matches!(
+            b,
+            b'*' | b';' | b'#' | b'"' | b'\'' | b'=' | b'{' | b'}' | b'%' | b'\\'
+        ) {
+            return false;
+        }
+    }
+    true
 }
 /// A canonical array index, which a JavaScript object orders first.
 fn array_index(key: &[u16]) -> Option<u64> {
@@ -1019,15 +1213,11 @@ pub fn subscription(
     object.sort_by_key(|e| array_index(&e.name).map_or((1, 0), |i| (0, i)));
     for entry in &mut object {
         let name = &entry.name;
-        if !protocol_name(name)
-            || *name == t("__proto__")
-            || *name == t("prototype")
-            || *name == t("constructor")
-        {
+        if !object_name(name) {
             return Err(refused());
         }
         if let wire::OptionalTextList::Value(fields) = &mut entry.fields {
-            if fields.iter().any(|f| !protocol_name(f)) {
+            if fields.iter().any(|f| !field_name(f)) {
                 return Err(refused());
             }
             fields.sort();

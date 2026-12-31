@@ -61,6 +61,7 @@ export type CameraService =
   | 'webrtc-camerastreamer'
   | 'webrtc-go2rtc'
   | 'webrtc-mediamtx'
+  | 'snapmakerMonitor'
   | 'unknown';
 
 export interface PrinterCamera {
@@ -138,6 +139,28 @@ export function cameraPollIntervalMs(camera: PrinterCamera): number {
   return Math.round(1000 / cameraFrameRate(camera));
 }
 
+const SNAPMAKER_MONITOR_PATH = '/server/files/camera/monitor.jpg';
+const SNAPMAKER_MONITOR_UID = 'snapmaker-u1-monitor';
+const SNAPMAKER_MONITOR_NAME = 'Snapmaker U1 Camera';
+const SNAPMAKER_MONITOR_FPS = 1000 / 700;
+
+function synthesizeSnapmakerMonitor(endpointHttpUrl?: string): PrinterCamera {
+  const parsed = parseUrl(endpointHttpUrl);
+  const snapshotUrl = parsed ? `${parsed.toString().replace(/\/$/, '')}${SNAPMAKER_MONITOR_PATH}` : undefined;
+  return Object.freeze({
+    uid: SNAPMAKER_MONITOR_UID,
+    name: SNAPMAKER_MONITOR_NAME,
+    service: 'snapmakerMonitor',
+    enabled: true,
+    snapshotPath: SNAPMAKER_MONITOR_PATH,
+    ...(snapshotUrl ? { snapshotUrl } : {}),
+    targetFps: SNAPMAKER_MONITOR_FPS,
+    rotationDegrees: 0,
+    flipHorizontal: false,
+    flipVertical: false,
+  });
+}
+
 /** Every camera the printer knows about, whether or not it can be shown. */
 export async function listPrinterCameras(
   transport: PrinterCameraTransport,
@@ -148,6 +171,7 @@ export async function listPrinterCameras(
    * difference between a picture and a permanent "waiting for the first frame".
    */
   endpointHttpUrl?: string,
+  hasU1CameraMonitor = false,
 ): Promise<readonly PrinterCamera[]> {
   let payload: unknown;
   try {
@@ -158,6 +182,9 @@ export async function listPrinterCameras(
   } catch (error) {
     if (signal?.aborted || (error instanceof MoonrakerTransportError && error.code === 'cancelled')) {
       throw new PrinterCameraError('Reading the printer cameras was cancelled.', 'cancelled');
+    }
+    if (hasU1CameraMonitor && error instanceof MoonrakerTransportError && error.httpStatus === 404) {
+      return Object.freeze([synthesizeSnapmakerMonitor(endpointHttpUrl)]);
     }
     throw new PrinterCameraError(
       `The printer did not report any cameras (${
@@ -172,6 +199,9 @@ export async function listPrinterCameras(
   for (const entry of asArray(payload.webcams)) {
     const camera = readCamera(entry, endpointHttpUrl);
     if (camera) cameras.push(camera);
+  }
+  if (hasU1CameraMonitor && !cameras.some((c) => c.service === 'snapmakerMonitor')) {
+    cameras.push(synthesizeSnapmakerMonitor(endpointHttpUrl));
   }
   return Object.freeze(cameras);
 }
@@ -239,6 +269,16 @@ export type CameraSnapshotOutcome =
 
 /** The route a frame takes: [mechanism], or the first fetchable one. */
 export function planCameraSnapshot(camera: PrinterCamera, mechanism?: CameraMechanism): CameraSnapshotPlan {
+  if (camera.service === 'snapmakerMonitor') {
+    const route = mechanism ?? 'snapmakerMonitor';
+    if (route === 'image') {
+      throw new PrinterCameraError('An image route is loaded by the browser, not fetched here.', 'no-snapshot');
+    }
+    if (!camera.snapshotPath) {
+      throw new PrinterCameraError(camera.unsupportedReason ?? 'This camera has no snapshot endpoint.', 'no-snapshot');
+    }
+    return { kind: 'transport', path: camera.snapshotPath, operation: 'camera_snapshot' };
+  }
   const route = mechanism ?? (camera.snapshotUrl ? 'direct' : 'transport');
   if (route === 'direct' && camera.snapshotUrl) {
     return { kind: 'direct', url: camera.snapshotUrl, timeoutMs: SNAPSHOT_TIMEOUT_MS };
@@ -360,7 +400,12 @@ export function cameraCanShowFrames(camera: PrinterCamera): boolean {
 }
 
 export function describeCameraService(camera: PrinterCamera, route?: CameraMechanism, pageProtocol?: string): string {
-  const service = camera.service === 'unknown' ? 'an unrecognised service' : camera.service;
+  const service =
+    camera.service === 'snapmakerMonitor'
+      ? 'Snapmaker U1 camera monitor'
+      : camera.service === 'unknown'
+        ? 'an unrecognised service'
+        : camera.service;
   if (!cameraCanShowFrames(camera)) return service;
   // The rate frames are actually fetched at; it used to quote the camera's own
   // rate below the floor, as "0.1 fps" for a camera polled at 0.2.
@@ -368,7 +413,11 @@ export function describeCameraService(camera: PrinterCamera, route?: CameraMecha
   // Named by how the frames are actually being obtained, because
   // "authenticated" is a claim about this app's own behaviour and only one of
   // these routes carries a credential at all.
-  return (route ?? cameraMechanisms(camera, pageProtocol)[0]) === 'transport'
+  const resolved = route ?? cameraMechanisms(camera, pageProtocol)[0];
+  if (resolved === 'snapmakerMonitor') {
+    return `${service}, shown as authenticated Moonraker monitor snapshots ${rate}`;
+  }
+  return resolved === 'transport'
     ? `${service}, shown as authenticated snapshots ${rate}`
     : `${service}, shown as snapshots ${rate}`;
 }
@@ -482,9 +531,19 @@ export function cameraLoadsAsImage(camera: PrinterCamera, pageProtocol = globalT
  * cameras sit somewhere unusual still ends up showing a picture without anyone
  * being asked to configure which arrangement they have.
  */
-export type CameraMechanism = 'image' | 'direct' | 'transport';
+export type CameraMechanism = 'image' | 'direct' | 'transport' | 'snapmakerMonitor';
 
-export function cameraMechanisms(camera: PrinterCamera, pageProtocol?: string): readonly CameraMechanism[] {
+export function cameraMechanisms(
+  camera: PrinterCamera,
+  pageProtocol?: string,
+  authenticated = false,
+): readonly CameraMechanism[] {
+  if (camera.service === 'snapmakerMonitor') {
+    return Object.freeze([
+      'snapmakerMonitor' as const,
+      ...(pageProtocol === 'http:' && !authenticated && camera.snapshotUrl ? (['image'] as const) : []),
+    ]);
+  }
   const asImage = cameraLoadsAsImage(camera, pageProtocol);
   return Object.freeze([
     ...(asImage ? (['image'] as const) : []),

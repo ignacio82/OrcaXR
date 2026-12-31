@@ -137,12 +137,14 @@ class MoonrakerProbe(
     override fun invoke(candidate: DiscoveryCandidate): CompletableFuture<DiscoveryProbe> {
         val absentFinite = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
         val absentText = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+        val absentFlag = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
         val config = ProjectIntents.MoonrakerTransportConfig(
             units(candidate.host), ProjectIntents.OptionalFinite.Value(candidate.port.toDouble()), absentText, absentText,
             ProjectIntents.MoonrakerVersionPolicyInput(ProjectIntents.OptionalMoonrakerApiVersionInput.Absent(ProjectIntents.Empty), absentFinite),
             ProjectIntents.OptionalText.Value(units("OrcaXR Android")), absentText,
             ProjectIntents.OptionalFinite.Value(TIMEOUT_MS), ProjectIntents.OptionalFinite.Value(TIMEOUT_MS), absentFinite, absentFinite,
-            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite, absentFinite, absentFinite, absentFinite),
+            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite, absentFinite, absentFinite, absentFinite, absentFlag),
+            absentFlag, ProjectIntents.OptionalFlag.Value(true),
         )
         val client = try {
             MoonrakerClient(config, http, clock, localNetwork = localNetwork)

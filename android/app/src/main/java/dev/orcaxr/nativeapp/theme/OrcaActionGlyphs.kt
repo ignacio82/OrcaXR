@@ -214,6 +214,8 @@ object OrcaActionGlyphs {
         "printer_cancel_print" to OrcaActionGlyph(R.drawable.ic_symbol_stop_circle),
         "printer_emergency_stop" to OrcaActionGlyph(R.drawable.ic_symbol_e911_emergency),
         "printer_firmware_restart" to OrcaActionGlyph(R.drawable.ic_symbol_play_circle),
+        "printer_toggle_light" to OrcaActionGlyph(R.drawable.ic_symbol_lightbulb),
+        "printer_pause_after_layer" to OrcaActionGlyph(R.drawable.ic_symbol_pause_circle),
         "printer_browse_storage" to OrcaActionGlyph(R.drawable.ic_symbol_folder),
         "printer_print_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_play_circle),
         "printer_rename_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_edit),

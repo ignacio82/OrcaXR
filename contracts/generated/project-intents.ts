@@ -2877,7 +2877,9 @@ const shapes = {
       "isSlicing": "Flag",
       "gcodeReady": "Flag",
       "preflightBlocked": "Flag",
-      "printerJobState": "PrinterJobUiState"
+      "printerJobState": "PrinterJobUiState",
+      "hasCavityLed": "Flag",
+      "hasPauseAtLayer": "Flag"
     }
   },
   "CapabilityContextPage": {
@@ -5178,6 +5180,81 @@ const shapes = {
       "value": "PrintJobTemperature"
     }
   },
+  "PrinterCapabilities": {
+    "kind": "object",
+    "fields": {
+      "headCount": "Counter",
+      "hasMultiHead": "Flag",
+      "hasU1ControlRpc": "Flag",
+      "hasU1StartParameters": "Flag",
+      "hasPauseAtLayer": "Flag",
+      "cavityLedObject": "OptionalText",
+      "hasMotionReport": "Flag",
+      "hasU1CameraMonitor": "Flag",
+      "u1FirmwareTooOld": "Flag"
+    }
+  },
+  "OptionalPrinterCapabilities": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "PrinterCapabilities"
+    }
+  },
+  "ToolHeadDocking": {
+    "kind": "enum",
+    "values": [
+      "unknown",
+      "active",
+      "parked"
+    ]
+  },
+  "ToolHeadStatus": {
+    "kind": "object",
+    "fields": {
+      "headIndex": "Counter",
+      "actualC": "OptionalFinite",
+      "targetC": "OptionalFinite",
+      "docking": "ToolHeadDocking",
+      "switchCount": "OptionalCounter",
+      "filamentType": "OptionalText",
+      "colorRgba": "OptionalText",
+      "hasFilament": "OptionalFlag"
+    }
+  },
+  "ToolHeadStatusList": {
+    "kind": "array",
+    "items": "ToolHeadStatus",
+    "min": 0,
+    "max": 16
+  },
+  "OptionalToolHeadStatusList": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ToolHeadStatusList"
+    }
+  },
+  "ToolHeadMappingEntry": {
+    "kind": "object",
+    "fields": {
+      "logicalSlot": "Counter",
+      "physicalHead": "Counter"
+    }
+  },
+  "ToolHeadMappingList": {
+    "kind": "array",
+    "items": "ToolHeadMappingEntry",
+    "min": 0,
+    "max": 32
+  },
+  "OptionalToolHeadMappingList": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "ToolHeadMappingList"
+    }
+  },
   "PrintJobSnapshot": {
     "kind": "object",
     "fields": {
@@ -5195,7 +5272,16 @@ const shapes = {
       "estimatedRemainingS": "OptionalFinite",
       "extruder": "OptionalPrintJobTemperature",
       "bed": "OptionalPrintJobTemperature",
-      "updatedAtMs": "Finite"
+      "updatedAtMs": "Finite",
+      "capabilities": "OptionalPrinterCapabilities",
+      "heads": "OptionalToolHeadStatusList",
+      "filePosition": "OptionalCounter",
+      "activePhysicalHead": "OptionalCounter",
+      "speedFactor": "OptionalFinite",
+      "fanSpeed": "OptionalFinite",
+      "cavityLedOn": "OptionalFlag",
+      "pauseAfterLayer": "OptionalCounter",
+      "activeToolMap": "OptionalToolHeadMappingList"
     }
   },
   "OptionalPrintJobSnapshot": {
@@ -5951,7 +6037,8 @@ const shapes = {
       "name": "OptionalText",
       "endpoint": "EditText",
       "port": "Counter",
-      "apiKey": "OptionalText"
+      "apiKey": "OptionalText",
+      "enableExtendedCapabilities": "OptionalFlag"
     }
   },
   "ConnectionStatus": {
@@ -5969,7 +6056,8 @@ const shapes = {
     "fields": {
       "status": "ConnectionStatus",
       "generation": "Counter",
-      "socketEpoch": "OptionalCounter"
+      "socketEpoch": "OptionalCounter",
+      "serverComponents": "OptionalTextList"
     }
   },
   "PrintJobIdentity": {
@@ -6061,6 +6149,101 @@ const shapes = {
       "command": "PrintJobCommand"
     }
   },
+  "MoonrakerSubscriptionEntry": {
+    "kind": "object",
+    "fields": {
+      "name": "EditText",
+      "fields": "OptionalTextList"
+    }
+  },
+  "MoonrakerObjectSubscription": {
+    "kind": "array",
+    "items": "MoonrakerSubscriptionEntry",
+    "min": 0,
+    "max": 256
+  },
+  "RpcMethodText": {
+    "kind": "array",
+    "items": "Unit",
+    "min": 1,
+    "max": 128
+  },
+  "RpcIdText": {
+    "kind": "array",
+    "items": "Unit",
+    "min": 1,
+    "max": 64
+  },
+  "RpcParamsText": {
+    "kind": "array",
+    "items": "Unit",
+    "min": 0,
+    "max": 4096
+  },
+  "MoonrakerRpcRequest": {
+    "kind": "object",
+    "fields": {
+      "method": "RpcMethodText",
+      "paramsJson": "RpcParamsText",
+      "timeoutMs": "OptionalFinite"
+    }
+  },
+  "PrinterSessionRpc": {
+    "kind": "object",
+    "fields": {
+      "transport": "Counter",
+      "epoch": "Counter",
+      "request": "MoonrakerRpcRequest"
+    }
+  },
+  "PrinterSessionSubscription": {
+    "kind": "object",
+    "fields": {
+      "transport": "Counter",
+      "epoch": "Counter",
+      "entries": "MoonrakerObjectSubscription"
+    }
+  },
+  "RpcFailure": {
+    "kind": "object",
+    "fields": {
+      "code": "OptionalFinite",
+      "detail": "OptionalText"
+    }
+  },
+  "HeadTempSetpoint": {
+    "kind": "object",
+    "fields": {
+      "headIndex": "Counter",
+      "targetC": "Finite"
+    }
+  },
+  "SubscriptionProfile": {
+    "kind": "enum",
+    "values": [
+      "foreground",
+      "liveTwin",
+      "backgroundAlert"
+    ]
+  },
+  "LiveMachineControlCommand": {
+    "kind": "union",
+    "variants": {
+      "setSpeedPercent": "Finite",
+      "setFanPercent": "Finite",
+      "setHeadTemp": "HeadTempSetpoint",
+      "setBedTemp": "Finite",
+      "setCavityLight": "Flag",
+      "setPauseAfterLayer": "OptionalCounter"
+    }
+  },
+  "MoonrakerTransportSessionPolicy": {
+    "kind": "object",
+    "fields": {
+      "heartbeatIntervalMs": "OptionalFinite",
+      "unboundedReconnect": "Flag"
+    }
+  },
   "PrinterSessionEffect": {
     "kind": "union",
     "variants": {
@@ -6068,7 +6251,9 @@ const shapes = {
       "connect": "PrinterTransportRef",
       "request": "PrinterSessionRequest",
       "recovery": "PrinterSessionRecovery",
-      "confirmCommand": "PrintJobCommandIntent"
+      "confirmCommand": "PrintJobCommandIntent",
+      "callRpc": "PrinterSessionRpc",
+      "setSubscription": "PrinterSessionSubscription"
     }
   },
   "PrinterSessionPendingEffect": {
@@ -6090,7 +6275,9 @@ const shapes = {
       "state": "ConnectionSignal",
       "connected": "Empty",
       "failed": "TransportFailure",
-      "confirmed": "Flag"
+      "confirmed": "Flag",
+      "done": "Empty",
+      "rpcFailed": "RpcFailure"
     }
   },
   "PrinterTaskResult": {
@@ -6345,7 +6532,8 @@ const shapes = {
       "initialDelayMs": "OptionalFinite",
       "maximumDelayMs": "OptionalFinite",
       "maximumAttempts": "OptionalFinite",
-      "jitterRatio": "OptionalFinite"
+      "jitterRatio": "OptionalFinite",
+      "unboundedReconnect": "OptionalFlag"
     }
   },
   "MoonrakerReconnectPolicy": {
@@ -6354,7 +6542,8 @@ const shapes = {
       "initialDelayMs": "Finite",
       "maximumDelayMs": "Finite",
       "maximumAttempts": "Finite",
-      "jitterRatio": "Finite"
+      "jitterRatio": "Finite",
+      "unboundedReconnect": "Flag"
     }
   },
   "MoonrakerReconnectPolicyReply": {
@@ -6371,19 +6560,6 @@ const shapes = {
       "policy": "MoonrakerReconnectPolicy",
       "random": "Finite"
     }
-  },
-  "MoonrakerSubscriptionEntry": {
-    "kind": "object",
-    "fields": {
-      "name": "EditText",
-      "fields": "OptionalTextList"
-    }
-  },
-  "MoonrakerObjectSubscription": {
-    "kind": "array",
-    "items": "MoonrakerSubscriptionEntry",
-    "min": 0,
-    "max": 256
   },
   "MoonrakerSubscriptionReply": {
     "kind": "union",
@@ -6421,7 +6597,9 @@ const shapes = {
       "socketOpenTimeoutMs": "OptionalFinite",
       "heartbeatIntervalMs": "OptionalFinite",
       "heartbeatTimeoutMs": "OptionalFinite",
-      "reconnect": "MoonrakerReconnectPolicyInput"
+      "reconnect": "MoonrakerReconnectPolicyInput",
+      "enableExtendedCapabilities": "OptionalFlag",
+      "supportsSocketHeaders": "OptionalFlag"
     }
   },
   "MoonrakerDisconnectReason": {
@@ -6537,13 +6715,31 @@ const shapes = {
       "units": "Counter"
     }
   },
+  "OptionalMoonrakerResultText": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "MoonrakerResultText"
+    }
+  },
+  "MoonrakerRpcReply": {
+    "kind": "object",
+    "fields": {
+      "id": "RpcIdText",
+      "ok": "Flag",
+      "errorCode": "OptionalFinite",
+      "result": "OptionalMoonrakerResultText",
+      "errorDetail": "OptionalText"
+    }
+  },
   "MoonrakerTaskResult": {
     "kind": "union",
     "variants": {
       "handshake": "MoonrakerHandshake",
       "result": "MoonrakerResultText",
       "bytes": "Counter",
-      "refused": "MoonrakerTransportFault"
+      "refused": "MoonrakerTransportFault",
+      "rpcResult": "MoonrakerRpcReply"
     }
   },
   "MoonrakerTaskFinished": {
@@ -6603,7 +6799,8 @@ const shapes = {
     "kind": "object",
     "fields": {
       "id": "Counter",
-      "url": "EditText"
+      "url": "EditText",
+      "headers": "MoonrakerHeaders"
     }
   },
   "MoonrakerRandom": {
@@ -7235,6 +7432,7 @@ const shapes = {
       "webrtcCamerastreamer",
       "webrtcGo2rtc",
       "webrtcMediamtx",
+      "snapmakerMonitor",
       "unknown"
     ]
   },
@@ -7264,7 +7462,8 @@ const shapes = {
   "CameraListRequest": {
     "kind": "object",
     "fields": {
-      "endpoint": "OptionalText"
+      "endpoint": "OptionalText",
+      "hasU1CameraMonitor": "OptionalFlag"
     }
   },
   "CameraErrorCode": {
@@ -7302,7 +7501,8 @@ const shapes = {
     "values": [
       "image",
       "direct",
-      "transport"
+      "transport",
+      "snapmakerMonitor"
     ]
   },
   "OptionalCameraMechanism": {
@@ -7316,7 +7516,7 @@ const shapes = {
     "kind": "array",
     "items": "CameraMechanism",
     "min": 0,
-    "max": 3
+    "max": 4
   },
   "CameraSnapshotRequest": {
     "kind": "object",
@@ -7368,7 +7568,8 @@ const shapes = {
     "kind": "object",
     "fields": {
       "camera": "PrinterCamera",
-      "pageProtocol": "OptionalText"
+      "pageProtocol": "OptionalText",
+      "authenticated": "OptionalFlag"
     }
   },
   "CameraDescribeRequest": {
@@ -8145,7 +8346,8 @@ const shapes = {
       "objectName": "EditText",
       "observedState": "ExcludeObjectState",
       "observedFilename": "OptionalText",
-      "active": "Flag"
+      "active": "Flag",
+      "busy": "OptionalFlag"
     }
   },
   "ExcludeObjectCommandSend": {
@@ -9022,7 +9224,7 @@ export interface ProjectStartupFeatureWire {readonly id: ProjectEditTextWire;rea
 export type ProjectStartupFeaturesWire = readonly ProjectStartupFeatureWire[];
 export interface ProjectStartupSnapshotWire {readonly phase: ProjectStartupBootPhaseWire;readonly features: ProjectStartupFeaturesWire;}
 export type ProjectOptionalStartupSnapshotWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectStartupSnapshotWire};
-export interface ProjectCapabilityHostStateWire {readonly initialization: ProjectOptionalStartupSnapshotWire;readonly mode: ProjectWorkspaceModeWire;readonly simplifyPreviewing: ProjectFlagWire;readonly calibrationSessionOpen: ProjectFlagWire;readonly projectionHealthy: ProjectFlagWire;readonly hasClipboard: ProjectFlagWire;readonly isSlicing: ProjectFlagWire;readonly gcodeReady: ProjectFlagWire;readonly preflightBlocked: ProjectFlagWire;readonly printerJobState: ProjectPrinterJobUiStateWire;}
+export interface ProjectCapabilityHostStateWire {readonly initialization: ProjectOptionalStartupSnapshotWire;readonly mode: ProjectWorkspaceModeWire;readonly simplifyPreviewing: ProjectFlagWire;readonly calibrationSessionOpen: ProjectFlagWire;readonly projectionHealthy: ProjectFlagWire;readonly hasClipboard: ProjectFlagWire;readonly isSlicing: ProjectFlagWire;readonly gcodeReady: ProjectFlagWire;readonly preflightBlocked: ProjectFlagWire;readonly printerJobState: ProjectPrinterJobUiStateWire;readonly hasCavityLed: ProjectFlagWire;readonly hasPauseAtLayer: ProjectFlagWire;}
 export interface ProjectCapabilityContextPageWire {readonly target: ProjectActionContextTargetWire;readonly start: ProjectCounterWire;readonly count: ProjectCounterWire;}
 export type ProjectActionIdsWire = readonly ProjectEditTextWire[];
 export interface ProjectCapabilityActionsWire {readonly ids: ProjectActionIdsWire;}
@@ -9304,7 +9506,16 @@ export type ProjectOptionalFlagWire = {readonly absent:ProjectEmptyWire} | {read
 export type ProjectPrintJobStateWire = "standby" | "printing" | "paused" | "complete" | "cancelled" | "error" | "unknown";
 export interface ProjectPrintJobTemperatureWire {readonly actualC: ProjectFiniteWire;readonly targetC: ProjectFiniteWire;}
 export type ProjectOptionalPrintJobTemperatureWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintJobTemperatureWire};
-export interface ProjectPrintJobSnapshotWire {readonly state: ProjectPrintJobStateWire;readonly klippyState: ProjectOptionalTextWire;readonly filename: ProjectOptionalTextWire;readonly virtualSdActive: ProjectOptionalFlagWire;readonly message: ProjectOptionalTextWire;readonly progress: ProjectOptionalFiniteWire;readonly currentLayer: ProjectOptionalFiniteWire;readonly totalLayers: ProjectOptionalFiniteWire;readonly printDurationS: ProjectOptionalFiniteWire;readonly totalDurationS: ProjectOptionalFiniteWire;readonly filamentUsedMm: ProjectOptionalFiniteWire;readonly estimatedRemainingS: ProjectOptionalFiniteWire;readonly extruder: ProjectOptionalPrintJobTemperatureWire;readonly bed: ProjectOptionalPrintJobTemperatureWire;readonly updatedAtMs: ProjectFiniteWire;}
+export interface ProjectPrinterCapabilitiesWire {readonly headCount: ProjectCounterWire;readonly hasMultiHead: ProjectFlagWire;readonly hasU1ControlRpc: ProjectFlagWire;readonly hasU1StartParameters: ProjectFlagWire;readonly hasPauseAtLayer: ProjectFlagWire;readonly cavityLedObject: ProjectOptionalTextWire;readonly hasMotionReport: ProjectFlagWire;readonly hasU1CameraMonitor: ProjectFlagWire;readonly u1FirmwareTooOld: ProjectFlagWire;}
+export type ProjectOptionalPrinterCapabilitiesWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrinterCapabilitiesWire};
+export type ProjectToolHeadDockingWire = "unknown" | "active" | "parked";
+export interface ProjectToolHeadStatusWire {readonly headIndex: ProjectCounterWire;readonly actualC: ProjectOptionalFiniteWire;readonly targetC: ProjectOptionalFiniteWire;readonly docking: ProjectToolHeadDockingWire;readonly switchCount: ProjectOptionalCounterWire;readonly filamentType: ProjectOptionalTextWire;readonly colorRgba: ProjectOptionalTextWire;readonly hasFilament: ProjectOptionalFlagWire;}
+export type ProjectToolHeadStatusListWire = readonly ProjectToolHeadStatusWire[];
+export type ProjectOptionalToolHeadStatusListWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectToolHeadStatusListWire};
+export interface ProjectToolHeadMappingEntryWire {readonly logicalSlot: ProjectCounterWire;readonly physicalHead: ProjectCounterWire;}
+export type ProjectToolHeadMappingListWire = readonly ProjectToolHeadMappingEntryWire[];
+export type ProjectOptionalToolHeadMappingListWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectToolHeadMappingListWire};
+export interface ProjectPrintJobSnapshotWire {readonly state: ProjectPrintJobStateWire;readonly klippyState: ProjectOptionalTextWire;readonly filename: ProjectOptionalTextWire;readonly virtualSdActive: ProjectOptionalFlagWire;readonly message: ProjectOptionalTextWire;readonly progress: ProjectOptionalFiniteWire;readonly currentLayer: ProjectOptionalFiniteWire;readonly totalLayers: ProjectOptionalFiniteWire;readonly printDurationS: ProjectOptionalFiniteWire;readonly totalDurationS: ProjectOptionalFiniteWire;readonly filamentUsedMm: ProjectOptionalFiniteWire;readonly estimatedRemainingS: ProjectOptionalFiniteWire;readonly extruder: ProjectOptionalPrintJobTemperatureWire;readonly bed: ProjectOptionalPrintJobTemperatureWire;readonly updatedAtMs: ProjectFiniteWire;readonly capabilities: ProjectOptionalPrinterCapabilitiesWire;readonly heads: ProjectOptionalToolHeadStatusListWire;readonly filePosition: ProjectOptionalCounterWire;readonly activePhysicalHead: ProjectOptionalCounterWire;readonly speedFactor: ProjectOptionalFiniteWire;readonly fanSpeed: ProjectOptionalFiniteWire;readonly cavityLedOn: ProjectOptionalFlagWire;readonly pauseAfterLayer: ProjectOptionalCounterWire;readonly activeToolMap: ProjectOptionalToolHeadMappingListWire;}
 export type ProjectOptionalPrintJobSnapshotWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintJobSnapshotWire};
 export type ProjectPrintJobCommandWire = "pause" | "resume" | "cancel" | "emergencyStop" | "firmwareRestart";
 export type ProjectOptionalPrintJobCommandWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintJobCommandWire};
@@ -9392,9 +9603,9 @@ export interface ProjectPrintSubmissionResultWire {readonly path: ProjectEditTex
 export type ProjectPrintWorkflowPhaseWire = "idle" | "checking" | "confirming" | "uploading" | "verifying" | "preparing" | "starting" | "completed" | "cancelled" | "failed" | "uncertain";
 export type ProjectPrintWorkflowStateWire = {readonly idle:ProjectEmptyWire} | {readonly pending:ProjectEmptyWire} | {readonly submitted:ProjectPrintSubmissionResultWire} | {readonly started:ProjectPrinterTextWire} | {readonly declined:ProjectEmptyWire} | {readonly failed:ProjectPrintWorkflowFailureWire};
 export interface ProjectPrintWorkflowStepWire {readonly phase: ProjectPrintWorkflowPhaseWire;readonly phases: ProjectPrintSubmissionPhasesWire;readonly effects: ProjectPrintWorkflowPendingEffectsWire;readonly state: ProjectPrintWorkflowStateWire;}
-export interface ProjectPrinterSelectionWire {readonly id: ProjectEditTextWire;readonly name: ProjectOptionalTextWire;readonly endpoint: ProjectEditTextWire;readonly port: ProjectCounterWire;readonly apiKey: ProjectOptionalTextWire;}
+export interface ProjectPrinterSelectionWire {readonly id: ProjectEditTextWire;readonly name: ProjectOptionalTextWire;readonly endpoint: ProjectEditTextWire;readonly port: ProjectCounterWire;readonly apiKey: ProjectOptionalTextWire;readonly enableExtendedCapabilities: ProjectOptionalFlagWire;}
 export type ProjectConnectionStatusWire = "disconnected" | "connecting" | "connected" | "reconnecting" | "error";
-export interface ProjectConnectionSignalWire {readonly status: ProjectConnectionStatusWire;readonly generation: ProjectCounterWire;readonly socketEpoch: ProjectOptionalCounterWire;}
+export interface ProjectConnectionSignalWire {readonly status: ProjectConnectionStatusWire;readonly generation: ProjectCounterWire;readonly socketEpoch: ProjectOptionalCounterWire;readonly serverComponents: ProjectOptionalTextListWire;}
 export interface ProjectPrintJobIdentityWire {readonly jobId: ProjectEditTextWire;readonly startedAt: ProjectFiniteWire;readonly filename: ProjectEditTextWire;readonly size: ProjectFiniteWire;readonly modified: ProjectFiniteWire;}
 export type ProjectOptionalPrintJobIdentityWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintJobIdentityWire};
 export interface ProjectPrintJobCommandIntentWire {readonly id: ProjectCounterWire;readonly printerId: ProjectEditTextWire;readonly printerLabel: ProjectEditTextWire;readonly generation: ProjectCounterWire;readonly command: ProjectPrintJobCommandWire;readonly displayedFilename: ProjectOptionalTextWire;readonly observedState: ProjectPrintJobStateWire;readonly job: ProjectOptionalPrintJobIdentityWire;}
@@ -9406,10 +9617,23 @@ export interface ProjectPrinterTransportOpenWire {readonly transport: ProjectCou
 export interface ProjectPrinterTransportRefWire {readonly transport: ProjectCounterWire;}
 export interface ProjectPrinterSessionRequestWire {readonly transport: ProjectCounterWire;readonly epoch: ProjectCounterWire;readonly send: ProjectPrinterSendWire;}
 export interface ProjectPrinterSessionRecoveryWire {readonly transport: ProjectCounterWire;readonly epoch: ProjectCounterWire;readonly command: ProjectPrintJobCommandWire;}
-export type ProjectPrinterSessionEffectWire = {readonly openTransport:ProjectPrinterTransportOpenWire} | {readonly connect:ProjectPrinterTransportRefWire} | {readonly request:ProjectPrinterSessionRequestWire} | {readonly recovery:ProjectPrinterSessionRecoveryWire} | {readonly confirmCommand:ProjectPrintJobCommandIntentWire};
+export interface ProjectMoonrakerSubscriptionEntryWire {readonly name: ProjectEditTextWire;readonly fields: ProjectOptionalTextListWire;}
+export type ProjectMoonrakerObjectSubscriptionWire = readonly ProjectMoonrakerSubscriptionEntryWire[];
+export type ProjectRpcMethodTextWire = readonly ProjectUnitWire[];
+export type ProjectRpcIdTextWire = readonly ProjectUnitWire[];
+export type ProjectRpcParamsTextWire = readonly ProjectUnitWire[];
+export interface ProjectMoonrakerRpcRequestWire {readonly method: ProjectRpcMethodTextWire;readonly paramsJson: ProjectRpcParamsTextWire;readonly timeoutMs: ProjectOptionalFiniteWire;}
+export interface ProjectPrinterSessionRpcWire {readonly transport: ProjectCounterWire;readonly epoch: ProjectCounterWire;readonly request: ProjectMoonrakerRpcRequestWire;}
+export interface ProjectPrinterSessionSubscriptionWire {readonly transport: ProjectCounterWire;readonly epoch: ProjectCounterWire;readonly entries: ProjectMoonrakerObjectSubscriptionWire;}
+export interface ProjectRpcFailureWire {readonly code: ProjectOptionalFiniteWire;readonly detail: ProjectOptionalTextWire;}
+export interface ProjectHeadTempSetpointWire {readonly headIndex: ProjectCounterWire;readonly targetC: ProjectFiniteWire;}
+export type ProjectSubscriptionProfileWire = "foreground" | "liveTwin" | "backgroundAlert";
+export type ProjectLiveMachineControlCommandWire = {readonly setSpeedPercent:ProjectFiniteWire} | {readonly setFanPercent:ProjectFiniteWire} | {readonly setHeadTemp:ProjectHeadTempSetpointWire} | {readonly setBedTemp:ProjectFiniteWire} | {readonly setCavityLight:ProjectFlagWire} | {readonly setPauseAfterLayer:ProjectOptionalCounterWire};
+export interface ProjectMoonrakerTransportSessionPolicyWire {readonly heartbeatIntervalMs: ProjectOptionalFiniteWire;readonly unboundedReconnect: ProjectFlagWire;}
+export type ProjectPrinterSessionEffectWire = {readonly openTransport:ProjectPrinterTransportOpenWire} | {readonly connect:ProjectPrinterTransportRefWire} | {readonly request:ProjectPrinterSessionRequestWire} | {readonly recovery:ProjectPrinterSessionRecoveryWire} | {readonly confirmCommand:ProjectPrintJobCommandIntentWire} | {readonly callRpc:ProjectPrinterSessionRpcWire} | {readonly setSubscription:ProjectPrinterSessionSubscriptionWire};
 export interface ProjectPrinterSessionPendingEffectWire {readonly id: ProjectCounterWire;readonly effect: ProjectPrinterSessionEffectWire;}
 export type ProjectPrinterSessionPendingEffectsWire = readonly ProjectPrinterSessionPendingEffectWire[];
-export type ProjectPrinterSessionOutcomeWire = {readonly state:ProjectConnectionSignalWire} | {readonly connected:ProjectEmptyWire} | {readonly failed:ProjectTransportFailureWire} | {readonly confirmed:ProjectFlagWire};
+export type ProjectPrinterSessionOutcomeWire = {readonly state:ProjectConnectionSignalWire} | {readonly connected:ProjectEmptyWire} | {readonly failed:ProjectTransportFailureWire} | {readonly confirmed:ProjectFlagWire} | {readonly done:ProjectEmptyWire} | {readonly rpcFailed:ProjectRpcFailureWire};
 export type ProjectPrinterTaskResultWire = {readonly done:ProjectEmptyWire} | {readonly failed:ProjectPrinterTextWire} | {readonly refused:ProjectPrintJobCommandRefusalWire};
 export interface ProjectPrinterTaskFinishedWire {readonly task: ProjectCounterWire;readonly result: ProjectPrinterTaskResultWire;}
 export type ProjectPrinterTasksFinishedWire = readonly ProjectPrinterTaskFinishedWire[];
@@ -9441,16 +9665,14 @@ export interface ProjectMoonrakerPrinterHandshakeWire {readonly state: ProjectEd
 export interface ProjectMoonrakerCapabilityManifestWire {readonly authorization: ProjectFlagWire;readonly fileManagement: ProjectFlagWire;readonly jobQueue: ProjectFlagWire;readonly history: ProjectFlagWire;readonly webcams: ProjectFlagWire;readonly powerDevices: ProjectFlagWire;readonly updateManager: ProjectFlagWire;readonly announcements: ProjectFlagWire;readonly database: ProjectFlagWire;readonly klippyConnected: ProjectFlagWire;readonly extensionComponents: ProjectTextListWire;}
 export interface ProjectMoonrakerHandshakeWire {readonly server: ProjectMoonrakerServerHandshakeWire;readonly printer: ProjectMoonrakerPrinterHandshakeWire;readonly capabilities: ProjectMoonrakerCapabilityManifestWire;}
 export type ProjectMoonrakerHandshakeReplyWire = {readonly handshake:ProjectMoonrakerHandshakeWire} | {readonly refused:ProjectMoonrakerTransportFaultWire};
-export interface ProjectMoonrakerReconnectPolicyInputWire {readonly initialDelayMs: ProjectOptionalFiniteWire;readonly maximumDelayMs: ProjectOptionalFiniteWire;readonly maximumAttempts: ProjectOptionalFiniteWire;readonly jitterRatio: ProjectOptionalFiniteWire;}
-export interface ProjectMoonrakerReconnectPolicyWire {readonly initialDelayMs: ProjectFiniteWire;readonly maximumDelayMs: ProjectFiniteWire;readonly maximumAttempts: ProjectFiniteWire;readonly jitterRatio: ProjectFiniteWire;}
+export interface ProjectMoonrakerReconnectPolicyInputWire {readonly initialDelayMs: ProjectOptionalFiniteWire;readonly maximumDelayMs: ProjectOptionalFiniteWire;readonly maximumAttempts: ProjectOptionalFiniteWire;readonly jitterRatio: ProjectOptionalFiniteWire;readonly unboundedReconnect: ProjectOptionalFlagWire;}
+export interface ProjectMoonrakerReconnectPolicyWire {readonly initialDelayMs: ProjectFiniteWire;readonly maximumDelayMs: ProjectFiniteWire;readonly maximumAttempts: ProjectFiniteWire;readonly jitterRatio: ProjectFiniteWire;readonly unboundedReconnect: ProjectFlagWire;}
 export type ProjectMoonrakerReconnectPolicyReplyWire = {readonly policy:ProjectMoonrakerReconnectPolicyWire} | {readonly refused:ProjectMoonrakerTransportFaultWire};
 export interface ProjectMoonrakerReconnectDelayRequestWire {readonly attempt: ProjectFiniteWire;readonly policy: ProjectMoonrakerReconnectPolicyWire;readonly random: ProjectFiniteWire;}
-export interface ProjectMoonrakerSubscriptionEntryWire {readonly name: ProjectEditTextWire;readonly fields: ProjectOptionalTextListWire;}
-export type ProjectMoonrakerObjectSubscriptionWire = readonly ProjectMoonrakerSubscriptionEntryWire[];
 export type ProjectMoonrakerSubscriptionReplyWire = {readonly subscription:ProjectMoonrakerObjectSubscriptionWire} | {readonly refused:ProjectMoonrakerTransportFaultWire};
 export interface ProjectMoonrakerMethodCheckWire {readonly url: ProjectEditTextWire;readonly method: ProjectOptionalTextWire;readonly operation: ProjectEditTextWire;}
 export type ProjectMoonrakerCheckReplyWire = {readonly allowed:ProjectEmptyWire} | {readonly refused:ProjectMoonrakerTransportFaultWire};
-export interface ProjectMoonrakerTransportConfigWire {readonly endpoint: ProjectEditTextWire;readonly defaultPort: ProjectOptionalFiniteWire;readonly sameOriginProxy: ProjectOptionalTextWire;readonly pageOrigin: ProjectOptionalTextWire;readonly versionPolicy: ProjectMoonrakerVersionPolicyInputWire;readonly clientName: ProjectOptionalTextWire;readonly clientVersion: ProjectOptionalTextWire;readonly requestTimeoutMs: ProjectOptionalFiniteWire;readonly socketOpenTimeoutMs: ProjectOptionalFiniteWire;readonly heartbeatIntervalMs: ProjectOptionalFiniteWire;readonly heartbeatTimeoutMs: ProjectOptionalFiniteWire;readonly reconnect: ProjectMoonrakerReconnectPolicyInputWire;}
+export interface ProjectMoonrakerTransportConfigWire {readonly endpoint: ProjectEditTextWire;readonly defaultPort: ProjectOptionalFiniteWire;readonly sameOriginProxy: ProjectOptionalTextWire;readonly pageOrigin: ProjectOptionalTextWire;readonly versionPolicy: ProjectMoonrakerVersionPolicyInputWire;readonly clientName: ProjectOptionalTextWire;readonly clientVersion: ProjectOptionalTextWire;readonly requestTimeoutMs: ProjectOptionalFiniteWire;readonly socketOpenTimeoutMs: ProjectOptionalFiniteWire;readonly heartbeatIntervalMs: ProjectOptionalFiniteWire;readonly heartbeatTimeoutMs: ProjectOptionalFiniteWire;readonly reconnect: ProjectMoonrakerReconnectPolicyInputWire;readonly enableExtendedCapabilities: ProjectOptionalFlagWire;readonly supportsSocketHeaders: ProjectOptionalFlagWire;}
 export type ProjectMoonrakerDisconnectReasonWire = "initial" | "user" | "cancelled" | "disposed";
 export interface ProjectMoonrakerDisconnectedWire {readonly generation: ProjectCounterWire;readonly reason: ProjectMoonrakerDisconnectReasonWire;}
 export interface ProjectMoonrakerConnectingWire {readonly generation: ProjectCounterWire;readonly attempt: ProjectCounterWire;}
@@ -9465,7 +9687,9 @@ export interface ProjectMoonrakerRequestOptionsWire {readonly method: ProjectOpt
 export interface ProjectMoonrakerRequestWire {readonly path: ProjectEditTextWire;readonly options: ProjectMoonrakerRequestOptionsWire;}
 export interface ProjectMoonrakerRecoveryRequestWire {readonly command: ProjectEditTextWire;readonly signal: ProjectMoonrakerSignalWire;}
 export interface ProjectMoonrakerResultTextWire {readonly units: ProjectCounterWire;}
-export type ProjectMoonrakerTaskResultWire = {readonly handshake:ProjectMoonrakerHandshakeWire} | {readonly result:ProjectMoonrakerResultTextWire} | {readonly bytes:ProjectCounterWire} | {readonly refused:ProjectMoonrakerTransportFaultWire};
+export type ProjectOptionalMoonrakerResultTextWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectMoonrakerResultTextWire};
+export interface ProjectMoonrakerRpcReplyWire {readonly id: ProjectRpcIdTextWire;readonly ok: ProjectFlagWire;readonly errorCode: ProjectOptionalFiniteWire;readonly result: ProjectOptionalMoonrakerResultTextWire;readonly errorDetail: ProjectOptionalTextWire;}
+export type ProjectMoonrakerTaskResultWire = {readonly handshake:ProjectMoonrakerHandshakeWire} | {readonly result:ProjectMoonrakerResultTextWire} | {readonly bytes:ProjectCounterWire} | {readonly refused:ProjectMoonrakerTransportFaultWire} | {readonly rpcResult:ProjectMoonrakerRpcReplyWire};
 export interface ProjectMoonrakerTaskFinishedWire {readonly task: ProjectCounterWire;readonly result: ProjectMoonrakerTaskResultWire;}
 export type ProjectMoonrakerTasksFinishedWire = readonly ProjectMoonrakerTaskFinishedWire[];
 export type ProjectMoonrakerRequestBodyWire = "none" | "upload";
@@ -9473,7 +9697,7 @@ export type ProjectMoonrakerCredentialsModeWire = "omit" | "sameOrigin";
 export interface ProjectMoonrakerFetchWire {readonly id: ProjectCounterWire;readonly url: ProjectEditTextWire;readonly method: ProjectEditTextWire;readonly headers: ProjectMoonrakerHeadersWire;readonly body: ProjectMoonrakerRequestBodyWire;readonly credentials: ProjectMoonrakerCredentialsModeWire;}
 export type ProjectMoonrakerBodyKindWire = "text" | "bytes";
 export interface ProjectMoonrakerReadBodyWire {readonly id: ProjectCounterWire;readonly fetch: ProjectCounterWire;readonly kind: ProjectMoonrakerBodyKindWire;}
-export interface ProjectMoonrakerSocketOpenWire {readonly id: ProjectCounterWire;readonly url: ProjectEditTextWire;}
+export interface ProjectMoonrakerSocketOpenWire {readonly id: ProjectCounterWire;readonly url: ProjectEditTextWire;readonly headers: ProjectMoonrakerHeadersWire;}
 export interface ProjectMoonrakerRandomWire {readonly id: ProjectCounterWire;}
 export interface ProjectMoonrakerSocketTextWire {readonly socket: ProjectCounterWire;readonly text: ProjectEditTextWire;}
 export interface ProjectMoonrakerSocketCloseWire {readonly socket: ProjectCounterWire;readonly code: ProjectCounterWire;readonly reason: ProjectEditTextWire;}
@@ -9549,15 +9773,15 @@ export interface ProjectConsoleLineRequestWire {readonly line: ProjectConsoleLin
 export interface ProjectConsoleNotificationRequestWire {readonly method: ProjectEditTextWire;readonly secrets: ProjectTextListWire;}
 export type ProjectConsoleLinesWire = readonly ProjectConsoleLineWire[];
 export interface ProjectConsoleRecentRequestWire {readonly lines: ProjectConsoleLinesWire;readonly limit: ProjectFiniteWire;}
-export type ProjectCameraServiceWire = "mjpegstreamer" | "mjpegstreamerAdaptive" | "uv4lMjpeg" | "hlsstream" | "ipstream" | "webrtcCamerastreamer" | "webrtcGo2rtc" | "webrtcMediamtx" | "unknown";
+export type ProjectCameraServiceWire = "mjpegstreamer" | "mjpegstreamerAdaptive" | "uv4lMjpeg" | "hlsstream" | "ipstream" | "webrtcCamerastreamer" | "webrtcGo2rtc" | "webrtcMediamtx" | "snapmakerMonitor" | "unknown";
 export interface ProjectPrinterCameraWire {readonly uid: ProjectPrinterReplyTextWire;readonly name: ProjectPrinterReplyTextWire;readonly service: ProjectCameraServiceWire;readonly enabled: ProjectFlagWire;readonly snapshotPath: ProjectOptionalPrinterReplyTextWire;readonly snapshotUrl: ProjectOptionalPrinterReplyTextWire;readonly streamPath: ProjectOptionalPrinterReplyTextWire;readonly targetFps: ProjectFiniteWire;readonly rotationDegrees: ProjectFiniteWire;readonly flipHorizontal: ProjectFlagWire;readonly flipVertical: ProjectFlagWire;readonly unsupportedReason: ProjectOptionalPrinterReplyTextWire;}
 export type ProjectPrinterCamerasWire = readonly ProjectPrinterCameraWire[];
-export interface ProjectCameraListRequestWire {readonly endpoint: ProjectOptionalTextWire;}
+export interface ProjectCameraListRequestWire {readonly endpoint: ProjectOptionalTextWire;readonly hasU1CameraMonitor: ProjectOptionalFlagWire;}
 export type ProjectCameraErrorCodeWire = "unavailable" | "noSnapshot" | "snapshotFailed" | "cancelled";
 export interface ProjectCameraFailureWire {readonly code: ProjectCameraErrorCodeWire;readonly message: ProjectPrinterReplyTextWire;}
 export interface ProjectCameraListFinishWire {readonly request: ProjectCameraListRequestWire;readonly outcome: ProjectPrinterExchangeOutcomeWire;}
 export type ProjectCameraListResultWire = {readonly cameras:ProjectPrinterCamerasWire} | {readonly failed:ProjectCameraFailureWire};
-export type ProjectCameraMechanismWire = "image" | "direct" | "transport";
+export type ProjectCameraMechanismWire = "image" | "direct" | "transport" | "snapmakerMonitor";
 export type ProjectOptionalCameraMechanismWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectCameraMechanismWire};
 export type ProjectCameraMechanismsWire = readonly ProjectCameraMechanismWire[];
 export interface ProjectCameraSnapshotRequestWire {readonly camera: ProjectPrinterCameraWire;readonly mechanism: ProjectOptionalCameraMechanismWire;}
@@ -9566,7 +9790,7 @@ export interface ProjectCameraDownloadWire {readonly path: ProjectPrinterReplyTe
 export type ProjectCameraSnapshotPlanWire = {readonly direct:ProjectCameraDirectFetchWire} | {readonly transport:ProjectCameraDownloadWire} | {readonly refused:ProjectCameraFailureWire};
 export type ProjectCameraSnapshotOutcomeWire = {readonly cancelled:ProjectEmptyWire} | {readonly status:ProjectFiniteWire} | {readonly timeout:ProjectEmptyWire} | {readonly unreachable:ProjectEditTextWire} | {readonly transport:ProjectOptionalMoonrakerErrorCodeWire};
 export interface ProjectCameraSnapshotFinishWire {readonly request: ProjectCameraSnapshotRequestWire;readonly outcome: ProjectCameraSnapshotOutcomeWire;}
-export interface ProjectCameraMechanismsRequestWire {readonly camera: ProjectPrinterCameraWire;readonly pageProtocol: ProjectOptionalTextWire;}
+export interface ProjectCameraMechanismsRequestWire {readonly camera: ProjectPrinterCameraWire;readonly pageProtocol: ProjectOptionalTextWire;readonly authenticated: ProjectOptionalFlagWire;}
 export interface ProjectCameraDescribeRequestWire {readonly camera: ProjectPrinterCameraWire;readonly route: ProjectOptionalCameraMechanismWire;readonly pageProtocol: ProjectOptionalTextWire;}
 export interface ProjectCameraFrameRequestWire {readonly camera: ProjectPrinterCameraWire;readonly nonce: ProjectEditTextWire;}
 export interface ProjectPrinterEntryWire {readonly id: ProjectEditTextWire;readonly name: ProjectEditTextWire;readonly host: ProjectEditTextWire;readonly port: ProjectFiniteWire;readonly capabilities: ProjectOptionalTextListWire;readonly toolCount: ProjectOptionalFiniteWire;}
@@ -9662,7 +9886,7 @@ export type ProjectExcludeObjectPolygonWire = readonly ProjectExcludeObjectPoint
 export interface ProjectExcludeObjectItemWire {readonly name: ProjectEditTextWire;readonly center: ProjectOptionalExcludeObjectPointWire;readonly polygon: ProjectExcludeObjectPolygonWire;readonly excluded: ProjectFlagWire;readonly current: ProjectFlagWire;}
 export type ProjectExcludeObjectItemsWire = readonly ProjectExcludeObjectItemWire[];
 export interface ProjectExcludeObjectStateWire {readonly available: ProjectFlagWire;readonly currentObject: ProjectOptionalTextWire;readonly hint: ProjectOptionalTextWire;readonly objects: ProjectExcludeObjectItemsWire;}
-export interface ProjectExcludeObjectCommandRequestWire {readonly printerEpoch: ProjectCounterWire;readonly jobFilename: ProjectOptionalTextWire;readonly objectName: ProjectEditTextWire;readonly observedState: ProjectExcludeObjectStateWire;readonly observedFilename: ProjectOptionalTextWire;readonly active: ProjectFlagWire;}
+export interface ProjectExcludeObjectCommandRequestWire {readonly printerEpoch: ProjectCounterWire;readonly jobFilename: ProjectOptionalTextWire;readonly objectName: ProjectEditTextWire;readonly observedState: ProjectExcludeObjectStateWire;readonly observedFilename: ProjectOptionalTextWire;readonly active: ProjectFlagWire;readonly busy: ProjectOptionalFlagWire;}
 export interface ProjectExcludeObjectCommandSendWire {readonly path: ProjectEditTextWire;readonly method: ProjectEditTextWire;readonly operation: ProjectEditTextWire;readonly gcode: ProjectEditTextWire;readonly objectName: ProjectEditTextWire;readonly printerEpoch: ProjectCounterWire;readonly jobFilename: ProjectEditTextWire;}
 export type ProjectExcludeObjectCommandPlanWire = {readonly send:ProjectExcludeObjectCommandSendWire} | {readonly refused:ProjectPrintJobCommandRefusalWire};
 export interface ProjectToolWeightWire {readonly toolIndex: ProjectCounterWire;readonly weightG: ProjectFiniteWire;}
@@ -10628,3 +10852,18 @@ export function encodeProjectShortPrimeTowerRequest(value:ProjectShortPrimeTower
 export function captureProjectShortPrimeTowerReply(value:unknown):ProjectShortPrimeTowerReplyWire { return captureIntent("ShortPrimeTowerReply",value,shapes,bulkLimits) as ProjectShortPrimeTowerReplyWire; }
 export function decodeProjectShortPrimeTowerReply(text:string):ProjectShortPrimeTowerReplyWire { return captureProjectShortPrimeTowerReply(parseIntentJson(text,bulkLimits)); }
 export function encodeProjectShortPrimeTowerReply(value:ProjectShortPrimeTowerReplyWire):string { return JSON.stringify(captureProjectShortPrimeTowerReply(value)); }
+export function captureProjectMoonrakerRpcRequest(value:unknown):ProjectMoonrakerRpcRequestWire { return captureIntent("MoonrakerRpcRequest",value,shapes,limits) as ProjectMoonrakerRpcRequestWire; }
+export function decodeProjectMoonrakerRpcRequest(text:string):ProjectMoonrakerRpcRequestWire { return captureProjectMoonrakerRpcRequest(parseIntentJson(text,limits)); }
+export function encodeProjectMoonrakerRpcRequest(value:ProjectMoonrakerRpcRequestWire):string { return JSON.stringify(captureProjectMoonrakerRpcRequest(value)); }
+export function captureProjectMoonrakerRpcReply(value:unknown):ProjectMoonrakerRpcReplyWire { return captureIntent("MoonrakerRpcReply",value,shapes,limits) as ProjectMoonrakerRpcReplyWire; }
+export function decodeProjectMoonrakerRpcReply(text:string):ProjectMoonrakerRpcReplyWire { return captureProjectMoonrakerRpcReply(parseIntentJson(text,limits)); }
+export function encodeProjectMoonrakerRpcReply(value:ProjectMoonrakerRpcReplyWire):string { return JSON.stringify(captureProjectMoonrakerRpcReply(value)); }
+export function captureProjectMoonrakerTransportSessionPolicy(value:unknown):ProjectMoonrakerTransportSessionPolicyWire { return captureIntent("MoonrakerTransportSessionPolicy",value,shapes,limits) as ProjectMoonrakerTransportSessionPolicyWire; }
+export function decodeProjectMoonrakerTransportSessionPolicy(text:string):ProjectMoonrakerTransportSessionPolicyWire { return captureProjectMoonrakerTransportSessionPolicy(parseIntentJson(text,limits)); }
+export function encodeProjectMoonrakerTransportSessionPolicy(value:ProjectMoonrakerTransportSessionPolicyWire):string { return JSON.stringify(captureProjectMoonrakerTransportSessionPolicy(value)); }
+export function captureProjectSubscriptionProfile(value:unknown):ProjectSubscriptionProfileWire { return captureIntent("SubscriptionProfile",value,shapes,limits) as ProjectSubscriptionProfileWire; }
+export function decodeProjectSubscriptionProfile(text:string):ProjectSubscriptionProfileWire { return captureProjectSubscriptionProfile(parseIntentJson(text,limits)); }
+export function encodeProjectSubscriptionProfile(value:ProjectSubscriptionProfileWire):string { return JSON.stringify(captureProjectSubscriptionProfile(value)); }
+export function captureProjectLiveMachineControlCommand(value:unknown):ProjectLiveMachineControlCommandWire { return captureIntent("LiveMachineControlCommand",value,shapes,limits) as ProjectLiveMachineControlCommandWire; }
+export function decodeProjectLiveMachineControlCommand(text:string):ProjectLiveMachineControlCommandWire { return captureProjectLiveMachineControlCommand(parseIntentJson(text,limits)); }
+export function encodeProjectLiveMachineControlCommand(value:ProjectLiveMachineControlCommandWire):string { return JSON.stringify(captureProjectLiveMachineControlCommand(value)); }

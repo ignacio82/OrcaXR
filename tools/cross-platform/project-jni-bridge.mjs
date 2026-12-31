@@ -1420,6 +1420,15 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     lease_current(lease) {
       return call("printerSessionLeaseCurrent", this.handle, lease);
     }
+    set_subscription_profile(profileJson) {
+      return call("printerSessionSetSubscriptionProfile", this.handle, profileJson);
+    }
+    submit_live_control(commandJson) {
+      return call("printerSessionSubmitLiveControl", this.handle, commandJson);
+    }
+    report_camera_monitor_unsupported() {
+      call("printerSessionReportCameraMonitorUnsupported", this.handle);
+    }
   }
   class MoonrakerTransport extends Handle {
     static configure(config) {
@@ -1502,6 +1511,12 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     }
     timer(timer, nowMs) {
       return call("moonrakerTransportTimer", this.handle, timer, nowMs);
+    }
+    call_rpc(requestJson, nowMs) {
+      return call("moonrakerTransportCallRpc", this.handle, requestJson, nowMs);
+    }
+    set_session_policy(policyJson, nowMs) {
+      return call("moonrakerTransportSetSessionPolicy", this.handle, policyJson, nowMs);
     }
   }
   class ToolUsageScanner extends Handle {

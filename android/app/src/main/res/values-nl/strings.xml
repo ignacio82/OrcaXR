@@ -114,4 +114,6 @@
     <string name="change_colors_apply">Toepassen</string>
     <string name="parametric_override_cancel">Annuleren</string>
     <string name="support_interface_mode_standard">Standaard</string>
+    <string name="device_live_clear_pause">Wissen</string>
+    <string name="device_exclude_cancel_instead">Print annuleren</string>
 </resources>

@@ -11,7 +11,7 @@ const MAX_CREDENTIAL_LENGTH = 4096;
 // Authorization header with or without its scheme, and a bare `Bearer <token>`. A token the
 // redactor does not know is struck as well, so a header echoed back by a server never survives.
 const CREDENTIAL_TEXT =
-  /\b(?:(?:bearer|x-api-key|api_key|access_token)\s*[:=]\s*\S+|authorization\s*[:=]\s*(?:(?:bearer|basic|digest|token)\s+)?\S+|bearer\s+\S+)/gi;
+  /\b(?:(?:bearer|x-api-key|api_key|access_token|token)\s*[:=]\s*\S+|authorization\s*[:=]\s*(?:(?:bearer|basic|digest|token)\s+)?\S+|bearer\s+\S+)/gi;
 
 /** Per-transport memory only. This class intentionally has no serialization API. */
 export class MoonrakerSessionCredentialStore {
@@ -65,8 +65,17 @@ export class MoonrakerSessionCredentialStore {
   }
 }
 
-export function redactMoonrakerDiagnostic(value: unknown, secrets: readonly string[] = []): unknown {
-  return redactValue(value, secrets.filter(Boolean), 0, new WeakSet<object>());
+export interface RedactDiagnosticOptions {
+  /** Opt-in per-key limits for depth-1 arrays (e.g. `{ log: 200 }` for DiagnosticsBundle). */
+  readonly topLevelArrayLimits?: Readonly<Record<string, number>>;
+}
+
+export function redactMoonrakerDiagnostic(
+  value: unknown,
+  secrets: readonly string[] = [],
+  options?: RedactDiagnosticOptions,
+): unknown {
+  return redactValue(value, secrets.filter(Boolean), 0, new WeakSet<object>(), options?.topLevelArrayLimits);
 }
 
 function normalizeCredential(value: string | undefined): string | undefined {
@@ -77,7 +86,14 @@ function normalizeCredential(value: string | undefined): string | undefined {
   return value;
 }
 
-function redactValue(value: unknown, secrets: readonly string[], depth: number, seen: WeakSet<object>): unknown {
+function redactValue(
+  value: unknown,
+  secrets: readonly string[],
+  depth: number,
+  seen: WeakSet<object>,
+  topLevelArrayLimits?: Readonly<Record<string, number>>,
+  key?: string,
+): unknown {
   if (depth > 5) return '<truncated>';
   if (typeof value === 'string') return redactString(value, secrets);
   if (typeof value === 'number' || typeof value === 'boolean' || value === null) return value;
@@ -87,12 +103,16 @@ function redactValue(value: unknown, secrets: readonly string[], depth: number, 
   seen.add(value);
 
   if (Array.isArray(value)) {
-    return value.slice(0, 32).map((entry) => redactValue(entry, secrets, depth + 1, seen));
+    const limit =
+      depth === 1 && key && topLevelArrayLimits && key in topLevelArrayLimits ? topLevelArrayLimits[key]! : 32;
+    return value.slice(0, limit).map((entry) => redactValue(entry, secrets, depth + 1, seen, topLevelArrayLimits));
   }
 
   const output: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value).slice(0, 64)) {
-    output[key] = SENSITIVE_KEY.test(key) ? '<redacted>' : redactValue(entry, secrets, depth + 1, seen);
+  for (const [entryKey, entry] of Object.entries(value).slice(0, 64)) {
+    output[entryKey] = SENSITIVE_KEY.test(entryKey)
+      ? '<redacted>'
+      : redactValue(entry, secrets, depth + 1, seen, topLevelArrayLimits, entryKey);
   }
   return output;
 }

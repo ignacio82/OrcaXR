@@ -214,6 +214,8 @@ pub fn ui_state(facts: &Facts, host: &wire::CapabilityHostState) -> UiState {
         gcode_ready: host.gcode_ready,
         preflight_blocked: host.preflight_blocked,
         printer_job_state: printer_job_state(&host.printer_job_state),
+        has_cavity_led: host.has_cavity_led,
+        has_pause_at_layer: host.has_pause_at_layer,
     }
 }
 

@@ -97,7 +97,7 @@ fn moonraker_policy_answers_as_the_browser_does() {
         failures.len(),
         failures.join("\n")
     );
-    assert_eq!(counts, [85, 180, 14, 192, 44, 11, 14, 49]);
+    assert_eq!(counts, [85, 180, 14, 196, 44, 13, 20, 49]);
 }
 
 /// A token the redactor was not handed still goes: an echoed Authorization

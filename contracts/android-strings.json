@@ -3313,6 +3313,87 @@
     },
     "short_prime_tower_verify_blocked_unverifiable": {
       "key": "ui.shortPrimeTower.verifyBlockedUnverifiable"
+    },
+    "action_printer_toggle_light": {
+      "key": "action.printer_toggle_light.label"
+    },
+    "action_hint_printer_toggle_light": {
+      "key": "action.printer_toggle_light.hint"
+    },
+    "action_printer_pause_after_layer": {
+      "key": "action.printer_pause_after_layer.label"
+    },
+    "action_hint_printer_pause_after_layer": {
+      "key": "action.printer_pause_after_layer.hint"
+    },
+    "device_live_controls_title": {
+      "key": "ui.liveControlPanel.title"
+    },
+    "device_live_u1_firmware_too_old": {
+      "key": "ui.liveControlPanel.u1FirmwareTooOld"
+    },
+    "device_live_heads_detail": {
+      "key": "ui.liveControlPanel.headsDetail"
+    },
+    "device_live_head_chip": {
+      "key": "ui.liveControlPanel.headChip",
+      "arguments": [
+        "index"
+      ]
+    },
+    "device_live_head_target": {
+      "key": "ui.liveControlPanel.headTarget",
+      "arguments": [
+        "index"
+      ]
+    },
+    "device_live_speed_label": {
+      "key": "ui.liveControlPanel.speedLabel"
+    },
+    "device_live_fan_label": {
+      "key": "ui.liveControlPanel.fanLabel"
+    },
+    "device_live_bed_temp_label": {
+      "key": "ui.liveControlPanel.bedTempLabel"
+    },
+    "device_live_temp_off": {
+      "key": "ui.liveControlPanel.tempOff"
+    },
+    "device_live_chamber_light": {
+      "key": "ui.liveControlPanel.chamberLight"
+    },
+    "device_live_pending": {
+      "key": "ui.liveControlPanel.pending"
+    },
+    "device_live_pause_after_layer": {
+      "key": "ui.liveControlPanel.pauseAfterLayer"
+    },
+    "device_live_clear_pause": {
+      "key": "ui.liveControlPanel.clearPause"
+    },
+    "device_live_pause_armed": {
+      "key": "ui.liveControlPanel.pauseArmed",
+      "arguments": [
+        "layer"
+      ]
+    },
+    "device_live_pause_idle": {
+      "key": "ui.liveControlPanel.pauseIdle"
+    },
+    "device_live_pause_dialog_title": {
+      "key": "ui.liveControlPanel.pauseDialogTitle"
+    },
+    "device_live_pause_dialog_desc": {
+      "key": "ui.liveControlPanel.pauseDialogDesc"
+    },
+    "device_live_layer_number_label": {
+      "key": "ui.liveControlPanel.layerNumberLabel"
+    },
+    "device_live_arm_pause": {
+      "key": "ui.liveControlPanel.armPause"
+    },
+    "device_exclude_cancel_instead": {
+      "key": "ui.printJobPanel.cancelPrintInstead"
     }
   },
   "english": [
@@ -4252,6 +4333,11 @@
       "resource": "wave_summary_on",
       "key": "ui.shortPrimeTower.toggleOn",
       "reason": "Wave overhangs summary label, not Short Prime Tower toggle."
+    },
+    {
+      "resource": "measure_clear",
+      "key": "ui.liveControlPanel.clearPause",
+      "reason": "Measure panel clear button clears measurements, not an armed pause-after-layer."
     }
   ]
 }

@@ -4266,10 +4266,10 @@ object ProjectIntents {
             is OptionalStartupSnapshot.Value -> w.field("value") { writeStartupSnapshot(w, v.value) }
         } }
     }
-    data class CapabilityHostState(val initialization: OptionalStartupSnapshot, val mode: WorkspaceMode, val simplifyPreviewing: Boolean, val calibrationSessionOpen: Boolean, val projectionHealthy: Boolean, val hasClipboard: Boolean, val isSlicing: Boolean, val gcodeReady: Boolean, val preflightBlocked: Boolean, val printerJobState: PrinterJobUiState)
+    data class CapabilityHostState(val initialization: OptionalStartupSnapshot, val mode: WorkspaceMode, val simplifyPreviewing: Boolean, val calibrationSessionOpen: Boolean, val projectionHealthy: Boolean, val hasClipboard: Boolean, val isSlicing: Boolean, val gcodeReady: Boolean, val preflightBlocked: Boolean, val printerJobState: PrinterJobUiState, val hasCavityLed: Boolean, val hasPauseAtLayer: Boolean)
     private fun readCapabilityHostState(v: Any): CapabilityHostState {
-        val obj = ProjectIntentJson.fields(v, setOf("initialization", "mode", "simplifyPreviewing", "calibrationSessionOpen", "projectionHealthy", "hasClipboard", "isSlicing", "gcodeReady", "preflightBlocked", "printerJobState"), false)
-        return CapabilityHostState(readOptionalStartupSnapshot(obj.get("initialization")), readWorkspaceMode(obj.get("mode")), readFlag(obj.get("simplifyPreviewing")), readFlag(obj.get("calibrationSessionOpen")), readFlag(obj.get("projectionHealthy")), readFlag(obj.get("hasClipboard")), readFlag(obj.get("isSlicing")), readFlag(obj.get("gcodeReady")), readFlag(obj.get("preflightBlocked")), readPrinterJobUiState(obj.get("printerJobState")))
+        val obj = ProjectIntentJson.fields(v, setOf("initialization", "mode", "simplifyPreviewing", "calibrationSessionOpen", "projectionHealthy", "hasClipboard", "isSlicing", "gcodeReady", "preflightBlocked", "printerJobState", "hasCavityLed", "hasPauseAtLayer"), false)
+        return CapabilityHostState(readOptionalStartupSnapshot(obj.get("initialization")), readWorkspaceMode(obj.get("mode")), readFlag(obj.get("simplifyPreviewing")), readFlag(obj.get("calibrationSessionOpen")), readFlag(obj.get("projectionHealthy")), readFlag(obj.get("hasClipboard")), readFlag(obj.get("isSlicing")), readFlag(obj.get("gcodeReady")), readFlag(obj.get("preflightBlocked")), readPrinterJobUiState(obj.get("printerJobState")), readFlag(obj.get("hasCavityLed")), readFlag(obj.get("hasPauseAtLayer")))
     }
     private fun writeCapabilityHostState(w: ProjectIntentWriter, v: CapabilityHostState) {
         w.obj {
@@ -4283,6 +4283,8 @@ object ProjectIntents {
             w.field("gcodeReady") { writeFlag(w, v.gcodeReady) }
             w.field("preflightBlocked") { writeFlag(w, v.preflightBlocked) }
             w.field("printerJobState") { writePrinterJobUiState(w, v.printerJobState) }
+            w.field("hasCavityLed") { writeFlag(w, v.hasCavityLed) }
+            w.field("hasPauseAtLayer") { writeFlag(w, v.hasPauseAtLayer) }
         }
     }
     data class CapabilityContextPage(val target: ActionContextTarget, val start: Long, val count: Long)
@@ -7901,10 +7903,131 @@ object ProjectIntents {
             is OptionalPrintJobTemperature.Value -> w.field("value") { writePrintJobTemperature(w, v.value) }
         } }
     }
-    data class PrintJobSnapshot(val state: PrintJobState, val klippyState: OptionalText, val filename: OptionalText, val virtualSdActive: OptionalFlag, val message: OptionalText, val progress: OptionalFinite, val currentLayer: OptionalFinite, val totalLayers: OptionalFinite, val printDurationS: OptionalFinite, val totalDurationS: OptionalFinite, val filamentUsedMm: OptionalFinite, val estimatedRemainingS: OptionalFinite, val extruder: OptionalPrintJobTemperature, val bed: OptionalPrintJobTemperature, val updatedAtMs: Double)
+    data class PrinterCapabilities(val headCount: Long, val hasMultiHead: Boolean, val hasU1ControlRpc: Boolean, val hasU1StartParameters: Boolean, val hasPauseAtLayer: Boolean, val cavityLedObject: OptionalText, val hasMotionReport: Boolean, val hasU1CameraMonitor: Boolean, val u1FirmwareTooOld: Boolean)
+    private fun readPrinterCapabilities(v: Any): PrinterCapabilities {
+        val obj = ProjectIntentJson.fields(v, setOf("headCount", "hasMultiHead", "hasU1ControlRpc", "hasU1StartParameters", "hasPauseAtLayer", "cavityLedObject", "hasMotionReport", "hasU1CameraMonitor", "u1FirmwareTooOld"), false)
+        return PrinterCapabilities(readCounter(obj.get("headCount")), readFlag(obj.get("hasMultiHead")), readFlag(obj.get("hasU1ControlRpc")), readFlag(obj.get("hasU1StartParameters")), readFlag(obj.get("hasPauseAtLayer")), readOptionalText(obj.get("cavityLedObject")), readFlag(obj.get("hasMotionReport")), readFlag(obj.get("hasU1CameraMonitor")), readFlag(obj.get("u1FirmwareTooOld")))
+    }
+    private fun writePrinterCapabilities(w: ProjectIntentWriter, v: PrinterCapabilities) {
+        w.obj {
+            w.field("headCount") { writeCounter(w, v.headCount) }
+            w.field("hasMultiHead") { writeFlag(w, v.hasMultiHead) }
+            w.field("hasU1ControlRpc") { writeFlag(w, v.hasU1ControlRpc) }
+            w.field("hasU1StartParameters") { writeFlag(w, v.hasU1StartParameters) }
+            w.field("hasPauseAtLayer") { writeFlag(w, v.hasPauseAtLayer) }
+            w.field("cavityLedObject") { writeOptionalText(w, v.cavityLedObject) }
+            w.field("hasMotionReport") { writeFlag(w, v.hasMotionReport) }
+            w.field("hasU1CameraMonitor") { writeFlag(w, v.hasU1CameraMonitor) }
+            w.field("u1FirmwareTooOld") { writeFlag(w, v.u1FirmwareTooOld) }
+        }
+    }
+    sealed interface OptionalPrinterCapabilities {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalPrinterCapabilities
+        data class Value(val value: ProjectIntents.PrinterCapabilities) : OptionalPrinterCapabilities
+    }
+    private fun readOptionalPrinterCapabilities(v: Any): OptionalPrinterCapabilities {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalPrinterCapabilities.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalPrinterCapabilities.Value(readPrinterCapabilities(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalPrinterCapabilities(w: ProjectIntentWriter, v: OptionalPrinterCapabilities) {
+        w.obj { when(v) {
+            is OptionalPrinterCapabilities.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalPrinterCapabilities.Value -> w.field("value") { writePrinterCapabilities(w, v.value) }
+        } }
+    }
+    enum class ToolHeadDocking {Unknown,Active,Parked}
+    private fun readToolHeadDocking(v: Any): ToolHeadDocking {
+        return when(v) {"unknown" -> ToolHeadDocking.Unknown;"active" -> ToolHeadDocking.Active;"parked" -> ToolHeadDocking.Parked; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeToolHeadDocking(w: ProjectIntentWriter, v: ToolHeadDocking) {
+        w.literal(when(v) {ToolHeadDocking.Unknown -> "unknown";ToolHeadDocking.Active -> "active";ToolHeadDocking.Parked -> "parked";})
+    }
+    data class ToolHeadStatus(val headIndex: Long, val actualC: OptionalFinite, val targetC: OptionalFinite, val docking: ToolHeadDocking, val switchCount: OptionalCounter, val filamentType: OptionalText, val colorRgba: OptionalText, val hasFilament: OptionalFlag)
+    private fun readToolHeadStatus(v: Any): ToolHeadStatus {
+        val obj = ProjectIntentJson.fields(v, setOf("headIndex", "actualC", "targetC", "docking", "switchCount", "filamentType", "colorRgba", "hasFilament"), false)
+        return ToolHeadStatus(readCounter(obj.get("headIndex")), readOptionalFinite(obj.get("actualC")), readOptionalFinite(obj.get("targetC")), readToolHeadDocking(obj.get("docking")), readOptionalCounter(obj.get("switchCount")), readOptionalText(obj.get("filamentType")), readOptionalText(obj.get("colorRgba")), readOptionalFlag(obj.get("hasFilament")))
+    }
+    private fun writeToolHeadStatus(w: ProjectIntentWriter, v: ToolHeadStatus) {
+        w.obj {
+            w.field("headIndex") { writeCounter(w, v.headIndex) }
+            w.field("actualC") { writeOptionalFinite(w, v.actualC) }
+            w.field("targetC") { writeOptionalFinite(w, v.targetC) }
+            w.field("docking") { writeToolHeadDocking(w, v.docking) }
+            w.field("switchCount") { writeOptionalCounter(w, v.switchCount) }
+            w.field("filamentType") { writeOptionalText(w, v.filamentType) }
+            w.field("colorRgba") { writeOptionalText(w, v.colorRgba) }
+            w.field("hasFilament") { writeOptionalFlag(w, v.hasFilament) }
+        }
+    }
+    private fun readToolHeadStatusList(v: Any): List<ToolHeadStatus> {
+        val array = ProjectIntentJson.list(v, 0, 16)
+        return List(array.length()) { readToolHeadStatus(array.get(it)) }
+    }
+    private fun writeToolHeadStatusList(w: ProjectIntentWriter, v: List<ToolHeadStatus>) {
+        w.array(v, 0, 16) { writeToolHeadStatus(w, it) }
+    }
+    sealed interface OptionalToolHeadStatusList {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalToolHeadStatusList
+        data class Value(val value: List<ProjectIntents.ToolHeadStatus>) : OptionalToolHeadStatusList
+    }
+    private fun readOptionalToolHeadStatusList(v: Any): OptionalToolHeadStatusList {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalToolHeadStatusList.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalToolHeadStatusList.Value(readToolHeadStatusList(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalToolHeadStatusList(w: ProjectIntentWriter, v: OptionalToolHeadStatusList) {
+        w.obj { when(v) {
+            is OptionalToolHeadStatusList.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalToolHeadStatusList.Value -> w.field("value") { writeToolHeadStatusList(w, v.value) }
+        } }
+    }
+    data class ToolHeadMappingEntry(val logicalSlot: Long, val physicalHead: Long)
+    private fun readToolHeadMappingEntry(v: Any): ToolHeadMappingEntry {
+        val obj = ProjectIntentJson.fields(v, setOf("logicalSlot", "physicalHead"), false)
+        return ToolHeadMappingEntry(readCounter(obj.get("logicalSlot")), readCounter(obj.get("physicalHead")))
+    }
+    private fun writeToolHeadMappingEntry(w: ProjectIntentWriter, v: ToolHeadMappingEntry) {
+        w.obj {
+            w.field("logicalSlot") { writeCounter(w, v.logicalSlot) }
+            w.field("physicalHead") { writeCounter(w, v.physicalHead) }
+        }
+    }
+    private fun readToolHeadMappingList(v: Any): List<ToolHeadMappingEntry> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readToolHeadMappingEntry(array.get(it)) }
+    }
+    private fun writeToolHeadMappingList(w: ProjectIntentWriter, v: List<ToolHeadMappingEntry>) {
+        w.array(v, 0, 32) { writeToolHeadMappingEntry(w, it) }
+    }
+    sealed interface OptionalToolHeadMappingList {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalToolHeadMappingList
+        data class Value(val value: List<ProjectIntents.ToolHeadMappingEntry>) : OptionalToolHeadMappingList
+    }
+    private fun readOptionalToolHeadMappingList(v: Any): OptionalToolHeadMappingList {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalToolHeadMappingList.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalToolHeadMappingList.Value(readToolHeadMappingList(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalToolHeadMappingList(w: ProjectIntentWriter, v: OptionalToolHeadMappingList) {
+        w.obj { when(v) {
+            is OptionalToolHeadMappingList.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalToolHeadMappingList.Value -> w.field("value") { writeToolHeadMappingList(w, v.value) }
+        } }
+    }
+    data class PrintJobSnapshot(val state: PrintJobState, val klippyState: OptionalText, val filename: OptionalText, val virtualSdActive: OptionalFlag, val message: OptionalText, val progress: OptionalFinite, val currentLayer: OptionalFinite, val totalLayers: OptionalFinite, val printDurationS: OptionalFinite, val totalDurationS: OptionalFinite, val filamentUsedMm: OptionalFinite, val estimatedRemainingS: OptionalFinite, val extruder: OptionalPrintJobTemperature, val bed: OptionalPrintJobTemperature, val updatedAtMs: Double, val capabilities: OptionalPrinterCapabilities, val heads: OptionalToolHeadStatusList, val filePosition: OptionalCounter, val activePhysicalHead: OptionalCounter, val speedFactor: OptionalFinite, val fanSpeed: OptionalFinite, val cavityLedOn: OptionalFlag, val pauseAfterLayer: OptionalCounter, val activeToolMap: OptionalToolHeadMappingList)
     private fun readPrintJobSnapshot(v: Any): PrintJobSnapshot {
-        val obj = ProjectIntentJson.fields(v, setOf("state", "klippyState", "filename", "virtualSdActive", "message", "progress", "currentLayer", "totalLayers", "printDurationS", "totalDurationS", "filamentUsedMm", "estimatedRemainingS", "extruder", "bed", "updatedAtMs"), false)
-        return PrintJobSnapshot(readPrintJobState(obj.get("state")), readOptionalText(obj.get("klippyState")), readOptionalText(obj.get("filename")), readOptionalFlag(obj.get("virtualSdActive")), readOptionalText(obj.get("message")), readOptionalFinite(obj.get("progress")), readOptionalFinite(obj.get("currentLayer")), readOptionalFinite(obj.get("totalLayers")), readOptionalFinite(obj.get("printDurationS")), readOptionalFinite(obj.get("totalDurationS")), readOptionalFinite(obj.get("filamentUsedMm")), readOptionalFinite(obj.get("estimatedRemainingS")), readOptionalPrintJobTemperature(obj.get("extruder")), readOptionalPrintJobTemperature(obj.get("bed")), readFinite(obj.get("updatedAtMs")))
+        val obj = ProjectIntentJson.fields(v, setOf("state", "klippyState", "filename", "virtualSdActive", "message", "progress", "currentLayer", "totalLayers", "printDurationS", "totalDurationS", "filamentUsedMm", "estimatedRemainingS", "extruder", "bed", "updatedAtMs", "capabilities", "heads", "filePosition", "activePhysicalHead", "speedFactor", "fanSpeed", "cavityLedOn", "pauseAfterLayer", "activeToolMap"), false)
+        return PrintJobSnapshot(readPrintJobState(obj.get("state")), readOptionalText(obj.get("klippyState")), readOptionalText(obj.get("filename")), readOptionalFlag(obj.get("virtualSdActive")), readOptionalText(obj.get("message")), readOptionalFinite(obj.get("progress")), readOptionalFinite(obj.get("currentLayer")), readOptionalFinite(obj.get("totalLayers")), readOptionalFinite(obj.get("printDurationS")), readOptionalFinite(obj.get("totalDurationS")), readOptionalFinite(obj.get("filamentUsedMm")), readOptionalFinite(obj.get("estimatedRemainingS")), readOptionalPrintJobTemperature(obj.get("extruder")), readOptionalPrintJobTemperature(obj.get("bed")), readFinite(obj.get("updatedAtMs")), readOptionalPrinterCapabilities(obj.get("capabilities")), readOptionalToolHeadStatusList(obj.get("heads")), readOptionalCounter(obj.get("filePosition")), readOptionalCounter(obj.get("activePhysicalHead")), readOptionalFinite(obj.get("speedFactor")), readOptionalFinite(obj.get("fanSpeed")), readOptionalFlag(obj.get("cavityLedOn")), readOptionalCounter(obj.get("pauseAfterLayer")), readOptionalToolHeadMappingList(obj.get("activeToolMap")))
     }
     private fun writePrintJobSnapshot(w: ProjectIntentWriter, v: PrintJobSnapshot) {
         w.obj {
@@ -7923,6 +8046,15 @@ object ProjectIntents {
             w.field("extruder") { writeOptionalPrintJobTemperature(w, v.extruder) }
             w.field("bed") { writeOptionalPrintJobTemperature(w, v.bed) }
             w.field("updatedAtMs") { writeFinite(w, v.updatedAtMs) }
+            w.field("capabilities") { writeOptionalPrinterCapabilities(w, v.capabilities) }
+            w.field("heads") { writeOptionalToolHeadStatusList(w, v.heads) }
+            w.field("filePosition") { writeOptionalCounter(w, v.filePosition) }
+            w.field("activePhysicalHead") { writeOptionalCounter(w, v.activePhysicalHead) }
+            w.field("speedFactor") { writeOptionalFinite(w, v.speedFactor) }
+            w.field("fanSpeed") { writeOptionalFinite(w, v.fanSpeed) }
+            w.field("cavityLedOn") { writeOptionalFlag(w, v.cavityLedOn) }
+            w.field("pauseAfterLayer") { writeOptionalCounter(w, v.pauseAfterLayer) }
+            w.field("activeToolMap") { writeOptionalToolHeadMappingList(w, v.activeToolMap) }
         }
     }
     sealed interface OptionalPrintJobSnapshot {
@@ -9008,10 +9140,10 @@ object ProjectIntents {
             w.field("state") { writePrintWorkflowState(w, v.state) }
         }
     }
-    data class PrinterSelection(val id: List<Int>, val name: OptionalText, val endpoint: List<Int>, val port: Long, val apiKey: OptionalText)
+    data class PrinterSelection(val id: List<Int>, val name: OptionalText, val endpoint: List<Int>, val port: Long, val apiKey: OptionalText, val enableExtendedCapabilities: OptionalFlag)
     private fun readPrinterSelection(v: Any): PrinterSelection {
-        val obj = ProjectIntentJson.fields(v, setOf("id", "name", "endpoint", "port", "apiKey"), false)
-        return PrinterSelection(readEditText(obj.get("id")), readOptionalText(obj.get("name")), readEditText(obj.get("endpoint")), readCounter(obj.get("port")), readOptionalText(obj.get("apiKey")))
+        val obj = ProjectIntentJson.fields(v, setOf("id", "name", "endpoint", "port", "apiKey", "enableExtendedCapabilities"), false)
+        return PrinterSelection(readEditText(obj.get("id")), readOptionalText(obj.get("name")), readEditText(obj.get("endpoint")), readCounter(obj.get("port")), readOptionalText(obj.get("apiKey")), readOptionalFlag(obj.get("enableExtendedCapabilities")))
     }
     private fun writePrinterSelection(w: ProjectIntentWriter, v: PrinterSelection) {
         w.obj {
@@ -9020,6 +9152,7 @@ object ProjectIntents {
             w.field("endpoint") { writeEditText(w, v.endpoint) }
             w.field("port") { writeCounter(w, v.port) }
             w.field("apiKey") { writeOptionalText(w, v.apiKey) }
+            w.field("enableExtendedCapabilities") { writeOptionalFlag(w, v.enableExtendedCapabilities) }
         }
     }
     enum class ConnectionStatus {Disconnected,Connecting,Connected,Reconnecting,Error}
@@ -9029,16 +9162,17 @@ object ProjectIntents {
     private fun writeConnectionStatus(w: ProjectIntentWriter, v: ConnectionStatus) {
         w.literal(when(v) {ConnectionStatus.Disconnected -> "disconnected";ConnectionStatus.Connecting -> "connecting";ConnectionStatus.Connected -> "connected";ConnectionStatus.Reconnecting -> "reconnecting";ConnectionStatus.Error -> "error";})
     }
-    data class ConnectionSignal(val status: ConnectionStatus, val generation: Long, val socketEpoch: OptionalCounter)
+    data class ConnectionSignal(val status: ConnectionStatus, val generation: Long, val socketEpoch: OptionalCounter, val serverComponents: OptionalTextList)
     private fun readConnectionSignal(v: Any): ConnectionSignal {
-        val obj = ProjectIntentJson.fields(v, setOf("status", "generation", "socketEpoch"), false)
-        return ConnectionSignal(readConnectionStatus(obj.get("status")), readCounter(obj.get("generation")), readOptionalCounter(obj.get("socketEpoch")))
+        val obj = ProjectIntentJson.fields(v, setOf("status", "generation", "socketEpoch", "serverComponents"), false)
+        return ConnectionSignal(readConnectionStatus(obj.get("status")), readCounter(obj.get("generation")), readOptionalCounter(obj.get("socketEpoch")), readOptionalTextList(obj.get("serverComponents")))
     }
     private fun writeConnectionSignal(w: ProjectIntentWriter, v: ConnectionSignal) {
         w.obj {
             w.field("status") { writeConnectionStatus(w, v.status) }
             w.field("generation") { writeCounter(w, v.generation) }
             w.field("socketEpoch") { writeOptionalCounter(w, v.socketEpoch) }
+            w.field("serverComponents") { writeOptionalTextList(w, v.serverComponents) }
         }
     }
     data class PrintJobIdentity(val jobId: List<Int>, val startedAt: Double, val filename: List<Int>, val size: Double, val modified: Double)
@@ -9202,21 +9336,170 @@ object ProjectIntents {
             w.field("command") { writePrintJobCommand(w, v.command) }
         }
     }
+    data class MoonrakerSubscriptionEntry(val name: List<Int>, val fields: OptionalTextList)
+    private fun readMoonrakerSubscriptionEntry(v: Any): MoonrakerSubscriptionEntry {
+        val obj = ProjectIntentJson.fields(v, setOf("name", "fields"), false)
+        return MoonrakerSubscriptionEntry(readEditText(obj.get("name")), readOptionalTextList(obj.get("fields")))
+    }
+    private fun writeMoonrakerSubscriptionEntry(w: ProjectIntentWriter, v: MoonrakerSubscriptionEntry) {
+        w.obj {
+            w.field("name") { writeEditText(w, v.name) }
+            w.field("fields") { writeOptionalTextList(w, v.fields) }
+        }
+    }
+    private fun readMoonrakerObjectSubscription(v: Any): List<MoonrakerSubscriptionEntry> {
+        val array = ProjectIntentJson.list(v, 0, 256)
+        return List(array.length()) { readMoonrakerSubscriptionEntry(array.get(it)) }
+    }
+    private fun writeMoonrakerObjectSubscription(w: ProjectIntentWriter, v: List<MoonrakerSubscriptionEntry>) {
+        w.array(v, 0, 256) { writeMoonrakerSubscriptionEntry(w, it) }
+    }
+    private fun readRpcMethodText(v: Any): List<Int> {
+        val array = ProjectIntentJson.list(v, 1, 128)
+        return List(array.length()) { readUnit(array.get(it)) }
+    }
+    private fun writeRpcMethodText(w: ProjectIntentWriter, v: List<Int>) {
+        w.array(v, 1, 128) { writeUnit(w, it) }
+    }
+    private fun readRpcIdText(v: Any): List<Int> {
+        val array = ProjectIntentJson.list(v, 1, 64)
+        return List(array.length()) { readUnit(array.get(it)) }
+    }
+    private fun writeRpcIdText(w: ProjectIntentWriter, v: List<Int>) {
+        w.array(v, 1, 64) { writeUnit(w, it) }
+    }
+    private fun readRpcParamsText(v: Any): List<Int> {
+        val array = ProjectIntentJson.list(v, 0, 4096)
+        return List(array.length()) { readUnit(array.get(it)) }
+    }
+    private fun writeRpcParamsText(w: ProjectIntentWriter, v: List<Int>) {
+        w.array(v, 0, 4096) { writeUnit(w, it) }
+    }
+    data class MoonrakerRpcRequest(val method: List<Int>, val paramsJson: List<Int>, val timeoutMs: OptionalFinite)
+    private fun readMoonrakerRpcRequest(v: Any): MoonrakerRpcRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("method", "paramsJson", "timeoutMs"), false)
+        return MoonrakerRpcRequest(readRpcMethodText(obj.get("method")), readRpcParamsText(obj.get("paramsJson")), readOptionalFinite(obj.get("timeoutMs")))
+    }
+    private fun writeMoonrakerRpcRequest(w: ProjectIntentWriter, v: MoonrakerRpcRequest) {
+        w.obj {
+            w.field("method") { writeRpcMethodText(w, v.method) }
+            w.field("paramsJson") { writeRpcParamsText(w, v.paramsJson) }
+            w.field("timeoutMs") { writeOptionalFinite(w, v.timeoutMs) }
+        }
+    }
+    data class PrinterSessionRpc(val transport: Long, val epoch: Long, val request: MoonrakerRpcRequest)
+    private fun readPrinterSessionRpc(v: Any): PrinterSessionRpc {
+        val obj = ProjectIntentJson.fields(v, setOf("transport", "epoch", "request"), false)
+        return PrinterSessionRpc(readCounter(obj.get("transport")), readCounter(obj.get("epoch")), readMoonrakerRpcRequest(obj.get("request")))
+    }
+    private fun writePrinterSessionRpc(w: ProjectIntentWriter, v: PrinterSessionRpc) {
+        w.obj {
+            w.field("transport") { writeCounter(w, v.transport) }
+            w.field("epoch") { writeCounter(w, v.epoch) }
+            w.field("request") { writeMoonrakerRpcRequest(w, v.request) }
+        }
+    }
+    data class PrinterSessionSubscription(val transport: Long, val epoch: Long, val entries: List<MoonrakerSubscriptionEntry>)
+    private fun readPrinterSessionSubscription(v: Any): PrinterSessionSubscription {
+        val obj = ProjectIntentJson.fields(v, setOf("transport", "epoch", "entries"), false)
+        return PrinterSessionSubscription(readCounter(obj.get("transport")), readCounter(obj.get("epoch")), readMoonrakerObjectSubscription(obj.get("entries")))
+    }
+    private fun writePrinterSessionSubscription(w: ProjectIntentWriter, v: PrinterSessionSubscription) {
+        w.obj {
+            w.field("transport") { writeCounter(w, v.transport) }
+            w.field("epoch") { writeCounter(w, v.epoch) }
+            w.field("entries") { writeMoonrakerObjectSubscription(w, v.entries) }
+        }
+    }
+    data class RpcFailure(val code: OptionalFinite, val detail: OptionalText)
+    private fun readRpcFailure(v: Any): RpcFailure {
+        val obj = ProjectIntentJson.fields(v, setOf("code", "detail"), false)
+        return RpcFailure(readOptionalFinite(obj.get("code")), readOptionalText(obj.get("detail")))
+    }
+    private fun writeRpcFailure(w: ProjectIntentWriter, v: RpcFailure) {
+        w.obj {
+            w.field("code") { writeOptionalFinite(w, v.code) }
+            w.field("detail") { writeOptionalText(w, v.detail) }
+        }
+    }
+    data class HeadTempSetpoint(val headIndex: Long, val targetC: Double)
+    private fun readHeadTempSetpoint(v: Any): HeadTempSetpoint {
+        val obj = ProjectIntentJson.fields(v, setOf("headIndex", "targetC"), false)
+        return HeadTempSetpoint(readCounter(obj.get("headIndex")), readFinite(obj.get("targetC")))
+    }
+    private fun writeHeadTempSetpoint(w: ProjectIntentWriter, v: HeadTempSetpoint) {
+        w.obj {
+            w.field("headIndex") { writeCounter(w, v.headIndex) }
+            w.field("targetC") { writeFinite(w, v.targetC) }
+        }
+    }
+    enum class SubscriptionProfile {Foreground,LiveTwin,BackgroundAlert}
+    private fun readSubscriptionProfile(v: Any): SubscriptionProfile {
+        return when(v) {"foreground" -> SubscriptionProfile.Foreground;"liveTwin" -> SubscriptionProfile.LiveTwin;"backgroundAlert" -> SubscriptionProfile.BackgroundAlert; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSubscriptionProfile(w: ProjectIntentWriter, v: SubscriptionProfile) {
+        w.literal(when(v) {SubscriptionProfile.Foreground -> "foreground";SubscriptionProfile.LiveTwin -> "liveTwin";SubscriptionProfile.BackgroundAlert -> "backgroundAlert";})
+    }
+    sealed interface LiveMachineControlCommand {
+        data class SetSpeedPercent(val value: Double) : LiveMachineControlCommand
+        data class SetFanPercent(val value: Double) : LiveMachineControlCommand
+        data class SetHeadTemp(val value: ProjectIntents.HeadTempSetpoint) : LiveMachineControlCommand
+        data class SetBedTemp(val value: Double) : LiveMachineControlCommand
+        data class SetCavityLight(val value: Boolean) : LiveMachineControlCommand
+        data class SetPauseAfterLayer(val value: ProjectIntents.OptionalCounter) : LiveMachineControlCommand
+    }
+    private fun readLiveMachineControlCommand(v: Any): LiveMachineControlCommand {
+        val obj = ProjectIntentJson.fields(v, setOf("setSpeedPercent", "setFanPercent", "setHeadTemp", "setBedTemp", "setCavityLight", "setPauseAfterLayer"), true)
+        return when(val key = obj.keys().next()) {
+            "setSpeedPercent" -> LiveMachineControlCommand.SetSpeedPercent(readFinite(obj.get(key)))
+            "setFanPercent" -> LiveMachineControlCommand.SetFanPercent(readFinite(obj.get(key)))
+            "setHeadTemp" -> LiveMachineControlCommand.SetHeadTemp(readHeadTempSetpoint(obj.get(key)))
+            "setBedTemp" -> LiveMachineControlCommand.SetBedTemp(readFinite(obj.get(key)))
+            "setCavityLight" -> LiveMachineControlCommand.SetCavityLight(readFlag(obj.get(key)))
+            "setPauseAfterLayer" -> LiveMachineControlCommand.SetPauseAfterLayer(readOptionalCounter(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeLiveMachineControlCommand(w: ProjectIntentWriter, v: LiveMachineControlCommand) {
+        w.obj { when(v) {
+            is LiveMachineControlCommand.SetSpeedPercent -> w.field("setSpeedPercent") { writeFinite(w, v.value) }
+            is LiveMachineControlCommand.SetFanPercent -> w.field("setFanPercent") { writeFinite(w, v.value) }
+            is LiveMachineControlCommand.SetHeadTemp -> w.field("setHeadTemp") { writeHeadTempSetpoint(w, v.value) }
+            is LiveMachineControlCommand.SetBedTemp -> w.field("setBedTemp") { writeFinite(w, v.value) }
+            is LiveMachineControlCommand.SetCavityLight -> w.field("setCavityLight") { writeFlag(w, v.value) }
+            is LiveMachineControlCommand.SetPauseAfterLayer -> w.field("setPauseAfterLayer") { writeOptionalCounter(w, v.value) }
+        } }
+    }
+    data class MoonrakerTransportSessionPolicy(val heartbeatIntervalMs: OptionalFinite, val unboundedReconnect: Boolean)
+    private fun readMoonrakerTransportSessionPolicy(v: Any): MoonrakerTransportSessionPolicy {
+        val obj = ProjectIntentJson.fields(v, setOf("heartbeatIntervalMs", "unboundedReconnect"), false)
+        return MoonrakerTransportSessionPolicy(readOptionalFinite(obj.get("heartbeatIntervalMs")), readFlag(obj.get("unboundedReconnect")))
+    }
+    private fun writeMoonrakerTransportSessionPolicy(w: ProjectIntentWriter, v: MoonrakerTransportSessionPolicy) {
+        w.obj {
+            w.field("heartbeatIntervalMs") { writeOptionalFinite(w, v.heartbeatIntervalMs) }
+            w.field("unboundedReconnect") { writeFlag(w, v.unboundedReconnect) }
+        }
+    }
     sealed interface PrinterSessionEffect {
         data class OpenTransport(val value: ProjectIntents.PrinterTransportOpen) : PrinterSessionEffect
         data class Connect(val value: ProjectIntents.PrinterTransportRef) : PrinterSessionEffect
         data class Request(val value: ProjectIntents.PrinterSessionRequest) : PrinterSessionEffect
         data class Recovery(val value: ProjectIntents.PrinterSessionRecovery) : PrinterSessionEffect
         data class ConfirmCommand(val value: ProjectIntents.PrintJobCommandIntent) : PrinterSessionEffect
+        data class CallRpc(val value: ProjectIntents.PrinterSessionRpc) : PrinterSessionEffect
+        data class SetSubscription(val value: ProjectIntents.PrinterSessionSubscription) : PrinterSessionEffect
     }
     private fun readPrinterSessionEffect(v: Any): PrinterSessionEffect {
-        val obj = ProjectIntentJson.fields(v, setOf("openTransport", "connect", "request", "recovery", "confirmCommand"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("openTransport", "connect", "request", "recovery", "confirmCommand", "callRpc", "setSubscription"), true)
         return when(val key = obj.keys().next()) {
             "openTransport" -> PrinterSessionEffect.OpenTransport(readPrinterTransportOpen(obj.get(key)))
             "connect" -> PrinterSessionEffect.Connect(readPrinterTransportRef(obj.get(key)))
             "request" -> PrinterSessionEffect.Request(readPrinterSessionRequest(obj.get(key)))
             "recovery" -> PrinterSessionEffect.Recovery(readPrinterSessionRecovery(obj.get(key)))
             "confirmCommand" -> PrinterSessionEffect.ConfirmCommand(readPrintJobCommandIntent(obj.get(key)))
+            "callRpc" -> PrinterSessionEffect.CallRpc(readPrinterSessionRpc(obj.get(key)))
+            "setSubscription" -> PrinterSessionEffect.SetSubscription(readPrinterSessionSubscription(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -9227,6 +9510,8 @@ object ProjectIntents {
             is PrinterSessionEffect.Request -> w.field("request") { writePrinterSessionRequest(w, v.value) }
             is PrinterSessionEffect.Recovery -> w.field("recovery") { writePrinterSessionRecovery(w, v.value) }
             is PrinterSessionEffect.ConfirmCommand -> w.field("confirmCommand") { writePrintJobCommandIntent(w, v.value) }
+            is PrinterSessionEffect.CallRpc -> w.field("callRpc") { writePrinterSessionRpc(w, v.value) }
+            is PrinterSessionEffect.SetSubscription -> w.field("setSubscription") { writePrinterSessionSubscription(w, v.value) }
         } }
     }
     data class PrinterSessionPendingEffect(val id: Long, val effect: PrinterSessionEffect)
@@ -9252,14 +9537,18 @@ object ProjectIntents {
         data class Connected(val value: ProjectIntents.Empty) : PrinterSessionOutcome
         data class Failed(val value: ProjectIntents.TransportFailure) : PrinterSessionOutcome
         data class Confirmed(val value: Boolean) : PrinterSessionOutcome
+        data class Done(val value: ProjectIntents.Empty) : PrinterSessionOutcome
+        data class RpcFailed(val value: ProjectIntents.RpcFailure) : PrinterSessionOutcome
     }
     private fun readPrinterSessionOutcome(v: Any): PrinterSessionOutcome {
-        val obj = ProjectIntentJson.fields(v, setOf("state", "connected", "failed", "confirmed"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("state", "connected", "failed", "confirmed", "done", "rpcFailed"), true)
         return when(val key = obj.keys().next()) {
             "state" -> PrinterSessionOutcome.State(readConnectionSignal(obj.get(key)))
             "connected" -> PrinterSessionOutcome.Connected(readEmpty(obj.get(key)))
             "failed" -> PrinterSessionOutcome.Failed(readTransportFailure(obj.get(key)))
             "confirmed" -> PrinterSessionOutcome.Confirmed(readFlag(obj.get(key)))
+            "done" -> PrinterSessionOutcome.Done(readEmpty(obj.get(key)))
+            "rpcFailed" -> PrinterSessionOutcome.RpcFailed(readRpcFailure(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -9269,6 +9558,8 @@ object ProjectIntents {
             is PrinterSessionOutcome.Connected -> w.field("connected") { writeEmpty(w, v.value) }
             is PrinterSessionOutcome.Failed -> w.field("failed") { writeTransportFailure(w, v.value) }
             is PrinterSessionOutcome.Confirmed -> w.field("confirmed") { writeFlag(w, v.value) }
+            is PrinterSessionOutcome.Done -> w.field("done") { writeEmpty(w, v.value) }
+            is PrinterSessionOutcome.RpcFailed -> w.field("rpcFailed") { writeRpcFailure(w, v.value) }
         } }
     }
     sealed interface PrinterTaskResult {
@@ -9679,10 +9970,10 @@ object ProjectIntents {
             is MoonrakerHandshakeReply.Refused -> w.field("refused") { writeMoonrakerTransportFault(w, v.value) }
         } }
     }
-    data class MoonrakerReconnectPolicyInput(val initialDelayMs: OptionalFinite, val maximumDelayMs: OptionalFinite, val maximumAttempts: OptionalFinite, val jitterRatio: OptionalFinite)
+    data class MoonrakerReconnectPolicyInput(val initialDelayMs: OptionalFinite, val maximumDelayMs: OptionalFinite, val maximumAttempts: OptionalFinite, val jitterRatio: OptionalFinite, val unboundedReconnect: OptionalFlag)
     private fun readMoonrakerReconnectPolicyInput(v: Any): MoonrakerReconnectPolicyInput {
-        val obj = ProjectIntentJson.fields(v, setOf("initialDelayMs", "maximumDelayMs", "maximumAttempts", "jitterRatio"), false)
-        return MoonrakerReconnectPolicyInput(readOptionalFinite(obj.get("initialDelayMs")), readOptionalFinite(obj.get("maximumDelayMs")), readOptionalFinite(obj.get("maximumAttempts")), readOptionalFinite(obj.get("jitterRatio")))
+        val obj = ProjectIntentJson.fields(v, setOf("initialDelayMs", "maximumDelayMs", "maximumAttempts", "jitterRatio", "unboundedReconnect"), false)
+        return MoonrakerReconnectPolicyInput(readOptionalFinite(obj.get("initialDelayMs")), readOptionalFinite(obj.get("maximumDelayMs")), readOptionalFinite(obj.get("maximumAttempts")), readOptionalFinite(obj.get("jitterRatio")), readOptionalFlag(obj.get("unboundedReconnect")))
     }
     private fun writeMoonrakerReconnectPolicyInput(w: ProjectIntentWriter, v: MoonrakerReconnectPolicyInput) {
         w.obj {
@@ -9690,12 +9981,13 @@ object ProjectIntents {
             w.field("maximumDelayMs") { writeOptionalFinite(w, v.maximumDelayMs) }
             w.field("maximumAttempts") { writeOptionalFinite(w, v.maximumAttempts) }
             w.field("jitterRatio") { writeOptionalFinite(w, v.jitterRatio) }
+            w.field("unboundedReconnect") { writeOptionalFlag(w, v.unboundedReconnect) }
         }
     }
-    data class MoonrakerReconnectPolicy(val initialDelayMs: Double, val maximumDelayMs: Double, val maximumAttempts: Double, val jitterRatio: Double)
+    data class MoonrakerReconnectPolicy(val initialDelayMs: Double, val maximumDelayMs: Double, val maximumAttempts: Double, val jitterRatio: Double, val unboundedReconnect: Boolean)
     private fun readMoonrakerReconnectPolicy(v: Any): MoonrakerReconnectPolicy {
-        val obj = ProjectIntentJson.fields(v, setOf("initialDelayMs", "maximumDelayMs", "maximumAttempts", "jitterRatio"), false)
-        return MoonrakerReconnectPolicy(readFinite(obj.get("initialDelayMs")), readFinite(obj.get("maximumDelayMs")), readFinite(obj.get("maximumAttempts")), readFinite(obj.get("jitterRatio")))
+        val obj = ProjectIntentJson.fields(v, setOf("initialDelayMs", "maximumDelayMs", "maximumAttempts", "jitterRatio", "unboundedReconnect"), false)
+        return MoonrakerReconnectPolicy(readFinite(obj.get("initialDelayMs")), readFinite(obj.get("maximumDelayMs")), readFinite(obj.get("maximumAttempts")), readFinite(obj.get("jitterRatio")), readFlag(obj.get("unboundedReconnect")))
     }
     private fun writeMoonrakerReconnectPolicy(w: ProjectIntentWriter, v: MoonrakerReconnectPolicy) {
         w.obj {
@@ -9703,6 +9995,7 @@ object ProjectIntents {
             w.field("maximumDelayMs") { writeFinite(w, v.maximumDelayMs) }
             w.field("maximumAttempts") { writeFinite(w, v.maximumAttempts) }
             w.field("jitterRatio") { writeFinite(w, v.jitterRatio) }
+            w.field("unboundedReconnect") { writeFlag(w, v.unboundedReconnect) }
         }
     }
     sealed interface MoonrakerReconnectPolicyReply {
@@ -9734,24 +10027,6 @@ object ProjectIntents {
             w.field("policy") { writeMoonrakerReconnectPolicy(w, v.policy) }
             w.field("random") { writeFinite(w, v.random) }
         }
-    }
-    data class MoonrakerSubscriptionEntry(val name: List<Int>, val fields: OptionalTextList)
-    private fun readMoonrakerSubscriptionEntry(v: Any): MoonrakerSubscriptionEntry {
-        val obj = ProjectIntentJson.fields(v, setOf("name", "fields"), false)
-        return MoonrakerSubscriptionEntry(readEditText(obj.get("name")), readOptionalTextList(obj.get("fields")))
-    }
-    private fun writeMoonrakerSubscriptionEntry(w: ProjectIntentWriter, v: MoonrakerSubscriptionEntry) {
-        w.obj {
-            w.field("name") { writeEditText(w, v.name) }
-            w.field("fields") { writeOptionalTextList(w, v.fields) }
-        }
-    }
-    private fun readMoonrakerObjectSubscription(v: Any): List<MoonrakerSubscriptionEntry> {
-        val array = ProjectIntentJson.list(v, 0, 256)
-        return List(array.length()) { readMoonrakerSubscriptionEntry(array.get(it)) }
-    }
-    private fun writeMoonrakerObjectSubscription(w: ProjectIntentWriter, v: List<MoonrakerSubscriptionEntry>) {
-        w.array(v, 0, 256) { writeMoonrakerSubscriptionEntry(w, it) }
     }
     sealed interface MoonrakerSubscriptionReply {
         data class Subscription(val value: List<ProjectIntents.MoonrakerSubscriptionEntry>) : MoonrakerSubscriptionReply
@@ -9801,10 +10076,10 @@ object ProjectIntents {
             is MoonrakerCheckReply.Refused -> w.field("refused") { writeMoonrakerTransportFault(w, v.value) }
         } }
     }
-    data class MoonrakerTransportConfig(val endpoint: List<Int>, val defaultPort: OptionalFinite, val sameOriginProxy: OptionalText, val pageOrigin: OptionalText, val versionPolicy: MoonrakerVersionPolicyInput, val clientName: OptionalText, val clientVersion: OptionalText, val requestTimeoutMs: OptionalFinite, val socketOpenTimeoutMs: OptionalFinite, val heartbeatIntervalMs: OptionalFinite, val heartbeatTimeoutMs: OptionalFinite, val reconnect: MoonrakerReconnectPolicyInput)
+    data class MoonrakerTransportConfig(val endpoint: List<Int>, val defaultPort: OptionalFinite, val sameOriginProxy: OptionalText, val pageOrigin: OptionalText, val versionPolicy: MoonrakerVersionPolicyInput, val clientName: OptionalText, val clientVersion: OptionalText, val requestTimeoutMs: OptionalFinite, val socketOpenTimeoutMs: OptionalFinite, val heartbeatIntervalMs: OptionalFinite, val heartbeatTimeoutMs: OptionalFinite, val reconnect: MoonrakerReconnectPolicyInput, val enableExtendedCapabilities: OptionalFlag, val supportsSocketHeaders: OptionalFlag)
     private fun readMoonrakerTransportConfig(v: Any): MoonrakerTransportConfig {
-        val obj = ProjectIntentJson.fields(v, setOf("endpoint", "defaultPort", "sameOriginProxy", "pageOrigin", "versionPolicy", "clientName", "clientVersion", "requestTimeoutMs", "socketOpenTimeoutMs", "heartbeatIntervalMs", "heartbeatTimeoutMs", "reconnect"), false)
-        return MoonrakerTransportConfig(readEditText(obj.get("endpoint")), readOptionalFinite(obj.get("defaultPort")), readOptionalText(obj.get("sameOriginProxy")), readOptionalText(obj.get("pageOrigin")), readMoonrakerVersionPolicyInput(obj.get("versionPolicy")), readOptionalText(obj.get("clientName")), readOptionalText(obj.get("clientVersion")), readOptionalFinite(obj.get("requestTimeoutMs")), readOptionalFinite(obj.get("socketOpenTimeoutMs")), readOptionalFinite(obj.get("heartbeatIntervalMs")), readOptionalFinite(obj.get("heartbeatTimeoutMs")), readMoonrakerReconnectPolicyInput(obj.get("reconnect")))
+        val obj = ProjectIntentJson.fields(v, setOf("endpoint", "defaultPort", "sameOriginProxy", "pageOrigin", "versionPolicy", "clientName", "clientVersion", "requestTimeoutMs", "socketOpenTimeoutMs", "heartbeatIntervalMs", "heartbeatTimeoutMs", "reconnect", "enableExtendedCapabilities", "supportsSocketHeaders"), false)
+        return MoonrakerTransportConfig(readEditText(obj.get("endpoint")), readOptionalFinite(obj.get("defaultPort")), readOptionalText(obj.get("sameOriginProxy")), readOptionalText(obj.get("pageOrigin")), readMoonrakerVersionPolicyInput(obj.get("versionPolicy")), readOptionalText(obj.get("clientName")), readOptionalText(obj.get("clientVersion")), readOptionalFinite(obj.get("requestTimeoutMs")), readOptionalFinite(obj.get("socketOpenTimeoutMs")), readOptionalFinite(obj.get("heartbeatIntervalMs")), readOptionalFinite(obj.get("heartbeatTimeoutMs")), readMoonrakerReconnectPolicyInput(obj.get("reconnect")), readOptionalFlag(obj.get("enableExtendedCapabilities")), readOptionalFlag(obj.get("supportsSocketHeaders")))
     }
     private fun writeMoonrakerTransportConfig(w: ProjectIntentWriter, v: MoonrakerTransportConfig) {
         w.obj {
@@ -9820,6 +10095,8 @@ object ProjectIntents {
             w.field("heartbeatIntervalMs") { writeOptionalFinite(w, v.heartbeatIntervalMs) }
             w.field("heartbeatTimeoutMs") { writeOptionalFinite(w, v.heartbeatTimeoutMs) }
             w.field("reconnect") { writeMoonrakerReconnectPolicyInput(w, v.reconnect) }
+            w.field("enableExtendedCapabilities") { writeOptionalFlag(w, v.enableExtendedCapabilities) }
+            w.field("supportsSocketHeaders") { writeOptionalFlag(w, v.supportsSocketHeaders) }
         }
     }
     enum class MoonrakerDisconnectReason {Initial,User,Cancelled,Disposed}
@@ -10009,19 +10286,53 @@ object ProjectIntents {
             w.field("units") { writeCounter(w, v.units) }
         }
     }
+    sealed interface OptionalMoonrakerResultText {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalMoonrakerResultText
+        data class Value(val value: ProjectIntents.MoonrakerResultText) : OptionalMoonrakerResultText
+    }
+    private fun readOptionalMoonrakerResultText(v: Any): OptionalMoonrakerResultText {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalMoonrakerResultText.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalMoonrakerResultText.Value(readMoonrakerResultText(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalMoonrakerResultText(w: ProjectIntentWriter, v: OptionalMoonrakerResultText) {
+        w.obj { when(v) {
+            is OptionalMoonrakerResultText.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalMoonrakerResultText.Value -> w.field("value") { writeMoonrakerResultText(w, v.value) }
+        } }
+    }
+    data class MoonrakerRpcReply(val id: List<Int>, val ok: Boolean, val errorCode: OptionalFinite, val result: OptionalMoonrakerResultText, val errorDetail: OptionalText)
+    private fun readMoonrakerRpcReply(v: Any): MoonrakerRpcReply {
+        val obj = ProjectIntentJson.fields(v, setOf("id", "ok", "errorCode", "result", "errorDetail"), false)
+        return MoonrakerRpcReply(readRpcIdText(obj.get("id")), readFlag(obj.get("ok")), readOptionalFinite(obj.get("errorCode")), readOptionalMoonrakerResultText(obj.get("result")), readOptionalText(obj.get("errorDetail")))
+    }
+    private fun writeMoonrakerRpcReply(w: ProjectIntentWriter, v: MoonrakerRpcReply) {
+        w.obj {
+            w.field("id") { writeRpcIdText(w, v.id) }
+            w.field("ok") { writeFlag(w, v.ok) }
+            w.field("errorCode") { writeOptionalFinite(w, v.errorCode) }
+            w.field("result") { writeOptionalMoonrakerResultText(w, v.result) }
+            w.field("errorDetail") { writeOptionalText(w, v.errorDetail) }
+        }
+    }
     sealed interface MoonrakerTaskResult {
         data class Handshake(val value: ProjectIntents.MoonrakerHandshake) : MoonrakerTaskResult
         data class Result(val value: ProjectIntents.MoonrakerResultText) : MoonrakerTaskResult
         data class Bytes(val value: Long) : MoonrakerTaskResult
         data class Refused(val value: ProjectIntents.MoonrakerTransportFault) : MoonrakerTaskResult
+        data class RpcResult(val value: ProjectIntents.MoonrakerRpcReply) : MoonrakerTaskResult
     }
     private fun readMoonrakerTaskResult(v: Any): MoonrakerTaskResult {
-        val obj = ProjectIntentJson.fields(v, setOf("handshake", "result", "bytes", "refused"), true)
+        val obj = ProjectIntentJson.fields(v, setOf("handshake", "result", "bytes", "refused", "rpcResult"), true)
         return when(val key = obj.keys().next()) {
             "handshake" -> MoonrakerTaskResult.Handshake(readMoonrakerHandshake(obj.get(key)))
             "result" -> MoonrakerTaskResult.Result(readMoonrakerResultText(obj.get(key)))
             "bytes" -> MoonrakerTaskResult.Bytes(readCounter(obj.get(key)))
             "refused" -> MoonrakerTaskResult.Refused(readMoonrakerTransportFault(obj.get(key)))
+            "rpcResult" -> MoonrakerTaskResult.RpcResult(readMoonrakerRpcReply(obj.get(key)))
             else -> throw InvalidProjectIntent()
         }
     }
@@ -10031,6 +10342,7 @@ object ProjectIntents {
             is MoonrakerTaskResult.Result -> w.field("result") { writeMoonrakerResultText(w, v.value) }
             is MoonrakerTaskResult.Bytes -> w.field("bytes") { writeCounter(w, v.value) }
             is MoonrakerTaskResult.Refused -> w.field("refused") { writeMoonrakerTransportFault(w, v.value) }
+            is MoonrakerTaskResult.RpcResult -> w.field("rpcResult") { writeMoonrakerRpcReply(w, v.value) }
         } }
     }
     data class MoonrakerTaskFinished(val task: Long, val result: MoonrakerTaskResult)
@@ -10099,15 +10411,16 @@ object ProjectIntents {
             w.field("kind") { writeMoonrakerBodyKind(w, v.kind) }
         }
     }
-    data class MoonrakerSocketOpen(val id: Long, val url: List<Int>)
+    data class MoonrakerSocketOpen(val id: Long, val url: List<Int>, val headers: List<MoonrakerHeader>)
     private fun readMoonrakerSocketOpen(v: Any): MoonrakerSocketOpen {
-        val obj = ProjectIntentJson.fields(v, setOf("id", "url"), false)
-        return MoonrakerSocketOpen(readCounter(obj.get("id")), readEditText(obj.get("url")))
+        val obj = ProjectIntentJson.fields(v, setOf("id", "url", "headers"), false)
+        return MoonrakerSocketOpen(readCounter(obj.get("id")), readEditText(obj.get("url")), readMoonrakerHeaders(obj.get("headers")))
     }
     private fun writeMoonrakerSocketOpen(w: ProjectIntentWriter, v: MoonrakerSocketOpen) {
         w.obj {
             w.field("id") { writeCounter(w, v.id) }
             w.field("url") { writeEditText(w, v.url) }
+            w.field("headers") { writeMoonrakerHeaders(w, v.headers) }
         }
     }
     data class MoonrakerRandom(val id: Long)
@@ -11106,12 +11419,12 @@ object ProjectIntents {
             w.field("limit") { writeFinite(w, v.limit) }
         }
     }
-    enum class CameraService {Mjpegstreamer,MjpegstreamerAdaptive,Uv4lMjpeg,Hlsstream,Ipstream,WebrtcCamerastreamer,WebrtcGo2rtc,WebrtcMediamtx,Unknown}
+    enum class CameraService {Mjpegstreamer,MjpegstreamerAdaptive,Uv4lMjpeg,Hlsstream,Ipstream,WebrtcCamerastreamer,WebrtcGo2rtc,WebrtcMediamtx,SnapmakerMonitor,Unknown}
     private fun readCameraService(v: Any): CameraService {
-        return when(v) {"mjpegstreamer" -> CameraService.Mjpegstreamer;"mjpegstreamerAdaptive" -> CameraService.MjpegstreamerAdaptive;"uv4lMjpeg" -> CameraService.Uv4lMjpeg;"hlsstream" -> CameraService.Hlsstream;"ipstream" -> CameraService.Ipstream;"webrtcCamerastreamer" -> CameraService.WebrtcCamerastreamer;"webrtcGo2rtc" -> CameraService.WebrtcGo2rtc;"webrtcMediamtx" -> CameraService.WebrtcMediamtx;"unknown" -> CameraService.Unknown; else -> throw InvalidProjectIntent()}
+        return when(v) {"mjpegstreamer" -> CameraService.Mjpegstreamer;"mjpegstreamerAdaptive" -> CameraService.MjpegstreamerAdaptive;"uv4lMjpeg" -> CameraService.Uv4lMjpeg;"hlsstream" -> CameraService.Hlsstream;"ipstream" -> CameraService.Ipstream;"webrtcCamerastreamer" -> CameraService.WebrtcCamerastreamer;"webrtcGo2rtc" -> CameraService.WebrtcGo2rtc;"webrtcMediamtx" -> CameraService.WebrtcMediamtx;"snapmakerMonitor" -> CameraService.SnapmakerMonitor;"unknown" -> CameraService.Unknown; else -> throw InvalidProjectIntent()}
     }
     private fun writeCameraService(w: ProjectIntentWriter, v: CameraService) {
-        w.literal(when(v) {CameraService.Mjpegstreamer -> "mjpegstreamer";CameraService.MjpegstreamerAdaptive -> "mjpegstreamerAdaptive";CameraService.Uv4lMjpeg -> "uv4lMjpeg";CameraService.Hlsstream -> "hlsstream";CameraService.Ipstream -> "ipstream";CameraService.WebrtcCamerastreamer -> "webrtcCamerastreamer";CameraService.WebrtcGo2rtc -> "webrtcGo2rtc";CameraService.WebrtcMediamtx -> "webrtcMediamtx";CameraService.Unknown -> "unknown";})
+        w.literal(when(v) {CameraService.Mjpegstreamer -> "mjpegstreamer";CameraService.MjpegstreamerAdaptive -> "mjpegstreamerAdaptive";CameraService.Uv4lMjpeg -> "uv4lMjpeg";CameraService.Hlsstream -> "hlsstream";CameraService.Ipstream -> "ipstream";CameraService.WebrtcCamerastreamer -> "webrtcCamerastreamer";CameraService.WebrtcGo2rtc -> "webrtcGo2rtc";CameraService.WebrtcMediamtx -> "webrtcMediamtx";CameraService.SnapmakerMonitor -> "snapmakerMonitor";CameraService.Unknown -> "unknown";})
     }
     data class PrinterCamera(val uid: List<Int>, val name: List<Int>, val service: CameraService, val enabled: Boolean, val snapshotPath: OptionalPrinterReplyText, val snapshotUrl: OptionalPrinterReplyText, val streamPath: OptionalPrinterReplyText, val targetFps: Double, val rotationDegrees: Double, val flipHorizontal: Boolean, val flipVertical: Boolean, val unsupportedReason: OptionalPrinterReplyText)
     private fun readPrinterCamera(v: Any): PrinterCamera {
@@ -11141,14 +11454,15 @@ object ProjectIntents {
     private fun writePrinterCameras(w: ProjectIntentWriter, v: List<PrinterCamera>) {
         w.array(v, 0, 262144) { writePrinterCamera(w, it) }
     }
-    data class CameraListRequest(val endpoint: OptionalText)
+    data class CameraListRequest(val endpoint: OptionalText, val hasU1CameraMonitor: OptionalFlag)
     private fun readCameraListRequest(v: Any): CameraListRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("endpoint"), false)
-        return CameraListRequest(readOptionalText(obj.get("endpoint")))
+        val obj = ProjectIntentJson.fields(v, setOf("endpoint", "hasU1CameraMonitor"), false)
+        return CameraListRequest(readOptionalText(obj.get("endpoint")), readOptionalFlag(obj.get("hasU1CameraMonitor")))
     }
     private fun writeCameraListRequest(w: ProjectIntentWriter, v: CameraListRequest) {
         w.obj {
             w.field("endpoint") { writeOptionalText(w, v.endpoint) }
+            w.field("hasU1CameraMonitor") { writeOptionalFlag(w, v.hasU1CameraMonitor) }
         }
     }
     enum class CameraErrorCode {Unavailable,NoSnapshot,SnapshotFailed,Cancelled}
@@ -11198,12 +11512,12 @@ object ProjectIntents {
             is CameraListResult.Failed -> w.field("failed") { writeCameraFailure(w, v.value) }
         } }
     }
-    enum class CameraMechanism {Image,Direct,Transport}
+    enum class CameraMechanism {Image,Direct,Transport,SnapmakerMonitor}
     private fun readCameraMechanism(v: Any): CameraMechanism {
-        return when(v) {"image" -> CameraMechanism.Image;"direct" -> CameraMechanism.Direct;"transport" -> CameraMechanism.Transport; else -> throw InvalidProjectIntent()}
+        return when(v) {"image" -> CameraMechanism.Image;"direct" -> CameraMechanism.Direct;"transport" -> CameraMechanism.Transport;"snapmakerMonitor" -> CameraMechanism.SnapmakerMonitor; else -> throw InvalidProjectIntent()}
     }
     private fun writeCameraMechanism(w: ProjectIntentWriter, v: CameraMechanism) {
-        w.literal(when(v) {CameraMechanism.Image -> "image";CameraMechanism.Direct -> "direct";CameraMechanism.Transport -> "transport";})
+        w.literal(when(v) {CameraMechanism.Image -> "image";CameraMechanism.Direct -> "direct";CameraMechanism.Transport -> "transport";CameraMechanism.SnapmakerMonitor -> "snapmakerMonitor";})
     }
     sealed interface OptionalCameraMechanism {
         data class Absent(val value: ProjectIntents.Empty) : OptionalCameraMechanism
@@ -11224,11 +11538,11 @@ object ProjectIntents {
         } }
     }
     private fun readCameraMechanisms(v: Any): List<CameraMechanism> {
-        val array = ProjectIntentJson.list(v, 0, 3)
+        val array = ProjectIntentJson.list(v, 0, 4)
         return List(array.length()) { readCameraMechanism(array.get(it)) }
     }
     private fun writeCameraMechanisms(w: ProjectIntentWriter, v: List<CameraMechanism>) {
-        w.array(v, 0, 3) { writeCameraMechanism(w, it) }
+        w.array(v, 0, 4) { writeCameraMechanism(w, it) }
     }
     data class CameraSnapshotRequest(val camera: PrinterCamera, val mechanism: OptionalCameraMechanism)
     private fun readCameraSnapshotRequest(v: Any): CameraSnapshotRequest {
@@ -11322,15 +11636,16 @@ object ProjectIntents {
             w.field("outcome") { writeCameraSnapshotOutcome(w, v.outcome) }
         }
     }
-    data class CameraMechanismsRequest(val camera: PrinterCamera, val pageProtocol: OptionalText)
+    data class CameraMechanismsRequest(val camera: PrinterCamera, val pageProtocol: OptionalText, val authenticated: OptionalFlag)
     private fun readCameraMechanismsRequest(v: Any): CameraMechanismsRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("camera", "pageProtocol"), false)
-        return CameraMechanismsRequest(readPrinterCamera(obj.get("camera")), readOptionalText(obj.get("pageProtocol")))
+        val obj = ProjectIntentJson.fields(v, setOf("camera", "pageProtocol", "authenticated"), false)
+        return CameraMechanismsRequest(readPrinterCamera(obj.get("camera")), readOptionalText(obj.get("pageProtocol")), readOptionalFlag(obj.get("authenticated")))
     }
     private fun writeCameraMechanismsRequest(w: ProjectIntentWriter, v: CameraMechanismsRequest) {
         w.obj {
             w.field("camera") { writePrinterCamera(w, v.camera) }
             w.field("pageProtocol") { writeOptionalText(w, v.pageProtocol) }
+            w.field("authenticated") { writeOptionalFlag(w, v.authenticated) }
         }
     }
     data class CameraDescribeRequest(val camera: PrinterCamera, val route: OptionalCameraMechanism, val pageProtocol: OptionalText)
@@ -12576,10 +12891,10 @@ object ProjectIntents {
             w.field("objects") { writeExcludeObjectItems(w, v.objects) }
         }
     }
-    data class ExcludeObjectCommandRequest(val printerEpoch: Long, val jobFilename: OptionalText, val objectName: List<Int>, val observedState: ExcludeObjectState, val observedFilename: OptionalText, val active: Boolean)
+    data class ExcludeObjectCommandRequest(val printerEpoch: Long, val jobFilename: OptionalText, val objectName: List<Int>, val observedState: ExcludeObjectState, val observedFilename: OptionalText, val active: Boolean, val busy: OptionalFlag)
     private fun readExcludeObjectCommandRequest(v: Any): ExcludeObjectCommandRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("printerEpoch", "jobFilename", "objectName", "observedState", "observedFilename", "active"), false)
-        return ExcludeObjectCommandRequest(readCounter(obj.get("printerEpoch")), readOptionalText(obj.get("jobFilename")), readEditText(obj.get("objectName")), readExcludeObjectState(obj.get("observedState")), readOptionalText(obj.get("observedFilename")), readFlag(obj.get("active")))
+        val obj = ProjectIntentJson.fields(v, setOf("printerEpoch", "jobFilename", "objectName", "observedState", "observedFilename", "active", "busy"), false)
+        return ExcludeObjectCommandRequest(readCounter(obj.get("printerEpoch")), readOptionalText(obj.get("jobFilename")), readEditText(obj.get("objectName")), readExcludeObjectState(obj.get("observedState")), readOptionalText(obj.get("observedFilename")), readFlag(obj.get("active")), readOptionalFlag(obj.get("busy")))
     }
     private fun writeExcludeObjectCommandRequest(w: ProjectIntentWriter, v: ExcludeObjectCommandRequest) {
         w.obj {
@@ -12589,6 +12904,7 @@ object ProjectIntents {
             w.field("observedState") { writeExcludeObjectState(w, v.observedState) }
             w.field("observedFilename") { writeOptionalText(w, v.observedFilename) }
             w.field("active") { writeFlag(w, v.active) }
+            w.field("busy") { writeOptionalFlag(w, v.busy) }
         }
     }
     data class ExcludeObjectCommandSend(val path: List<Int>, val method: List<Int>, val operation: List<Int>, val gcode: List<Int>, val objectName: List<Int>, val printerEpoch: Long, val jobFilename: List<Int>)
@@ -13953,4 +14269,14 @@ object ProjectIntents {
     fun encodeShortPrimeTowerRequest(value: ShortPrimeTowerRequest): String = ProjectIntentWriter(BULK).also { writeShortPrimeTowerRequest(it, value) }.finish()
     fun decodeShortPrimeTowerReply(text: String): ShortPrimeTowerReply = readShortPrimeTowerReply(ProjectIntentJson.parse(text, BULK))
     fun encodeShortPrimeTowerReply(value: ShortPrimeTowerReply): String = ProjectIntentWriter(BULK).also { writeShortPrimeTowerReply(it, value) }.finish()
+    fun decodeMoonrakerRpcRequest(text: String): MoonrakerRpcRequest = readMoonrakerRpcRequest(ProjectIntentJson.parse(text))
+    fun encodeMoonrakerRpcRequest(value: MoonrakerRpcRequest): String = ProjectIntentWriter().also { writeMoonrakerRpcRequest(it, value) }.finish()
+    fun decodeMoonrakerRpcReply(text: String): MoonrakerRpcReply = readMoonrakerRpcReply(ProjectIntentJson.parse(text))
+    fun encodeMoonrakerRpcReply(value: MoonrakerRpcReply): String = ProjectIntentWriter().also { writeMoonrakerRpcReply(it, value) }.finish()
+    fun decodeMoonrakerTransportSessionPolicy(text: String): MoonrakerTransportSessionPolicy = readMoonrakerTransportSessionPolicy(ProjectIntentJson.parse(text))
+    fun encodeMoonrakerTransportSessionPolicy(value: MoonrakerTransportSessionPolicy): String = ProjectIntentWriter().also { writeMoonrakerTransportSessionPolicy(it, value) }.finish()
+    fun decodeSubscriptionProfile(text: String): SubscriptionProfile = readSubscriptionProfile(ProjectIntentJson.parse(text))
+    fun encodeSubscriptionProfile(value: SubscriptionProfile): String = ProjectIntentWriter().also { writeSubscriptionProfile(it, value) }.finish()
+    fun decodeLiveMachineControlCommand(text: String): LiveMachineControlCommand = readLiveMachineControlCommand(ProjectIntentJson.parse(text))
+    fun encodeLiveMachineControlCommand(value: LiveMachineControlCommand): String = ProjectIntentWriter().also { writeLiveMachineControlCommand(it, value) }.finish()
 }

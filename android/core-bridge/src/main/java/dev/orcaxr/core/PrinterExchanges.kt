@@ -123,9 +123,10 @@ class PrinterExchanges(
             )
         }
 
-    fun cameras(): CompletableFuture<ProjectIntents.CameraListResult> {
+    fun cameras(hasU1CameraMonitor: Boolean = false): CompletableFuture<ProjectIntents.CameraListResult> {
         val request = ProjectIntents.CameraListRequest(
             endpoint?.let { ProjectIntents.OptionalText.Value(units(it)) } ?: ProjectIntents.OptionalText.Absent(absent),
+            if (hasU1CameraMonitor) ProjectIntents.OptionalFlag.Value(true) else ProjectIntents.OptionalFlag.Absent(absent),
         )
         return exchange(
             PrinterCamera.listPlan(),

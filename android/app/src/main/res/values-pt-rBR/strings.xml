@@ -125,4 +125,8 @@
     <string name="change_colors_apply">Aplicar</string>
     <string name="parametric_override_cancel">Cancelar</string>
     <string name="support_interface_mode_standard">Padrão</string>
+    <string name="device_live_pending">Pendente</string>
+    <string name="device_live_clear_pause">Limpar</string>
+    <string name="device_live_layer_number_label">Número da camada</string>
+    <string name="device_exclude_cancel_instead">Cancelar impressão</string>
 </resources>

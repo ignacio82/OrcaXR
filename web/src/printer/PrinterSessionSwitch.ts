@@ -9,14 +9,16 @@
  */
 import type { MoonrakerHandshake } from './MoonrakerTypes';
 import type { PrintJobCommand, PrintJobCommandDescriptor } from './PrintJobControl';
-import type { PrintJobSnapshot } from './PrintJobStatus';
+import type { PrinterCapabilities, PrintJobSnapshot } from './PrintJobStatus';
 import type {
+  LiveMachineControlCommand,
   PrintJobCommandIntent,
   PrintJobConfirmation,
   PrinterSelection,
   PrinterSession,
   PrinterSessionLease,
   PrinterSessionTransport,
+  SubscriptionProfile,
 } from './PrinterSessionController';
 
 export class PrinterSessionSwitch<T extends PrinterSessionTransport> implements PrinterSession<T> {
@@ -113,6 +115,19 @@ export class PrinterSessionSwitch<T extends PrinterSessionTransport> implements 
   }
   refresh(): Promise<void> {
     return this.active.refresh();
+  }
+  get capabilities(): PrinterCapabilities | null {
+    return this.active.snapshot?.capabilities ?? null;
+  }
+  setSubscriptionProfile(profile: SubscriptionProfile): void {
+    this.active.setSubscriptionProfile?.(profile);
+  }
+  submitLiveControl(command: LiveMachineControlCommand): Promise<void> {
+    if (this.active.submitLiveControl) return this.active.submitLiveControl(command);
+    return Promise.reject(new Error('Live printer control is unavailable in this session.'));
+  }
+  reportCameraMonitorUnsupported(): void {
+    this.active.reportCameraMonitorUnsupported?.();
   }
 
   private emit(): void {

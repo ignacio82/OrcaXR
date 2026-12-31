@@ -471,6 +471,12 @@ fn rule_17(s: &UiState) -> bool {
 fn rule_18(s: &UiState) -> bool {
     s.calibration_session_open
 }
+fn rule_19(s: &UiState) -> bool {
+    s.has_cavity_led
+}
+fn rule_20(s: &UiState) -> bool {
+    s.has_pause_at_layer
+}
 
 /// The registry's catalog, in its order.
 pub static ACTIONS: &[Action] = &[
@@ -4312,6 +4318,44 @@ pub static ACTIONS: &[Action] = &[
         prerequisites: &[],
         xr_unsupported_reason: None,
         enabled: None,
+        visible: None,
+    },
+    Action {
+        id: "printer_toggle_light",
+        label: "Toggle Chamber Light",
+        group: Group::Advanced,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomInspector,
+            Surface::XrInspector,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        ),
+        prerequisites: &[Prerequisite::PrinterConnected],
+        xr_unsupported_reason: None,
+        enabled: Some(rule_19),
+        visible: None,
+    },
+    Action {
+        id: "printer_pause_after_layer",
+        label: "Pause After Layer",
+        group: Group::Advanced,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomInspector,
+            Surface::XrInspector,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        ),
+        prerequisites: &[Prerequisite::PrinterJobActive],
+        xr_unsupported_reason: None,
+        enabled: Some(rule_20),
         visible: None,
     },
     Action {

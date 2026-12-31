@@ -115,6 +115,19 @@ fn section_names(list: &wire::OptionalTextList) -> Option<Vec<Vec<u16>>> {
         wire::OptionalTextList::Absent(_) => None,
     }
 }
+/// Full-name case-folded object matcher preserving composite object names
+/// (`led cavity_led`, `gcode_macro SET_PRINT_STATS_INFO`, `filament_*_sensor ...`).
+pub(crate) fn full_object_names(list: &wire::OptionalTextList) -> Option<Vec<Vec<u16>>> {
+    match list {
+        wire::OptionalTextList::Value(names) => Some(
+            names
+                .iter()
+                .map(|name| orcaxr_project::js_math::case::lower(trim_utf16(name)))
+                .collect(),
+        ),
+        wire::OptionalTextList::Absent(_) => None,
+    }
+}
 const DEFAULT_MESH_LEVELING_COMMAND: &str = "BED_MESH_CALIBRATE";
 const LEVELING_COMMANDS: [&str; 3] = [
     "AUTO_BED_MESH_CALIBRATE",

@@ -28,8 +28,10 @@ import {
   encodeProjectMoonrakerObjectSubscription,
   encodeProjectMoonrakerRecoveryRequest,
   encodeProjectMoonrakerRequest,
+  encodeProjectMoonrakerRpcRequest,
   encodeProjectMoonrakerTransportConfig,
   encodeProjectMoonrakerTransportOutcome,
+  encodeProjectMoonrakerTransportSessionPolicy,
   type ProjectMoonrakerConnectionStateWire,
   type ProjectMoonrakerHandshakeWire,
   type ProjectMoonrakerLogWire,
@@ -44,6 +46,7 @@ import type {
   MoonrakerConnection,
   MoonrakerObjectSubscription,
   MoonrakerRequestOptions,
+  MoonrakerRpcCallReply,
   MoonrakerScheduler,
   MoonrakerSocket,
   MoonrakerStateListener,
@@ -91,6 +94,8 @@ export interface MoonrakerTransportMachine {
   socket_close(socket: number, nowMs: number): string;
   socket_message(socket: number, text: string, nowMs: number): string;
   timer(timer: number, nowMs: number): string;
+  call_rpc?(requestJson: string, nowMs: number): string;
+  set_session_policy?(policyJson: string, nowMs: number): string;
 }
 
 /** What the transport needs from the loaded shared core. */
@@ -278,6 +283,7 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
   private readonly queue: Step[] = [];
   private draining = false;
   private current: MoonrakerConnectionState;
+  private wsAuthModeValue: 'oneshotToken' | 'header' | 'none' = 'none';
 
   constructor(
     core: MoonrakerTransportCore,
@@ -306,7 +312,15 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
         maximumDelayMs: finite(dependencies.reconnect?.maximumDelayMs),
         maximumAttempts: finite(dependencies.reconnect?.maximumAttempts),
         jitterRatio: finite(dependencies.reconnect?.jitterRatio),
+        unboundedReconnect:
+          dependencies.reconnect?.unboundedReconnect === undefined
+            ? absent
+            : { value: dependencies.reconnect.unboundedReconnect },
       },
+      enableExtendedCapabilities:
+        config.enableExtendedCapabilities === undefined ? absent : { value: config.enableExtendedCapabilities },
+      supportsSocketHeaders:
+        config.supportsSocketHeaders === undefined ? absent : { value: config.supportsSocketHeaders },
     });
     const reply = decodeProjectMoonrakerTransportReply(core.MoonrakerTransport.configure(wireConfig));
     if ('refused' in reply) throw transportError(reply.refused);
@@ -340,6 +354,10 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
 
   get state(): MoonrakerConnectionState {
     return this.current;
+  }
+
+  get wsAuthMode(): 'oneshotToken' | 'header' | 'none' {
+    return this.wsAuthModeValue;
   }
 
   get credentialMetadata(): MoonrakerCredentialMetadata {
@@ -430,6 +448,34 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
       signal: signalName(signal),
     });
     return this.start(() => this.machine.recovery(request, this.now()), signal);
+  }
+
+  callRpc(method: string, params: unknown = {}, timeoutMs?: number): Promise<MoonrakerRpcCallReply> {
+    if (!this.machine.call_rpc) {
+      return Promise.reject(new MoonrakerTransportError('invalid_state', 'call_rpc'));
+    }
+    const paramsJson = typeof params === 'string' ? params : JSON.stringify(params ?? {});
+    const request = encodeProjectMoonrakerRpcRequest({
+      method: units(method),
+      paramsJson: units(paramsJson),
+      timeoutMs: finite(timeoutMs),
+    });
+    return this.start(() => this.machine.call_rpc!(request, this.now()), undefined) as Promise<MoonrakerRpcCallReply>;
+  }
+
+  setSessionPolicy(policy: { readonly heartbeatIntervalMs?: number; readonly unboundedReconnect: boolean }): void {
+    if (!this.machine.set_session_policy) return;
+    const reply = decodeProjectMoonrakerTransportStepReply(
+      this.machine.set_session_policy(
+        encodeProjectMoonrakerTransportSessionPolicy({
+          heartbeatIntervalMs: finite(policy.heartbeatIntervalMs),
+          unboundedReconnect: policy.unboundedReconnect,
+        }),
+        this.now(),
+      ),
+    );
+    if ('refused' in reply) throw transportError(reply.refused);
+    this.apply(reply.step);
   }
 
   private send<T>(
@@ -529,8 +575,15 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     for (const output of step.outputs) {
       if ('fetch' in output) this.issue(output.fetch);
       else if ('readBody' in output) this.read(output.readBody.id, output.readBody.fetch, output.readBody.kind);
-      else if ('openSocket' in output) answer = this.openSocket(output.openSocket.id, fromUnits(output.openSocket.url));
-      else if ('random' in output) answer = this.outcome(output.random.id, { random: this.random() });
+      else if ('openSocket' in output) {
+        const socketUrl = fromUnits(output.openSocket.url);
+        this.wsAuthModeValue = socketUrl.includes('token=')
+          ? 'oneshotToken'
+          : output.openSocket.headers.length > 0
+            ? 'header'
+            : 'none';
+        answer = this.openSocket(output.openSocket.id, socketUrl);
+      } else if ('random' in output) answer = this.outcome(output.random.id, { random: this.random() });
       else if ('socketSend' in output) this.socketSend(output.socketSend.socket, fromUnits(output.socketSend.text));
       else if ('socketClose' in output)
         this.socketClose(output.socketClose.socket, output.socketClose.code, fromUnits(output.socketClose.reason));
@@ -574,7 +627,26 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     if ('handshake' in result) pending.resolve(handshake(result.handshake));
     else if ('result' in result) pending.resolve(JSON.parse(this.machine.take_result(task)));
     else if ('bytes' in result) pending.resolve(bytes ?? new Uint8Array(0));
-    else pending.reject(transportError(result.refused));
+    else if ('rpcResult' in result) {
+      const rpc = result.rpcResult;
+      let parsed: unknown;
+      if ('value' in rpc.result) {
+        try {
+          parsed = JSON.parse(this.machine.take_result(task));
+        } catch {
+          parsed = undefined;
+        }
+      }
+      pending.resolve(
+        Object.freeze({
+          id: fromUnits(rpc.id),
+          ok: rpc.ok,
+          ...('value' in rpc.errorCode ? { errorCode: rpc.errorCode.value } : {}),
+          ...(parsed !== undefined ? { result: parsed } : {}),
+          ...('value' in rpc.errorDetail ? { errorDetail: fromUnits(rpc.errorDetail.value) } : {}),
+        }),
+      );
+    } else pending.reject(transportError(result.refused));
   }
 
   private outcome(id: number, outcome: ProjectMoonrakerTransportOutcomeWire): string {

@@ -37,6 +37,7 @@ const absent = { absent: {} };
 const text = (value) =>
   value === undefined ? absent : { value: units(value) };
 const number = (value) => (value === undefined ? absent : { value });
+const flag = (value) => (value === undefined ? absent : { value });
 const kindOf = (value) => Object.keys(value)[0];
 
 const SERVER_INFO = {
@@ -95,7 +96,10 @@ function config(overrides = {}) {
       maximumDelayMs: number(policy.maximumDelayMs),
       maximumAttempts: number(policy.maximumAttempts),
       jitterRatio: number(policy.jitterRatio),
+      unboundedReconnect: flag(policy.unboundedReconnect),
     },
+    enableExtendedCapabilities: flag(overrides.enableExtendedCapabilities),
+    supportsSocketHeaders: flag(overrides.supportsSocketHeaders),
   };
 }
 const options = (overrides = {}) => ({

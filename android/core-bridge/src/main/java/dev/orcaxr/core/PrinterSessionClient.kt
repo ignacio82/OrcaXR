@@ -42,12 +42,6 @@ class PrinterSessionClient(
     private val openClient: (ProjectIntents.PrinterSelection) -> MoonrakerClient,
     private val clock: () -> Double = { System.currentTimeMillis().toDouble() },
 ) : AutoCloseable {
-    companion object {
-        /** The Klipper objects the status model reads (`orcaxr_printer::status::OBJECTS`). */
-        val PRINT_JOB_OBJECTS =
-            listOf("webhooks", "print_stats", "virtual_sdcard", "display_status", "extruder", "heater_bed")
-    }
-
     @Volatile private var thread: Thread? = null
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "printer-session").also {
@@ -125,6 +119,14 @@ class PrinterSessionClient(
     }
 
     fun refresh(): CompletableFuture<Unit> = start({ session.refresh() }) {}
+
+    fun setSubscriptionProfile(profile: ProjectIntents.SubscriptionProfile): CompletableFuture<Unit> =
+        start({ session.setSubscriptionProfile(profile) }) {}
+
+    fun submitLiveControl(command: ProjectIntents.LiveMachineControlCommand): CompletableFuture<Unit> =
+        start({ session.submitLiveControl(command) }) {}
+
+    fun reportCameraMonitorUnsupported() = onThread { session.reportCameraMonitorUnsupported() }
 
     fun clear() = onThread { apply(session.clear()) }
 
@@ -323,6 +325,68 @@ class PrinterSessionClient(
                 // A dialog that fails sent nothing: it reads as dismissed.
                 answered.whenComplete { confirmed, _ -> post { answer(id, ProjectIntents.PrinterSessionOutcome.Confirmed(confirmed == true)) } }
             }
+            is ProjectIntents.PrinterSessionEffect.CallRpc -> {
+                val (transport, epoch, request) = effect.value
+                val client = clients[transport]?.first
+                if (client == null) {
+                    queue.addLast(session.resolve(id, failed(null)))
+                    return
+                }
+                val call = try {
+                    client.callRpc(
+                        method = text(request.method),
+                        paramsJson = text(request.paramsJson),
+                        timeoutMs = (request.timeoutMs as? ProjectIntents.OptionalFinite.Value)?.value,
+                    )
+                } catch (failure: RuntimeException) {
+                    queue.addLast(session.resolve(id, failed(failure)))
+                    return
+                }
+                epochCalls.getOrPut(epoch) { ArrayList() } += call
+                call.result.whenComplete { reply, thrown ->
+                    post {
+                        epochCalls[epoch]?.remove(call)
+                        if (thrown != null) {
+                            answer(id, failed(unwrap(thrown)))
+                        } else if (reply.ok) {
+                            input { session.resolveReply(id, reply.resultJson ?: "{}", clock()) }
+                        } else {
+                            val code = reply.errorCode?.let { ProjectIntents.OptionalFinite.Value(it) }
+                                ?: ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
+                            val detail = reply.errorDetail?.let { ProjectIntents.OptionalText.Value(it.map { c -> c.code }) }
+                                ?: ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+                            answer(id, ProjectIntents.PrinterSessionOutcome.RpcFailed(ProjectIntents.RpcFailure(code, detail)))
+                        }
+                    }
+                }
+            }
+            is ProjectIntents.PrinterSessionEffect.SetSubscription -> {
+                val (transport, _, entries) = effect.value
+                val client = clients[transport]?.first
+                if (client == null) {
+                    queue.addLast(session.resolve(id, failed(null)))
+                    return
+                }
+                val pairs = entries.map { entry ->
+                    val fields = when (val f = entry.fields) {
+                        is ProjectIntents.OptionalTextList.Absent -> null
+                        is ProjectIntents.OptionalTextList.Value -> f.value.map(::text)
+                    }
+                    text(entry.name) to fields
+                }
+                val fault = client.setSubscription(pairs)
+                if (fault == null) {
+                    queue.addLast(session.resolve(id, ProjectIntents.PrinterSessionOutcome.Done(ProjectIntents.Empty)))
+                } else {
+                    queue.addLast(session.resolve(id, ProjectIntents.PrinterSessionOutcome.Failed(
+                        ProjectIntents.TransportFailure(
+                            ProjectIntents.OptionalMoonrakerErrorCode.Value(fault.code),
+                            fault.httpStatus,
+                            fault.detail,
+                        ),
+                    )))
+                }
+            }
         }
     }
 
@@ -347,7 +411,11 @@ class PrinterSessionClient(
     private fun open(id: Long, transport: Long, selection: ProjectIntents.PrinterSelection) {
         val client = openClient(selection)
         currentTransport = transport
-        client.setSubscription(PRINT_JOB_OBJECTS.map { it to null })
+        if ((selection.enableExtendedCapabilities as? ProjectIntents.OptionalFlag.Value)?.value != true) {
+            client.setSubscription(
+                listOf("webhooks", "print_stats", "virtual_sdcard", "display_status", "extruder", "heater_bed").map { it to null },
+            )
+        }
         val opening = AtomicBoolean(true)
         val stops = listOf(
             client.subscribeNotifications { notification ->
@@ -379,13 +447,21 @@ class PrinterSessionClient(
         is ProjectIntents.MoonrakerConnectionState.Disconnected -> signalOf(ProjectIntents.ConnectionStatus.Disconnected, state.value.generation)
         is ProjectIntents.MoonrakerConnectionState.Connecting -> signalOf(ProjectIntents.ConnectionStatus.Connecting, state.value.generation)
         is ProjectIntents.MoonrakerConnectionState.Connected -> ProjectIntents.ConnectionSignal(
-            ProjectIntents.ConnectionStatus.Connected, state.value.generation, ProjectIntents.OptionalCounter.Value(state.value.socketEpoch),
+            ProjectIntents.ConnectionStatus.Connected,
+            state.value.generation,
+            ProjectIntents.OptionalCounter.Value(state.value.socketEpoch),
+            ProjectIntents.OptionalTextList.Value(state.value.handshake.server.components),
         )
         is ProjectIntents.MoonrakerConnectionState.Reconnecting -> signalOf(ProjectIntents.ConnectionStatus.Reconnecting, state.value.generation)
         is ProjectIntents.MoonrakerConnectionState.Error -> signalOf(ProjectIntents.ConnectionStatus.Error, state.value.generation)
     }
     private fun signalOf(status: ProjectIntents.ConnectionStatus, generation: Long) =
-        ProjectIntents.ConnectionSignal(status, generation, ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty))
+        ProjectIntents.ConnectionSignal(
+            status,
+            generation,
+            ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty),
+            ProjectIntents.OptionalTextList.Absent(ProjectIntents.Empty),
+        )
 
     /** What the core reads of a failed exchange: the client's fault, or nothing it can name. */
     private fun failed(cause: Throwable?): ProjectIntents.PrinterSessionOutcome {

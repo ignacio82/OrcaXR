@@ -124,4 +124,8 @@
     <string name="change_colors_apply">Применить</string>
     <string name="parametric_override_cancel">Отмена</string>
     <string name="support_interface_mode_standard">Стандартный</string>
+    <string name="device_live_pending">Ожидание</string>
+    <string name="device_live_clear_pause">Сбросить</string>
+    <string name="device_live_layer_number_label">Номер слоя</string>
+    <string name="device_exclude_cancel_instead">Отмена печати</string>
 </resources>

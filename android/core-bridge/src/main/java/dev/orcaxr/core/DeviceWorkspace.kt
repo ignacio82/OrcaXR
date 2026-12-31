@@ -72,6 +72,7 @@ class DeviceWorkspace(
     private val lock = Any()
     private val listeners = LinkedHashSet<() -> Unit>()
     private var directoryValue = PrinterDirectory.load(directoryStore.read())
+    @Volatile private var excludeObjectBusy = false
 
     /**
      * The printer session. The active printer is selected as soon as it is
@@ -121,6 +122,7 @@ class DeviceWorkspace(
             ProjectIntents.PrinterSelection(
                 printer.id, ProjectIntents.OptionalText.Value(printer.name), printer.host, printer.port.toLong(),
                 if (key.isEmpty()) ProjectIntents.OptionalText.Absent(ProjectIntents.Empty) else ProjectIntents.OptionalText.Value(units(key)),
+                ProjectIntents.OptionalFlag.Value(true),
             ),
         )
     }
@@ -367,12 +369,14 @@ class DeviceWorkspace(
                 observedState = session.excludeObject,
                 observedFilename = observedFilename,
                 active = active,
+                busy = ProjectIntents.OptionalFlag.Value(excludeObjectBusy),
             ),
         )
         return when (plan) {
             is ProjectIntents.ExcludeObjectCommandPlan.Refused ->
                 CompletableFuture.failedFuture(DeviceRefusal(text(plan.value.message)))
             is ProjectIntents.ExcludeObjectCommandPlan.Send -> {
+                excludeObjectBusy = true
                 val call = client.request(
                     text(plan.value.path),
                     MoonrakerRequestOptions(
@@ -381,7 +385,7 @@ class DeviceWorkspace(
                         timeoutMs = 15_000.0,
                     ),
                 )
-                call.result
+                call.result.whenComplete { _, _ -> excludeObjectBusy = false }
             }
         }
     }
@@ -439,6 +443,7 @@ class DeviceWorkspace(
     private fun openClient(selection: ProjectIntents.PrinterSelection): MoonrakerClient {
         val absentFinite = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
         val absentText = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+        val absentFlag = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
         val client = MoonrakerClient(
             ProjectIntents.MoonrakerTransportConfig(
                 selection.endpoint, ProjectIntents.OptionalFinite.Value(selection.port.toDouble()), absentText, absentText,
@@ -448,7 +453,9 @@ class DeviceWorkspace(
                 ProjectIntents.OptionalFinite.Value(30_000.0),
                 ProjectIntents.OptionalFinite.Value(15_000.0),
                 ProjectIntents.OptionalFinite.Value(240_000.0),
-                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite, absentFinite, absentFinite, absentFinite),
+                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite, absentFinite, absentFinite, absentFinite, absentFlag),
+                selection.enableExtendedCapabilities,
+                ProjectIntents.OptionalFlag.Value(true),
             ),
             http,
             clock,

@@ -125,4 +125,8 @@
     <string name="change_colors_apply">Anwenden</string>
     <string name="parametric_override_cancel">Abbrechen</string>
     <string name="support_interface_mode_standard">Standard</string>
+    <string name="device_live_pending">Ausstehend</string>
+    <string name="device_live_clear_pause">Löschen</string>
+    <string name="device_live_layer_number_label">Schichtnummer</string>
+    <string name="device_exclude_cancel_instead">Druck abbrechen</string>
 </resources>

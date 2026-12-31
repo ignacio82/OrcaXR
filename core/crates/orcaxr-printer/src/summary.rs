@@ -247,7 +247,30 @@ pub fn summarize(request: &wire::PrinterStatusRequest) -> wire::PrinterStatusSum
         if let Some(left) = finite(&s.estimated_remaining_s) {
             fact("Left (approx.)", format_duration(Some(left)));
         }
-        if let wire::OptionalPrintJobTemperature::Value(t) = &s.extruder {
+        let multi_head_fact =
+            match (&s.heads, &s.active_physical_head) {
+                (
+                    wire::OptionalToolHeadStatusList::Value(heads),
+                    wire::OptionalCounter::Value(active_idx),
+                ) if heads.len() > 1 => heads
+                    .iter()
+                    .find(|h| h.head_index == *active_idx)
+                    .and_then(|h| {
+                        let actual = finite(&h.actual_c)?;
+                        let target = finite(&h.target_c).unwrap_or(0.0);
+                        Some((
+                            format!("Head {}", active_idx + 1),
+                            describe_temperature(&wire::PrintJobTemperature {
+                                actual_c: actual,
+                                target_c: target,
+                            }),
+                        ))
+                    }),
+                _ => None,
+            };
+        if let Some((label, value)) = multi_head_fact {
+            fact(&label, value);
+        } else if let wire::OptionalPrintJobTemperature::Value(t) = &s.extruder {
             fact("Nozzle", describe_temperature(t));
         }
         if let wire::OptionalPrintJobTemperature::Value(t) = &s.bed {

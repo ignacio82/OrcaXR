@@ -579,7 +579,7 @@ export class MoonrakerTransportRecorder {
 
   private socket(url: string): MoonrakerSocket {
     const id = ++this.nextEffect;
-    this.pushOutput({ openSocket: { id, url: units(url) } });
+    this.pushOutput({ openSocket: { id, url: units(url), headers: [] } });
     this.push();
     const answer = this.script.socket(id, url);
     this.input = { resolve: { id, outcome: { [answer]: {} } as ProjectMoonrakerTransportOutcomeWire } };

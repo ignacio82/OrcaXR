@@ -37,5 +37,48 @@ export function printJobSnapshotWire(snapshot: PrintJobSnapshot): ProjectPrintJo
     extruder: temperature(snapshot.extruder),
     bed: temperature(snapshot.bed),
     updatedAtMs: snapshot.updatedAtMs,
+    capabilities: snapshot.capabilities
+      ? {
+          value: {
+            headCount: snapshot.capabilities.headCount,
+            hasMultiHead: snapshot.capabilities.hasMultiHead,
+            hasU1ControlRpc: snapshot.capabilities.hasU1ControlRpc,
+            hasU1StartParameters: snapshot.capabilities.hasU1StartParameters,
+            hasPauseAtLayer: snapshot.capabilities.hasPauseAtLayer,
+            cavityLedObject: text(snapshot.capabilities.cavityLedObject),
+            hasMotionReport: snapshot.capabilities.hasMotionReport,
+            hasU1CameraMonitor: snapshot.capabilities.hasU1CameraMonitor,
+            u1FirmwareTooOld: snapshot.capabilities.u1FirmwareTooOld,
+          },
+        }
+      : absent,
+    heads: snapshot.heads
+      ? {
+          value: snapshot.heads.map((h) => ({
+            headIndex: h.headIndex,
+            actualC: finite(h.actualC),
+            targetC: finite(h.targetC),
+            docking: h.docking,
+            switchCount: h.switchCount === undefined ? absent : { value: h.switchCount },
+            filamentType: text(h.filamentType),
+            colorRgba: text(h.colorRgba),
+            hasFilament: h.hasFilament === undefined ? absent : { value: h.hasFilament },
+          })),
+        }
+      : absent,
+    filePosition: snapshot.filePosition === undefined ? absent : { value: snapshot.filePosition },
+    activePhysicalHead: snapshot.activePhysicalHead === undefined ? absent : { value: snapshot.activePhysicalHead },
+    speedFactor: finite(snapshot.speedFactor),
+    fanSpeed: finite(snapshot.fanSpeed),
+    cavityLedOn: snapshot.cavityLedOn === undefined ? absent : { value: snapshot.cavityLedOn },
+    pauseAfterLayer: snapshot.pauseAfterLayer === undefined ? absent : { value: snapshot.pauseAfterLayer },
+    activeToolMap: snapshot.activeToolMap
+      ? {
+          value: snapshot.activeToolMap.map((entry) => ({
+            logicalSlot: entry.logicalSlot,
+            physicalHead: entry.physicalHead,
+          })),
+        }
+      : absent,
   };
 }

@@ -488,6 +488,22 @@ impl PrinterSession {
             .map_err(|_| error("invalid_request"))?;
         session_step(Ok(self.inner.execute(request)))
     }
+    /// A `SubscriptionProfile`.
+    pub fn set_subscription_profile(&mut self, profile_json: &str) -> Result<String, JsValue> {
+        let profile = wire::decode_subscription_profile(wire_text(profile_json)?)
+            .map_err(|_| error("invalid_request"))?;
+        session_step(Ok(self.inner.set_subscription_profile(profile)))
+    }
+    /// A `LiveMachineControlCommand`.
+    pub fn submit_live_control(&mut self, command_json: &str) -> Result<String, JsValue> {
+        let command = wire::decode_live_machine_control_command(wire_text(command_json)?)
+            .map_err(|_| error("invalid_request"))?;
+        session_step(Ok(self.inner.submit_live_control(command)))
+    }
+    /// Latch `hasU1CameraMonitor = false` for the current connection generation.
+    pub fn report_camera_monitor_unsupported(&mut self) -> Result<String, JsValue> {
+        session_step(Ok(self.inner.report_camera_monitor_unsupported()))
+    }
     /// A `ConnectionSignal` from transport `transport`.
     pub fn transport_state(&mut self, transport: f64, signal: &str) -> Result<String, JsValue> {
         let transport = effect_id(transport)?;
@@ -738,6 +754,26 @@ impl MoonrakerTransport {
     /// Timer `timer` fired.
     pub fn timer(&mut self, timer: f64, now_ms: f64) -> Result<String, JsValue> {
         transport_step(Ok(self.inner.timer(effect_id(timer)?, now_ms)))
+    }
+    /// A `MoonrakerRpcRequest`.
+    pub fn call_rpc(&mut self, request_json: &str, now_ms: f64) -> Result<String, JsValue> {
+        let request = wire::decode_moonraker_rpc_request(wire_text(request_json)?)
+            .map_err(|_| error("invalid_request"))?;
+        transport_step(Ok(self.inner.call_rpc(&request, now_ms)))
+    }
+    /// A `MoonrakerTransportSessionPolicy`; the `MoonrakerTransportStepReply`.
+    pub fn set_session_policy(
+        &mut self,
+        policy_json: &str,
+        now_ms: f64,
+    ) -> Result<String, JsValue> {
+        let policy = wire::decode_moonraker_transport_session_policy(wire_text(policy_json)?)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = match self.inner.set_session_policy(&policy, now_ms) {
+            Ok(step) => wire::MoonrakerTransportStepReply::Step(step),
+            Err(fault) => wire::MoonrakerTransportStepReply::Refused(fault),
+        };
+        wire::encode_moonraker_transport_step_reply(&reply).map_err(|_| error("output_limit"))
     }
 }
 

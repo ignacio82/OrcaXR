@@ -203,7 +203,16 @@ export function summarizePrinterStatus(input: PrinterStatusInput): PrinterStatus
   if (snapshot?.estimatedRemainingS !== undefined) {
     facts.push({ label: 'Left (approx.)', value: formatDuration(snapshot.estimatedRemainingS) });
   }
-  if (snapshot?.extruder) {
+  const activeHead =
+    snapshot?.heads && snapshot.heads.length > 1 && snapshot.activePhysicalHead !== undefined
+      ? snapshot.heads.find((h) => h.headIndex === snapshot.activePhysicalHead)
+      : undefined;
+  if (activeHead && activeHead.actualC !== undefined) {
+    facts.push({
+      label: `Head ${activeHead.headIndex + 1}`,
+      value: describeTemperature({ actualC: activeHead.actualC, targetC: activeHead.targetC ?? 0 }),
+    });
+  } else if (snapshot?.extruder) {
     facts.push({ label: 'Nozzle', value: describeTemperature(snapshot.extruder) });
   }
   if (snapshot?.bed) {

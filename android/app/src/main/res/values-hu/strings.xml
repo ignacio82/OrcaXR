@@ -112,4 +112,6 @@
     <string name="change_colors_apply">Alkalmaz</string>
     <string name="parametric_override_cancel">Mégse</string>
     <string name="support_interface_mode_standard">Normál</string>
+    <string name="device_live_clear_pause">Törlés</string>
+    <string name="device_exclude_cancel_instead">Nyomtatás megszakítása</string>
 </resources>

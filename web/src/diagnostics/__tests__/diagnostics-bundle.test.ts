@@ -119,6 +119,24 @@ test('the log is bounded and keeps the end of the session', () => {
     snapshot.some((entry) => entry.message === 'entry 0'),
     false,
   );
+  // Wave 1 regression check: bundle export preserves all 200 log entries (never truncated to 64).
+  const bundle = buildDiagnosticsBundle(
+    input({
+      log: snapshot,
+      printer: {
+        configured: true,
+        connected: true,
+        jobState: 'printing',
+        capabilitiesSummary: 'heads:4+u1-rpc+led+pause@layer',
+        subscriptionProfile: 'foreground',
+        wsAuthMode: 'oneshot_token',
+        activeCameraMechanism: 'transport',
+      },
+    }),
+  );
+  assert.equal(bundle.log.length, MAX_LOG_ENTRIES);
+  assert.equal(bundle.printer?.wsAuthMode, 'oneshot_token');
+  assert.equal(bundle.printer?.capabilitiesSummary, 'heads:4+u1-rpc+led+pause@layer');
 });
 
 test('an injected failure is diagnosable from the bundle alone', () => {

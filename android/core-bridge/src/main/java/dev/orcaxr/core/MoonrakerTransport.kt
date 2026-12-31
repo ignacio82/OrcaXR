@@ -121,6 +121,14 @@ class MoonrakerTransport internal constructor(handle: Long) : ProjectHandle(hand
     fun timer(timer: Long, nowMs: Double): ProjectIntents.MoonrakerTransportStep = read {
         step(NativeProject.moonrakerTransportTimer(it, timer, nowMs))
     }
+    /** Sends an allowlisted JSON-RPC call over the active WebSocket. */
+    fun callRpc(request: ProjectIntents.MoonrakerRpcRequest, nowMs: Double): ProjectIntents.MoonrakerTransportStep = read {
+        step(NativeProject.moonrakerTransportCallRpc(it, ProjectIntents.encodeMoonrakerRpcRequest(request), nowMs))
+    }
+    /** Updates the runtime heartbeat cadence and reconnect policy without reconnecting. */
+    fun setSessionPolicy(policy: ProjectIntents.MoonrakerTransportSessionPolicy, nowMs: Double): ProjectIntents.MoonrakerTransportStep = read {
+        step(NativeProject.moonrakerTransportSetSessionPolicy(it, ProjectIntents.encodeMoonrakerTransportSessionPolicy(policy), nowMs))
+    }
 
     private fun step(json: String) = ProjectIntents.decodeMoonrakerTransportStep(json)
 }

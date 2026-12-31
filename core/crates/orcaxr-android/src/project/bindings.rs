@@ -1220,6 +1220,23 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printerSessionSetSubscriptionProfile, printer_session_set_subscription_profile, jstring,
+    handle: jlong,
+    profile_json: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerSessionSubmitLiveControl, printer_session_submit_live_control, jstring,
+    handle: jlong,
+    command_json: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerSessionReportCameraMonitorUnsupported, printer_session_report_camera_monitor_unsupported, (),
+    handle: jlong,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_printerSessionState, printer_session_state, jstring,
     handle: jlong,
     transport: jlong,
@@ -1454,6 +1471,20 @@ export! {
     Java_dev_orcaxr_core_NativeProject_moonrakerTransportTimer, moonraker_transport_timer, jstring,
     handle: jlong,
     timer: jlong,
+    now_ms: jdouble,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_moonrakerTransportCallRpc, moonraker_transport_call_rpc, jstring,
+    handle: jlong,
+    request_json: JString<'local>,
+    now_ms: jdouble,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_moonrakerTransportSetSessionPolicy, moonraker_transport_set_session_policy, jstring,
+    handle: jlong,
+    policy_json: JString<'local>,
     now_ms: jdouble,
 }
 

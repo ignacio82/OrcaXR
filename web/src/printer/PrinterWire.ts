@@ -78,6 +78,61 @@ export function printJobSnapshotFromWire(wire: ProjectPrintJobSnapshotWire): Pri
     const field = wire[key];
     put(key, 'value' in field ? { actualC: field.value.actualC, targetC: field.value.targetC } : undefined);
   }
+  if ('value' in wire.capabilities) {
+    const c = wire.capabilities.value;
+    const led = optionalTextFromWire(c.cavityLedObject);
+    put(
+      'capabilities',
+      Object.freeze({
+        headCount: c.headCount,
+        hasMultiHead: c.hasMultiHead,
+        hasU1ControlRpc: c.hasU1ControlRpc,
+        hasU1StartParameters: c.hasU1StartParameters,
+        hasPauseAtLayer: c.hasPauseAtLayer,
+        ...(led === undefined ? {} : { cavityLedObject: led }),
+        hasMotionReport: c.hasMotionReport,
+        hasU1CameraMonitor: c.hasU1CameraMonitor,
+        u1FirmwareTooOld: c.u1FirmwareTooOld,
+      }),
+    );
+  }
+  if ('value' in wire.heads) {
+    put(
+      'heads',
+      Object.freeze(
+        wire.heads.value.map((h) => {
+          const filamentType = optionalTextFromWire(h.filamentType);
+          const colorRgba = optionalTextFromWire(h.colorRgba);
+          return Object.freeze({
+            headIndex: h.headIndex,
+            ...('value' in h.actualC ? { actualC: h.actualC.value } : {}),
+            ...('value' in h.targetC ? { targetC: h.targetC.value } : {}),
+            docking: h.docking,
+            ...('value' in h.switchCount ? { switchCount: h.switchCount.value } : {}),
+            ...(filamentType === undefined ? {} : { filamentType }),
+            ...(colorRgba === undefined ? {} : { colorRgba }),
+            ...('value' in h.hasFilament ? { hasFilament: h.hasFilament.value } : {}),
+          });
+        }),
+      ),
+    );
+  }
+  put('filePosition', 'value' in wire.filePosition ? wire.filePosition.value : undefined);
+  put('activePhysicalHead', 'value' in wire.activePhysicalHead ? wire.activePhysicalHead.value : undefined);
+  put('speedFactor', 'value' in wire.speedFactor ? wire.speedFactor.value : undefined);
+  put('fanSpeed', 'value' in wire.fanSpeed ? wire.fanSpeed.value : undefined);
+  put('cavityLedOn', 'value' in wire.cavityLedOn ? wire.cavityLedOn.value : undefined);
+  put('pauseAfterLayer', 'value' in wire.pauseAfterLayer ? wire.pauseAfterLayer.value : undefined);
+  if ('value' in wire.activeToolMap) {
+    put(
+      'activeToolMap',
+      Object.freeze(
+        wire.activeToolMap.value.map((entry) =>
+          Object.freeze({ logicalSlot: entry.logicalSlot, physicalHead: entry.physicalHead }),
+        ),
+      ),
+    );
+  }
   return snapshot as unknown as PrintJobSnapshot;
 }
 

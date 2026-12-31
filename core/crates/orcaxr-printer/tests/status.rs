@@ -50,5 +50,5 @@ fn print_job_status_follows_the_browser() {
             );
         }
     }
-    assert_eq!((snapshots, ignored, refused), (790, 76, 7));
+    assert_eq!((snapshots, ignored, refused), (858, 8, 7));
 }

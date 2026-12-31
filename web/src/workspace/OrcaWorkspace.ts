@@ -5264,6 +5264,12 @@ export class OrcaWorkspace extends xb.Script {
   onRunPrinterStatusCommand: ((intent: PrintJobCommandIntent) => Promise<void>) | null = null;
   /** Re-open a session the spatial card reports as lost (P9.7). */
   onReconnectPrinter: (() => Promise<void>) | null = null;
+  /** Toggle chamber LED on the active printer (Wave 1 P9.4). */
+  onTogglePrinterLight: (() => Promise<void>) | null = null;
+  /** Prompt/arm pause-after-layer on the active printer (Wave 1 P9.4). */
+  onPromptPauseAfterLayer: (() => Promise<void>) | null = null;
+  /** Read-only structured printer status snapshot for WebMCP `get_printer_status`. */
+  onReadPrinterStatusForMcp: (() => Record<string, unknown>) | null = null;
 
   public async testPrinterConnection(): Promise<void> {
     if (!this.onRequestPrinterConnectionTest) {
@@ -5441,6 +5447,39 @@ export class OrcaWorkspace extends xb.Script {
       return;
     }
     this.onTogglePrinterStatusBar();
+  }
+
+  public async togglePrinterLight(): Promise<void> {
+    if (!this.onTogglePrinterLight) {
+      this.setStatus(
+        t('workspace.orcaWorkspace.printerLightUnavailable', 'Chamber light control is unavailable in this shell.'),
+      );
+      return;
+    }
+    await this.onTogglePrinterLight();
+  }
+
+  public async promptPauseAfterLayer(): Promise<void> {
+    if (!this.onPromptPauseAfterLayer) {
+      this.setStatus(
+        t(
+          'workspace.orcaWorkspace.pauseAfterLayerUnavailable',
+          'Pause after layer control is unavailable in this shell.',
+        ),
+      );
+      return;
+    }
+    await this.onPromptPauseAfterLayer();
+  }
+
+  public getPrinterStatusForMcp(): Record<string, unknown> {
+    if (!this.onReadPrinterStatusForMcp) {
+      return {
+        connected: false,
+        state: 'disconnected',
+      };
+    }
+    return this.onReadPrinterStatusForMcp();
   }
 
   /**

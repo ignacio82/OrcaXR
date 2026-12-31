@@ -15,6 +15,7 @@ object ProjectPrinterExchangesChecks {
     private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
     private fun absentFinite() = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
     private fun absentText() = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+    private fun absentFlag() = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
     private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47)
 
     @JvmStatic fun run(endpoint: String): Long {
@@ -28,7 +29,8 @@ object ProjectPrinterExchangesChecks {
             ProjectIntents.MoonrakerVersionPolicyInput(ProjectIntents.OptionalMoonrakerApiVersionInput.Absent(ProjectIntents.Empty), absentFinite()),
             ProjectIntents.OptionalText.Value(units("OrcaXR Android")), absentText(),
             absentFinite(), absentFinite(), absentFinite(), absentFinite(),
-            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite()),
+            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite(), absentFlag()),
+            absentFlag(), ProjectIntents.OptionalFlag.Value(true),
         )
         MoonrakerClient(config).use { client ->
             check(client.setCredentials(apiKey = "exchange-key") == null, "credentials")

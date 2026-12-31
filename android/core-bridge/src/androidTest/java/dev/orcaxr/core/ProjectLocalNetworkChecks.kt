@@ -22,6 +22,7 @@ object ProjectLocalNetworkChecks {
     private fun units(text: String) = text.map { it.code }
     private fun absentFinite() = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
     private fun absentText() = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+    private fun absentFlag() = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
 
     private class Redirecting(private val target: InetSocketAddress) : SocketFactory() {
         override fun createSocket(): Socket = object : Socket() {
@@ -53,7 +54,8 @@ object ProjectLocalNetworkChecks {
                 ProjectIntents.MoonrakerVersionPolicyInput(ProjectIntents.OptionalMoonrakerApiVersionInput.Absent(ProjectIntents.Empty), absentFinite()),
                 absentText(), absentText(),
                 ProjectIntents.OptionalFinite.Value(30_000.0), ProjectIntents.OptionalFinite.Value(30_000.0), absentFinite(), absentFinite(),
-                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite()),
+                ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite(), absentFlag()),
+                absentFlag(), ProjectIntents.OptionalFlag.Value(true),
             ),
             http,
             localNetwork = permission,

@@ -410,6 +410,12 @@ pub fn plan_exclude_object(
             message: units(msg),
         })
     };
+    if matches!(request.busy, wire::OptionalFlag::Value(true)) {
+        return refuse(
+            wire::PrintJobCommandErrorCode::Busy,
+            "An exclude-object command is already pending; wait for it to finish.",
+        );
+    }
     if !request.active {
         return refuse(
             wire::PrintJobCommandErrorCode::NotAllowed,
@@ -464,6 +470,18 @@ pub fn plan_exclude_object(
             "Object is already excluded from this print.",
         );
     }
+    let remaining_active = request
+        .observed_state
+        .objects
+        .iter()
+        .filter(|obj| !obj.excluded)
+        .count();
+    if remaining_active <= 1 {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Cannot exclude the last remaining object. Cancel the print instead.",
+        );
+    }
     let name_ascii = String::from_utf16_lossy(&request.object_name);
     let gcode = format!("EXCLUDE_OBJECT NAME={name_ascii}");
     let encoded_str = orcaxr_project::js_math::convert::encode_uri_component(&units(&gcode))
@@ -478,4 +496,252 @@ pub fn plan_exclude_object(
         printer_epoch: request.printer_epoch,
         job_filename: expected_file.to_vec(),
     })
+}
+
+/// Planned wire dispatch for one non-blocking live machine control adjustment.
+#[derive(Debug, Clone)]
+pub enum LiveControlAction {
+    Rpc {
+        request: wire::MoonrakerRpcRequest,
+        fallback_gcode: wire::PrinterSend,
+    },
+    Gcode(wire::PrinterSend),
+}
+
+fn gcode_send(script: &str, operation: &str) -> wire::PrinterSend {
+    let encoded = orcaxr_project::js_math::convert::encode_uri_component(&units(script))
+        .unwrap_or_else(|_| script.to_owned());
+    wire::PrinterSend {
+        path: units(&format!("/printer/gcode/script?script={encoded}")),
+        method: units("POST"),
+        operation: units(operation),
+        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+    }
+}
+
+/// Validate bounds and plan a non-blocking live machine control adjustment
+/// (U1 WebSocket RPC with immediate Klipper G-code fallback, or direct Klipper
+/// G-code for LED / Pause After Layer / non-U1 printers).
+pub fn plan_live_control(
+    command: &wire::LiveMachineControlCommand,
+    capabilities: Option<&wire::PrinterCapabilities>,
+    snapshot: Option<&wire::PrintJobSnapshot>,
+    use_u1_rpc: bool,
+) -> Result<LiveControlAction, wire::PrintJobCommandRefusal> {
+    let refuse = |code: wire::PrintJobCommandErrorCode, msg: &str| {
+        Err(wire::PrintJobCommandRefusal {
+            code,
+            message: units(msg),
+        })
+    };
+    let ready = snapshot
+        .and_then(|s| read(&s.klippy_state))
+        .is_some_and(|k| k == units("ready"));
+    if !ready {
+        return refuse(
+            wire::PrintJobCommandErrorCode::NotAllowed,
+            "Klipper must be ready before applying live machine controls.",
+        );
+    }
+    match command {
+        wire::LiveMachineControlCommand::SetSpeedPercent(pct) => {
+            if !pct.is_finite() || !(10.0..=300.0).contains(pct) {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Print speed must be between 10% and 300%.",
+                );
+            }
+            let value = pct.round() as u64;
+            let fallback = gcode_send(&format!("M220 S{value}"), "live_speed");
+            if use_u1_rpc {
+                Ok(LiveControlAction::Rpc {
+                    request: wire::MoonrakerRpcRequest {
+                        method: units("printer.control.print_speed"),
+                        params_json: units(&format!("{{\"percentage\":{value}}}")),
+                        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                    },
+                    fallback_gcode: fallback,
+                })
+            } else {
+                Ok(LiveControlAction::Gcode(fallback))
+            }
+        }
+        wire::LiveMachineControlCommand::SetFanPercent(pct) => {
+            if !pct.is_finite() || !(0.0..=100.0).contains(pct) {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Part fan speed must be between 0% and 100%.",
+                );
+            }
+            let value = pct.round() as u64;
+            let pwm = ((value as f64 / 100.0) * 255.0).round() as u64;
+            let fallback = gcode_send(&format!("M106 S{pwm}"), "live_fan");
+            if use_u1_rpc {
+                Ok(LiveControlAction::Rpc {
+                    request: wire::MoonrakerRpcRequest {
+                        method: units("printer.control.main_fan"),
+                        params_json: units(&format!("{{\"speed\":{value}}}")),
+                        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                    },
+                    fallback_gcode: fallback,
+                })
+            } else {
+                Ok(LiveControlAction::Gcode(fallback))
+            }
+        }
+        wire::LiveMachineControlCommand::SetHeadTemp(setpoint) => {
+            let max_heads = capabilities.map_or(1, |c| c.head_count.max(1));
+            if setpoint.head_index >= max_heads || setpoint.head_index > 15 {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Selected toolhead is not present on this printer.",
+                );
+            }
+            let temp = setpoint.target_c;
+            let temp_valid = temp.is_finite() && (temp == 0.0 || (30.0..=300.0).contains(&temp));
+            if !temp_valid {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Toolhead temperature must be 0 °C (off) or between 30 °C and 300 °C.",
+                );
+            }
+            let rounded = temp.round() as u64;
+            let heater = if setpoint.head_index == 0 {
+                "extruder".to_owned()
+            } else {
+                format!("extruder{}", setpoint.head_index)
+            };
+            let fallback = gcode_send(
+                &format!("SET_HEATER_TEMPERATURE HEATER={heater} TARGET={rounded}"),
+                "live_head_temp",
+            );
+            if use_u1_rpc {
+                Ok(LiveControlAction::Rpc {
+                    request: wire::MoonrakerRpcRequest {
+                        method: units("printer.control.extruder_temp"),
+                        params_json: units(&format!(
+                            "{{\"temp\":{rounded},\"index\":{},\"map\":0}}",
+                            setpoint.head_index
+                        )),
+                        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                    },
+                    fallback_gcode: fallback,
+                })
+            } else {
+                Ok(LiveControlAction::Gcode(fallback))
+            }
+        }
+        wire::LiveMachineControlCommand::SetBedTemp(temp) => {
+            let valid = temp.is_finite() && (*temp == 0.0 || (30.0..=100.0).contains(temp));
+            if !valid {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Bed temperature must be 0 °C (off) or between 30 °C and 100 °C.",
+                );
+            }
+            let rounded = temp.round() as u64;
+            let fallback = gcode_send(
+                &format!("SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET={rounded}"),
+                "live_bed_temp",
+            );
+            if use_u1_rpc {
+                Ok(LiveControlAction::Rpc {
+                    request: wire::MoonrakerRpcRequest {
+                        method: units("printer.control.bed_temp"),
+                        params_json: units(&format!("{{\"temp\":{rounded}}}")),
+                        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                    },
+                    fallback_gcode: fallback,
+                })
+            } else {
+                Ok(LiveControlAction::Gcode(fallback))
+            }
+        }
+        wire::LiveMachineControlCommand::SetCavityLight(on) => {
+            let led_object = capabilities
+                .and_then(|c| read(&c.cavity_led_object))
+                .filter(|v| !v.is_empty());
+            let Some(led_object) = led_object else {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "This printer does not advertise a controllable chamber LED.",
+                );
+            };
+            let led_full = String::from_utf16_lossy(led_object);
+            let led_name = led_full
+                .strip_prefix("led ")
+                .or_else(|| led_full.strip_prefix("LED "))
+                .unwrap_or(&led_full);
+            let led_units = units(led_name);
+            if !crate::moonraker::is_safe_macro_param_value(&led_units) {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "Chamber LED name is not a safe Klipper macro parameter.",
+                );
+            }
+            let level = if *on { 1 } else { 0 };
+            Ok(LiveControlAction::Gcode(gcode_send(
+                &format!("SET_LED LED={led_name} WHITE={level}"),
+                "live_cavity_led",
+            )))
+        }
+        wire::LiveMachineControlCommand::SetPauseAfterLayer(target) => {
+            if !capabilities.is_some_and(|c| c.has_pause_at_layer) {
+                return refuse(
+                    wire::PrintJobCommandErrorCode::NotAllowed,
+                    "This printer does not advertise SET_PAUSE_AT_LAYER.",
+                );
+            }
+            match target {
+                wire::OptionalCounter::Absent(_) => Ok(LiveControlAction::Gcode(gcode_send(
+                    "SET_PAUSE_AT_LAYER ENABLE=0",
+                    "live_pause_after_layer",
+                ))),
+                wire::OptionalCounter::Value(after_layer) => {
+                    if *after_layer < 1 || *after_layer > 999_999 {
+                        return refuse(
+                            wire::PrintJobCommandErrorCode::NotAllowed,
+                            "Target layer must be between 1 and 999999.",
+                        );
+                    }
+                    let Some(snap) = snapshot.filter(|s| is_active(s.state)) else {
+                        return refuse(
+                            wire::PrintJobCommandErrorCode::NotAllowed,
+                            "Pause after layer requires an active print.",
+                        );
+                    };
+                    let current = match snap.current_layer {
+                        wire::OptionalFinite::Value(c) if c.is_finite() && c >= 0.0 => c as u64,
+                        _ => {
+                            return refuse(
+                                wire::PrintJobCommandErrorCode::NotAllowed,
+                                "Current layer is not yet reported by the printer.",
+                            );
+                        }
+                    };
+                    if *after_layer <= current {
+                        return refuse(
+                            wire::PrintJobCommandErrorCode::NotAllowed,
+                            "Choose a future layer strictly greater than the current layer.",
+                        );
+                    }
+                    if let wire::OptionalFinite::Value(total) = snap.total_layers
+                        && total.is_finite()
+                        && total > 0.0
+                        && *after_layer >= total as u64
+                    {
+                        return refuse(
+                            wire::PrintJobCommandErrorCode::NotAllowed,
+                            "Choose a layer before the final layer of the print.",
+                        );
+                    }
+                    let klipper_layer = after_layer + 1;
+                    Ok(LiveControlAction::Gcode(gcode_send(
+                        &format!("SET_PAUSE_AT_LAYER ENABLE=1 LAYER={klipper_layer}"),
+                        "live_pause_after_layer",
+                    )))
+                }
+            }
+        }
+    }
 }

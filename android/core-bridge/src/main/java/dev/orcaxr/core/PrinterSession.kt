@@ -56,6 +56,15 @@ class PrinterSession internal constructor(handle: Long) : ProjectHandle(handle) 
     fun leaseCurrent(lease: ProjectIntents.PrinterSessionLease): Boolean = read {
         NativeProject.printerSessionLeaseCurrent(it, ProjectIntents.encodePrinterSessionLease(lease))
     }
+    fun setSubscriptionProfile(profile: ProjectIntents.SubscriptionProfile): ProjectIntents.PrinterSessionStep = read {
+        step(NativeProject.printerSessionSetSubscriptionProfile(it, ProjectIntents.encodeSubscriptionProfile(profile)))
+    }
+    fun submitLiveControl(command: ProjectIntents.LiveMachineControlCommand): ProjectIntents.PrinterSessionStep = read {
+        step(NativeProject.printerSessionSubmitLiveControl(it, ProjectIntents.encodeLiveMachineControlCommand(command)))
+    }
+    fun reportCameraMonitorUnsupported() = read {
+        NativeProject.printerSessionReportCameraMonitorUnsupported(it)
+    }
 
     private fun step(json: String) = ProjectIntents.decodePrinterSessionStep(json)
 }

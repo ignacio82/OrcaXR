@@ -108,6 +108,14 @@ data class MoonrakerRequestOptions(
     val acceptBareEnvelope: Boolean = false,
 )
 
+/** Result of an allowlisted JSON-RPC call sent over the Moonraker WebSocket. */
+data class MoonrakerRpcCallResult(
+    val ok: Boolean,
+    val resultJson: String?,
+    val errorCode: Double?,
+    val errorDetail: String?,
+)
+
 /** A JSON-RPC notification the socket received: its method and params, as JSON text. */
 data class MoonrakerClientNotification(
     val method: String,
@@ -157,6 +165,15 @@ class MoonrakerClient(
         const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
 
         private val secure = SecureRandom()
+        private val URL_QUERY_RE = Regex("(?i)(?:https?|wss?)://[^\\s\"'<>]+")
+        private val CREDENTIAL_RE = Regex("(?i)\\b(?:x-api-key|api[_-]?key|access[_-]?token|token|bearer|authorization|password|secret)\\s*(?:[:=]|\\s+)\\s*[^\\s,;\"'&]+")
+
+        /** Redacts URLs and credential/token tokens before writing to Android logcat or error callbacks. */
+        internal fun redactLogText(raw: String): String {
+            var out = raw.replace(URL_QUERY_RE, "[url]")
+            out = out.replace(CREDENTIAL_RE, "[redacted]")
+            return out.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ").take(512)
+        }
     }
 
     private val http: OkHttpClient = http.newBuilder()
@@ -183,6 +200,7 @@ class MoonrakerClient(
     private val textBound = MoonrakerTransport.maxTextUnits
     private val transport = MoonrakerTransport(config)
     @Volatile private var thread: Thread? = null
+    @Volatile private var wsAuthModeValue: String = "none"
     private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "moonraker-client").also {
             it.isDaemon = true
@@ -236,6 +254,9 @@ class MoonrakerClient(
     }
 
     val state: ProjectIntents.MoonrakerConnectionState get() = onThread { current }
+
+    /** Active WebSocket authentication mode for diagnostics (`header`, `oneshot_token`, `none`). */
+    val wsAuthMode: String get() = wsAuthModeValue
 
     /** The listener hears the current state now and every later one, on the client's thread. */
     fun subscribeState(listener: (ProjectIntents.MoonrakerConnectionState) -> Unit): AutoCloseable = onThread {
@@ -304,6 +325,38 @@ class MoonrakerClient(
     fun recovery(command: String): MoonrakerCall<String> = start({
         transport.recovery(ProjectIntents.MoonrakerRecoveryRequest(units(command), ProjectIntents.MoonrakerSignal.Live), clock())
     }) { task, _ -> transport.takeResult(task) }
+
+    /** Sends an allowlisted JSON-RPC call over the active WebSocket. */
+    fun callRpc(method: String, paramsJson: String = "{}", timeoutMs: Double? = null): MoonrakerCall<MoonrakerRpcCallResult> = start({
+        val request = ProjectIntents.MoonrakerRpcRequest(
+            units(method),
+            units(paramsJson),
+            timeoutMs?.let { ProjectIntents.OptionalFinite.Value(it) } ?: ProjectIntents.OptionalFinite.Absent(EMPTY),
+        )
+        transport.callRpc(request, clock())
+    }) { task, result ->
+        val reply = (result as ProjectIntents.MoonrakerTaskResult.RpcResult).value
+        val resultJson = if (reply.result is ProjectIntents.OptionalMoonrakerResultText.Value) {
+            runCatching { transport.takeResult(task) }.getOrNull()
+        } else {
+            null
+        }
+        MoonrakerRpcCallResult(
+            ok = reply.ok,
+            resultJson = resultJson,
+            errorCode = (reply.errorCode as? ProjectIntents.OptionalFinite.Value)?.value,
+            errorDetail = (reply.errorDetail as? ProjectIntents.OptionalText.Value)?.let { text(it.value) },
+        )
+    }
+
+    /** Updates runtime heartbeat cadence and reconnect policy without reconnecting. */
+    fun setSessionPolicy(heartbeatIntervalMs: Double? = null, unboundedReconnect: Boolean = false) = onThread {
+        val policy = ProjectIntents.MoonrakerTransportSessionPolicy(
+            heartbeatIntervalMs?.let { ProjectIntents.OptionalFinite.Value(it) } ?: ProjectIntents.OptionalFinite.Absent(EMPTY),
+            unboundedReconnect,
+        )
+        apply(transport.setSessionPolicy(policy, clock()))
+    }
 
     /** Disposes the transport, abandoning everything in flight, and stops the client's threads. */
     override fun close() {
@@ -467,8 +520,8 @@ class MoonrakerClient(
         calls[fetch.id] = exchange
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = post {
-                val detail = "${e.javaClass.simpleName}: ${e.message ?: "no detail"}"
-                runCatching { android.util.Log.e("OrcaXRSend", "MoonrakerClient HTTP call failed [${fetch.id}] ${text(fetch.url)}: $detail", e) }
+                val detail = redactLogText("${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
+                runCatching { android.util.Log.e("OrcaXRSend", "MoonrakerClient HTTP call failed [${fetch.id}]: $detail") }
                 if (!exchange.abandoned) {
                     runCatching { onTransportError?.invoke("http", detail) }
                     input { transport.resolve(fetch.id, ProjectIntents.MoonrakerTransportOutcome.Failed(EMPTY), clock()) }
@@ -476,7 +529,7 @@ class MoonrakerClient(
             }
             override fun onResponse(call: Call, response: Response) = post {
                 if (response.code >= 400) {
-                    runCatching { android.util.Log.w("OrcaXRSend", "MoonrakerClient HTTP response [${fetch.id}] ${text(fetch.url)} status ${response.code}") }
+                    runCatching { android.util.Log.w("OrcaXRSend", "MoonrakerClient HTTP response [${fetch.id}] status ${response.code}") }
                 }
                 if (exchange.abandoned) {
                     response.close()
@@ -547,8 +600,20 @@ class MoonrakerClient(
 
     private fun openSocket(open: ProjectIntents.MoonrakerSocketOpen): ProjectIntents.MoonrakerTransportStep {
         val id = open.id
+        val urlText = text(open.url)
+        val hasAuthHeader = open.headers.any {
+            val name = text(it.name)
+            name.equals("X-Api-Key", ignoreCase = true) || name.equals("Authorization", ignoreCase = true)
+        }
+        wsAuthModeValue = when {
+            hasAuthHeader -> "header"
+            urlText.contains("token=", ignoreCase = true) -> "oneshot_token"
+            else -> "none"
+        }
         val socket = try {
-            http.newWebSocket(Request.Builder().url(text(open.url)).build(), object : WebSocketListener() {
+            val headers = headersOf(*open.headers.flatMap { listOf(text(it.name), text(it.value)) }.toTypedArray())
+            val req = Request.Builder().url(urlText).headers(headers).build()
+            http.newWebSocket(req, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = post { input { transport.socketOpen(id, clock()) } }
                 override fun onMessage(webSocket: WebSocket, text: String) = post { message(id, text) }
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) = post { message(id, bytes.utf8()) }
@@ -558,12 +623,12 @@ class MoonrakerClient(
                     post { closed(id) }
                 }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = post {
-                    runCatching { android.util.Log.d("OrcaXRPrinter", "WebSocket onClosed [$id] code $code: $reason") }
+                    runCatching { android.util.Log.d("OrcaXRPrinter", "WebSocket onClosed [$id] code $code: ${redactLogText(reason)}") }
                     closed(id)
                 }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = post {
-                    val detail = "${t.javaClass.simpleName}: ${t.message ?: "no detail"}"
-                    runCatching { android.util.Log.e("OrcaXRPrinter", "WebSocket onFailure [$id]: $detail", t) }
+                    val detail = redactLogText("${t.javaClass.simpleName}: ${t.message ?: "no detail"}")
+                    runCatching { android.util.Log.e("OrcaXRPrinter", "WebSocket onFailure [$id]: $detail") }
                     if (sockets.remove(id) != null) {
                         runCatching { onTransportError?.invoke("websocket", detail) }
                         input { transport.socketError(id, clock()) }

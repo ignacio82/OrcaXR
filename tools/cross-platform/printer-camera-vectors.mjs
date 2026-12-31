@@ -46,6 +46,8 @@ const units = (value) =>
 const absent = { absent: {} };
 const optional = (value) =>
   value === undefined ? absent : { value: units(value) };
+const optionalFlag = (value) =>
+  value === undefined ? absent : { value };
 
 // Seeded, so the corpus is the same every run.
 let seed = 0xca3;
@@ -157,7 +159,10 @@ for (const reply of listReplies) {
   for (const endpoint of [
     ...(reply.length > 2000 ? endpoints : [pick(endpoints), pick(endpoints)]),
   ]) {
-    const request = { endpoint: optional(endpoint) };
+    const request = {
+      endpoint: optional(endpoint),
+      hasU1CameraMonitor: absent,
+    };
     const result = await answerCameraListRead(request, reply);
     if ("cameras" in result)
       for (const camera of result.cameras)
@@ -168,6 +173,35 @@ for (const reply of listReplies) {
       replyJson: encodeProjectCameraListResult(result),
     });
   }
+}
+
+// Snapmaker U1 monitor fallback synthesis cases (both empty and non-empty webcam lists).
+for (const reply of [
+  JSON.stringify({ webcams: [] }),
+  JSON.stringify({
+    webcams: [
+      {
+        name: "case",
+        service: "mjpegstreamer",
+        snapshot_url: "/webcam/snapshot.jpg",
+        stream_url: "/webcam/?action=stream",
+      },
+    ],
+  }),
+]) {
+  const request = {
+    endpoint: optional("http://192.168.1.228:7125"),
+    hasU1CameraMonitor: optionalFlag(true),
+  };
+  const result = await answerCameraListRead(request, reply);
+  if ("cameras" in result)
+    for (const camera of result.cameras)
+      cameras.set(encodeProjectPrinterCamera(camera), camera);
+  listReads.push({
+    requestJson: encodeProjectCameraListRequest(request),
+    reply,
+    replyJson: encodeProjectCameraListResult(result),
+  });
 }
 
 const codes = [
@@ -190,7 +224,13 @@ for (const outcome of [
     failed: { code: { value: code }, httpStatus: absent, detail: absent },
   })),
 ]) {
-  const request = { request: { endpoint: optional(pick(endpoints)) }, outcome };
+  const request = {
+    request: {
+      endpoint: optional(pick(endpoints)),
+      hasU1CameraMonitor: absent,
+    },
+    outcome,
+  };
   listFinishes.push({
     requestJson: encodeProjectCameraListFinish(request),
     replyJson: encodeProjectCameraListResult(
@@ -229,6 +269,7 @@ for (const service of [
   "webrtcCamerastreamer",
   "webrtcGo2rtc",
   "webrtcMediamtx",
+  "snapmakerMonitor",
   "unknown",
 ])
   synthetic.push({
@@ -291,11 +332,18 @@ for (const camera of allCameras) {
     });
   }
   for (const pageProtocol of [undefined, "https:", "http:", "file:"]) {
-    const request = { camera, pageProtocol: optional(pageProtocol) };
-    mechanismCases.push({
-      requestJson: encodeProjectCameraMechanismsRequest(request),
-      replyJson: encodeProjectCameraMechanisms(answerCameraMechanisms(request)),
-    });
+    for (const authenticated of [undefined, true, false]) {
+      if (authenticated !== undefined && pageProtocol !== "http:") continue;
+      const request = {
+        camera,
+        pageProtocol: optional(pageProtocol),
+        authenticated: optionalFlag(authenticated),
+      };
+      mechanismCases.push({
+        requestJson: encodeProjectCameraMechanismsRequest(request),
+        replyJson: encodeProjectCameraMechanisms(answerCameraMechanisms(request)),
+      });
+    }
   }
   for (const route of [undefined, pick(mechanismsOf)]) {
     const request = {

@@ -182,5 +182,5 @@ fn moonraker_transport_steps_as_the_browser_does() {
         }
         counts[3] += 1;
     }
-    assert_eq!(counts, [2533, 94, 20, 88, 64]);
+    assert_eq!(counts, [2534, 94, 19, 88, 64]);
 }

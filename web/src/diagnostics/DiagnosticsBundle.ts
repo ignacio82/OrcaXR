@@ -124,6 +124,10 @@ export interface DiagnosticsInput {
     /** Capability names only — never an address or a credential. */
     readonly capabilities?: readonly string[];
     readonly jobState?: string;
+    readonly capabilitiesSummary?: string;
+    readonly subscriptionProfile?: string;
+    readonly wsAuthMode?: string;
+    readonly activeCameraMechanism?: string;
   };
   readonly capabilities: {
     readonly actionCount: number;
@@ -215,7 +219,9 @@ export function buildDiagnosticsBundle(input: DiagnosticsInput, options: Diagnos
   // One final pass over the whole bundle. The recorder already redacts each
   // entry, but state assembled from elsewhere has not been through anything,
   // and an address reaching a support file is exactly what this must prevent.
-  return redactMoonrakerDiagnostic(bundle) as DiagnosticsBundle;
+  return redactMoonrakerDiagnostic(bundle, [], {
+    topLevelArrayLimits: { log: MAX_LOG_ENTRIES },
+  }) as DiagnosticsBundle;
 }
 
 /** The file an operator downloads, pretty-printed so it can be read before sending. */

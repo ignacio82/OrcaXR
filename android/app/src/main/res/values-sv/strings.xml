@@ -113,4 +113,6 @@
     <string name="change_colors_apply">Applicera</string>
     <string name="parametric_override_cancel">Avbryt</string>
     <string name="support_interface_mode_standard">Standard</string>
+    <string name="device_live_clear_pause">Rensa</string>
+    <string name="device_exclude_cancel_instead">Avbryt utskrift</string>
 </resources>

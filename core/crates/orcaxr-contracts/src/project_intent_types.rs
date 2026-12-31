@@ -5950,6 +5950,8 @@ pub struct CapabilityHostState {
     pub gcode_ready: Flag,
     pub preflight_blocked: Flag,
     pub printer_job_state: PrinterJobUiState,
+    pub has_cavity_led: Flag,
+    pub has_pause_at_layer: Flag,
 }
 fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidIntent> {
     let object = fields(
@@ -5965,6 +5967,8 @@ fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidI
             "gcodeReady",
             "preflightBlocked",
             "printerJobState",
+            "hasCavityLed",
+            "hasPauseAtLayer",
         ],
         false,
     )?;
@@ -5979,6 +5983,8 @@ fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidI
         gcode_ready: read_flag(&object["gcodeReady"])?,
         preflight_blocked: read_flag(&object["preflightBlocked"])?,
         printer_job_state: read_printer_job_ui_state(&object["printerJobState"])?,
+        has_cavity_led: read_flag(&object["hasCavityLed"])?,
+        has_pause_at_layer: read_flag(&object["hasPauseAtLayer"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -10842,6 +10848,181 @@ fn read_optional_print_job_temperature(
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PrinterCapabilities {
+    pub head_count: Counter,
+    pub has_multi_head: Flag,
+    pub has_u1_control_rpc: Flag,
+    pub has_u1_start_parameters: Flag,
+    pub has_pause_at_layer: Flag,
+    pub cavity_led_object: OptionalText,
+    pub has_motion_report: Flag,
+    pub has_u1_camera_monitor: Flag,
+    pub u1_firmware_too_old: Flag,
+}
+fn read_printer_capabilities(v: &Value) -> Result<PrinterCapabilities, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "headCount",
+            "hasMultiHead",
+            "hasU1ControlRpc",
+            "hasU1StartParameters",
+            "hasPauseAtLayer",
+            "cavityLedObject",
+            "hasMotionReport",
+            "hasU1CameraMonitor",
+            "u1FirmwareTooOld",
+        ],
+        false,
+    )?;
+    Ok(PrinterCapabilities {
+        head_count: read_counter(&object["headCount"])?,
+        has_multi_head: read_flag(&object["hasMultiHead"])?,
+        has_u1_control_rpc: read_flag(&object["hasU1ControlRpc"])?,
+        has_u1_start_parameters: read_flag(&object["hasU1StartParameters"])?,
+        has_pause_at_layer: read_flag(&object["hasPauseAtLayer"])?,
+        cavity_led_object: read_optional_text(&object["cavityLedObject"])?,
+        has_motion_report: read_flag(&object["hasMotionReport"])?,
+        has_u1_camera_monitor: read_flag(&object["hasU1CameraMonitor"])?,
+        u1_firmware_too_old: read_flag(&object["u1FirmwareTooOld"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalPrinterCapabilities {
+    Absent(Empty),
+    Value(PrinterCapabilities),
+}
+fn read_optional_printer_capabilities(
+    v: &Value,
+) -> Result<OptionalPrinterCapabilities, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalPrinterCapabilities::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalPrinterCapabilities::Value(
+            read_printer_capabilities(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolHeadDocking {
+    Unknown,
+    Active,
+    Parked,
+}
+fn read_tool_head_docking(v: &Value) -> Result<ToolHeadDocking, InvalidIntent> {
+    match v.as_str() {
+        Some("unknown") => Ok(ToolHeadDocking::Unknown),
+        Some("active") => Ok(ToolHeadDocking::Active),
+        Some("parked") => Ok(ToolHeadDocking::Parked),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolHeadStatus {
+    pub head_index: Counter,
+    pub actual_c: OptionalFinite,
+    pub target_c: OptionalFinite,
+    pub docking: ToolHeadDocking,
+    pub switch_count: OptionalCounter,
+    pub filament_type: OptionalText,
+    pub color_rgba: OptionalText,
+    pub has_filament: OptionalFlag,
+}
+fn read_tool_head_status(v: &Value) -> Result<ToolHeadStatus, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "headIndex",
+            "actualC",
+            "targetC",
+            "docking",
+            "switchCount",
+            "filamentType",
+            "colorRgba",
+            "hasFilament",
+        ],
+        false,
+    )?;
+    Ok(ToolHeadStatus {
+        head_index: read_counter(&object["headIndex"])?,
+        actual_c: read_optional_finite(&object["actualC"])?,
+        target_c: read_optional_finite(&object["targetC"])?,
+        docking: read_tool_head_docking(&object["docking"])?,
+        switch_count: read_optional_counter(&object["switchCount"])?,
+        filament_type: read_optional_text(&object["filamentType"])?,
+        color_rgba: read_optional_text(&object["colorRgba"])?,
+        has_filament: read_optional_flag(&object["hasFilament"])?,
+    })
+}
+pub type ToolHeadStatusList = Vec<ToolHeadStatus>;
+fn read_tool_head_status_list(v: &Value) -> Result<ToolHeadStatusList, InvalidIntent> {
+    list(v, 0, 16)?.iter().map(read_tool_head_status).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalToolHeadStatusList {
+    Absent(Empty),
+    Value(ToolHeadStatusList),
+}
+fn read_optional_tool_head_status_list(
+    v: &Value,
+) -> Result<OptionalToolHeadStatusList, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalToolHeadStatusList::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalToolHeadStatusList::Value(
+            read_tool_head_status_list(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolHeadMappingEntry {
+    pub logical_slot: Counter,
+    pub physical_head: Counter,
+}
+fn read_tool_head_mapping_entry(v: &Value) -> Result<ToolHeadMappingEntry, InvalidIntent> {
+    let object = fields(v, &["logicalSlot", "physicalHead"], false)?;
+    Ok(ToolHeadMappingEntry {
+        logical_slot: read_counter(&object["logicalSlot"])?,
+        physical_head: read_counter(&object["physicalHead"])?,
+    })
+}
+pub type ToolHeadMappingList = Vec<ToolHeadMappingEntry>;
+fn read_tool_head_mapping_list(v: &Value) -> Result<ToolHeadMappingList, InvalidIntent> {
+    list(v, 0, 32)?
+        .iter()
+        .map(read_tool_head_mapping_entry)
+        .collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalToolHeadMappingList {
+    Absent(Empty),
+    Value(ToolHeadMappingList),
+}
+fn read_optional_tool_head_mapping_list(
+    v: &Value,
+) -> Result<OptionalToolHeadMappingList, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalToolHeadMappingList::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalToolHeadMappingList::Value(
+            read_tool_head_mapping_list(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PrintJobSnapshot {
     pub state: PrintJobState,
     pub klippy_state: OptionalText,
@@ -10858,6 +11039,15 @@ pub struct PrintJobSnapshot {
     pub extruder: OptionalPrintJobTemperature,
     pub bed: OptionalPrintJobTemperature,
     pub updated_at_ms: Finite,
+    pub capabilities: OptionalPrinterCapabilities,
+    pub heads: OptionalToolHeadStatusList,
+    pub file_position: OptionalCounter,
+    pub active_physical_head: OptionalCounter,
+    pub speed_factor: OptionalFinite,
+    pub fan_speed: OptionalFinite,
+    pub cavity_led_on: OptionalFlag,
+    pub pause_after_layer: OptionalCounter,
+    pub active_tool_map: OptionalToolHeadMappingList,
 }
 fn read_print_job_snapshot(v: &Value) -> Result<PrintJobSnapshot, InvalidIntent> {
     let object = fields(
@@ -10878,6 +11068,15 @@ fn read_print_job_snapshot(v: &Value) -> Result<PrintJobSnapshot, InvalidIntent>
             "extruder",
             "bed",
             "updatedAtMs",
+            "capabilities",
+            "heads",
+            "filePosition",
+            "activePhysicalHead",
+            "speedFactor",
+            "fanSpeed",
+            "cavityLedOn",
+            "pauseAfterLayer",
+            "activeToolMap",
         ],
         false,
     )?;
@@ -10897,6 +11096,15 @@ fn read_print_job_snapshot(v: &Value) -> Result<PrintJobSnapshot, InvalidIntent>
         extruder: read_optional_print_job_temperature(&object["extruder"])?,
         bed: read_optional_print_job_temperature(&object["bed"])?,
         updated_at_ms: read_finite(&object["updatedAtMs"])?,
+        capabilities: read_optional_printer_capabilities(&object["capabilities"])?,
+        heads: read_optional_tool_head_status_list(&object["heads"])?,
+        file_position: read_optional_counter(&object["filePosition"])?,
+        active_physical_head: read_optional_counter(&object["activePhysicalHead"])?,
+        speed_factor: read_optional_finite(&object["speedFactor"])?,
+        fan_speed: read_optional_finite(&object["fanSpeed"])?,
+        cavity_led_on: read_optional_flag(&object["cavityLedOn"])?,
+        pause_after_layer: read_optional_counter(&object["pauseAfterLayer"])?,
+        active_tool_map: read_optional_tool_head_mapping_list(&object["activeToolMap"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12550,15 +12758,28 @@ pub struct PrinterSelection {
     pub endpoint: EditText,
     pub port: Counter,
     pub api_key: OptionalText,
+    pub enable_extended_capabilities: OptionalFlag,
 }
 fn read_printer_selection(v: &Value) -> Result<PrinterSelection, InvalidIntent> {
-    let object = fields(v, &["id", "name", "endpoint", "port", "apiKey"], false)?;
+    let object = fields(
+        v,
+        &[
+            "id",
+            "name",
+            "endpoint",
+            "port",
+            "apiKey",
+            "enableExtendedCapabilities",
+        ],
+        false,
+    )?;
     Ok(PrinterSelection {
         id: read_edit_text(&object["id"])?,
         name: read_optional_text(&object["name"])?,
         endpoint: read_edit_text(&object["endpoint"])?,
         port: read_counter(&object["port"])?,
         api_key: read_optional_text(&object["apiKey"])?,
+        enable_extended_capabilities: read_optional_flag(&object["enableExtendedCapabilities"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -12586,13 +12807,19 @@ pub struct ConnectionSignal {
     pub status: ConnectionStatus,
     pub generation: Counter,
     pub socket_epoch: OptionalCounter,
+    pub server_components: OptionalTextList,
 }
 fn read_connection_signal(v: &Value) -> Result<ConnectionSignal, InvalidIntent> {
-    let object = fields(v, &["status", "generation", "socketEpoch"], false)?;
+    let object = fields(
+        v,
+        &["status", "generation", "socketEpoch", "serverComponents"],
+        false,
+    )?;
     Ok(ConnectionSignal {
         status: read_connection_status(&object["status"])?,
         generation: read_counter(&object["generation"])?,
         socket_epoch: read_optional_counter(&object["socketEpoch"])?,
+        server_components: read_optional_text_list(&object["serverComponents"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12799,12 +13026,197 @@ fn read_printer_session_recovery(v: &Value) -> Result<PrinterSessionRecovery, In
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct MoonrakerSubscriptionEntry {
+    pub name: EditText,
+    pub fields: OptionalTextList,
+}
+fn read_moonraker_subscription_entry(
+    v: &Value,
+) -> Result<MoonrakerSubscriptionEntry, InvalidIntent> {
+    let object = fields(v, &["name", "fields"], false)?;
+    Ok(MoonrakerSubscriptionEntry {
+        name: read_edit_text(&object["name"])?,
+        fields: read_optional_text_list(&object["fields"])?,
+    })
+}
+pub type MoonrakerObjectSubscription = Vec<MoonrakerSubscriptionEntry>;
+fn read_moonraker_object_subscription(
+    v: &Value,
+) -> Result<MoonrakerObjectSubscription, InvalidIntent> {
+    list(v, 0, 256)?
+        .iter()
+        .map(read_moonraker_subscription_entry)
+        .collect()
+}
+pub type RpcMethodText = Vec<Unit>;
+fn read_rpc_method_text(v: &Value) -> Result<RpcMethodText, InvalidIntent> {
+    list(v, 1, 128)?.iter().map(read_unit).collect()
+}
+pub type RpcIdText = Vec<Unit>;
+fn read_rpc_id_text(v: &Value) -> Result<RpcIdText, InvalidIntent> {
+    list(v, 1, 64)?.iter().map(read_unit).collect()
+}
+pub type RpcParamsText = Vec<Unit>;
+fn read_rpc_params_text(v: &Value) -> Result<RpcParamsText, InvalidIntent> {
+    list(v, 0, 4096)?.iter().map(read_unit).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoonrakerRpcRequest {
+    pub method: RpcMethodText,
+    pub params_json: RpcParamsText,
+    pub timeout_ms: OptionalFinite,
+}
+fn read_moonraker_rpc_request(v: &Value) -> Result<MoonrakerRpcRequest, InvalidIntent> {
+    let object = fields(v, &["method", "paramsJson", "timeoutMs"], false)?;
+    Ok(MoonrakerRpcRequest {
+        method: read_rpc_method_text(&object["method"])?,
+        params_json: read_rpc_params_text(&object["paramsJson"])?,
+        timeout_ms: read_optional_finite(&object["timeoutMs"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrinterSessionRpc {
+    pub transport: Counter,
+    pub epoch: Counter,
+    pub request: MoonrakerRpcRequest,
+}
+fn read_printer_session_rpc(v: &Value) -> Result<PrinterSessionRpc, InvalidIntent> {
+    let object = fields(v, &["transport", "epoch", "request"], false)?;
+    Ok(PrinterSessionRpc {
+        transport: read_counter(&object["transport"])?,
+        epoch: read_counter(&object["epoch"])?,
+        request: read_moonraker_rpc_request(&object["request"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrinterSessionSubscription {
+    pub transport: Counter,
+    pub epoch: Counter,
+    pub entries: MoonrakerObjectSubscription,
+}
+fn read_printer_session_subscription(
+    v: &Value,
+) -> Result<PrinterSessionSubscription, InvalidIntent> {
+    let object = fields(v, &["transport", "epoch", "entries"], false)?;
+    Ok(PrinterSessionSubscription {
+        transport: read_counter(&object["transport"])?,
+        epoch: read_counter(&object["epoch"])?,
+        entries: read_moonraker_object_subscription(&object["entries"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RpcFailure {
+    pub code: OptionalFinite,
+    pub detail: OptionalText,
+}
+fn read_rpc_failure(v: &Value) -> Result<RpcFailure, InvalidIntent> {
+    let object = fields(v, &["code", "detail"], false)?;
+    Ok(RpcFailure {
+        code: read_optional_finite(&object["code"])?,
+        detail: read_optional_text(&object["detail"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HeadTempSetpoint {
+    pub head_index: Counter,
+    pub target_c: Finite,
+}
+fn read_head_temp_setpoint(v: &Value) -> Result<HeadTempSetpoint, InvalidIntent> {
+    let object = fields(v, &["headIndex", "targetC"], false)?;
+    Ok(HeadTempSetpoint {
+        head_index: read_counter(&object["headIndex"])?,
+        target_c: read_finite(&object["targetC"])?,
+    })
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SubscriptionProfile {
+    Foreground,
+    LiveTwin,
+    BackgroundAlert,
+}
+fn read_subscription_profile(v: &Value) -> Result<SubscriptionProfile, InvalidIntent> {
+    match v.as_str() {
+        Some("foreground") => Ok(SubscriptionProfile::Foreground),
+        Some("liveTwin") => Ok(SubscriptionProfile::LiveTwin),
+        Some("backgroundAlert") => Ok(SubscriptionProfile::BackgroundAlert),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LiveMachineControlCommand {
+    SetSpeedPercent(Finite),
+    SetFanPercent(Finite),
+    SetHeadTemp(HeadTempSetpoint),
+    SetBedTemp(Finite),
+    SetCavityLight(Flag),
+    SetPauseAfterLayer(OptionalCounter),
+}
+fn read_live_machine_control_command(
+    v: &Value,
+) -> Result<LiveMachineControlCommand, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "setSpeedPercent",
+            "setFanPercent",
+            "setHeadTemp",
+            "setBedTemp",
+            "setCavityLight",
+            "setPauseAfterLayer",
+        ],
+        true,
+    )?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "setSpeedPercent" => Ok(LiveMachineControlCommand::SetSpeedPercent(read_finite(
+            value,
+        )?)),
+        "setFanPercent" => Ok(LiveMachineControlCommand::SetFanPercent(read_finite(
+            value,
+        )?)),
+        "setHeadTemp" => Ok(LiveMachineControlCommand::SetHeadTemp(
+            read_head_temp_setpoint(value)?,
+        )),
+        "setBedTemp" => Ok(LiveMachineControlCommand::SetBedTemp(read_finite(value)?)),
+        "setCavityLight" => Ok(LiveMachineControlCommand::SetCavityLight(read_flag(value)?)),
+        "setPauseAfterLayer" => Ok(LiveMachineControlCommand::SetPauseAfterLayer(
+            read_optional_counter(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoonrakerTransportSessionPolicy {
+    pub heartbeat_interval_ms: OptionalFinite,
+    pub unbounded_reconnect: Flag,
+}
+fn read_moonraker_transport_session_policy(
+    v: &Value,
+) -> Result<MoonrakerTransportSessionPolicy, InvalidIntent> {
+    let object = fields(v, &["heartbeatIntervalMs", "unboundedReconnect"], false)?;
+    Ok(MoonrakerTransportSessionPolicy {
+        heartbeat_interval_ms: read_optional_finite(&object["heartbeatIntervalMs"])?,
+        unbounded_reconnect: read_flag(&object["unboundedReconnect"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PrinterSessionEffect {
     OpenTransport(PrinterTransportOpen),
     Connect(PrinterTransportRef),
     Request(PrinterSessionRequest),
     Recovery(PrinterSessionRecovery),
     ConfirmCommand(PrintJobCommandIntent),
+    CallRpc(PrinterSessionRpc),
+    SetSubscription(PrinterSessionSubscription),
 }
 fn read_printer_session_effect(v: &Value) -> Result<PrinterSessionEffect, InvalidIntent> {
     let object = fields(
@@ -12815,6 +13227,8 @@ fn read_printer_session_effect(v: &Value) -> Result<PrinterSessionEffect, Invali
             "request",
             "recovery",
             "confirmCommand",
+            "callRpc",
+            "setSubscription",
         ],
         true,
     )?;
@@ -12834,6 +13248,12 @@ fn read_printer_session_effect(v: &Value) -> Result<PrinterSessionEffect, Invali
         )),
         "confirmCommand" => Ok(PrinterSessionEffect::ConfirmCommand(
             read_print_job_command_intent(value)?,
+        )),
+        "callRpc" => Ok(PrinterSessionEffect::CallRpc(read_printer_session_rpc(
+            value,
+        )?)),
+        "setSubscription" => Ok(PrinterSessionEffect::SetSubscription(
+            read_printer_session_subscription(value)?,
         )),
         _ => Err(InvalidIntent),
     }
@@ -12869,9 +13289,22 @@ pub enum PrinterSessionOutcome {
     Connected(Empty),
     Failed(TransportFailure),
     Confirmed(Flag),
+    Done(Empty),
+    RpcFailed(RpcFailure),
 }
 fn read_printer_session_outcome(v: &Value) -> Result<PrinterSessionOutcome, InvalidIntent> {
-    let object = fields(v, &["state", "connected", "failed", "confirmed"], true)?;
+    let object = fields(
+        v,
+        &[
+            "state",
+            "connected",
+            "failed",
+            "confirmed",
+            "done",
+            "rpcFailed",
+        ],
+        true,
+    )?;
     let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
     match key.as_str() {
         "state" => Ok(PrinterSessionOutcome::State(read_connection_signal(value)?)),
@@ -12880,6 +13313,8 @@ fn read_printer_session_outcome(v: &Value) -> Result<PrinterSessionOutcome, Inva
             value,
         )?)),
         "confirmed" => Ok(PrinterSessionOutcome::Confirmed(read_flag(value)?)),
+        "done" => Ok(PrinterSessionOutcome::Done(read_empty(value)?)),
+        "rpcFailed" => Ok(PrinterSessionOutcome::RpcFailed(read_rpc_failure(value)?)),
         _ => Err(InvalidIntent),
     }
 }
@@ -13420,6 +13855,7 @@ pub struct MoonrakerReconnectPolicyInput {
     pub maximum_delay_ms: OptionalFinite,
     pub maximum_attempts: OptionalFinite,
     pub jitter_ratio: OptionalFinite,
+    pub unbounded_reconnect: OptionalFlag,
 }
 fn read_moonraker_reconnect_policy_input(
     v: &Value,
@@ -13431,6 +13867,7 @@ fn read_moonraker_reconnect_policy_input(
             "maximumDelayMs",
             "maximumAttempts",
             "jitterRatio",
+            "unboundedReconnect",
         ],
         false,
     )?;
@@ -13439,6 +13876,7 @@ fn read_moonraker_reconnect_policy_input(
         maximum_delay_ms: read_optional_finite(&object["maximumDelayMs"])?,
         maximum_attempts: read_optional_finite(&object["maximumAttempts"])?,
         jitter_ratio: read_optional_finite(&object["jitterRatio"])?,
+        unbounded_reconnect: read_optional_flag(&object["unboundedReconnect"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -13448,6 +13886,7 @@ pub struct MoonrakerReconnectPolicy {
     pub maximum_delay_ms: Finite,
     pub maximum_attempts: Finite,
     pub jitter_ratio: Finite,
+    pub unbounded_reconnect: Flag,
 }
 fn read_moonraker_reconnect_policy(v: &Value) -> Result<MoonrakerReconnectPolicy, InvalidIntent> {
     let object = fields(
@@ -13457,6 +13896,7 @@ fn read_moonraker_reconnect_policy(v: &Value) -> Result<MoonrakerReconnectPolicy
             "maximumDelayMs",
             "maximumAttempts",
             "jitterRatio",
+            "unboundedReconnect",
         ],
         false,
     )?;
@@ -13465,6 +13905,7 @@ fn read_moonraker_reconnect_policy(v: &Value) -> Result<MoonrakerReconnectPolicy
         maximum_delay_ms: read_finite(&object["maximumDelayMs"])?,
         maximum_attempts: read_finite(&object["maximumAttempts"])?,
         jitter_ratio: read_finite(&object["jitterRatio"])?,
+        unbounded_reconnect: read_flag(&object["unboundedReconnect"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -13504,30 +13945,6 @@ fn read_moonraker_reconnect_delay_request(
         policy: read_moonraker_reconnect_policy(&object["policy"])?,
         random: read_finite(&object["random"])?,
     })
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MoonrakerSubscriptionEntry {
-    pub name: EditText,
-    pub fields: OptionalTextList,
-}
-fn read_moonraker_subscription_entry(
-    v: &Value,
-) -> Result<MoonrakerSubscriptionEntry, InvalidIntent> {
-    let object = fields(v, &["name", "fields"], false)?;
-    Ok(MoonrakerSubscriptionEntry {
-        name: read_edit_text(&object["name"])?,
-        fields: read_optional_text_list(&object["fields"])?,
-    })
-}
-pub type MoonrakerObjectSubscription = Vec<MoonrakerSubscriptionEntry>;
-fn read_moonraker_object_subscription(
-    v: &Value,
-) -> Result<MoonrakerObjectSubscription, InvalidIntent> {
-    list(v, 0, 256)?
-        .iter()
-        .map(read_moonraker_subscription_entry)
-        .collect()
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -13597,6 +14014,8 @@ pub struct MoonrakerTransportConfig {
     pub heartbeat_interval_ms: OptionalFinite,
     pub heartbeat_timeout_ms: OptionalFinite,
     pub reconnect: MoonrakerReconnectPolicyInput,
+    pub enable_extended_capabilities: OptionalFlag,
+    pub supports_socket_headers: OptionalFlag,
 }
 fn read_moonraker_transport_config(v: &Value) -> Result<MoonrakerTransportConfig, InvalidIntent> {
     let object = fields(
@@ -13614,6 +14033,8 @@ fn read_moonraker_transport_config(v: &Value) -> Result<MoonrakerTransportConfig
             "heartbeatIntervalMs",
             "heartbeatTimeoutMs",
             "reconnect",
+            "enableExtendedCapabilities",
+            "supportsSocketHeaders",
         ],
         false,
     )?;
@@ -13630,6 +14051,8 @@ fn read_moonraker_transport_config(v: &Value) -> Result<MoonrakerTransportConfig
         heartbeat_interval_ms: read_optional_finite(&object["heartbeatIntervalMs"])?,
         heartbeat_timeout_ms: read_optional_finite(&object["heartbeatTimeoutMs"])?,
         reconnect: read_moonraker_reconnect_policy_input(&object["reconnect"])?,
+        enable_extended_capabilities: read_optional_flag(&object["enableExtendedCapabilities"])?,
+        supports_socket_headers: read_optional_flag(&object["supportsSocketHeaders"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -13897,14 +14320,61 @@ fn read_moonraker_result_text(v: &Value) -> Result<MoonrakerResultText, InvalidI
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum OptionalMoonrakerResultText {
+    Absent(Empty),
+    Value(MoonrakerResultText),
+}
+fn read_optional_moonraker_result_text(
+    v: &Value,
+) -> Result<OptionalMoonrakerResultText, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalMoonrakerResultText::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalMoonrakerResultText::Value(
+            read_moonraker_result_text(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoonrakerRpcReply {
+    pub id: RpcIdText,
+    pub ok: Flag,
+    pub error_code: OptionalFinite,
+    pub result: OptionalMoonrakerResultText,
+    pub error_detail: OptionalText,
+}
+fn read_moonraker_rpc_reply(v: &Value) -> Result<MoonrakerRpcReply, InvalidIntent> {
+    let object = fields(
+        v,
+        &["id", "ok", "errorCode", "result", "errorDetail"],
+        false,
+    )?;
+    Ok(MoonrakerRpcReply {
+        id: read_rpc_id_text(&object["id"])?,
+        ok: read_flag(&object["ok"])?,
+        error_code: read_optional_finite(&object["errorCode"])?,
+        result: read_optional_moonraker_result_text(&object["result"])?,
+        error_detail: read_optional_text(&object["errorDetail"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum MoonrakerTaskResult {
     Handshake(MoonrakerHandshake),
     Result(MoonrakerResultText),
     Bytes(Counter),
     Refused(MoonrakerTransportFault),
+    RpcResult(MoonrakerRpcReply),
 }
 fn read_moonraker_task_result(v: &Value) -> Result<MoonrakerTaskResult, InvalidIntent> {
-    let object = fields(v, &["handshake", "result", "bytes", "refused"], true)?;
+    let object = fields(
+        v,
+        &["handshake", "result", "bytes", "refused", "rpcResult"],
+        true,
+    )?;
     let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
     match key.as_str() {
         "handshake" => Ok(MoonrakerTaskResult::Handshake(read_moonraker_handshake(
@@ -13917,6 +14387,9 @@ fn read_moonraker_task_result(v: &Value) -> Result<MoonrakerTaskResult, InvalidI
         "refused" => Ok(MoonrakerTaskResult::Refused(
             read_moonraker_transport_fault(value)?,
         )),
+        "rpcResult" => Ok(MoonrakerTaskResult::RpcResult(read_moonraker_rpc_reply(
+            value,
+        )?)),
         _ => Err(InvalidIntent),
     }
 }
@@ -14024,12 +14497,14 @@ fn read_moonraker_read_body(v: &Value) -> Result<MoonrakerReadBody, InvalidInten
 pub struct MoonrakerSocketOpen {
     pub id: Counter,
     pub url: EditText,
+    pub headers: MoonrakerHeaders,
 }
 fn read_moonraker_socket_open(v: &Value) -> Result<MoonrakerSocketOpen, InvalidIntent> {
-    let object = fields(v, &["id", "url"], false)?;
+    let object = fields(v, &["id", "url", "headers"], false)?;
     Ok(MoonrakerSocketOpen {
         id: read_counter(&object["id"])?,
         url: read_edit_text(&object["url"])?,
+        headers: read_moonraker_headers(&object["headers"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -15354,6 +15829,7 @@ pub enum CameraService {
     WebrtcCamerastreamer,
     WebrtcGo2rtc,
     WebrtcMediamtx,
+    SnapmakerMonitor,
     Unknown,
 }
 fn read_camera_service(v: &Value) -> Result<CameraService, InvalidIntent> {
@@ -15366,6 +15842,7 @@ fn read_camera_service(v: &Value) -> Result<CameraService, InvalidIntent> {
         Some("webrtcCamerastreamer") => Ok(CameraService::WebrtcCamerastreamer),
         Some("webrtcGo2rtc") => Ok(CameraService::WebrtcGo2rtc),
         Some("webrtcMediamtx") => Ok(CameraService::WebrtcMediamtx),
+        Some("snapmakerMonitor") => Ok(CameraService::SnapmakerMonitor),
         Some("unknown") => Ok(CameraService::Unknown),
         _ => Err(InvalidIntent),
     }
@@ -15431,11 +15908,13 @@ fn read_printer_cameras(v: &Value) -> Result<PrinterCameras, InvalidIntent> {
 #[serde(rename_all = "camelCase")]
 pub struct CameraListRequest {
     pub endpoint: OptionalText,
+    pub has_u1_camera_monitor: OptionalFlag,
 }
 fn read_camera_list_request(v: &Value) -> Result<CameraListRequest, InvalidIntent> {
-    let object = fields(v, &["endpoint"], false)?;
+    let object = fields(v, &["endpoint", "hasU1CameraMonitor"], false)?;
     Ok(CameraListRequest {
         endpoint: read_optional_text(&object["endpoint"])?,
+        has_u1_camera_monitor: read_optional_flag(&object["hasU1CameraMonitor"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -15502,12 +15981,14 @@ pub enum CameraMechanism {
     Image,
     Direct,
     Transport,
+    SnapmakerMonitor,
 }
 fn read_camera_mechanism(v: &Value) -> Result<CameraMechanism, InvalidIntent> {
     match v.as_str() {
         Some("image") => Ok(CameraMechanism::Image),
         Some("direct") => Ok(CameraMechanism::Direct),
         Some("transport") => Ok(CameraMechanism::Transport),
+        Some("snapmakerMonitor") => Ok(CameraMechanism::SnapmakerMonitor),
         _ => Err(InvalidIntent),
     }
 }
@@ -15530,7 +16011,7 @@ fn read_optional_camera_mechanism(v: &Value) -> Result<OptionalCameraMechanism, 
 }
 pub type CameraMechanisms = Vec<CameraMechanism>;
 fn read_camera_mechanisms(v: &Value) -> Result<CameraMechanisms, InvalidIntent> {
-    list(v, 0, 3)?.iter().map(read_camera_mechanism).collect()
+    list(v, 0, 4)?.iter().map(read_camera_mechanism).collect()
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -15633,12 +16114,14 @@ fn read_camera_snapshot_finish(v: &Value) -> Result<CameraSnapshotFinish, Invali
 pub struct CameraMechanismsRequest {
     pub camera: PrinterCamera,
     pub page_protocol: OptionalText,
+    pub authenticated: OptionalFlag,
 }
 fn read_camera_mechanisms_request(v: &Value) -> Result<CameraMechanismsRequest, InvalidIntent> {
-    let object = fields(v, &["camera", "pageProtocol"], false)?;
+    let object = fields(v, &["camera", "pageProtocol", "authenticated"], false)?;
     Ok(CameraMechanismsRequest {
         camera: read_printer_camera(&object["camera"])?,
         page_protocol: read_optional_text(&object["pageProtocol"])?,
+        authenticated: read_optional_flag(&object["authenticated"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -17348,6 +17831,7 @@ pub struct ExcludeObjectCommandRequest {
     pub observed_state: ExcludeObjectState,
     pub observed_filename: OptionalText,
     pub active: Flag,
+    pub busy: OptionalFlag,
 }
 fn read_exclude_object_command_request(
     v: &Value,
@@ -17361,6 +17845,7 @@ fn read_exclude_object_command_request(
             "observedState",
             "observedFilename",
             "active",
+            "busy",
         ],
         false,
     )?;
@@ -17371,6 +17856,7 @@ fn read_exclude_object_command_request(
         observed_state: read_exclude_object_state(&object["observedState"])?,
         observed_filename: read_optional_text(&object["observedFilename"])?,
         active: read_flag(&object["active"])?,
+        busy: read_optional_flag(&object["busy"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -21391,5 +21877,53 @@ pub fn encode_short_prime_tower_reply(
 ) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode_bounded(value, &BULK)?;
     decode_short_prime_tower_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_moonraker_rpc_request(text: &str) -> Result<MoonrakerRpcRequest, InvalidIntent> {
+    read_moonraker_rpc_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_moonraker_rpc_request(value: &MoonrakerRpcRequest) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_moonraker_rpc_request(&text)?;
+    Ok(text)
+}
+pub fn decode_moonraker_rpc_reply(text: &str) -> Result<MoonrakerRpcReply, InvalidIntent> {
+    read_moonraker_rpc_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_moonraker_rpc_reply(value: &MoonrakerRpcReply) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_moonraker_rpc_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_moonraker_transport_session_policy(
+    text: &str,
+) -> Result<MoonrakerTransportSessionPolicy, InvalidIntent> {
+    read_moonraker_transport_session_policy(&super::project_intents::parse(text)?)
+}
+pub fn encode_moonraker_transport_session_policy(
+    value: &MoonrakerTransportSessionPolicy,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_moonraker_transport_session_policy(&text)?;
+    Ok(text)
+}
+pub fn decode_subscription_profile(text: &str) -> Result<SubscriptionProfile, InvalidIntent> {
+    read_subscription_profile(&super::project_intents::parse(text)?)
+}
+pub fn encode_subscription_profile(value: &SubscriptionProfile) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_subscription_profile(&text)?;
+    Ok(text)
+}
+pub fn decode_live_machine_control_command(
+    text: &str,
+) -> Result<LiveMachineControlCommand, InvalidIntent> {
+    read_live_machine_control_command(&super::project_intents::parse(text)?)
+}
+pub fn encode_live_machine_control_command(
+    value: &LiveMachineControlCommand,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_live_machine_control_command(&text)?;
     Ok(text)
 }

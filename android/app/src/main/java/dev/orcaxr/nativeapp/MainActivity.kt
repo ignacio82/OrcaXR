@@ -236,6 +236,15 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (id == "printer_toggle_light") {
+            device.toggleCavityLight()
+            return
+        }
+        if (id == "printer_pause_after_layer") {
+            area = R.string.nav_device
+            device.openPauseAfterLayerPrompt()
+            return
+        }
         if (id == "printer_inspect_filaments") {
             device.queryFilamentSlots().whenComplete { slots, err ->
                 if (err != null) {
@@ -291,6 +300,17 @@ class MainActivity : ComponentActivity() {
             val inFullSpaceNow = xrAdapter.capabilities.value.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
             val available = !inFullSpaceNow && area != R.string.nav_device && area != R.string.nav_project
             return action.copy(enabled = available, reason = null)
+        }
+        if (action.id == "printer_toggle_light") {
+            val enabled = device.state.connected && device.state.hasCavityLed
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
+        if (action.id == "printer_pause_after_layer") {
+            val jobState = device.state.snapshot?.state
+            val activePrint = jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Printing ||
+                jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Paused
+            val enabled = device.state.connected && device.state.hasPauseAtLayer && activePrint
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
             return action.copy(enabled = project.view.ready, reason = null)

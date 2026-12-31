@@ -130,6 +130,8 @@ function selectionWire(selection: PrinterSelection): ProjectPrinterSelectionWire
     endpoint: units(selection.endpoint),
     port: selection.port,
     apiKey: text(selection.apiKey),
+    enableExtendedCapabilities:
+      selection.enableExtendedCapabilities === undefined ? absent : { value: selection.enableExtendedCapabilities },
   };
 }
 function selectionFromWire(wire: ProjectPrinterSelectionWire): PrinterSelection {

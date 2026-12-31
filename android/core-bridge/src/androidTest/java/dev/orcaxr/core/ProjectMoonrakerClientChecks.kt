@@ -24,6 +24,7 @@ object ProjectMoonrakerClientChecks {
     private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
     private fun absentFinite() = ProjectIntents.OptionalFinite.Absent(ProjectIntents.Empty)
     private fun absentText() = ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+    private fun absentFlag() = ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
 
     @JvmStatic fun run(endpoint: String): Long {
         var checks = 0L
@@ -35,7 +36,8 @@ object ProjectMoonrakerClientChecks {
             ProjectIntents.OptionalText.Value(units("OrcaXR Android")), ProjectIntents.OptionalText.Value(units("test")),
             ProjectIntents.OptionalFinite.Value(5_000.0), ProjectIntents.OptionalFinite.Value(5_000.0),
             ProjectIntents.OptionalFinite.Value(150.0), ProjectIntents.OptionalFinite.Value(2_000.0),
-            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite()),
+            ProjectIntents.MoonrakerReconnectPolicyInput(absentFinite(), absentFinite(), absentFinite(), absentFinite(), absentFlag()),
+            absentFlag(), ProjectIntents.OptionalFlag.Value(true),
         )
         val logs = Collections.synchronizedList(ArrayList<ProjectIntents.MoonrakerLog>())
         val lingering = ArrayList<AutoCloseable>()
@@ -53,8 +55,11 @@ object ProjectMoonrakerClientChecks {
             }; checks++
             check(client.setSubscription(listOf("print_stats" to listOf("state", "filename"), "webhooks" to null)) == null) { "subscription" }
             checks++
-            check(client.setSubscription(listOf("bad name" to null))?.code == ProjectIntents.MoonrakerErrorCode.ProtocolError) {
+            check(client.setSubscription(listOf("bad  name" to null))?.code == ProjectIntents.MoonrakerErrorCode.ProtocolError) {
                 "subscription_refused"
+            }; checks++
+            check(client.setSubscription(listOf("bad!name" to null))?.code == ProjectIntents.MoonrakerErrorCode.ProtocolError) {
+                "subscription_punct_refused"
             }; checks++
 
             val handshake = client.connect().await()

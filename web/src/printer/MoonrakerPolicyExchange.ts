@@ -200,7 +200,12 @@ export function answerReconnectPolicy(
     const policy = normalizeReconnectPolicy(
       Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)),
     );
-    return { policy: { ...policy } };
+    return {
+      policy: {
+        ...policy,
+        unboundedReconnect: 'value' in input.unboundedReconnect ? input.unboundedReconnect.value : false,
+      },
+    };
   } catch (error) {
     return { refused: transportFaultWire(error) };
   }

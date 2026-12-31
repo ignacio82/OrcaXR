@@ -47,6 +47,17 @@ const MAX_SOCKET_MESSAGE: usize = 1024 * 1024;
 /// session ends with all of them.
 const MAX_ACTIVE_REQUESTS: usize = 512;
 const MAX_PROTOCOL_OBJECTS: usize = 20_000;
+const MAX_PENDING_RPCS: usize = 16;
+const MAX_UNREAD_RPC_RESULTS: usize = 16;
+const ALLOWED_RPC_METHODS: [&str; 7] = [
+    "printer.control.print_speed",
+    "printer.control.main_fan",
+    "printer.control.extruder_temp",
+    "printer.control.bed_temp",
+    "camera.start_monitor",
+    "camera.stop_monitor",
+    "server.files.start_local_print",
+];
 const INTERNAL: u64 = 1 << 52;
 /// Replies and frames are bounded above; the parser's bounds sit past them.
 const LIMITS: JsonLimits = JsonLimits {
@@ -127,6 +138,8 @@ struct Config {
     version: ([f64; 3], f64),
     client_name: String,
     client_version: String,
+    enable_extended_capabilities: bool,
+    supports_socket_headers: bool,
 }
 /// `positiveDuration`: a configured patience, within five minutes.
 fn positive_duration(value: &wire::OptionalFinite, fallback: f64) -> Result<f64, Fault> {
@@ -179,6 +192,14 @@ fn config(input: &wire::MoonrakerTransportConfig) -> Result<Config, Fault> {
         version,
         client_name: client_field(&input.client_name, "OrcaXR"),
         client_version: client_field(&input.client_version, "0.1.0"),
+        enable_extended_capabilities: matches!(
+            input.enable_extended_capabilities,
+            wire::OptionalFlag::Value(true)
+        ),
+        supports_socket_headers: matches!(
+            input.supports_socket_headers,
+            wire::OptionalFlag::Value(true)
+        ),
     })
 }
 
@@ -201,6 +222,19 @@ enum Answer {
     Opened(Result<(), Fault>),
     /// An internal wait: a promise another task settles.
     Settled(Result<Reply, Fault>),
+    /// An internal wait: a pending JSON-RPC call settled or failed.
+    RpcSettled(Result<RpcOutcome, Fault>),
+}
+struct RpcOutcome {
+    id: String,
+    ok: bool,
+    error_code: Option<f64>,
+    result_json: Option<String>,
+    error_detail: Option<Vec<u16>>,
+}
+struct PendingRpc {
+    waiter: u64,
+    timer: u64,
 }
 #[derive(Clone)]
 enum Reply {
@@ -255,6 +289,9 @@ enum Timer {
     Reconnect {
         session: u64,
     },
+    RpcTimeout {
+        id: String,
+    },
 }
 #[derive(Default)]
 struct Request {
@@ -299,18 +336,22 @@ struct Shared {
     /// is reported; then by task id until the host takes them.
     produced: BTreeMap<u64, String>,
     results: BTreeMap<u64, String>,
+    rpc_results_order: VecDeque<u64>,
     /// Notification params by notification id, until the host takes them.
     params: BTreeMap<u64, String>,
     next_notification: u64,
     session_controller: Option<u64>,
     connect_promise: Option<u64>,
     socket: Option<u64>,
+    ws_auth_mode: &'static str,
     reconnect_attempt: f64,
     reconnect_timer: Option<u64>,
     heartbeat_timer: Option<u64>,
     heartbeat_timeout_timer: Option<u64>,
     heartbeat_request: Option<String>,
     rpc_sequence: u64,
+    pending_subscribe: Option<(u64, u64, u64, u64)>,
+    pending_rpcs: BTreeMap<String, PendingRpc>,
     subscription: Option<Vec<wire::MoonrakerSubscriptionEntry>>,
     active: Vec<u64>,
     now: f64,
@@ -523,11 +564,21 @@ impl Shared {
             .collect::<Vec<_>>()
             .join(",");
         self.rpc_sequence += 1;
+        let sub_id = self.rpc_sequence;
         let text = format!(
-            "{{\"jsonrpc\":\"2.0\",\"method\":\"printer.objects.subscribe\",\"params\":{{\"objects\":{{{objects}}}}},\"id\":{}}}",
-            self.rpc_sequence
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"printer.objects.subscribe\",\"params\":{{\"objects\":{{{objects}}}}},\"id\":{sub_id}}}",
         );
-        self.send_json(socket, text)
+        self.send_json(socket, text)?;
+        self.pending_subscribe = Some((sub_id, self.generation, self.socket_epoch, socket));
+        Ok(())
+    }
+    fn clear_pending_rpcs(&mut self, error: Fault) {
+        self.pending_subscribe = None;
+        let pending = std::mem::take(&mut self.pending_rpcs);
+        for (_, rpc) in pending {
+            self.clear_timer(rpc.timer);
+            self.settle(rpc.waiter, Answer::RpcSettled(Err(error.clone())));
+        }
     }
     fn clear_heartbeat(&mut self) {
         if let Some(timer) = self.heartbeat_timer.take() {
@@ -545,6 +596,7 @@ impl Shared {
     }
     fn teardown_socket(&mut self, close: bool) {
         self.clear_heartbeat();
+        self.clear_pending_rpcs(refuse(Code::WebsocketFailed, "call_rpc"));
         let Some(socket) = self.socket.take() else {
             return;
         };
@@ -1059,7 +1111,7 @@ async fn fetch_inner(
         };
         let detail = {
             let s = flow.lock();
-            detail.map(|d| s.credentials.redact(&d))
+            detail.and_then(|d| moonraker::unwrap_klipper_error(&d, &s.credentials))
         };
         return Err(Some(moonraker::status_fault(
             status,
@@ -1244,12 +1296,59 @@ async fn perform_handshake(flow: &Flow, session: u64) -> Result<wire::MoonrakerH
 }
 
 async fn open_socket(flow: &Flow, session: u64) -> Result<(u64, u64), Fault> {
-    let url = t(&flow.lock().config.socket_url);
+    let (base_url, extended, has_creds, supports_headers) = {
+        let s = flow.lock();
+        (
+            s.config.socket_url.clone(),
+            s.config.enable_extended_capabilities,
+            s.credentials.has_api_key() || s.credentials.has_bearer_token(),
+            s.config.supports_socket_headers,
+        )
+    };
+    let (url, headers, auth_mode) = if extended && has_creds {
+        match fetch_result(
+            flow,
+            session,
+            &t("/access/oneshot_token"),
+            &plain(),
+            "oneshot_token",
+            false,
+        )
+        .await
+        {
+            Ok(Value::String(token)) if !token.is_empty() => {
+                let mut parsed = Url::parse(&base_url)
+                    .map_err(|_| refuse(Code::InvalidEndpoint, "open_websocket"))?;
+                parsed
+                    .query_pairs_mut()
+                    .append_pair("token", &utf16(&token));
+                flow.lock().credentials.record_transient_token(token);
+                (t(parsed.as_str()), Vec::new(), "oneshotToken")
+            }
+            Ok(_) => return Err(refuse(Code::InvalidResponse, "oneshot_token")),
+            Err(fault) if fault.http_status == wire::OptionalFinite::Value(404.0) => {
+                if supports_headers {
+                    let headers = flow.lock().credentials.request_headers();
+                    (t(&base_url), headers, "header")
+                } else {
+                    (t(&base_url), Vec::new(), "none")
+                }
+            }
+            Err(fault) => return Err(fault),
+        }
+    } else {
+        (t(&base_url), Vec::new(), "none")
+    };
+    flow.lock().ws_auth_mode = auth_mode;
     let (socket, answer) = flow
         .effect(
             Kind::Socket,
             move |id| {
-                wire::MoonrakerTransportOutput::OpenSocket(wire::MoonrakerSocketOpen { id, url })
+                wire::MoonrakerTransportOutput::OpenSocket(wire::MoonrakerSocketOpen {
+                    id,
+                    url,
+                    headers,
+                })
             },
             None,
         )
@@ -1324,7 +1423,11 @@ async fn establish(
     if s.socket != Some(socket) || s.socket_epoch != epoch {
         return Err(refuse(Code::Cancelled, operation));
     }
-    let sent = s.send_identify(socket).is_ok() && s.send_subscription(socket).is_ok();
+    let sent = if s.config.enable_extended_capabilities {
+        s.send_identify(socket).is_ok()
+    } else {
+        s.send_identify(socket).is_ok() && s.send_subscription(socket).is_ok()
+    };
     if !sent {
         s.teardown_socket(true);
         return Err(refuse(Code::WebsocketFailed, operation));
@@ -1460,11 +1563,17 @@ async fn schedule_reconnect(flow: &Flow, session: u64, last_error: Fault) {
         if let Some(timer) = s.reconnect_timer.take() {
             s.clear_timer(timer);
         }
-        let attempt = s.reconnect_attempt + 1.0;
-        if attempt > s.config.reconnect.maximum_attempts {
-            s.fail_session(session, refuse(Code::ReconnectExhausted, "reconnect"));
-            return;
-        }
+        let unbounded = s.config.reconnect.unbounded_reconnect;
+        let attempt = if unbounded {
+            (s.reconnect_attempt + 1.0).min(u32::MAX as f64)
+        } else {
+            let next = s.reconnect_attempt + 1.0;
+            if next > s.config.reconnect.maximum_attempts {
+                s.fail_session(session, refuse(Code::ReconnectExhausted, "reconnect"));
+                return;
+            }
+            next
+        };
         s.reconnect_attempt = attempt;
         attempt
     };
@@ -1645,6 +1754,110 @@ impl Flow {
             s.schedule_heartbeat(session, epoch);
             return;
         }
+        // Route `printer.objects.subscribe` ACK/NACK: emit a synthetic
+        // `notify_status_update` notification on ACK so `JobStatus` receives
+        // initial subscribed object values immediately, or log a warning on NACK.
+        if let Some((sub_id, sub_session, sub_epoch, sub_socket)) = s.pending_subscribe
+            && sub_session == session
+            && sub_epoch == epoch
+            && sub_socket == socket
+            && matches!(field(&message, "id"), Some(Value::Number(n)) if *n == sub_id as f64)
+        {
+            s.pending_subscribe = None;
+            if field(&message, "error").is_some() {
+                return warn(&mut s);
+            }
+            if let Some(Value::Object(res)) = field(&message, "result")
+                && let Some(status_val) = res.get(&t("status"))
+                && s.listening
+            {
+                let eventtime = res.get(&t("eventtime")).cloned().unwrap_or(Value::Null);
+                let synthetic = Value::Array(vec![status_val.clone(), eventtime]);
+                if objects(&synthetic) <= MAX_PROTOCOL_OBJECTS {
+                    let now = s.now;
+                    s.next_notification += 1;
+                    let id = s.next_notification;
+                    let encoded = json_stringify(&synthetic);
+                    s.params.insert(id, String::from_utf16_lossy(&encoded));
+                    s.outputs.push(wire::MoonrakerTransportOutput::Notification(
+                        wire::MoonrakerNotification {
+                            id,
+                            method: t("notify_status_update"),
+                            received_at_ms: now,
+                            generation: session,
+                            socket_epoch: epoch,
+                        },
+                    ));
+                }
+            }
+            return;
+        }
+        // Route pending allowlisted JSON-RPC replies (`orcaxr-rpc-*`).
+        if let Some(Value::String(id_units)) = field(&message, "id") {
+            let id_str = utf16(id_units);
+            if let Some(rpc) = s.pending_rpcs.remove(&id_str) {
+                s.clear_timer(rpc.timer);
+                if let Some(err_val) = field(&message, "error") {
+                    let error_code = match field(err_val, "code") {
+                        Some(Value::Number(n)) if n.is_finite() => Some(*n),
+                        _ => None,
+                    };
+                    let raw_msg = match field(err_val, "message") {
+                        Some(Value::String(m)) => Some(m.as_slice()),
+                        _ => match err_val {
+                            Value::String(m) => Some(m.as_slice()),
+                            _ => None,
+                        },
+                    };
+                    let error_detail =
+                        raw_msg.and_then(|m| moonraker::unwrap_klipper_error(m, &s.credentials));
+                    let log_fault = fault(
+                        Code::ProtocolError,
+                        "call_rpc",
+                        Some(false),
+                        None,
+                        error_detail.as_deref(),
+                    );
+                    s.log(
+                        wire::MoonrakerDiagnosticEvent::RequestFailed,
+                        wire::MoonrakerLogLevel::Warn,
+                        Some(&log_fault),
+                        None,
+                    );
+                    s.settle(
+                        rpc.waiter,
+                        Answer::RpcSettled(Ok(RpcOutcome {
+                            id: id_str,
+                            ok: false,
+                            error_code,
+                            result_json: None,
+                            error_detail,
+                        })),
+                    );
+                    return;
+                }
+                if let Some(res_val) = field(&message, "result") {
+                    let encoded = String::from_utf16_lossy(&json_stringify(res_val));
+                    s.settle(
+                        rpc.waiter,
+                        Answer::RpcSettled(Ok(RpcOutcome {
+                            id: id_str,
+                            ok: true,
+                            error_code: None,
+                            result_json: Some(encoded),
+                            error_detail: None,
+                        })),
+                    );
+                    return;
+                }
+                warn(&mut s);
+                s.settle(
+                    rpc.waiter,
+                    Answer::RpcSettled(Err(refuse(Code::InvalidResponse, "call_rpc"))),
+                );
+                return;
+            }
+        }
         let Some(Value::String(method)) = field(&message, "method") else {
             return;
         };
@@ -1795,6 +2008,99 @@ async fn recovery(flow: Flow, command: Vec<u16>, signal: Option<u64>) -> wire::M
     produced(&mut s, &value)
 }
 
+async fn call_rpc_task(
+    flow: Flow,
+    request: wire::MoonrakerRpcRequest,
+) -> wire::MoonrakerTaskResult {
+    let refused = wire::MoonrakerTaskResult::Refused;
+    let method_str = utf16(&request.method);
+    if !ALLOWED_RPC_METHODS.contains(&method_str.as_str()) {
+        return refused(refuse(Code::InvalidRequest, "call_rpc"));
+    }
+    let params_str = utf16(&request.params_json);
+    let params_trimmed = params_str.trim();
+    let params_canonical = if params_trimmed.is_empty() {
+        "{}".to_owned()
+    } else {
+        match parse_javascript(params_trimmed, LIMITS) {
+            Ok(val @ (Value::Object(_) | Value::Array(_))) => {
+                String::from_utf16_lossy(&json_stringify(&val))
+            }
+            _ => return refused(refuse(Code::InvalidRequest, "call_rpc")),
+        }
+    };
+    let timeout_ms = {
+        let fallback = flow.lock().config.request_timeout_ms;
+        match positive_duration(&request.timeout_ms, fallback) {
+            Ok(ms) => ms,
+            Err(fault) => return refused(fault),
+        }
+    };
+    let waiter = {
+        let mut s = flow.lock();
+        if s.disposed || !s.connected() {
+            return refused(refuse(Code::InvalidState, "call_rpc"));
+        }
+        let Some(socket) = s.socket else {
+            return refused(refuse(Code::InvalidState, "call_rpc"));
+        };
+        if s.pending_rpcs.len() >= MAX_PENDING_RPCS {
+            return refused(refuse(Code::InvalidState, "call_rpc"));
+        }
+        s.rpc_sequence += 1;
+        let id = format!(
+            "orcaxr-rpc-{}-{}-{}",
+            s.generation, s.socket_epoch, s.rpc_sequence
+        );
+        let frame = format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":{},\"params\":{params_canonical},\"id\":{}}}",
+            quote(&method_str),
+            quote(&id)
+        );
+        if let Err(err) = s.send_json(socket, frame) {
+            s.log(
+                wire::MoonrakerDiagnosticEvent::RequestFailed,
+                wire::MoonrakerLogLevel::Warn,
+                Some(&err),
+                None,
+            );
+            return refused(err);
+        }
+        let waiter = s.internal_wait();
+        let timer = s.set_timer(Timer::RpcTimeout { id: id.clone() }, timeout_ms);
+        s.pending_rpcs.insert(id, PendingRpc { waiter, timer });
+        waiter
+    };
+    match flow.wait(waiter).await.1 {
+        Answer::RpcSettled(Ok(outcome)) => {
+            let result_meta = if let Some(json) = outcome.result_json {
+                let len = json.encode_utf16().count() as u64;
+                let mut s = flow.lock();
+                let current = s.current;
+                s.produced.insert(current, json);
+                wire::OptionalMoonrakerResultText::Value(wire::MoonrakerResultText { units: len })
+            } else {
+                wire::OptionalMoonrakerResultText::Absent(wire::Empty {})
+            };
+            wire::MoonrakerTaskResult::RpcResult(wire::MoonrakerRpcReply {
+                id: t(&outcome.id),
+                ok: outcome.ok,
+                error_code: match outcome.error_code {
+                    Some(c) => wire::OptionalFinite::Value(c),
+                    None => wire::OptionalFinite::Absent(wire::Empty {}),
+                },
+                result: result_meta,
+                error_detail: match outcome.error_detail {
+                    Some(d) => wire::OptionalText::Value(d),
+                    None => wire::OptionalText::Absent(wire::Empty {}),
+                },
+            })
+        }
+        Answer::RpcSettled(Err(err)) => refused(err),
+        _ => refused(refuse(Code::Cancelled, "call_rpc")),
+    }
+}
+
 // --- The transport --------------------------------------------------------------------------------
 
 /// A caller's abort signal by name: `none`, `live` (it may abort later,
@@ -1849,17 +2155,21 @@ impl MoonrakerTransport {
             listening: true,
             produced: BTreeMap::new(),
             results: BTreeMap::new(),
+            rpc_results_order: VecDeque::new(),
             params: BTreeMap::new(),
             next_notification: 0,
             session_controller: None,
             connect_promise: None,
             socket: None,
+            ws_auth_mode: "none",
             reconnect_attempt: 0.0,
             reconnect_timer: None,
             heartbeat_timer: None,
             heartbeat_timeout_timer: None,
             heartbeat_request: None,
             rpc_sequence: 0,
+            pending_subscribe: None,
+            pending_rpcs: BTreeMap::new(),
             subscription: None,
             active: Vec::new(),
             now: 0.0,
@@ -1905,7 +2215,56 @@ impl MoonrakerTransport {
     /// The JSON text of finished task `task`'s result (`JSON.parse` reads it
     /// as the browser's value), once.
     pub fn take_result(&mut self, task: u64) -> Option<String> {
-        lock(&self.shared).results.remove(&task)
+        let mut s = lock(&self.shared);
+        s.rpc_results_order.retain(|id| *id != task);
+        s.results.remove(&task)
+    }
+    /// Current WebSocket authentication mode (`"oneshotToken"`, `"header"`, or `"none"`).
+    pub fn ws_auth_mode(&self) -> &'static str {
+        lock(&self.shared).ws_auth_mode
+    }
+    /// Issue one allowlisted JSON-RPC call over the active WebSocket.
+    pub fn call_rpc(
+        &mut self,
+        request: &wire::MoonrakerRpcRequest,
+        now: f64,
+    ) -> wire::MoonrakerTransportStep {
+        self.at(now);
+        let task = Box::pin(call_rpc_task(self.flow(), request.clone()));
+        self.start(task, None)
+    }
+    /// Update heartbeat cadence and unbounded-reconnect behavior at runtime
+    /// without reconnecting the active transport.
+    pub fn set_session_policy(
+        &mut self,
+        policy: &wire::MoonrakerTransportSessionPolicy,
+        now: f64,
+    ) -> Result<wire::MoonrakerTransportStep, Fault> {
+        self.at(now);
+        {
+            let mut s = lock(&self.shared);
+            let next_heartbeat = match &policy.heartbeat_interval_ms {
+                wire::OptionalFinite::Value(_) => Some(positive_duration(
+                    &policy.heartbeat_interval_ms,
+                    s.config.heartbeat_interval_ms,
+                )?),
+                wire::OptionalFinite::Absent(_) => None,
+            };
+            let mut heartbeat_changed = false;
+            if let Some(interval) = next_heartbeat
+                && interval != s.config.heartbeat_interval_ms
+            {
+                s.config.heartbeat_interval_ms = interval;
+                heartbeat_changed = true;
+            }
+            s.config.reconnect.unbounded_reconnect = policy.unbounded_reconnect;
+            if heartbeat_changed && s.connected() && s.heartbeat_request.is_none() {
+                let session = s.generation;
+                let epoch = s.socket_epoch;
+                s.schedule_heartbeat(session, epoch);
+            }
+        }
+        Ok(self.advance())
     }
     /// The JSON text of notification `id`'s params, once.
     pub fn take_params(&mut self, id: u64) -> Option<String> {
@@ -2312,6 +2671,19 @@ impl MoonrakerTransport {
                 let reconnecting = flow.clone();
                 flow.spawn(Box::pin(run_reconnect(reconnecting, session)), false);
             }
+            Some(Timer::RpcTimeout { id }) => {
+                let mut s = flow.lock();
+                if let Some(rpc) = s.pending_rpcs.remove(&id) {
+                    let err = refuse(Code::Timeout, "call_rpc");
+                    s.log(
+                        wire::MoonrakerDiagnosticEvent::RequestFailed,
+                        wire::MoonrakerLogLevel::Warn,
+                        Some(&err),
+                        None,
+                    );
+                    s.settle(rpc.waiter, Answer::RpcSettled(Err(err)));
+                }
+            }
             None => {}
         }
         self.advance()
@@ -2351,8 +2723,25 @@ impl MoonrakerTransport {
                 let mut s = lock(&self.shared);
                 let text = s.produced.remove(&key);
                 if let Some(task) = s.reported.remove(&key) {
-                    if let (wire::MoonrakerTaskResult::Result(_), Some(text)) = (&result, text) {
-                        s.results.insert(task, text);
+                    match (&result, text) {
+                        (wire::MoonrakerTaskResult::Result(_), Some(text)) => {
+                            s.results.insert(task, text);
+                        }
+                        (wire::MoonrakerTaskResult::RpcResult(reply), Some(text))
+                            if matches!(
+                                reply.result,
+                                wire::OptionalMoonrakerResultText::Value(_)
+                            ) =>
+                        {
+                            while s.rpc_results_order.len() >= MAX_UNREAD_RPC_RESULTS {
+                                if let Some(oldest) = s.rpc_results_order.pop_front() {
+                                    s.results.remove(&oldest);
+                                }
+                            }
+                            s.rpc_results_order.push_back(task);
+                            s.results.insert(task, text);
+                        }
+                        _ => {}
                     }
                     s.finished
                         .push(wire::MoonrakerTaskFinished { task, result });

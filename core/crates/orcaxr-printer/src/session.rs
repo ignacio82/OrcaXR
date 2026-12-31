@@ -20,8 +20,9 @@
 //! anything else: what the browser runs synchronously up to its first
 //! `await` runs here before any other continuation.
 use crate::{
-    control::{self, Command, moonraker_message},
-    status::{JobStatus, LIMITS, QUERY_PATH, is_active},
+    control::{self, Command, LiveControlAction, moonraker_message},
+    preparation,
+    status::{JobStatus, LIMITS, OBJECTS, QUERY_PATH, is_active, query_path},
 };
 use orcaxr_contracts::{
     canonical::{Value, parse_javascript},
@@ -127,6 +128,8 @@ enum Answer {
     },
     Failed(wire::TransportFailure),
     Confirmed(bool),
+    Done,
+    RpcFailed(wire::RpcFailure),
     /// A dialog whose epoch ended: `Session changed.`
     Withdrawn,
 }
@@ -136,6 +139,8 @@ enum Kind {
     Connect,
     Transport,
     Confirm,
+    Rpc,
+    Subscription,
 }
 fn kind(effect: &wire::PrinterSessionEffect) -> Kind {
     use wire::PrinterSessionEffect as E;
@@ -144,6 +149,8 @@ fn kind(effect: &wire::PrinterSessionEffect) -> Kind {
         E::Connect(_) => Kind::Connect,
         E::Request(_) | E::Recovery(_) => Kind::Transport,
         E::ConfirmCommand(_) => Kind::Confirm,
+        E::CallRpc(_) => Kind::Rpc,
+        E::SetSubscription(_) => Kind::Subscription,
     }
 }
 fn effect_epoch(effect: &wire::PrinterSessionEffect) -> Option<u64> {
@@ -151,6 +158,8 @@ fn effect_epoch(effect: &wire::PrinterSessionEffect) -> Option<u64> {
     match effect {
         E::Request(request) => Some(request.epoch),
         E::Recovery(recovery) => Some(recovery.epoch),
+        E::CallRpc(rpc) => Some(rpc.epoch),
+        E::SetSubscription(sub) => Some(sub.epoch),
         _ => None,
     }
 }
@@ -158,9 +167,14 @@ fn answers(kind: Kind, answer: &Answer) -> bool {
     match answer {
         Answer::State(_) => kind == Kind::Open,
         Answer::Connected => kind == Kind::Connect,
-        Answer::Failed(_) => kind == Kind::Connect || kind == Kind::Transport,
+        Answer::Failed(_) => matches!(
+            kind,
+            Kind::Connect | Kind::Transport | Kind::Rpc | Kind::Subscription
+        ),
         Answer::Reply { .. } => kind == Kind::Transport,
         Answer::Confirmed(_) => kind == Kind::Confirm,
+        Answer::Done => matches!(kind, Kind::Rpc | Kind::Subscription),
+        Answer::RpcFailed(_) => kind == Kind::Rpc,
         Answer::Withdrawn => false,
     }
 }
@@ -182,6 +196,15 @@ fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The controller's fields, and the step being gathered.
 struct Shared {
     selected: Option<wire::PrinterSelection>,
+    enable_extended_capabilities: bool,
+    subscription_profile: wire::SubscriptionProfile,
+    capabilities: Option<wire::PrinterCapabilities>,
+    discovered_objects: Vec<Vec<u16>>,
+    active_subscription: Option<Vec<wire::MoonrakerSubscriptionEntry>>,
+    discovery_pending: bool,
+    klippy_starting: bool,
+    live_control_in_flight: BTreeSet<u8>,
+    live_control_pending: BTreeMap<u8, wire::LiveMachineControlCommand>,
     transport: Option<u64>,
     generation: u64,
     epoch: u64,
@@ -310,6 +333,13 @@ fn invalidate(s: &mut Shared, end_lease: bool) {
     s.status_verified = false;
     s.ordinary_busy = None;
     s.recovery_busy.clear();
+    s.capabilities = None;
+    s.discovered_objects.clear();
+    s.active_subscription = None;
+    s.discovery_pending = false;
+    s.klippy_starting = false;
+    s.live_control_in_flight.clear();
+    s.live_control_pending.clear();
     lock(&s.model).reset();
 }
 fn clear(s: &mut Shared) {
@@ -318,6 +348,7 @@ fn clear(s: &mut Shared) {
         s.closed.push(transport);
     }
     s.selected = None;
+    s.enable_extended_capabilities = false;
     s.state = None;
     s.snapshot = None;
     lock(&s.model).reset();
@@ -394,7 +425,11 @@ impl Flow {
     }
     /// `refreshInBackground`.
     fn refresh_in_background(&self) {
-        if connected(&self.lock()) {
+        let should_refresh = {
+            let s = self.lock();
+            connected(&s) && !s.discovery_pending
+        };
+        if should_refresh {
             let flow = self.clone();
             self.spawn(
                 Box::pin(async move {
@@ -485,6 +520,354 @@ struct Fresh {
     model: Model,
     snapshot: wire::PrintJobSnapshot,
     identity: Option<wire::PrintJobIdentity>,
+    query_value: Value,
+    now: f64,
+}
+
+fn core_subscription_entries() -> Vec<wire::MoonrakerSubscriptionEntry> {
+    OBJECTS
+        .iter()
+        .map(|name| wire::MoonrakerSubscriptionEntry {
+            name: t(name),
+            fields: wire::OptionalTextList::Absent(wire::Empty {}),
+        })
+        .collect()
+}
+
+fn sub_entry(name: &str, fields: Option<&[&str]>) -> wire::MoonrakerSubscriptionEntry {
+    wire::MoonrakerSubscriptionEntry {
+        name: t(name),
+        fields: match fields {
+            Some(list) => wire::OptionalTextList::Value(list.iter().map(|f| t(f)).collect()),
+            None => wire::OptionalTextList::Absent(wire::Empty {}),
+        },
+    }
+}
+
+fn build_subscription(
+    discovered: &[Vec<u16>],
+    capabilities: &wire::PrinterCapabilities,
+    profile: wire::SubscriptionProfile,
+) -> Vec<wire::MoonrakerSubscriptionEntry> {
+    let find_exact_ci = |target: &str| -> Option<Vec<u16>> {
+        let lower_target = target.to_ascii_lowercase();
+        discovered.iter().find_map(|raw| {
+            String::from_utf16(raw)
+                .ok()
+                .filter(|s| s.trim().to_ascii_lowercase() == lower_target)
+                .map(|_| raw.clone())
+        })
+    };
+    let has_ci = |target: &str| find_exact_ci(target).is_some();
+    let mut entries = Vec::new();
+    match profile {
+        wire::SubscriptionProfile::BackgroundAlert => {
+            entries.push(sub_entry("webhooks", Some(&["state"])));
+            entries.push(sub_entry(
+                "print_stats",
+                Some(&["state", "filename", "message", "info", "print_duration"]),
+            ));
+            entries.push(sub_entry(
+                "virtual_sdcard",
+                Some(&["is_active", "progress", "file_position"]),
+            ));
+            entries.push(sub_entry("display_status", None));
+            if has_ci("gcode_move") {
+                entries.push(sub_entry("gcode_move", Some(&["speed_factor"])));
+            }
+            if has_ci("toolhead") {
+                entries.push(sub_entry("toolhead", Some(&["extruder"])));
+            }
+            if has_ci("print_task_config") {
+                entries.push(sub_entry("print_task_config", None));
+            }
+            if has_ci("filament_detect") {
+                entries.push(sub_entry("filament_detect", None));
+            }
+            for obj in discovered {
+                if let Ok(s) = String::from_utf16(obj) {
+                    let low = s.to_ascii_lowercase();
+                    if (low.starts_with("filament_switch_sensor ")
+                        || low.starts_with("filament_motion_sensor "))
+                        && crate::moonraker::object_name(obj)
+                    {
+                        entries.push(wire::MoonrakerSubscriptionEntry {
+                            name: obj.clone(),
+                            fields: wire::OptionalTextList::Absent(wire::Empty {}),
+                        });
+                    }
+                }
+            }
+        }
+        wire::SubscriptionProfile::Foreground | wire::SubscriptionProfile::LiveTwin => {
+            entries.push(sub_entry("webhooks", None));
+            entries.push(sub_entry("print_stats", None));
+            entries.push(sub_entry(
+                "virtual_sdcard",
+                Some(&[
+                    "progress",
+                    "is_active",
+                    "file_path",
+                    "file_size",
+                    "file_position",
+                ]),
+            ));
+            entries.push(sub_entry("display_status", None));
+            entries.push(sub_entry("extruder", None));
+            entries.push(sub_entry("heater_bed", None));
+            entries.push(sub_entry("exclude_object", None));
+            if has_ci("toolhead") {
+                entries.push(sub_entry("toolhead", Some(&["extruder"])));
+            }
+            for idx in 1..16 {
+                let name = format!("extruder{idx}");
+                if let Some(exact) = find_exact_ci(&name) {
+                    entries.push(wire::MoonrakerSubscriptionEntry {
+                        name: exact,
+                        fields: wire::OptionalTextList::Absent(wire::Empty {}),
+                    });
+                }
+            }
+            if has_ci("fan") {
+                entries.push(sub_entry("fan", None));
+            }
+            if has_ci("gcode_move") {
+                let fields: &[&str] = if profile == wire::SubscriptionProfile::LiveTwin {
+                    &["homing_origin", "speed_factor"]
+                } else {
+                    &["speed_factor"]
+                };
+                entries.push(sub_entry("gcode_move", Some(fields)));
+            }
+            if profile == wire::SubscriptionProfile::LiveTwin
+                && capabilities.has_motion_report
+                && has_ci("motion_report")
+            {
+                entries.push(sub_entry("motion_report", Some(&["live_position"])));
+            }
+            if has_ci("print_task_config") {
+                entries.push(sub_entry("print_task_config", None));
+            }
+            if has_ci("filament_detect") {
+                entries.push(sub_entry("filament_detect", None));
+            }
+            for obj in discovered {
+                if let Ok(s) = String::from_utf16(obj) {
+                    let low = s.to_ascii_lowercase();
+                    if (low.starts_with("filament_switch_sensor ")
+                        || low.starts_with("filament_motion_sensor "))
+                        && crate::moonraker::object_name(obj)
+                    {
+                        entries.push(wire::MoonrakerSubscriptionEntry {
+                            name: obj.clone(),
+                            fields: wire::OptionalTextList::Absent(wire::Empty {}),
+                        });
+                    }
+                }
+            }
+            if let wire::OptionalText::Value(led) = &capabilities.cavity_led_object
+                && crate::moonraker::object_name(led)
+            {
+                entries.push(wire::MoonrakerSubscriptionEntry {
+                    name: led.clone(),
+                    fields: wire::OptionalTextList::Absent(wire::Empty {}),
+                });
+            }
+            if let Some(macro_obj) = find_exact_ci("gcode_macro set_print_stats_info")
+                && crate::moonraker::object_name(&macro_obj)
+            {
+                entries.push(wire::MoonrakerSubscriptionEntry {
+                    name: macro_obj,
+                    fields: wire::OptionalTextList::Absent(wire::Empty {}),
+                });
+            }
+        }
+    }
+    entries
+}
+
+fn compute_capabilities(
+    objects: &[Vec<u16>],
+    commands: &[Vec<u16>],
+    server_components: &[Vec<u16>],
+) -> wire::PrinterCapabilities {
+    let full_objects =
+        preparation::full_object_names(&wire::OptionalTextList::Value(objects.to_vec()))
+            .unwrap_or_default();
+    let full_commands =
+        preparation::full_object_names(&wire::OptionalTextList::Value(commands.to_vec()))
+            .unwrap_or_default();
+    let full_components =
+        preparation::full_object_names(&wire::OptionalTextList::Value(server_components.to_vec()))
+            .unwrap_or_default();
+
+    let has_obj = |name: &str| full_objects.iter().any(|o| *o == t(name));
+    let has_cmd = |name: &str| full_commands.iter().any(|c| *c == t(name));
+    let has_comp = |name: &str| full_components.iter().any(|c| *c == t(name));
+
+    let mut head_count: u64 = 1;
+    for idx in 1..16u64 {
+        let name = format!("extruder{idx}");
+        if has_obj(&name) {
+            head_count = head_count.max(idx + 1);
+        }
+    }
+    let has_multi_head = head_count > 1;
+    let has_print_task_config = has_obj("print_task_config");
+    let has_u1_start_parameters = has_cmd("sdcard_print_file_with_parameters");
+    let has_pause_at_layer = has_cmd("set_pause_at_layer");
+    let u1_firmware_too_old = has_multi_head && has_print_task_config && !has_u1_start_parameters;
+    let has_u1_control_rpc = has_multi_head && has_print_task_config && !u1_firmware_too_old;
+    let has_motion_report = has_obj("motion_report");
+    let cavity_led_object = objects
+        .iter()
+        .find(|raw| {
+            String::from_utf16(raw)
+                .ok()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("led cavity_led"))
+        })
+        .cloned();
+    let has_u1_camera_monitor = (has_comp("snapmakercloud")
+        || (has_multi_head && has_print_task_config))
+        && !u1_firmware_too_old;
+
+    wire::PrinterCapabilities {
+        head_count,
+        has_multi_head,
+        has_u1_control_rpc,
+        has_u1_start_parameters,
+        has_pause_at_layer,
+        cavity_led_object: optional(cavity_led_object),
+        has_motion_report,
+        has_u1_camera_monitor,
+        u1_firmware_too_old,
+    }
+}
+
+async fn discover_and_subscribe(
+    flow: Flow,
+    epoch: u64,
+    server_components: Vec<Vec<u16>>,
+) -> wire::PrinterTaskResult {
+    let transport = {
+        let s = flow.lock();
+        if s.epoch != epoch || !connected(&s) {
+            return done();
+        }
+        match s.transport {
+            Some(t) => t,
+            None => return done(),
+        }
+    };
+    let send_get = |path: &str, op: &str| {
+        wire::PrinterSessionEffect::Request(wire::PrinterSessionRequest {
+            transport,
+            epoch,
+            send: wire::PrinterSend {
+                path: t(path),
+                method: t("GET"),
+                operation: t(op),
+                timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+            },
+        })
+    };
+    let objects_answer = flow
+        .ask(send_get("/printer/objects/list", "printer_objects"))
+        .await;
+    if flow.lock().epoch != epoch {
+        return done();
+    }
+    let help_answer = match &objects_answer {
+        Answer::Reply { .. } => Some(
+            flow.ask(send_get("/printer/gcode/help", "printer_gcode_help"))
+                .await,
+        ),
+        _ => None,
+    };
+    if flow.lock().epoch != epoch {
+        return done();
+    }
+    let entries = match (objects_answer, help_answer) {
+        (
+            Answer::Reply { value: obj_val, .. },
+            Some(Answer::Reply {
+                value: help_val, ..
+            }),
+        ) => {
+            let objects = match preparation::printer_objects_of(&obj_val) {
+                wire::OptionalTextList::Value(list) => list,
+                wire::OptionalTextList::Absent(_) => Vec::new(),
+            };
+            let commands = match preparation::gcode_commands_of(&help_val) {
+                wire::OptionalTextList::Value(list) => list,
+                wire::OptionalTextList::Absent(_) => Vec::new(),
+            };
+            let caps = compute_capabilities(&objects, &commands, &server_components);
+            let profile = flow.lock().subscription_profile;
+            let entries = build_subscription(&objects, &caps, profile);
+            let mut s = flow.lock();
+            if s.epoch != epoch {
+                return done();
+            }
+            s.klippy_starting = false;
+            s.capabilities = Some(caps.clone());
+            s.discovered_objects = objects;
+            s.active_subscription = Some(entries.clone());
+            let snap = lock(&s.model).set_capabilities(Some(caps)).clone();
+            if s.snapshot.is_some() {
+                s.snapshot = Some(snap);
+            }
+            emit(&mut s);
+            entries
+        }
+        (Answer::Failed(f), _) | (_, Some(Answer::Failed(f))) => {
+            let entries = core_subscription_entries();
+            let mut s = flow.lock();
+            if s.epoch != epoch {
+                return done();
+            }
+            if f.http_status == wire::OptionalFinite::Value(503.0) {
+                s.klippy_starting = true;
+            }
+            s.active_subscription = Some(entries.clone());
+            emit(&mut s);
+            entries
+        }
+        _ => {
+            let entries = core_subscription_entries();
+            let mut s = flow.lock();
+            if s.epoch != epoch {
+                return done();
+            }
+            s.active_subscription = Some(entries.clone());
+            entries
+        }
+    };
+    let sub_answer = flow
+        .ask(wire::PrinterSessionEffect::SetSubscription(
+            wire::PrinterSessionSubscription {
+                transport,
+                epoch,
+                entries,
+            },
+        ))
+        .await;
+    let should_refresh = {
+        let mut s = flow.lock();
+        if s.epoch != epoch {
+            return done();
+        }
+        if matches!(sub_answer, Answer::Failed(_)) {
+            s.active_subscription = Some(core_subscription_entries());
+        }
+        s.discovery_pending = false;
+        emit(&mut s);
+        connected(&s)
+    };
+    if should_refresh {
+        flow.refresh_in_background();
+    }
+    done()
 }
 
 /// What `readAuthoritative` captured and re-checks before every request.
@@ -543,18 +926,29 @@ async fn read_authoritative(
     epoch: u64,
     reading: Option<u64>,
 ) -> Result<Fresh, Vec<u16>> {
-    let guard = {
+    let (guard, active_query_path, extended) = {
         let s = flow.lock();
-        Reading {
-            transport: s.transport,
-            generation: s.generation,
-            version: s.observation_version,
-            epoch,
-        }
+        let path = match &s.active_subscription {
+            Some(entries) if s.enable_extended_capabilities => query_path(entries),
+            _ => QUERY_PATH.to_owned(),
+        };
+        (
+            Reading {
+                transport: s.transport,
+                generation: s.generation,
+                version: s.observation_version,
+                epoch,
+            },
+            path,
+            s.enable_extended_capabilities,
+        )
     };
     guard.current(flow)?;
     let model: Model = Arc::new(Mutex::new(JobStatus::new()));
-    let reply = guard.request(flow, QUERY_PATH.to_owned()).await?;
+    if let Some(caps) = flow.lock().capabilities.clone() {
+        lock(&model).set_capabilities(Some(caps));
+    }
+    let reply = guard.request(flow, active_query_path.clone()).await?;
     let snapshot = lock(&model)
         .apply_query_value(&reply.value, reply.now)
         .clone();
@@ -566,8 +960,15 @@ async fn read_authoritative(
                 s.status_verified = false;
                 s.identity = None;
             }
-            s.model = model.clone();
-            s.snapshot = Some(snapshot.clone());
+            if extended {
+                let merged = lock(&s.model)
+                    .merge_query_value(&reply.value, reply.now)
+                    .clone();
+                s.snapshot = Some(merged);
+            } else {
+                s.model = model.clone();
+                s.snapshot = Some(snapshot.clone());
+            }
             emit(&mut s);
         }
     }
@@ -582,6 +983,8 @@ async fn read_authoritative(
             model,
             snapshot,
             identity: None,
+            query_value: reply.value,
+            now: reply.now,
         });
     }
     let filename = match text_of(&snapshot.filename) {
@@ -606,7 +1009,7 @@ async fn read_authoritative(
         return Err(t(IDENTITY_HELP));
     }
     let final_metadata = read_identity(&guard.request(flow, metadata_path).await?.value, &filename);
-    let final_reply = guard.request(flow, QUERY_PATH.to_owned()).await?;
+    let final_reply = guard.request(flow, active_query_path).await?;
     let final_snapshot = lock(&model)
         .apply_query_value(&final_reply.value, final_reply.now)
         .clone();
@@ -620,16 +1023,18 @@ async fn read_authoritative(
         model,
         snapshot: final_snapshot,
         identity: Some(identity),
+        query_value: final_reply.value,
+        now: final_reply.now,
     })
 }
 
 /// `refresh`: explicit refreshes fail closed, and a superseded one publishes
 /// nothing.
 async fn refresh(flow: &Flow) -> Result<(), Vec<u16>> {
-    let (sequence, epoch) = {
+    let (sequence, epoch, extended) = {
         let mut s = flow.lock();
         s.refresh_sequence += 1;
-        (s.refresh_sequence, s.epoch)
+        (s.refresh_sequence, s.epoch, s.enable_extended_capabilities)
     };
     match read_authoritative(flow, epoch, Some(sequence)).await {
         Ok(fresh) => {
@@ -637,8 +1042,15 @@ async fn refresh(flow: &Flow) -> Result<(), Vec<u16>> {
             if sequence != s.refresh_sequence || epoch != s.epoch {
                 return Ok(());
             }
-            s.model = fresh.model;
-            s.snapshot = Some(fresh.snapshot);
+            if extended {
+                let merged = lock(&s.model)
+                    .merge_query_value(&fresh.query_value, fresh.now)
+                    .clone();
+                s.snapshot = Some(merged);
+            } else {
+                s.model = fresh.model;
+                s.snapshot = Some(fresh.snapshot);
+            }
             s.identity = fresh.identity;
             s.status_verified = true;
             emit(&mut s);
@@ -677,7 +1089,11 @@ async fn connect(flow: Flow) -> wire::PrinterTaskResult {
     }
     // Also repairs a failed status or identity read while HTTP and the socket
     // stayed connected: pressing Reconnect must refresh those too.
-    if !flow.lock().status_verified {
+    let should_refresh = {
+        let s = flow.lock();
+        !s.status_verified && !s.discovery_pending
+    };
+    if should_refresh {
         let _ = refresh(&flow).await;
     }
     if flow.lock().transport != Some(transport) {
@@ -712,7 +1128,7 @@ async fn open(flow: Flow, selection: wire::PrinterSelection) -> wire::PrinterTas
 
 /// The transport's state listener.
 fn transport_state(flow: &Flow, state: wire::ConnectionSignal) {
-    let refresh = {
+    let (start_discovery, refresh) = {
         let mut s = flow.lock();
         let previous = s.state.clone();
         let changed = match &previous {
@@ -733,17 +1149,61 @@ fn transport_state(flow: &Flow, state: wire::ConnectionSignal) {
         }
         let was_connected = previous.is_some_and(|p| p.status == Status::Connected);
         let now_connected = state.status == Status::Connected;
+        let components = match &state.server_components {
+            wire::OptionalTextList::Value(list) => list.clone(),
+            wire::OptionalTextList::Absent(_) => Vec::new(),
+        };
         s.state = Some(state);
-        emit(&mut s);
-        now_connected && !was_connected
+        if now_connected && s.enable_extended_capabilities && (!was_connected || changed) {
+            s.discovery_pending = true;
+            let epoch = s.epoch;
+            emit(&mut s);
+            (Some((epoch, components)), false)
+        } else {
+            emit(&mut s);
+            (None, now_connected && !was_connected)
+        }
     };
-    if refresh {
+    if let Some((epoch, components)) = start_discovery {
+        let discovering = flow.clone();
+        flow.spawn(
+            Box::pin(discover_and_subscribe(discovering, epoch, components)),
+            false,
+        );
+    } else if refresh {
         flow.refresh_in_background();
     }
 }
 
 /// The transport's notification listener.
 fn notification(flow: &Flow, method: &str, params: &Value, now: f64) {
+    if method == "notify_klippy_ready" {
+        let reprobe = {
+            let mut s = flow.lock();
+            if s.enable_extended_capabilities && connected(&s) && !s.discovery_pending {
+                s.discovery_pending = true;
+                let components = s
+                    .state
+                    .as_ref()
+                    .and_then(|st| match &st.server_components {
+                        wire::OptionalTextList::Value(list) => Some(list.clone()),
+                        wire::OptionalTextList::Absent(_) => None,
+                    })
+                    .unwrap_or_default();
+                Some((s.epoch, components))
+            } else {
+                None
+            }
+        };
+        if let Some((epoch, components)) = reprobe {
+            let discovering = flow.clone();
+            flow.spawn(
+                Box::pin(discover_and_subscribe(discovering, epoch, components)),
+                false,
+            );
+        }
+        return;
+    }
     if method == "notify_history_changed" {
         {
             let mut s = flow.lock();
@@ -753,18 +1213,23 @@ fn notification(flow: &Flow, method: &str, params: &Value, now: f64) {
         }
         flow.refresh_in_background();
     }
-    let changed = {
+    let (changed, reprobe) = {
         let mut s = flow.lock();
         if method != "notify_status_update" || !connected(&s) {
             return;
         }
         let before = s.snapshot.clone();
+        let was_ready = before
+            .as_ref()
+            .and_then(|b| text_of(&b.klippy_state))
+            .is_some_and(|k| k == t("ready"));
         let Some(next) = lock(&s.model.clone())
             .apply_notification_value(params, now)
             .cloned()
         else {
             return;
         };
+        let now_ready = text_of(&next.klippy_state).is_some_and(|k| k == t("ready"));
         let changed = !same_job_state(before.as_ref(), &next)
             || matches!(
                 (&next.total_duration_s, before.as_ref().map(|b| &b.total_duration_s)),
@@ -778,10 +1243,35 @@ fn notification(flow: &Flow, method: &str, params: &Value, now: f64) {
             s.identity = None;
             s.observation_version += 1;
         }
+        let reprobe = if s.enable_extended_capabilities
+            && now_ready
+            && !was_ready
+            && (s.klippy_starting || s.capabilities.is_none())
+            && !s.discovery_pending
+        {
+            s.discovery_pending = true;
+            let components = s
+                .state
+                .as_ref()
+                .and_then(|st| match &st.server_components {
+                    wire::OptionalTextList::Value(list) => Some(list.clone()),
+                    wire::OptionalTextList::Absent(_) => None,
+                })
+                .unwrap_or_default();
+            Some((s.epoch, components))
+        } else {
+            None
+        };
         emit(&mut s);
-        changed
+        (changed, reprobe)
     };
-    if changed {
+    if let Some((epoch, components)) = reprobe {
+        let discovering = flow.clone();
+        flow.spawn(
+            Box::pin(discover_and_subscribe(discovering, epoch, components)),
+            false,
+        );
+    } else if changed {
         flow.refresh_in_background();
     }
 }
@@ -1025,6 +1515,209 @@ fn confirmation_required() -> wire::PrintJobCommandRefusal {
     )
 }
 
+fn live_control_key(command: &wire::LiveMachineControlCommand) -> u8 {
+    match command {
+        wire::LiveMachineControlCommand::SetSpeedPercent(_) => 0,
+        wire::LiveMachineControlCommand::SetFanPercent(_) => 1,
+        wire::LiveMachineControlCommand::SetBedTemp(_) => 2,
+        wire::LiveMachineControlCommand::SetCavityLight(_) => 3,
+        wire::LiveMachineControlCommand::SetPauseAfterLayer(_) => 4,
+        wire::LiveMachineControlCommand::SetHeadTemp(sp) => 16 + (sp.head_index.min(15) as u8),
+    }
+}
+
+async fn execute_live_control_once(
+    flow: &Flow,
+    transport: u64,
+    epoch: u64,
+    command: wire::LiveMachineControlCommand,
+) -> wire::PrinterTaskResult {
+    let (caps, snapshot, use_u1_rpc) = {
+        let s = flow.lock();
+        if s.disposed || s.epoch != epoch || !connected(&s) {
+            return wire::PrinterTaskResult::Refused(refusal(
+                Code::SessionChanged,
+                "The printer session changed before the live control could be sent.",
+            ));
+        }
+        let use_rpc = s
+            .capabilities
+            .as_ref()
+            .is_some_and(|c| c.has_u1_control_rpc);
+        (s.capabilities.clone(), s.snapshot.clone(), use_rpc)
+    };
+    let action =
+        match control::plan_live_control(&command, caps.as_ref(), snapshot.as_ref(), use_u1_rpc) {
+            Ok(action) => action,
+            Err(refused) => return wire::PrinterTaskResult::Refused(refused),
+        };
+    match action {
+        LiveControlAction::Gcode(send) => {
+            match flow
+                .ask(wire::PrinterSessionEffect::Request(
+                    wire::PrinterSessionRequest {
+                        transport,
+                        epoch,
+                        send,
+                    },
+                ))
+                .await
+            {
+                Answer::Reply { .. } => done(),
+                Answer::Failed(failure) => failed(raw(&failure)),
+                _ => failed(t("Live control request failed.")),
+            }
+        }
+        LiveControlAction::Rpc {
+            request,
+            fallback_gcode,
+        } => {
+            match flow
+                .ask(wire::PrinterSessionEffect::CallRpc(
+                    wire::PrinterSessionRpc {
+                        transport,
+                        epoch,
+                        request,
+                    },
+                ))
+                .await
+            {
+                Answer::Done => done(),
+                Answer::RpcFailed(err) if err.code == wire::OptionalFinite::Value(-32601.0) => {
+                    // Latch hasU1ControlRpc = false for this connection generation and
+                    // immediately complete this setpoint via standard Klipper G-code.
+                    {
+                        let mut s = flow.lock();
+                        if s.epoch == epoch
+                            && let Some(caps) = s.capabilities.as_mut()
+                        {
+                            caps.has_u1_control_rpc = false;
+                            let updated = caps.clone();
+                            let snap = lock(&s.model).set_capabilities(Some(updated)).clone();
+                            if s.snapshot.is_some() {
+                                s.snapshot = Some(snap);
+                            }
+                            emit(&mut s);
+                        }
+                    }
+                    match flow
+                        .ask(wire::PrinterSessionEffect::Request(
+                            wire::PrinterSessionRequest {
+                                transport,
+                                epoch,
+                                send: fallback_gcode,
+                            },
+                        ))
+                        .await
+                    {
+                        Answer::Reply { .. } => done(),
+                        Answer::Failed(failure) => failed(raw(&failure)),
+                        _ => failed(t("Live control fallback request failed.")),
+                    }
+                }
+                Answer::RpcFailed(err) => {
+                    let msg = text_of(&err.detail)
+                        .filter(|d| !d.is_empty())
+                        .map(<[u16]>::to_vec)
+                        .unwrap_or_else(|| t("Printer rejected live control RPC."));
+                    failed(msg)
+                }
+                Answer::Failed(failure) => failed(raw(&failure)),
+                _ => failed(t("Live control RPC failed.")),
+            }
+        }
+    }
+}
+
+async fn run_live_control(
+    flow: Flow,
+    command: wire::LiveMachineControlCommand,
+) -> wire::PrinterTaskResult {
+    let key = live_control_key(&command);
+    let (transport, epoch) = {
+        let mut s = flow.lock();
+        if s.disposed || !connected(&s) {
+            return wire::PrinterTaskResult::Refused(refusal(
+                Code::NotAllowed,
+                "Connect to a printer before sending live controls.",
+            ));
+        }
+        let Some(transport) = s.transport else {
+            return wire::PrinterTaskResult::Refused(refusal(
+                Code::NotAllowed,
+                "Select a printer first.",
+            ));
+        };
+        if s.live_control_in_flight.contains(&key) {
+            // Coalesce: at most 1 in-flight + 1 latest pending override per control key.
+            s.live_control_pending.insert(key, command);
+            return done();
+        }
+        s.live_control_in_flight.insert(key);
+        (transport, s.epoch)
+    };
+    let mut current = command;
+    let mut last_result;
+    loop {
+        last_result = execute_live_control_once(&flow, transport, epoch, current).await;
+        let next = {
+            let mut s = flow.lock();
+            if s.epoch != epoch || s.disposed {
+                s.live_control_in_flight.remove(&key);
+                s.live_control_pending.remove(&key);
+                return last_result;
+            }
+            match s.live_control_pending.remove(&key) {
+                Some(pending) => Some(pending),
+                None => {
+                    s.live_control_in_flight.remove(&key);
+                    None
+                }
+            }
+        };
+        match next {
+            Some(cmd) => current = cmd,
+            None => return last_result,
+        }
+    }
+}
+
+async fn apply_subscription_profile(
+    flow: Flow,
+    profile: wire::SubscriptionProfile,
+) -> wire::PrinterTaskResult {
+    let plan = {
+        let mut s = flow.lock();
+        s.subscription_profile = profile;
+        if !s.enable_extended_capabilities || !connected(&s) || s.discovery_pending {
+            return done();
+        }
+        let (Some(transport), Some(caps)) = (s.transport, s.capabilities.clone()) else {
+            return done();
+        };
+        let entries = build_subscription(&s.discovered_objects, &caps, profile);
+        let snap = lock(&s.model).prune_unsubscribed(&entries).clone();
+        if s.snapshot.is_some() {
+            s.snapshot = Some(snap);
+        }
+        s.active_subscription = Some(entries.clone());
+        emit(&mut s);
+        Some((transport, s.epoch, entries))
+    };
+    if let Some((transport, epoch, entries)) = plan {
+        let _ = flow
+            .ask(wire::PrinterSessionEffect::SetSubscription(
+                wire::PrinterSessionSubscription {
+                    transport,
+                    epoch,
+                    entries,
+                },
+            ))
+            .await;
+    }
+    done()
+}
+
 // --- The session --------------------------------------------------------------------------------
 
 /// `PrinterSessionController`.
@@ -1042,6 +1735,15 @@ impl PrinterSession {
         PrinterSession {
             shared: Arc::new(Mutex::new(Shared {
                 selected: None,
+                enable_extended_capabilities: false,
+                subscription_profile: wire::SubscriptionProfile::Foreground,
+                capabilities: None,
+                discovered_objects: Vec::new(),
+                active_subscription: None,
+                discovery_pending: false,
+                klippy_starting: false,
+                live_control_in_flight: BTreeSet::new(),
+                live_control_pending: BTreeMap::new(),
                 transport: None,
                 generation: 0,
                 epoch: 0,
@@ -1104,12 +1806,18 @@ impl PrinterSession {
                         && previous.endpoint == selection.endpoint
                         && previous.port == selection.port
                         && previous.api_key == selection.api_key
+                        && previous.enable_extended_capabilities
+                            == selection.enable_extended_capabilities
                 });
             if same {
                 drop(s);
                 return Ok(self.step());
             }
             clear(&mut s);
+            s.enable_extended_capabilities = matches!(
+                selection.enable_extended_capabilities,
+                wire::OptionalFlag::Value(true)
+            );
             s.selected = Some(selection.clone());
         }
         let flow = self.flow();
@@ -1152,6 +1860,46 @@ impl PrinterSession {
     pub fn execute(&mut self, request: wire::PrintJobExecuteRequest) -> wire::PrinterSessionStep {
         let flow = self.flow();
         flow.spawn(Box::pin(execute(flow.clone(), request)), true);
+        self.advance()
+    }
+    /// Switch the dynamic Moonraker subscription profile (`foreground`, `liveTwin`, `backgroundAlert`).
+    pub fn set_subscription_profile(
+        &mut self,
+        profile: wire::SubscriptionProfile,
+    ) -> wire::PrinterSessionStep {
+        let flow = self.flow();
+        flow.spawn(
+            Box::pin(apply_subscription_profile(flow.clone(), profile)),
+            false,
+        );
+        self.advance()
+    }
+    /// Submit a non-blocking live machine control adjustment (bypassing `ordinary_busy` and `[history]`).
+    pub fn submit_live_control(
+        &mut self,
+        command: wire::LiveMachineControlCommand,
+    ) -> wire::PrinterSessionStep {
+        let flow = self.flow();
+        flow.spawn(Box::pin(run_live_control(flow.clone(), command)), true);
+        self.advance()
+    }
+    /// Latch `hasU1CameraMonitor = false` for the current connection generation
+    /// after `camera.start_monitor` returns JSON-RPC `-32601`.
+    pub fn report_camera_monitor_unsupported(&mut self) -> wire::PrinterSessionStep {
+        {
+            let mut s = lock(&self.shared);
+            if let Some(caps) = s.capabilities.as_mut()
+                && caps.has_u1_camera_monitor
+            {
+                caps.has_u1_camera_monitor = false;
+                let updated = caps.clone();
+                let snap = lock(&s.model).set_capabilities(Some(updated)).clone();
+                if s.snapshot.is_some() {
+                    s.snapshot = Some(snap);
+                }
+                emit(&mut s);
+            }
+        }
         self.advance()
     }
     /// A transport's state changed; any but the current transport's is ignored.
@@ -1198,6 +1946,8 @@ impl PrinterSession {
                 O::Connected(_) => Answer::Connected,
                 O::Failed(failure) => Answer::Failed(failure),
                 O::Confirmed(confirmed) => Answer::Confirmed(confirmed),
+                O::Done(_) => Answer::Done,
+                O::RpcFailed(err) => Answer::RpcFailed(err),
             },
         )
     }

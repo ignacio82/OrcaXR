@@ -121,6 +121,18 @@ data class DeviceState(
     val spoolman: ProjectIntents.SpoolmanInventory? = null,
     val spoolBindings: Map<Int, Long> = emptyMap(),
     val keepLiveUpdateWhilePrinting: Boolean = true,
+    val snapshot: ProjectIntents.PrintJobSnapshot? = null,
+    val capabilities: ProjectIntents.PrinterCapabilities? = null,
+    val hasCavityLed: Boolean = false,
+    val hasPauseAtLayer: Boolean = false,
+    val cavityLedOn: Boolean? = null,
+    val pauseAfterLayer: Long? = null,
+    val speedFactor: Double? = null,
+    val fanSpeed: Double? = null,
+    val activePhysicalHead: Long? = null,
+    val heads: List<ProjectIntents.ToolHeadStatus> = emptyList(),
+    val u1FirmwareTooOld: Boolean = false,
+    val liveControlPending: Set<String> = emptySet(),
 )
 
 private const val TRANSCRIPT_LINES = 200
@@ -173,6 +185,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     var sendConfirmation by mutableStateOf<PendingSend?>(null)
         private set
     var requestedTab by mutableStateOf<DeviceTab?>(null)
+    var pauseAfterLayerPromptOpen by mutableStateOf(false)
+        private set
 
     // Worker-thread state: the client the transcript listens to, and the camera's routes.
     private var listened: dev.orcaxr.core.MoonrakerClient? = null
@@ -180,6 +194,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     private val transcript = ArrayDeque<ProjectIntents.ConsoleLine>()
     private var routes: List<ProjectIntents.CameraMechanism> = emptyList()
     private var route = 0
+    private var routeResetCount = 0
+    private var u1MonitorActive = false
+    private var u1MonitorStartedMs = 0L
+    private var lastFrameSignature: Long = 0L
     private val frameDecoder = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "OrcaXRCamDecode").apply { isDaemon = true }
     }
@@ -296,6 +314,9 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         val active = workspace.active
         val activeId = active?.let { text(it.id) }
         val connection = workspace.session.state
+        val snapshot = (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val capabilities = (snapshot?.capabilities as? ProjectIntents.OptionalPrinterCapabilities.Value)?.value
+        val heads = (snapshot?.heads as? ProjectIntents.OptionalToolHeadStatusList.Value)?.value.orEmpty()
         val next = DeviceState(
             printers = directory.printers.map { entry ->
                 val port = entry.port.toLong()
@@ -321,7 +342,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             },
             summary = if (active != null) workspace.summary() else null,
             estimatedFinishTime = if (active != null && connection is ProjectIntents.MoonrakerConnectionState.Connected) {
-                (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value?.let { snap ->
+                snapshot?.let { snap ->
                     PrintFinishTime.formatForDevice(
                         app,
                         PrintFinishTime.Input(
@@ -341,6 +362,18 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             spoolman = state.spoolman,
             spoolBindings = activeId?.let(::loadSpoolBindings) ?: emptyMap(),
             keepLiveUpdateWhilePrinting = keepLiveUpdateWhilePrinting(),
+            snapshot = snapshot,
+            capabilities = capabilities,
+            hasCavityLed = capabilities?.cavityLedObject is ProjectIntents.OptionalText.Value,
+            hasPauseAtLayer = capabilities?.hasPauseAtLayer == true,
+            cavityLedOn = (snapshot?.cavityLedOn as? ProjectIntents.OptionalFlag.Value)?.value,
+            pauseAfterLayer = (snapshot?.pauseAfterLayer as? ProjectIntents.OptionalCounter.Value)?.value,
+            speedFactor = (snapshot?.speedFactor as? ProjectIntents.OptionalFinite.Value)?.value,
+            fanSpeed = (snapshot?.fanSpeed as? ProjectIntents.OptionalFinite.Value)?.value,
+            activePhysicalHead = (snapshot?.activePhysicalHead as? ProjectIntents.OptionalCounter.Value)?.value,
+            heads = heads,
+            u1FirmwareTooOld = capabilities?.u1FirmwareTooOld == true,
+            liveControlPending = state.liveControlPending,
         )
         main.post { state = next }
     }
@@ -1040,10 +1073,71 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
      * its job's state when the session has one — never its address or key.
      */
     fun diagnosticsPrinter(): Diagnostics.Printer {
-        val job = if (!::workspace.isInitialized) null
-        else (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value?.state
-        return Diagnostics.Printer(state.activeId != null, state.connected, job?.name?.lowercase())
+        if (!::workspace.isInitialized) {
+            return Diagnostics.Printer(state.activeId != null, state.connected, null)
+        }
+        val snap = (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val caps = (snap?.capabilities as? ProjectIntents.OptionalPrinterCapabilities.Value)?.value
+        val tokens = buildList {
+            if (caps?.hasMultiHead == true) add("heads:${caps.headCount}")
+            if (caps?.hasU1ControlRpc == true) add("u1-rpc")
+            if (caps?.cavityLedObject is ProjectIntents.OptionalText.Value) add("led")
+            if (caps?.hasPauseAtLayer == true) add("pause@layer")
+            if (caps?.hasU1CameraMonitor == true) add("u1-cam")
+        }
+        return Diagnostics.Printer(
+            configured = state.activeId != null,
+            connected = state.connected,
+            jobState = snap?.state?.name?.lowercase(),
+            capabilitiesSummary = tokens.takeIf { it.isNotEmpty() }?.joinToString("+"),
+            subscriptionProfile = "foreground",
+            wsAuthMode = workspace.session.client?.wsAuthMode ?: "none",
+            activeCameraMechanism = routes.getOrNull(route)?.name?.lowercase(),
+        )
     }
+
+    /** Sends one live machine control command (speed, fan, head/bed temp, cavity LED, pause-after-layer). */
+    fun submitLiveControl(key: String, command: ProjectIntents.LiveMachineControlCommand) {
+        main.post { state = state.copy(liveControlPending = state.liveControlPending + key) }
+        work {
+            try {
+                workspace.session.submitLiveControl(command).get()
+            } catch (t: Throwable) {
+                val cause = unwrapFailure(t) ?: t
+                main.post { message = cause.message ?: "Live control command failed." }
+            } finally {
+                main.post { state = state.copy(liveControlPending = state.liveControlPending - key) }
+            }
+        }
+    }
+
+    fun toggleCavityLight() {
+        val nextOn = state.cavityLedOn != true
+        submitLiveControl("light", ProjectIntents.LiveMachineControlCommand.SetCavityLight(nextOn))
+    }
+
+    fun setPauseAfterLayer(layer: Long?) {
+        val opt = if (layer != null && layer >= 1L) {
+            ProjectIntents.OptionalCounter.Value(layer)
+        } else {
+            ProjectIntents.OptionalCounter.Absent(absent)
+        }
+        submitLiveControl("pause_layer", ProjectIntents.LiveMachineControlCommand.SetPauseAfterLayer(opt))
+    }
+
+    fun openPauseAfterLayerPrompt() {
+        main.post { pauseAfterLayerPromptOpen = true }
+    }
+
+    fun dismissPauseAfterLayerPrompt() {
+        main.post { pauseAfterLayerPromptOpen = false }
+    }
+
+    /** Active WebSocket authentication mode for MCP and diagnostics. */
+    fun wsAuthMode(): String = if (::workspace.isInitialized) workspace.session.client?.wsAuthMode ?: "none" else "none"
+
+    /** Current camera mechanism name for MCP and diagnostics. */
+    fun activeCameraMechanism(): String? = routes.getOrNull(route)?.name?.lowercase()
 
     // --- Console -----------------------------------------------------------------------------
 
@@ -1100,7 +1194,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         // Never compete with an active G-code upload over the printer's Wi-Fi / 2-slot HTTP budget.
         if (sendState.busy) return
         work {
-            val result = exchanges().cameras().get()
+            val hasU1Monitor = state.capabilities?.hasU1CameraMonitor == true
+            val result = exchanges().cameras(hasU1Monitor).get()
             failure(result)?.let { failed -> main.post { message = failed } }
             val list = (result as? ProjectIntents.CameraListResult.Cameras)?.value.orEmpty()
             val selected = list.indexOfFirst { it.enabled && PrinterCamera.mechanisms(mechanismsRequest(it)).isNotEmpty() }.coerceAtLeast(0)
@@ -1119,7 +1214,11 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun mechanismsRequest(camera: ProjectIntents.PrinterCamera) =
-        ProjectIntents.CameraMechanismsRequest(camera, ProjectIntents.OptionalText.Absent(absent))
+        ProjectIntents.CameraMechanismsRequest(
+            camera,
+            ProjectIntents.OptionalText.Absent(absent),
+            ProjectIntents.OptionalFlag.Value(state.apiKey.isNotEmpty()),
+        )
 
     /** The routes worth trying, in order. An app has no page that loads an image itself, so that route is a direct fetch. */
     private fun chooseRoutes(camera: ProjectIntents.PrinterCamera?) {
@@ -1127,6 +1226,38 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             .map { if (it == ProjectIntents.CameraMechanism.Image) ProjectIntents.CameraMechanism.Direct else it }
             .distinct()
         route = 0
+        routeResetCount = 0
+        lastFrameSignature = 0L
+    }
+
+    private fun stopU1CameraMonitorLocked() {
+        if (!u1MonitorActive) return
+        u1MonitorActive = false
+        u1MonitorStartedMs = 0L
+        runCatching {
+            if (::workspace.isInitialized) {
+                workspace.session.client?.callRpc("camera.stop_monitor", "{\"domain\":\"lan\"}")
+            }
+        }
+    }
+
+    private fun ensureU1CameraMonitorLocked(): Boolean {
+        val now = System.currentTimeMillis()
+        if (u1MonitorActive && now - u1MonitorStartedMs < U1_MONITOR_KEEPALIVE_MS) return true
+        val client = if (::workspace.isInitialized) workspace.session.client else null
+        if (client == null) return false
+        val reply = runCatching {
+            client.callRpc("camera.start_monitor", "{\"domain\":\"lan\",\"interval\":1}").result.get()
+        }.getOrNull() ?: return false
+        if (!reply.ok) {
+            if (reply.errorCode == -32601.0) {
+                workspace.session.reportCameraMonitorUnsupported()
+            }
+            return false
+        }
+        u1MonitorActive = true
+        u1MonitorStartedMs = now
+        return true
     }
 
     private fun describe(camera: ProjectIntents.PrinterCamera?): String = camera?.let {
@@ -1158,12 +1289,13 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     /** Cancels any in-flight camera snapshot request and invalidates late decode callbacks. */
     fun cancelCameraFrame() {
         cameraFetch.cancel()
+        work { stopU1CameraMonitorLocked() }
     }
 
     /**
      * Fetches one frame along the current route without blocking [worker];
      * decodes downsampled bitmaps off the UI thread with [frameDecoder];
-     * a failed route gives way to the next until every route has failed.
+     * a failed route gives way to the next until every route has failed (with bounded wrap-around reset).
      */
     fun fetchFrame() {
         // Never compete with an active G-code upload over the printer's Wi-Fi / 2-slot HTTP budget.
@@ -1175,7 +1307,17 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 if (!cameraFetch.isCurrent(gen)) return@work
                 val selected = cameras.selected
                 val camera = cameras.cameras.getOrNull(selected) ?: return@work
+                if (routes.isNotEmpty() && route >= routes.size && routeResetCount < MAX_CAMERA_ROUTE_RESETS) {
+                    route = 0
+                    routeResetCount++
+                }
                 val mechanism = routes.getOrNull(route) ?: return@work
+                if (camera.service == ProjectIntents.CameraService.SnapmakerMonitor) {
+                    if (!ensureU1CameraMonitorLocked()) {
+                        route++
+                        return@work
+                    }
+                }
                 val future = exchanges().snapshot(camera, mechanism)
                 if (!cameraFetch.attach(gen, future)) return@work
                 handedOff = true
@@ -1198,6 +1340,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                         }
                         val frame = outcome.mapCatching { bytes ->
                             if (!cameraFetch.isCurrent(gen)) throw java.util.concurrent.CancellationException("stale camera frame")
+                            // Byte-hash deduplication for SnapmakerMonitor (skip redundant BitmapFactory decode on identical monitor.jpg).
+                            val sig = (bytes.size.toLong() shl 32) xor (bytes.contentHashCode().toLong() and 0xffffffffL)
+                            val existingBitmap = cameras.bitmap
+                            if (camera.service == ProjectIntents.CameraService.SnapmakerMonitor && sig == lastFrameSignature && existingBitmap != null) {
+                                return@mapCatching bytes to existingBitmap
+                            }
                             // Bytes that are not an image (a web server's page in place of a frame)
                             // fail the route as a browser's image would, and the next is tried.
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1211,6 +1359,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                             val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                                 ?: throw IllegalStateException(string(R.string.device_model_camera_frame_error, text(camera.name)))
+                            lastFrameSignature = sig
                             bytes to decoded
                         }
                         if (!cameraFetch.isCurrent(gen)) return@whenCompleteAsync
@@ -1247,6 +1396,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         private const val MAX_CAMERA_DIM_PX = 1280
+        private const val MAX_CAMERA_ROUTE_RESETS = 3
+        private const val U1_MONITOR_KEEPALIVE_MS = 240_000L
     }
 
     /** Queries loaded filament slots from the connected printer. */

@@ -99,6 +99,8 @@ const HOSTS = [
     gcodeReady: true,
     hasClipboard: true,
     printerJobState: "printing",
+    hasCavityLed: true,
+    hasPauseAtLayer: true,
   },
   {
     mode: "prepare",
@@ -131,6 +133,8 @@ const flags = [
   "isSlicing",
   "gcodeReady",
   "preflightBlocked",
+  "hasCavityLed",
+  "hasPauseAtLayer",
 ];
 const wireHost = (h) => ({
   initialization: h.initialization

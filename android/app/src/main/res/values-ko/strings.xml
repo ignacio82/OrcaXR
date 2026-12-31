@@ -123,4 +123,8 @@
     <string name="change_colors_apply">적용</string>
     <string name="parametric_override_cancel">취소</string>
     <string name="support_interface_mode_standard">표준</string>
+    <string name="device_live_pending">대기중</string>
+    <string name="device_live_clear_pause">지우기</string>
+    <string name="device_live_layer_number_label">레이어 번호</string>
+    <string name="device_exclude_cancel_instead">출력 취소</string>
 </resources>
