@@ -74,16 +74,78 @@ class DeviceWorkspace(
 
     private val lock = Any()
     private val listeners = LinkedHashSet<() -> Unit>()
+    private val pooledSessions = LinkedHashMap<String, PrinterSessionClient>()
     private var directoryValue = PrinterDirectory.load(directoryStore.read())
     @Volatile private var excludeObjectBusy = false
 
     /**
-     * The printer session. The active printer is selected as soon as it is
+     * The active printer session. The active printer is selected as soon as it is
      * chosen, so its recovery commands (emergency stop, firmware restart),
      * which need neither a status reading nor the socket, are reachable
      * before and without a connection.
      */
     val session = PrinterSessionClient(::openClient, clock)
+
+    /**
+     * Returns (or creates) a pooled [PrinterSessionClient] for [printerId].
+     * When [printerId] matches the currently active printer, the shared active
+     * [session] is returned so foreground UI and background monitoring share
+     * one WebSocket connection.
+     */
+    fun sessionFor(printerId: String): PrinterSessionClient {
+        val activeId = active?.let { text(it.id) }
+        if (activeId == printerId) return session
+        val entry = synchronized(lock) {
+            directoryValue.printers.firstOrNull { text(it.id) == printerId }
+        }
+        var created = false
+        val pooled = synchronized(lock) {
+            pooledSessions.getOrPut(printerId) {
+                created = true
+                PrinterSessionClient(::openClient, clock)
+            }
+        }
+        if (created && entry != null) {
+            val key = apiKey(printerId)
+            pooled.select(
+                ProjectIntents.PrinterSelection(
+                    entry.id,
+                    ProjectIntents.OptionalText.Value(entry.name),
+                    entry.host,
+                    entry.port.toLong(),
+                    if (key.isEmpty()) ProjectIntents.OptionalText.Absent(ProjectIntents.Empty)
+                    else ProjectIntents.OptionalText.Value(units(key)),
+                    ProjectIntents.OptionalFlag.Value(true),
+                ),
+            )
+        }
+        return pooled
+    }
+
+    /**
+     * Releases and closes a non-active pooled [PrinterSessionClient] for [printerId].
+     * Never closes the active [session].
+     */
+    fun releaseSession(printerId: String) {
+        val activeId = active?.let { text(it.id) }
+        if (activeId == printerId) return
+        val removed = synchronized(lock) { pooledSessions.remove(printerId) }
+        removed?.close()
+    }
+
+    /** Returns the [PrinterEntry] for [printerId], if present in the directory. */
+    fun printerById(printerId: String): ProjectIntents.PrinterEntry? = synchronized(lock) {
+        directoryValue.printers.firstOrNull { text(it.id) == printerId }
+    }
+
+    /** Opens a [PrinterExchanges] bound to [printerId]'s pooled session client, if connected. */
+    fun exchangesFor(printerId: String): PrinterExchanges? {
+        val s = sessionFor(printerId)
+        val client = s.client ?: return null
+        val printer = printerById(printerId)
+        val endpoint = printer?.let { endpoint(it.host, it.port) }
+        return PrinterExchanges(client, endpoint, localNetwork, http)
+    }
 
     /** Printers the platform's discovery found and verified, offered for the operator to add. */
     val discovery = PrinterDiscovery(MoonrakerProbe(http, localNetwork, clock))
@@ -537,6 +599,12 @@ class DeviceWorkspace(
         discovery.stop()
         workflow.close()
         session.close()
-        synchronized(lock) { listeners.clear() }
+        val extra = synchronized(lock) {
+            val copy = pooledSessions.values.toList()
+            pooledSessions.clear()
+            listeners.clear()
+            copy
+        }
+        for (s in extra) s.close()
     }
 }

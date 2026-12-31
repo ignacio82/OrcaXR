@@ -5,13 +5,7 @@
  * service workers precache them with the application, so a printer on the LAN
  * stays reachable offline.
  */
-import initialize, {
-  core_info,
-  moonraker_endpoint,
-  MoonrakerTransport,
-  PrinterSession,
-  PrintWorkflow,
-} from '../../../core/browser/printer/orcaxr_core.js';
+import initialize, * as printerWasm from '../../../core/browser/printer/orcaxr_core.js';
 import { CORE_PRINTER_ASSET } from '../../../core/browser/printer/asset';
 import { checkCoreHandshake, fetchCoreAsset } from '../slicer/core/CoreAsset';
 import type {
@@ -40,6 +34,7 @@ export interface SharedPrinterRuntime {
   readonly connection: SharedConnectionFactory;
   session<T extends PrinterSessionTransport>(createTransport: (selection: PrinterSelection) => T): PrinterSessionApi<T>;
   workflow(dependencies: PrintWorkflowDependencies): PrintWorkflowApi;
+  evaluateAlert(requestJson: string): string;
 }
 
 const PRINTER = { maxBytes: 3 * 1024 * 1024, component: 'printer' } as const;
@@ -51,11 +46,24 @@ export async function loadPrinterCore(
   await fetchCoreAsset(CORE_PRINTER_ASSET.manifest, base, fetcher, PRINTER);
   const bytes = await fetchCoreAsset(CORE_PRINTER_ASSET.wasm, base, fetcher, PRINTER);
   await initialize({ module_or_path: bytes });
-  checkCoreHandshake(core_info(), 'printer');
-  const core = { MoonrakerTransport, moonraker_endpoint, PrinterSession, PrintWorkflow };
+  checkCoreHandshake(printerWasm.core_info(), 'printer');
+  const core = {
+    MoonrakerTransport: printerWasm.MoonrakerTransport,
+    moonraker_endpoint: printerWasm.moonraker_endpoint,
+    PrinterSession: printerWasm.PrinterSession,
+    PrintWorkflow: printerWasm.PrintWorkflow,
+  };
+  const evaluateAlertFn = (printerWasm as unknown as { printer_evaluate_alert?: (req: string) => string })
+    .printer_evaluate_alert;
   return {
     connection: (config, dependencies) => new SharedMoonrakerTransport(core, config, dependencies),
     session: (createTransport) => new SharedPrinterSession(core, createTransport),
     workflow: (dependencies) => new SharedPrintWorkflow(core, dependencies),
+    evaluateAlert: (requestJson) => {
+      if (typeof evaluateAlertFn !== 'function') {
+        throw new Error('printer_evaluate_alert is unavailable in this printer core build.');
+      }
+      return evaluateAlertFn(requestJson);
+    },
   };
 }

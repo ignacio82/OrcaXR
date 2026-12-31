@@ -2344,6 +2344,12 @@
     "action_hint_printer_preview_stored_file": {
       "key": "action.printer_preview_stored_file.hint"
     },
+    "action_printer_toggle_follow": {
+      "key": "action.printer_toggle_follow.label"
+    },
+    "action_hint_printer_toggle_follow": {
+      "key": "action.printer_toggle_follow.hint"
+    },
     "send_assign_heads_title": {
       "key": "ui.printSubmissionDialog.assignHeads"
     },
@@ -3973,6 +3979,25 @@
     "xr_tabletop_rotate_right",
     "xr_tabletop_close",
     "send_live_channel",
+    "monitor_following_action",
+    "monitor_channel_alerts_critical",
+    "monitor_channel_alerts_status",
+    "monitor_alert_error_title",
+    "monitor_alert_runout_head_title",
+    "monitor_alert_runout_title",
+    "monitor_alert_runout_detail",
+    "monitor_alert_finished_title",
+    "monitor_alert_paused_title",
+    "monitor_paused_off_network",
+    "monitor_permission_revoked_title",
+    "monitor_permission_revoked_detail",
+    "monitor_started_following",
+    "monitor_stopped_following",
+    "monitor_notifications_required",
+    "monitor_switch_title",
+    "monitor_switch_detail",
+    "monitor_switch_confirm",
+    "monitor_pause_job_changed",
     "send_live_preparing",
     "send_live_connecting",
     "send_live_heating",

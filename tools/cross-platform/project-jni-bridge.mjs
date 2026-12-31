@@ -1662,6 +1662,7 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     print_job_command_failure: (request) => call("printJobCommandFailure", request),
     printer_status_summary: (request) => call("printerStatusSummary", request),
     guarded_printer_actions: (request) => call("guardedPrinterActions", request),
+    printer_evaluate_alert: (request) => call("printerEvaluateAlert", request),
     ProjectUpload,
     ProjectSelectionInput,
     ProjectArchiveUpload,

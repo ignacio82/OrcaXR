@@ -213,6 +213,15 @@ export const advancedActions: Action[] = [
     run: (ctx) => ctx.promptPauseAfterLayer(),
   },
   {
+    id: 'printer_toggle_follow',
+    label: 'Follow Print Alerts',
+    icon: 'printer_follow',
+    group: 'advanced',
+    disclosure: 'inspector',
+    hint: 'Toggle active print monitoring and alert notifications for the selected printer',
+    run: (ctx) => ctx.togglePrinterFollow(),
+  },
+  {
     id: 'printer_browse_storage',
     mcpTool: 'browse_printer_storage',
     label: 'Browse Printer Files',

@@ -130,6 +130,8 @@ export interface DiagnosticsInput {
     readonly activeCameraMechanism?: string;
     readonly gcodeCacheBytes?: number;
     readonly gcodeCacheEntries?: number;
+    readonly fgsMode?: string;
+    readonly monitorUptimeS?: number;
   };
   readonly capabilities: {
     readonly actionCount: number;

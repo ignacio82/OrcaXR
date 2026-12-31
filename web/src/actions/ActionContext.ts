@@ -707,6 +707,10 @@ export class ActionContext {
     return this.workspace.promptPauseAfterLayer();
   }
 
+  togglePrinterFollow(): Promise<void> {
+    return this.workspace.togglePrinterFollow();
+  }
+
   // ---- Advanced Features ----------------------------------------------
   async autoPlaceWipeTower(options?: { readonly enabled?: boolean; readonly plateId?: PlateId }): Promise<void> {
     if (options?.enabled !== undefined) {

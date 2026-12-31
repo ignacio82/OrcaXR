@@ -375,6 +375,8 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                     ("activeCameraMechanism", Text, false),
                     ("gcodeCacheBytes", Number, false),
                     ("gcodeCacheEntries", Number, false),
+                    ("fgsMode", Text, false),
+                    ("monitorUptimeS", Number, false),
                 ],
             )?,
         ));

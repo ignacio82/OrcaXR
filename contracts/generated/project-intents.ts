@@ -9002,6 +9002,70 @@ const shapes = {
       "unmatched": "Empty",
       "agrees": "Flag"
     }
+  },
+  "AlertDedupKeyText": {
+    "kind": "array",
+    "items": "Unit",
+    "min": 0,
+    "max": 256
+  },
+  "AlertDedupKeyList": {
+    "kind": "array",
+    "items": "AlertDedupKeyText",
+    "min": 0,
+    "max": 32
+  },
+  "PrintAlertKind": {
+    "kind": "enum",
+    "values": [
+      "finished",
+      "paused",
+      "outOfFilament",
+      "error"
+    ]
+  },
+  "MonitorAlertCheckpoint": {
+    "kind": "object",
+    "fields": {
+      "printerId": "EditText",
+      "jobIdOrFilename": "EditText",
+      "lastKnownState": "PrintJobState",
+      "transitionEpoch": "Counter",
+      "firedAlertKeys": "AlertDedupKeyList"
+    }
+  },
+  "PrintAlertEvent": {
+    "kind": "object",
+    "fields": {
+      "kind": "PrintAlertKind",
+      "physicalHead": "OptionalCounter",
+      "dedupKey": "AlertDedupKeyText",
+      "message": "OptionalText"
+    }
+  },
+  "OptionalPrintAlertEvent": {
+    "kind": "union",
+    "variants": {
+      "absent": "Empty",
+      "value": "PrintAlertEvent"
+    }
+  },
+  "PrintAlertEvaluateRequest": {
+    "kind": "object",
+    "fields": {
+      "checkpoint": "MonitorAlertCheckpoint",
+      "current": "PrintJobSnapshot",
+      "usedSlots": "ToolIndices",
+      "activeToolMap": "ToolHeadMappingList"
+    }
+  },
+  "PrintAlertEvaluateReply": {
+    "kind": "object",
+    "fields": {
+      "nextCheckpoint": "MonitorAlertCheckpoint",
+      "emitAlert": "OptionalPrintAlertEvent",
+      "clearAlert": "Flag"
+    }
   }
 } as const satisfies Readonly<Record<string,IntentShape>>;
 export type ProjectUnitWire = number;
@@ -10087,6 +10151,14 @@ export interface ProjectFilamentPresetAgreesLookupWire {readonly candidate: Proj
 export type ProjectFilamentPresetMatchRequestWire = {readonly match:ProjectFilamentPresetMatchLookupWire} | {readonly agrees:ProjectFilamentPresetAgreesLookupWire};
 export interface ProjectFilamentPresetMatchResultWire {readonly presetId: ProjectEditTextWire;readonly vendorMatched: ProjectFlagWire;readonly gradeMatched: ProjectFlagWire;}
 export type ProjectFilamentPresetMatchReplyWire = {readonly matched:ProjectFilamentPresetMatchResultWire} | {readonly unmatched:ProjectEmptyWire} | {readonly agrees:ProjectFlagWire};
+export type ProjectAlertDedupKeyTextWire = readonly ProjectUnitWire[];
+export type ProjectAlertDedupKeyListWire = readonly ProjectAlertDedupKeyTextWire[];
+export type ProjectPrintAlertKindWire = "finished" | "paused" | "outOfFilament" | "error";
+export interface ProjectMonitorAlertCheckpointWire {readonly printerId: ProjectEditTextWire;readonly jobIdOrFilename: ProjectEditTextWire;readonly lastKnownState: ProjectPrintJobStateWire;readonly transitionEpoch: ProjectCounterWire;readonly firedAlertKeys: ProjectAlertDedupKeyListWire;}
+export interface ProjectPrintAlertEventWire {readonly kind: ProjectPrintAlertKindWire;readonly physicalHead: ProjectOptionalCounterWire;readonly dedupKey: ProjectAlertDedupKeyTextWire;readonly message: ProjectOptionalTextWire;}
+export type ProjectOptionalPrintAlertEventWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectPrintAlertEventWire};
+export interface ProjectPrintAlertEvaluateRequestWire {readonly checkpoint: ProjectMonitorAlertCheckpointWire;readonly current: ProjectPrintJobSnapshotWire;readonly usedSlots: ProjectToolIndicesWire;readonly activeToolMap: ProjectToolHeadMappingListWire;}
+export interface ProjectPrintAlertEvaluateReplyWire {readonly nextCheckpoint: ProjectMonitorAlertCheckpointWire;readonly emitAlert: ProjectOptionalPrintAlertEventWire;readonly clearAlert: ProjectFlagWire;}
 export function captureProjectIntent(value:unknown):ProjectIntentWire { return captureIntent("Intent",value,shapes,limits) as ProjectIntentWire; }
 export function decodeProjectIntent(text:string):ProjectIntentWire { return captureProjectIntent(parseIntentJson(text,limits)); }
 export function encodeProjectIntent(value:ProjectIntentWire):string { return JSON.stringify(captureProjectIntent(value)); }
@@ -11011,3 +11083,12 @@ export function encodeProjectToolHeadMappingList(value:ProjectToolHeadMappingLis
 export function captureProjectOptionalSpoolmanCheckReply(value:unknown):ProjectOptionalSpoolmanCheckReplyWire { return captureIntent("OptionalSpoolmanCheckReply",value,shapes,limits) as ProjectOptionalSpoolmanCheckReplyWire; }
 export function decodeProjectOptionalSpoolmanCheckReply(text:string):ProjectOptionalSpoolmanCheckReplyWire { return captureProjectOptionalSpoolmanCheckReply(parseIntentJson(text,limits)); }
 export function encodeProjectOptionalSpoolmanCheckReply(value:ProjectOptionalSpoolmanCheckReplyWire):string { return JSON.stringify(captureProjectOptionalSpoolmanCheckReply(value)); }
+export function captureProjectMonitorAlertCheckpoint(value:unknown):ProjectMonitorAlertCheckpointWire { return captureIntent("MonitorAlertCheckpoint",value,shapes,limits) as ProjectMonitorAlertCheckpointWire; }
+export function decodeProjectMonitorAlertCheckpoint(text:string):ProjectMonitorAlertCheckpointWire { return captureProjectMonitorAlertCheckpoint(parseIntentJson(text,limits)); }
+export function encodeProjectMonitorAlertCheckpoint(value:ProjectMonitorAlertCheckpointWire):string { return JSON.stringify(captureProjectMonitorAlertCheckpoint(value)); }
+export function captureProjectPrintAlertEvaluateRequest(value:unknown):ProjectPrintAlertEvaluateRequestWire { return captureIntent("PrintAlertEvaluateRequest",value,shapes,limits) as ProjectPrintAlertEvaluateRequestWire; }
+export function decodeProjectPrintAlertEvaluateRequest(text:string):ProjectPrintAlertEvaluateRequestWire { return captureProjectPrintAlertEvaluateRequest(parseIntentJson(text,limits)); }
+export function encodeProjectPrintAlertEvaluateRequest(value:ProjectPrintAlertEvaluateRequestWire):string { return JSON.stringify(captureProjectPrintAlertEvaluateRequest(value)); }
+export function captureProjectPrintAlertEvaluateReply(value:unknown):ProjectPrintAlertEvaluateReplyWire { return captureIntent("PrintAlertEvaluateReply",value,shapes,limits) as ProjectPrintAlertEvaluateReplyWire; }
+export function decodeProjectPrintAlertEvaluateReply(text:string):ProjectPrintAlertEvaluateReplyWire { return captureProjectPrintAlertEvaluateReply(parseIntentJson(text,limits)); }
+export function encodeProjectPrintAlertEvaluateReply(value:ProjectPrintAlertEvaluateReplyWire):string { return JSON.stringify(captureProjectPrintAlertEvaluateReply(value)); }

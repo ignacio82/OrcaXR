@@ -728,6 +728,25 @@ private fun LiveControlsSection(state: DeviceState, model: DeviceModel) {
         }
     }
 
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = minTouch),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(
+            onClick = { model.toggleFollowPrint(useBackgroundFgs = true) },
+            enabled = state.connected,
+            shape = MaterialTheme.shapes.small,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text(
+                stringResource(
+                    if (state.followingPrint) R.string.monitor_following_action else R.string.action_printer_toggle_follow,
+                ),
+            )
+        }
+    }
+
     if (model.pauseAfterLayerPromptOpen) {
         val currentLayer = (state.snapshot?.currentLayer as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
         var layerDraft by rememberSaveable(model.pauseAfterLayerPromptOpen) {

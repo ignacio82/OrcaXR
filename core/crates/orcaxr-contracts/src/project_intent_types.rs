@@ -19324,6 +19324,135 @@ fn read_filament_preset_match_reply(v: &Value) -> Result<FilamentPresetMatchRepl
         _ => Err(InvalidIntent),
     }
 }
+pub type AlertDedupKeyText = Vec<Unit>;
+fn read_alert_dedup_key_text(v: &Value) -> Result<AlertDedupKeyText, InvalidIntent> {
+    list(v, 0, 256)?.iter().map(read_unit).collect()
+}
+pub type AlertDedupKeyList = Vec<AlertDedupKeyText>;
+fn read_alert_dedup_key_list(v: &Value) -> Result<AlertDedupKeyList, InvalidIntent> {
+    list(v, 0, 32)?
+        .iter()
+        .map(read_alert_dedup_key_text)
+        .collect()
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PrintAlertKind {
+    Finished,
+    Paused,
+    OutOfFilament,
+    Error,
+}
+fn read_print_alert_kind(v: &Value) -> Result<PrintAlertKind, InvalidIntent> {
+    match v.as_str() {
+        Some("finished") => Ok(PrintAlertKind::Finished),
+        Some("paused") => Ok(PrintAlertKind::Paused),
+        Some("outOfFilament") => Ok(PrintAlertKind::OutOfFilament),
+        Some("error") => Ok(PrintAlertKind::Error),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorAlertCheckpoint {
+    pub printer_id: EditText,
+    pub job_id_or_filename: EditText,
+    pub last_known_state: PrintJobState,
+    pub transition_epoch: Counter,
+    pub fired_alert_keys: AlertDedupKeyList,
+}
+fn read_monitor_alert_checkpoint(v: &Value) -> Result<MonitorAlertCheckpoint, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "printerId",
+            "jobIdOrFilename",
+            "lastKnownState",
+            "transitionEpoch",
+            "firedAlertKeys",
+        ],
+        false,
+    )?;
+    Ok(MonitorAlertCheckpoint {
+        printer_id: read_edit_text(&object["printerId"])?,
+        job_id_or_filename: read_edit_text(&object["jobIdOrFilename"])?,
+        last_known_state: read_print_job_state(&object["lastKnownState"])?,
+        transition_epoch: read_counter(&object["transitionEpoch"])?,
+        fired_alert_keys: read_alert_dedup_key_list(&object["firedAlertKeys"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintAlertEvent {
+    pub kind: PrintAlertKind,
+    pub physical_head: OptionalCounter,
+    pub dedup_key: AlertDedupKeyText,
+    pub message: OptionalText,
+}
+fn read_print_alert_event(v: &Value) -> Result<PrintAlertEvent, InvalidIntent> {
+    let object = fields(v, &["kind", "physicalHead", "dedupKey", "message"], false)?;
+    Ok(PrintAlertEvent {
+        kind: read_print_alert_kind(&object["kind"])?,
+        physical_head: read_optional_counter(&object["physicalHead"])?,
+        dedup_key: read_alert_dedup_key_text(&object["dedupKey"])?,
+        message: read_optional_text(&object["message"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalPrintAlertEvent {
+    Absent(Empty),
+    Value(PrintAlertEvent),
+}
+fn read_optional_print_alert_event(v: &Value) -> Result<OptionalPrintAlertEvent, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalPrintAlertEvent::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalPrintAlertEvent::Value(read_print_alert_event(
+            value,
+        )?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintAlertEvaluateRequest {
+    pub checkpoint: MonitorAlertCheckpoint,
+    pub current: PrintJobSnapshot,
+    pub used_slots: ToolIndices,
+    pub active_tool_map: ToolHeadMappingList,
+}
+fn read_print_alert_evaluate_request(
+    v: &Value,
+) -> Result<PrintAlertEvaluateRequest, InvalidIntent> {
+    let object = fields(
+        v,
+        &["checkpoint", "current", "usedSlots", "activeToolMap"],
+        false,
+    )?;
+    Ok(PrintAlertEvaluateRequest {
+        checkpoint: read_monitor_alert_checkpoint(&object["checkpoint"])?,
+        current: read_print_job_snapshot(&object["current"])?,
+        used_slots: read_tool_indices(&object["usedSlots"])?,
+        active_tool_map: read_tool_head_mapping_list(&object["activeToolMap"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintAlertEvaluateReply {
+    pub next_checkpoint: MonitorAlertCheckpoint,
+    pub emit_alert: OptionalPrintAlertEvent,
+    pub clear_alert: Flag,
+}
+fn read_print_alert_evaluate_reply(v: &Value) -> Result<PrintAlertEvaluateReply, InvalidIntent> {
+    let object = fields(v, &["nextCheckpoint", "emitAlert", "clearAlert"], false)?;
+    Ok(PrintAlertEvaluateReply {
+        next_checkpoint: read_monitor_alert_checkpoint(&object["nextCheckpoint"])?,
+        emit_alert: read_optional_print_alert_event(&object["emitAlert"])?,
+        clear_alert: read_flag(&object["clearAlert"])?,
+    })
+}
 pub fn decode_intent(text: &str) -> Result<Intent, InvalidIntent> {
     read_intent(&super::project_intents::parse(text)?)
 }
@@ -22252,5 +22381,41 @@ pub fn encode_optional_spoolman_check_reply(
 ) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_optional_spoolman_check_reply(&text)?;
+    Ok(text)
+}
+pub fn decode_monitor_alert_checkpoint(
+    text: &str,
+) -> Result<MonitorAlertCheckpoint, InvalidIntent> {
+    read_monitor_alert_checkpoint(&super::project_intents::parse(text)?)
+}
+pub fn encode_monitor_alert_checkpoint(
+    value: &MonitorAlertCheckpoint,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_monitor_alert_checkpoint(&text)?;
+    Ok(text)
+}
+pub fn decode_print_alert_evaluate_request(
+    text: &str,
+) -> Result<PrintAlertEvaluateRequest, InvalidIntent> {
+    read_print_alert_evaluate_request(&super::project_intents::parse(text)?)
+}
+pub fn encode_print_alert_evaluate_request(
+    value: &PrintAlertEvaluateRequest,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_print_alert_evaluate_request(&text)?;
+    Ok(text)
+}
+pub fn decode_print_alert_evaluate_reply(
+    text: &str,
+) -> Result<PrintAlertEvaluateReply, InvalidIntent> {
+    read_print_alert_evaluate_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_print_alert_evaluate_reply(
+    value: &PrintAlertEvaluateReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_print_alert_evaluate_reply(&text)?;
     Ok(text)
 }

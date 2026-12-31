@@ -4,7 +4,7 @@ use super::*;
 use orcaxr_contracts::project_intent_types as wire;
 use orcaxr_contracts::project_intents::InvalidIntent;
 use orcaxr_printer::{
-    camera, console,
+    alerts, camera, console,
     control::{self, HoldToConfirm},
     credentials, directory, history, moonraker, preparation, reply,
     session::{self, PrinterSession},
@@ -1703,4 +1703,17 @@ pub(super) fn external_slicer_supports(
     };
     let feature = intent_text(env, &feature)?;
     Ok(slicer::engine_supports(engine, &feature).into())
+}
+/// A `PrintAlertEvaluateRequest`; the `PrintAlertEvaluateReply`.
+pub(super) fn printer_evaluate_alert(
+    env: &mut JNIEnv<'_>,
+    request: JString<'_>,
+) -> Result<jstring> {
+    exchange(
+        env,
+        request,
+        wire::decode_print_alert_evaluate_request,
+        alerts::evaluate_alert,
+        wire::encode_print_alert_evaluate_reply,
+    )
 }

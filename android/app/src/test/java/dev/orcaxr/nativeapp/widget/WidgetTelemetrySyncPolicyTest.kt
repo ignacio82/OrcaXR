@@ -1,6 +1,7 @@
 package dev.orcaxr.nativeapp.widget
 
-import dev.orcaxr.nativeapp.send.ActivePrintTelemetry
+import dev.orcaxr.nativeapp.send.MonitorHeadTelemetry
+import dev.orcaxr.nativeapp.send.PrinterMonitorTelemetry
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,7 +12,12 @@ class WidgetTelemetrySyncPolicyTest {
         progress: Int = 42,
         layer: Int = 50,
         nozzle: Double = 210.2,
-    ) = ActivePrintTelemetry(
+        activeHead: Int? = 0,
+        heads: List<MonitorHeadTelemetry> = listOf(
+            MonitorHeadTelemetry(0, 210.2, 210.0, "#1E88E5", true, activeHead == 0),
+            MonitorHeadTelemetry(1, 35.0, 0.0, "#FF0000", true, activeHead == 1),
+        ),
+    ) = PrinterMonitorTelemetry(
         state = state,
         filename = "benchy.gcode",
         progressPercent = progress,
@@ -25,6 +31,8 @@ class WidgetTelemetrySyncPolicyTest {
         estimatedRemainingS = 1800L,
         message = null,
         fetchedAtMs = 10_000L,
+        activePhysicalHead = activeHead,
+        heads = heads,
     )
 
     @Test
@@ -36,11 +44,22 @@ class WidgetTelemetrySyncPolicyTest {
         // Sub-degree noise that rounds identically should not trigger redundant widget IPC
         assertFalse(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(nozzle = 210.4)))
 
-        // Progress, layer, temp, or state change triggers immediate push
+        // Progress, layer, temp, active head, head color, or state change triggers immediate push
         assertTrue(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(progress = 43)))
         assertTrue(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(layer = 51)))
         assertTrue(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(nozzle = 211.0)))
         assertTrue(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(state = "paused")))
+        assertTrue(WidgetTelemetrySyncPolicy.shouldPush(fp, sample(activeHead = 1)))
+    }
+
+    @Test
+    fun headPillsHideForSingleHeadOrNarrowWidgets() {
+        val fourHeads = (0..3).map { MonitorHeadTelemetry(it, 200.0, 200.0, "#FFFFFF", true, it == 0) }
+        val oneHead = listOf(MonitorHeadTelemetry(0, 200.0, 200.0, "#FFFFFF", true, true))
+
+        assertTrue(WidgetTelemetrySyncPolicy.shouldShowHeadPills(fourHeads, minWidthDp = 150))
+        assertFalse(WidgetTelemetrySyncPolicy.shouldShowHeadPills(fourHeads, minWidthDp = 149))
+        assertFalse(WidgetTelemetrySyncPolicy.shouldShowHeadPills(oneHead, minWidthDp = 300))
     }
 
     @Test
@@ -49,18 +68,11 @@ class WidgetTelemetrySyncPolicyTest {
         val done = sample(state = "complete")
         val now = 200_000L
 
-        // Screen off -> never fetch camera JPEG in background
         assertFalse(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(0L, now, isInteractive = false, active))
         assertFalse(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(now - 120_000L, now, isInteractive = false, active))
-
-        // Screen awake but thumbnail fresh (< 60 s) -> skip
         assertFalse(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(now - 30_000L, now, isInteractive = true, active))
-
-        // Screen awake and stale (>= 60 s) -> refresh
         assertTrue(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(now - 60_000L, now, isInteractive = true, active))
         assertTrue(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(0L, now, isInteractive = true, active))
-
-        // Terminal print -> no automatic camera refresh
         assertFalse(WidgetTelemetrySyncPolicy.shouldRefreshThumbnail(0L, now, isInteractive = true, done))
     }
 }

@@ -13,6 +13,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
+/** Persisted print alert evaluator (`orcaxr_printer::alerts`). */
+object PrinterAlerts {
+    fun evaluate(request: ProjectIntents.PrintAlertEvaluateRequest): ProjectIntents.PrintAlertEvaluateReply =
+        ProjectIntents.decodePrintAlertEvaluateReply(
+            NativeProject.printerEvaluateAlert(ProjectIntents.encodePrintAlertEvaluateRequest(request)),
+        )
+}
+
 /** A storage operation's result, with the file's bytes when it was a download. */
 class PrinterStorageAnswer(val result: ProjectIntents.PrinterStorageResult, val bytes: ByteArray? = null)
 

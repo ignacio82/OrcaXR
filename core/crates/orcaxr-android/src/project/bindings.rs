@@ -2931,6 +2931,11 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printerEvaluateAlert, printer_evaluate_alert, jstring,
+    request_json: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_close, close, (),
     handle: jlong,
 }

@@ -5268,6 +5268,8 @@ export class OrcaWorkspace extends xb.Script {
   onTogglePrinterLight: (() => Promise<void>) | null = null;
   /** Prompt/arm pause-after-layer on the active printer (Wave 1 P9.4). */
   onPromptPauseAfterLayer: (() => Promise<void>) | null = null;
+  /** Toggle Follow Print alerts for the active printer (Wave 3). */
+  onTogglePrinterFollow: (() => Promise<void>) | null = null;
   /** Read-only structured printer status snapshot for WebMCP `get_printer_status`. */
   onReadPrinterStatusForMcp: (() => Record<string, unknown>) | null = null;
 
@@ -5470,6 +5472,16 @@ export class OrcaWorkspace extends xb.Script {
       return;
     }
     await this.onPromptPauseAfterLayer();
+  }
+
+  public async togglePrinterFollow(): Promise<void> {
+    if (!this.onTogglePrinterFollow) {
+      this.setStatus(
+        t('workspace.orcaWorkspace.printerFollowUnavailable', 'Print alert following is unavailable in this shell.'),
+      );
+      return;
+    }
+    await this.onTogglePrinterFollow();
   }
 
   public getPrinterStatusForMcp(): Record<string, unknown> {

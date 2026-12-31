@@ -360,6 +360,9 @@ assert.deepEqual(schema.roots, [
   "PrintWorkflowStoredIntent",
   "ToolHeadMappingList",
   "OptionalSpoolmanCheckReply",
+  "MonitorAlertCheckpoint",
+  "PrintAlertEvaluateRequest",
+  "PrintAlertEvaluateReply",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

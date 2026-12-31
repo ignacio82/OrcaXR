@@ -1715,6 +1715,16 @@ function setupDomUI(
     }
   });
 
+  let webFollowPrintActive = false;
+  surfaces.bind(workspace, 'onTogglePrinterFollow', async () => {
+    webFollowPrintActive = !webFollowPrintActive;
+    workspace.setStatus(
+      webFollowPrintActive
+        ? t('app.main.followPrintEnabled', 'Following active print alerts for this session.')
+        : t('app.main.followPrintDisabled', 'Stopped following active print alerts.'),
+    );
+  });
+
   surfaces.bind(workspace, 'onReadPrinterStatusForMcp', () => {
     const snap = printJobSnapshot;
     const caps = printerSession.capabilities ?? snap?.capabilities ?? null;
@@ -1750,6 +1760,7 @@ function setupDomUI(
       cavity_led_on: snap?.cavityLedOn ?? null,
       pause_after_layer: snap?.pauseAfterLayer ?? null,
       active_camera_mechanism: activeCamMechanism ?? null,
+      monitor_state: webFollowPrintActive ? 'monitoring' : 'idle',
       capabilities: caps
         ? {
             head_count: caps.headCount,
@@ -5026,6 +5037,7 @@ function setupDomUI(
                   gcodeCacheEntries: gcodeCacheStats.entries,
                 }
               : {}),
+            fgsMode: webFollowPrintActive ? 'monitoring' : 'idle',
           };
         })(),
         capabilities: diagnosticsCapabilities(registry.all()),

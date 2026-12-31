@@ -93,6 +93,17 @@ fun SpatialPrinterMonitor(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
+                        onClick = { model.toggleFollowPrint(useBackgroundFgs = false) },
+                        enabled = state.connected,
+                        modifier = Modifier.size(XrSpatialTokens.MinTouchTarget),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_symbol_notifications_active),
+                            contentDescription = stringResource(R.string.action_printer_toggle_follow),
+                            tint = if (state.followingPrint) XrSpatialTokens.ColorMint else XrSpatialTokens.ColorTextMuted,
+                        )
+                    }
+                    IconButton(
                         onClick = onTogglePin,
                         modifier = Modifier.size(XrSpatialTokens.MinTouchTarget),
                     ) {

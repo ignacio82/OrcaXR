@@ -13882,6 +13882,97 @@ object ProjectIntents {
             is FilamentPresetMatchReply.Agrees -> w.field("agrees") { writeFlag(w, v.value) }
         } }
     }
+    private fun readAlertDedupKeyText(v: Any): List<Int> {
+        val array = ProjectIntentJson.list(v, 0, 256)
+        return List(array.length()) { readUnit(array.get(it)) }
+    }
+    private fun writeAlertDedupKeyText(w: ProjectIntentWriter, v: List<Int>) {
+        w.array(v, 0, 256) { writeUnit(w, it) }
+    }
+    private fun readAlertDedupKeyList(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 32)
+        return List(array.length()) { readAlertDedupKeyText(array.get(it)) }
+    }
+    private fun writeAlertDedupKeyList(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 32) { writeAlertDedupKeyText(w, it) }
+    }
+    enum class PrintAlertKind {Finished,Paused,OutOfFilament,Error}
+    private fun readPrintAlertKind(v: Any): PrintAlertKind {
+        return when(v) {"finished" -> PrintAlertKind.Finished;"paused" -> PrintAlertKind.Paused;"outOfFilament" -> PrintAlertKind.OutOfFilament;"error" -> PrintAlertKind.Error; else -> throw InvalidProjectIntent()}
+    }
+    private fun writePrintAlertKind(w: ProjectIntentWriter, v: PrintAlertKind) {
+        w.literal(when(v) {PrintAlertKind.Finished -> "finished";PrintAlertKind.Paused -> "paused";PrintAlertKind.OutOfFilament -> "outOfFilament";PrintAlertKind.Error -> "error";})
+    }
+    data class MonitorAlertCheckpoint(val printerId: List<Int>, val jobIdOrFilename: List<Int>, val lastKnownState: PrintJobState, val transitionEpoch: Long, val firedAlertKeys: List<List<Int>>)
+    private fun readMonitorAlertCheckpoint(v: Any): MonitorAlertCheckpoint {
+        val obj = ProjectIntentJson.fields(v, setOf("printerId", "jobIdOrFilename", "lastKnownState", "transitionEpoch", "firedAlertKeys"), false)
+        return MonitorAlertCheckpoint(readEditText(obj.get("printerId")), readEditText(obj.get("jobIdOrFilename")), readPrintJobState(obj.get("lastKnownState")), readCounter(obj.get("transitionEpoch")), readAlertDedupKeyList(obj.get("firedAlertKeys")))
+    }
+    private fun writeMonitorAlertCheckpoint(w: ProjectIntentWriter, v: MonitorAlertCheckpoint) {
+        w.obj {
+            w.field("printerId") { writeEditText(w, v.printerId) }
+            w.field("jobIdOrFilename") { writeEditText(w, v.jobIdOrFilename) }
+            w.field("lastKnownState") { writePrintJobState(w, v.lastKnownState) }
+            w.field("transitionEpoch") { writeCounter(w, v.transitionEpoch) }
+            w.field("firedAlertKeys") { writeAlertDedupKeyList(w, v.firedAlertKeys) }
+        }
+    }
+    data class PrintAlertEvent(val kind: PrintAlertKind, val physicalHead: OptionalCounter, val dedupKey: List<Int>, val message: OptionalText)
+    private fun readPrintAlertEvent(v: Any): PrintAlertEvent {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "physicalHead", "dedupKey", "message"), false)
+        return PrintAlertEvent(readPrintAlertKind(obj.get("kind")), readOptionalCounter(obj.get("physicalHead")), readAlertDedupKeyText(obj.get("dedupKey")), readOptionalText(obj.get("message")))
+    }
+    private fun writePrintAlertEvent(w: ProjectIntentWriter, v: PrintAlertEvent) {
+        w.obj {
+            w.field("kind") { writePrintAlertKind(w, v.kind) }
+            w.field("physicalHead") { writeOptionalCounter(w, v.physicalHead) }
+            w.field("dedupKey") { writeAlertDedupKeyText(w, v.dedupKey) }
+            w.field("message") { writeOptionalText(w, v.message) }
+        }
+    }
+    sealed interface OptionalPrintAlertEvent {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalPrintAlertEvent
+        data class Value(val value: ProjectIntents.PrintAlertEvent) : OptionalPrintAlertEvent
+    }
+    private fun readOptionalPrintAlertEvent(v: Any): OptionalPrintAlertEvent {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalPrintAlertEvent.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalPrintAlertEvent.Value(readPrintAlertEvent(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalPrintAlertEvent(w: ProjectIntentWriter, v: OptionalPrintAlertEvent) {
+        w.obj { when(v) {
+            is OptionalPrintAlertEvent.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalPrintAlertEvent.Value -> w.field("value") { writePrintAlertEvent(w, v.value) }
+        } }
+    }
+    data class PrintAlertEvaluateRequest(val checkpoint: MonitorAlertCheckpoint, val current: PrintJobSnapshot, val usedSlots: List<Long>, val activeToolMap: List<ToolHeadMappingEntry>)
+    private fun readPrintAlertEvaluateRequest(v: Any): PrintAlertEvaluateRequest {
+        val obj = ProjectIntentJson.fields(v, setOf("checkpoint", "current", "usedSlots", "activeToolMap"), false)
+        return PrintAlertEvaluateRequest(readMonitorAlertCheckpoint(obj.get("checkpoint")), readPrintJobSnapshot(obj.get("current")), readToolIndices(obj.get("usedSlots")), readToolHeadMappingList(obj.get("activeToolMap")))
+    }
+    private fun writePrintAlertEvaluateRequest(w: ProjectIntentWriter, v: PrintAlertEvaluateRequest) {
+        w.obj {
+            w.field("checkpoint") { writeMonitorAlertCheckpoint(w, v.checkpoint) }
+            w.field("current") { writePrintJobSnapshot(w, v.current) }
+            w.field("usedSlots") { writeToolIndices(w, v.usedSlots) }
+            w.field("activeToolMap") { writeToolHeadMappingList(w, v.activeToolMap) }
+        }
+    }
+    data class PrintAlertEvaluateReply(val nextCheckpoint: MonitorAlertCheckpoint, val emitAlert: OptionalPrintAlertEvent, val clearAlert: Boolean)
+    private fun readPrintAlertEvaluateReply(v: Any): PrintAlertEvaluateReply {
+        val obj = ProjectIntentJson.fields(v, setOf("nextCheckpoint", "emitAlert", "clearAlert"), false)
+        return PrintAlertEvaluateReply(readMonitorAlertCheckpoint(obj.get("nextCheckpoint")), readOptionalPrintAlertEvent(obj.get("emitAlert")), readFlag(obj.get("clearAlert")))
+    }
+    private fun writePrintAlertEvaluateReply(w: ProjectIntentWriter, v: PrintAlertEvaluateReply) {
+        w.obj {
+            w.field("nextCheckpoint") { writeMonitorAlertCheckpoint(w, v.nextCheckpoint) }
+            w.field("emitAlert") { writeOptionalPrintAlertEvent(w, v.emitAlert) }
+            w.field("clearAlert") { writeFlag(w, v.clearAlert) }
+        }
+    }
     fun decodeIntent(text: String): Intent = readIntent(ProjectIntentJson.parse(text))
     fun encodeIntent(value: Intent): String = ProjectIntentWriter().also { writeIntent(it, value) }.finish()
     fun decodeBatch(text: String): Batch = readBatch(ProjectIntentJson.parse(text))
@@ -14498,4 +14589,10 @@ object ProjectIntents {
     fun encodeToolHeadMappingList(value: List<ToolHeadMappingEntry>): String = ProjectIntentWriter().also { writeToolHeadMappingList(it, value) }.finish()
     fun decodeOptionalSpoolmanCheckReply(text: String): OptionalSpoolmanCheckReply = readOptionalSpoolmanCheckReply(ProjectIntentJson.parse(text))
     fun encodeOptionalSpoolmanCheckReply(value: OptionalSpoolmanCheckReply): String = ProjectIntentWriter().also { writeOptionalSpoolmanCheckReply(it, value) }.finish()
+    fun decodeMonitorAlertCheckpoint(text: String): MonitorAlertCheckpoint = readMonitorAlertCheckpoint(ProjectIntentJson.parse(text))
+    fun encodeMonitorAlertCheckpoint(value: MonitorAlertCheckpoint): String = ProjectIntentWriter().also { writeMonitorAlertCheckpoint(it, value) }.finish()
+    fun decodePrintAlertEvaluateRequest(text: String): PrintAlertEvaluateRequest = readPrintAlertEvaluateRequest(ProjectIntentJson.parse(text))
+    fun encodePrintAlertEvaluateRequest(value: PrintAlertEvaluateRequest): String = ProjectIntentWriter().also { writePrintAlertEvaluateRequest(it, value) }.finish()
+    fun decodePrintAlertEvaluateReply(text: String): PrintAlertEvaluateReply = readPrintAlertEvaluateReply(ProjectIntentJson.parse(text))
+    fun encodePrintAlertEvaluateReply(value: PrintAlertEvaluateReply): String = ProjectIntentWriter().also { writePrintAlertEvaluateReply(it, value) }.finish()
 }

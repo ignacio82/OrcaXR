@@ -49,19 +49,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.orcaxr.core.AppCredentialVault
 import dev.orcaxr.core.PrinterDirectory
+import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.MainActivity
 import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.device.PreferencesTextStore
-import dev.orcaxr.nativeapp.send.ActivePrintMonitorRepo
+import dev.orcaxr.nativeapp.send.PrinterMonitorCoordinator
 import dev.orcaxr.nativeapp.theme.OrcaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private val http get() = ActivePrintMonitorRepo.httpClient
+    private val http by lazy { PrinterMonitorCoordinator.lanHttpClient(this) }
 
     private fun text(units: List<Int>) = String(CharArray(units.size) { units[it].toChar() })
 
@@ -150,13 +150,13 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
         var selectedPrinterIndex by remember { mutableIntStateOf(0) }
         val selectedPrinter = printers.getOrNull(selectedPrinterIndex) ?: printers.first()
 
-        var webcams by remember { mutableStateOf<List<DiscoveredWebcam>>(emptyList()) }
+        var webcams by remember { mutableStateOf<List<ProjectIntents.PrinterCamera>>(emptyList()) }
         var loadingWebcams by remember { mutableStateOf(false) }
         var selectedWebcamUid by remember { mutableStateOf("") }
         var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
         var loadingPreview by remember { mutableStateOf(false) }
 
-        // Query webcams when selected printer changes
+        // Query webcams when selected printer changes via shared Rust `orcaxr-printer::camera`.
         LaunchedEffect(selectedPrinter) {
             loadingWebcams = true
             webcams = emptyList()
@@ -165,15 +165,16 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
                 try {
                     val apiKey = AppCredentialVault.shared(this@PrinterCameraWidgetConfigureActivity).current
                         .printerApiKeys.firstOrNull { text(it.key) == selectedPrinter.id }?.let { text(it.secret) }
-                    val list = PrinterCameraDiscovery.queryWebcams(
+                    val list = PrinterCameraWidgetFetcher.queryCamerasViaCore(
                         http,
                         selectedPrinter.host,
                         selectedPrinter.port,
                         apiKey,
+                        hasU1CameraMonitor = true,
                     )
                     webcams = list
-                    selectedWebcamUid = list.firstOrNull { it.enabled && it.snapshotUrl.isNotEmpty() }?.uid
-                        ?: list.firstOrNull()?.uid ?: ""
+                    selectedWebcamUid = list.firstOrNull { it.enabled }?.let { text(it.uid) }
+                        ?: list.firstOrNull()?.let { text(it.uid) } ?: ""
                 } catch (_: Exception) {
                     webcams = emptyList()
                 } finally {
@@ -182,11 +183,11 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
             }
         }
 
-        val selectedWebcam = webcams.firstOrNull { it.uid == selectedWebcamUid }
+        val selectedWebcam = webcams.firstOrNull { text(it.uid) == selectedWebcamUid }
 
-        // Fetch live preview when selected webcam changes
+        // Fetch live preview through `orcaxr-printer::camera` (zero X-Api-Key leak on direct URLs).
         LaunchedEffect(selectedWebcam, selectedPrinter) {
-            if (selectedWebcam == null || selectedWebcam.snapshotUrl.isEmpty()) {
+            if (selectedWebcam == null) {
                 previewBitmap = null
                 return@LaunchedEffect
             }
@@ -195,36 +196,23 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
                 try {
                     val apiKey = AppCredentialVault.shared(this@PrinterCameraWidgetConfigureActivity).current
                         .printerApiKeys.firstOrNull { text(it.key) == selectedPrinter.id }?.let { text(it.secret) }
-                    val candidates = PrinterCameraDiscovery.resolveCandidateUrls(
-                        selectedPrinter.host,
-                        selectedPrinter.port,
-                        selectedWebcam.snapshotUrl,
+                    val baseUrl = PrinterCameraWidgetFetcher.baseUrl(selectedPrinter.host, selectedPrinter.port)
+                    val bytes = PrinterCameraWidgetFetcher.fetchCameraSnapshotBytes(
+                        http,
+                        baseUrl,
+                        selectedWebcam,
+                        apiKey,
                     )
-                    var foundBitmap: Bitmap? = null
-                    for (candidate in candidates) {
-                        try {
-                            val url = if (candidate.contains("?")) {
-                                "$candidate&orcaxr_preview=${System.currentTimeMillis()}"
-                            } else {
-                                "$candidate?orcaxr_preview=${System.currentTimeMillis()}"
-                            }
-                            val builder = Request.Builder().url(url)
-                            if (!apiKey.isNullOrBlank()) {
-                                builder.header("X-Api-Key", apiKey.trim())
-                            }
-                            val response = http.newCall(builder.build()).execute()
-                            if (response.isSuccessful) {
-                                val bytes = response.body?.bytes()
-                                if (bytes != null && bytes.isNotEmpty()) {
-                                    val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
-                                    foundBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                                    break
-                                }
-                            }
-                        } catch (_: Exception) {
-                        }
+                    previewBitmap = bytes?.let {
+                        PrinterCameraWidgetFetcher.decodeAndBoundBitmap(
+                            it,
+                            PrinterCameraWidgetFetcher.MAX_IMAGE_WIDTH,
+                            PrinterCameraWidgetFetcher.MAX_IMAGE_HEIGHT,
+                            selectedWebcam.rotationDegrees.toInt(),
+                            selectedWebcam.flipHorizontal,
+                            selectedWebcam.flipVertical,
+                        )
                     }
-                    previewBitmap = foundBitmap
                 } catch (_: Exception) {
                     previewBitmap = null
                 } finally {
@@ -318,25 +306,28 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
                         )
                     } else {
                         webcams.forEach { webcam ->
+                            val uid = text(webcam.uid)
+                            val camName = text(webcam.name)
+                            val fps = webcam.targetFps.toInt()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { selectedWebcamUid = webcam.uid }
+                                    .clickable { selectedWebcamUid = uid }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 RadioButton(
-                                    selected = selectedWebcamUid == webcam.uid,
-                                    onClick = { selectedWebcamUid = webcam.uid },
+                                    selected = selectedWebcamUid == uid,
+                                    onClick = { selectedWebcamUid = uid },
                                 )
                                 Column(modifier = Modifier.padding(start = 8.dp)) {
                                     Text(
-                                        text = "${webcam.name} (${webcam.service})",
+                                        text = "$camName (${webcam.service.name.lowercase()})",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = "${webcam.aspectRatio} · ${webcam.targetFps} fps",
+                                        text = "$fps fps",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     )
@@ -371,7 +362,7 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
                         } else if (previewBitmap != null) {
                             Image(
                                 bitmap = previewBitmap!!.asImageBitmap(),
-                                contentDescription = selectedWebcam?.name,
+                                contentDescription = selectedWebcam?.let { text(it.name) },
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit,
                             )
@@ -394,9 +385,9 @@ class PrinterCameraWidgetConfigureActivity : ComponentActivity() {
                         printerName = selectedPrinter.name,
                         printerHost = selectedPrinter.host,
                         printerPort = selectedPrinter.port,
-                        cameraUid = selectedWebcam?.uid ?: "default",
-                        cameraName = selectedWebcam?.name.orEmpty(),
-                        cameraSnapshotUrl = selectedWebcam?.snapshotUrl,
+                        cameraUid = selectedWebcam?.let { text(it.uid) } ?: "default",
+                        cameraName = selectedWebcam?.let { text(it.name) }.orEmpty(),
+                        cameraSnapshotUrl = null,
                     )
                     PrinterCameraWidgetPrefs.saveConfig(
                         this@PrinterCameraWidgetConfigureActivity,

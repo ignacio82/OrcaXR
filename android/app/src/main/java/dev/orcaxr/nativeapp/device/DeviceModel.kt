@@ -29,7 +29,8 @@ import dev.orcaxr.core.PrintSendProgress
 import dev.orcaxr.core.PrinterExchanges
 import dev.orcaxr.core.ProjectIntents
 import dev.orcaxr.nativeapp.R
-import dev.orcaxr.nativeapp.send.PrintSendService
+import dev.orcaxr.nativeapp.send.PrintMonitorService
+import dev.orcaxr.nativeapp.send.PrinterMonitorCoordinator
 import dev.orcaxr.nativeapp.send.SendDialogView
 import dev.orcaxr.nativeapp.send.SendGcodeInspection
 import dev.orcaxr.nativeapp.send.SendState
@@ -134,6 +135,8 @@ data class DeviceState(
     val heads: List<ProjectIntents.ToolHeadStatus> = emptyList(),
     val u1FirmwareTooOld: Boolean = false,
     val liveControlPending: Set<String> = emptySet(),
+    val followingPrint: Boolean = false,
+    val monitorState: String = "idle",
 )
 
 private const val TRANSCRIPT_LINES = 200
@@ -230,6 +233,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                     dev.orcaxr.nativeapp.mcp.McpLogBuffer.log("OrcaXRPrinter", "Transport IO error ($op): $detail")
                 },
             )
+            PrinterMonitorCoordinator.attachWorkspace(application, workspace)
             finder = AndroidPrinterDiscovery(application, workspace.discovery) { work { publish() } }
             subscription = workspace.subscribe { work { publish() } }
             publish()
@@ -375,6 +379,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             heads = heads,
             u1FirmwareTooOld = capabilities?.u1FirmwareTooOld == true,
             liveControlPending = state.liveControlPending,
+            followingPrint = activeId != null && PrinterMonitorCoordinator.monitoredPrinterId == activeId && PrintMonitorService.monitoringActive,
+            monitorState = PrinterMonitorCoordinator.fgsMode,
         )
         main.post { state = next }
     }
@@ -390,13 +396,13 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         monitorPrefs.edit().putBoolean("keep_live_update", enabled).apply()
         main.post { state = state.copy(keepLiveUpdateWhilePrinting = enabled) }
         if (!enabled) {
-            PrintSendService.stopMonitor(app)
+            PrintMonitorService.stopMonitor(app)
         } else {
             work {
                 val active = workspace.active ?: return@work
                 val connected = workspace.session.state is ProjectIntents.MoonrakerConnectionState.Connected
                 if (connected) {
-                    PrintSendService.startMonitor(
+                    PrintMonitorService.startMonitor(
                         context = app,
                         printerId = text(active.id),
                         printerName = text(active.name),
@@ -409,11 +415,72 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Toggles Follow Print background monitoring (or in-session monitoring on Android XR). */
+    fun toggleFollowPrint(useBackgroundFgs: Boolean = true) = work {
+        val active = workspace.active ?: return@work
+        val id = text(active.id)
+        val name = text(active.name)
+        val currentMonitored = PrinterMonitorCoordinator.monitoredPrinterId
+        if (currentMonitored == id && PrintMonitorService.monitoringActive) {
+            PrintMonitorService.stopMonitor(app)
+            main.post {
+                state = state.copy(followingPrint = false, monitorState = "idle")
+                message = string(R.string.monitor_stopped_following, name)
+            }
+            return@work
+        }
+        if (useBackgroundFgs && !AndroidLocalNetwork.permission(app).granted()) {
+            main.post { message = string(R.string.device_local_network_needed) }
+            return@work
+        }
+        if (useBackgroundFgs && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val notifGranted = app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!notifGranted) {
+                main.post { message = string(R.string.monitor_notifications_required) }
+                return@work
+            }
+        }
+        val startAction = {
+            val snap = (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+            val fname = (snap?.filename as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }.orEmpty()
+            if (useBackgroundFgs) {
+                PrintMonitorService.startMonitor(
+                    context = app,
+                    printerId = id,
+                    printerName = name,
+                    printerHost = text(active.host),
+                    printerPort = active.port.toInt(),
+                    filename = fname,
+                    calibrating = false,
+                )
+            }
+            main.post {
+                state = state.copy(followingPrint = true, monitorState = if (useBackgroundFgs) "monitoring" else "in_session")
+                message = string(R.string.monitor_started_following, name)
+            }
+        }
+        if (useBackgroundFgs && currentMonitored != null && currentMonitored != id && PrintMonitorService.monitoringActive) {
+            val prevName = workspace.printerById(currentMonitored)?.let { text(it.name) } ?: currentMonitored
+            askFirst(
+                title = string(R.string.monitor_switch_title),
+                detail = string(R.string.monitor_switch_detail, prevName, name),
+                confirm = string(R.string.monitor_switch_confirm),
+            ) {
+                startAction()
+            }
+        } else {
+            startAction()
+        }
+    }
+
     /**
      * Deep-link entry point from Lock-Screen Live Update or Cover Widget Pause button:
-     * selects [printerId] if provided, connects if needed, and opens the Pause confirmation dialog.
+     * selects [printerId] if provided, awaits verified live snapshot publication,
+     * checks [expectedFilename] against the live job filename (refusing on drift),
+     * and only then opens the Pause confirmation dialog.
      */
-    fun requestPauseConfirmation(printerId: String?) = work {
+    fun requestPauseConfirmation(printerId: String?, expectedFilename: String? = null) = work {
         if (!printerId.isNullOrEmpty()) {
             val currentId = workspace.active?.let { text(it.id) }
             if (currentId != printerId) {
@@ -421,20 +488,25 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             }
         }
         val active = workspace.active ?: return@work
-        val isConnected = workspace.session.state is ProjectIntents.MoonrakerConnectionState.Connected
-        if (isConnected) {
-            command(ProjectIntents.PrintJobCommand.Pause)
+        val id = text(active.id)
+        val session = PrinterMonitorCoordinator.sessionFor(app, id)
+        val isConnected = session.state is ProjectIntents.MoonrakerConnectionState.Connected
+        if (!isConnected) {
+            runCatching { session.connect().get(8, java.util.concurrent.TimeUnit.SECONDS) }
+                .onFailure { return@work }
         } else {
-            workspace.connect().whenComplete { _, err ->
-                if (err == null) {
-                    work {
-                        if (workspace.active?.let { text(it.id) } == text(active.id)) {
-                            command(ProjectIntents.PrintJobCommand.Pause)
-                        }
-                    }
-                }
-            }
+            runCatching { session.refresh().get(5, java.util.concurrent.TimeUnit.SECONDS) }
         }
+        if (workspace.active?.let { text(it.id) } != id) return@work
+        val liveSnap = (session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val liveFilename = (liveSnap?.filename as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }.orEmpty()
+        if (!expectedFilename.isNullOrBlank() && liveFilename.isNotBlank() && liveFilename != expectedFilename) {
+            main.post {
+                message = string(R.string.monitor_pause_job_changed, expectedFilename, liveFilename)
+            }
+            return@work
+        }
+        command(ProjectIntents.PrintJobCommand.Pause)
     }
 
     private val spoolPrefs by lazy {
@@ -726,8 +798,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         pendingStartStoredAfterCancel = null
         userCancelledSend = false
         cancelCameraFrame()
-        PrintSendService.start(app, printerLabel, slice.filename)
-        PrintSendService.onCancel = { cancelSend() }
+        PrintMonitorService.start(app, printerLabel, slice.filename)
+        PrintMonitorService.onCancel = { cancelSend() }
         val totalFileBytes = slice.file.length().coerceAtLeast(0L)
         sendState = SendState(
             busy = true,
@@ -739,19 +811,20 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             stopPrepareTicker()
             pendingSendAlreadyLevelsBed = false
             pendingSendAlreadyUploadedPath = null
-            PrintSendService.onCancel = null
+            PrintMonitorService.onCancel = null
             if (startMonitorFor != null && keepLiveUpdateWhilePrinting()) {
                 val (printer, startedFile) = startMonitorFor
-                PrintSendService.startMonitor(
+                PrintMonitorService.startMonitor(
                     context = app,
                     printerId = text(printer.id),
                     printerName = text(printer.name),
                     printerHost = text(printer.host),
                     printerPort = printer.port.toInt(),
                     filename = startedFile,
+                    calibrating = true,
                 )
             } else {
-                PrintSendService.stop(app)
+                PrintMonitorService.stop(app)
             }
             main.post {
                 val succeeded = !error && !cancelled
@@ -833,7 +906,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                                 speedBytesPerSec = null,
                                 etaSeconds = null,
                             )
-                            PrintSendService.update(
+                            PrintMonitorService.update(
                                 app,
                                 baseText,
                                 progressPercent = if (isUploading) 0 else -1,
@@ -850,7 +923,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                                         val clock = "${seconds / 60}m ${(seconds % 60).toString().padStart(2, '0')}s"
                                         val text = "$baseText ($clock elapsed)"
                                         sendState = sendState.copy(status = text)
-                                        PrintSendService.update(app, text, progressPercent = -1, indeterminate = true)
+                                        PrintMonitorService.update(app, text, progressPercent = -1, indeterminate = true)
                                         main.postDelayed(this, 1000)
                                     }
                                 }
@@ -885,7 +958,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                                 etaSeconds = snapshot.etaSeconds,
                             )
                             if (shouldNotify) {
-                                PrintSendService.update(
+                                PrintMonitorService.update(
                                     app,
                                     snapshot.status,
                                     progressPercent = snapshot.percent,
@@ -1277,11 +1350,13 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             connected = state.connected,
             jobState = snap?.state?.name?.lowercase(),
             capabilitiesSummary = tokens.takeIf { it.isNotEmpty() }?.joinToString("+"),
-            subscriptionProfile = "foreground",
+            subscriptionProfile = PrinterMonitorCoordinator.subscriptionProfileOverride ?: "foreground",
             wsAuthMode = workspace.session.client?.wsAuthMode ?: "none",
             activeCameraMechanism = routes.getOrNull(route)?.name?.lowercase(),
             gcodeCacheBytes = cacheStats.bytes,
             gcodeCacheEntries = cacheStats.entries,
+            fgsMode = PrinterMonitorCoordinator.fgsMode,
+            monitorUptimeS = PrinterMonitorCoordinator.monitorUptimeSeconds(),
         )
     }
 
@@ -1612,15 +1687,22 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         cancelCameraFrame()
         stopPrepareTicker()
-        if (!PrintSendService.monitoringActive) {
-            PrintSendService.stop(app)
+        val monitoring = PrintMonitorService.monitoringActive
+        if (!monitoring) {
+            PrintMonitorService.stop(app)
         }
-        PrintSendService.onCancel = null
+        PrintMonitorService.onCancel = null
         worker.execute {
             listening?.close()
             subscription?.close()
             if (::finder.isInitialized) finder.close()
-            if (::workspace.isInitialized) workspace.close()
+            if (!monitoring && ::workspace.isInitialized) {
+                workspace.close()
+            } else {
+                state.activeId?.let { id ->
+                    PrinterMonitorCoordinator.releaseLease(app, id, PrinterMonitorCoordinator.LeaseKind.FOREGROUND_UI)
+                }
+            }
         }
         frameDecoder.shutdown()
         worker.shutdown()

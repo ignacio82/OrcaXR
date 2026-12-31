@@ -3,8 +3,8 @@ use crate::error;
 use orcaxr_contracts::project_intent_types as wire;
 use orcaxr_contracts::project_intents::InvalidIntent;
 use orcaxr_printer::{
-    camera, console, control, credentials, directory, history, moonraker, preparation, reply,
-    session, slicer, status::JobStatus, storage, summary, tools, transport, workflow,
+    alerts, camera, console, control, credentials, directory, history, moonraker, preparation,
+    reply, session, slicer, status::JobStatus, storage, summary, tools, transport, workflow,
 };
 use wasm_bindgen::prelude::*;
 
@@ -1432,4 +1432,15 @@ pub fn external_slicer_supports(engine: &str, feature: &str) -> Result<bool, JsV
         return Err(error("input_limit"));
     }
     Ok(slicer::engine_supports(engine, feature))
+}
+
+/// A `PrintAlertEvaluateRequest`; the `PrintAlertEvaluateReply` with updated checkpoint and alert decision.
+#[wasm_bindgen]
+pub fn printer_evaluate_alert(request: &str) -> Result<String, JsValue> {
+    exchange(
+        request,
+        wire::decode_print_alert_evaluate_request,
+        alerts::evaluate_alert,
+        wire::encode_print_alert_evaluate_reply,
+    )
 }

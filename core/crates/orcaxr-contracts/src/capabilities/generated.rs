@@ -4358,6 +4358,25 @@ pub static ACTIONS: &[Action] = &[
         visible: None,
     },
     Action {
+        id: "printer_toggle_follow",
+        label: "Follow Print Alerts",
+        group: Group::Advanced,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomInspector,
+            Surface::XrInspector,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
+        ),
+        prerequisites: &[Prerequisite::PrinterConnected],
+        xr_unsupported_reason: None,
+        enabled: None,
+        visible: None,
+    },
+    Action {
         id: "printer_browse_storage",
         label: "Browse Printer Files",
         group: Group::Advanced,

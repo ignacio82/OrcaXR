@@ -104,6 +104,8 @@ function readInput(value: unknown): DiagnosticsInput {
       ['activeCameraMechanism', 'text', false],
       ['gcodeCacheBytes', 'number', false],
       ['gcodeCacheEntries', 'number', false],
+      ['fgsMode', 'text', false],
+      ['monitorUptimeS', 'number', false],
     ]);
   read.capabilities = section(value.capabilities, [
     ['actionCount', 'number', true],

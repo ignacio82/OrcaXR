@@ -1731,4 +1731,25 @@
     <string name="device_live_layer_number_label">Layer number</string>
     <string name="device_live_arm_pause">Arm pause</string>
     <string name="device_exclude_cancel_instead">Cancel print</string>
+    <string name="action_printer_toggle_follow">Follow Print Alerts</string>
+    <string name="action_hint_printer_toggle_follow">Toggle active print monitoring and alert notifications for the selected printer</string>
+    <string name="monitor_following_action">Following Print</string>
+    <string name="monitor_channel_alerts_critical">Critical Print Alerts</string>
+    <string name="monitor_channel_alerts_status">Print Status Alerts</string>
+    <string name="monitor_alert_error_title">Print error - %1$s</string>
+    <string name="monitor_alert_runout_head_title">Out of filament - %1$s (Head %2$s)</string>
+    <string name="monitor_alert_runout_title">Out of filament - %1$s</string>
+    <string name="monitor_alert_runout_detail">Filament runout detected on an active head. Inspect the printer before resuming.</string>
+    <string name="monitor_alert_finished_title">Print finished - %1$s</string>
+    <string name="monitor_alert_paused_title">Print paused - %1$s</string>
+    <string name="monitor_paused_off_network">Monitoring paused - off printer network</string>
+    <string name="monitor_permission_revoked_title">Monitoring stopped - %1$s</string>
+    <string name="monitor_permission_revoked_detail">Local network permission is required to keep monitoring your printer.</string>
+    <string name="monitor_started_following">Following print alerts for %1$s.</string>
+    <string name="monitor_stopped_following">Stopped following print alerts for %1$s.</string>
+    <string name="monitor_notifications_required">Allow notifications in Android settings to follow prints in the background.</string>
+    <string name="monitor_switch_title">Switch monitored printer</string>
+    <string name="monitor_switch_detail">Switch background monitoring from %1$s to %2$s?</string>
+    <string name="monitor_switch_confirm">Switch monitoring</string>
+    <string name="monitor_pause_job_changed">Active print changed from %1$s to %2$s; pause was not sent.</string>
 </resources>

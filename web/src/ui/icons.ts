@@ -150,6 +150,7 @@ const ICONS: Record<string, IconGlyph> = {
   printer_resume: { xr: 'play_circle', dom: '▶' },
   printer_cancel: { xr: 'stop_circle', dom: '⏹' },
   emergency_stop: { xr: 'e911_emergency', dom: '🛑' },
+  printer_follow: { xr: 'notifications_active', dom: '🔔' },
 
   // Advanced tools
   emboss: { xr: 'title', dom: '🅣' },

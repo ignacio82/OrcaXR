@@ -7,6 +7,7 @@
          Android 17 also asks the operator for local-network access, which the
          clients check before every exchange (LocalNetworkAccess). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- A slice on this device's own engine keeps running when the operator switches tasks or locks
@@ -192,9 +193,12 @@
              (process separation, not an isolated sandbox); only this app binds it. -->
         <service android:name=".engine.LocalEngineService" android:process=":engine" android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <!-- Foreground service for sending G-code and holding wake/wifi locks during upload and pre-print calibration. -->
-        <service android:name=".send.PrintSendService" android:exported="false"
-            android:foregroundServiceType="connectedDevice|dataSync" />
+        <!-- Unified connectedDevice foreground service for LAN G-code uploads, calibration, and print monitoring. -->
+        <service android:name=".send.PrintMonitorService" android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <!-- Cold-start-safe periodic watchdog for background print monitoring under Doze / process death. -->
+        <service android:name=".send.PrintMonitorWatchdogJobService" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Copies of projects the operator shares, read-only, granted once to the receiving app. -->
         <provider android:name=".project.SharedProjects" android:authorities="${applicationId}.shared"
             android:exported="false" android:grantUriPermissions="true" />

@@ -48,6 +48,8 @@ object Diagnostics {
         val activeCameraMechanism: String? = null,
         val gcodeCacheBytes: Long? = null,
         val gcodeCacheEntries: Int? = null,
+        val fgsMode: String? = null,
+        val monitorUptimeS: Long? = null,
     )
 
     /**
@@ -119,6 +121,8 @@ object Diagnostics {
             printer.activeCameraMechanism?.let { append(",\"activeCameraMechanism\":").append(quote(it)) }
             printer.gcodeCacheBytes?.let { append(",\"gcodeCacheBytes\":").append(it) }
             printer.gcodeCacheEntries?.let { append(",\"gcodeCacheEntries\":").append(it) }
+            printer.fgsMode?.let { append(",\"fgsMode\":").append(quote(it)) }
+            printer.monitorUptimeS?.let { append(",\"monitorUptimeS\":").append(it) }
             append("}")
         }
         append(",\"capabilities\":{\"actionCount\":").append(input.actionCount)

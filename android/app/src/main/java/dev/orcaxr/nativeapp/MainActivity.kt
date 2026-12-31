@@ -245,6 +245,11 @@ class MainActivity : ComponentActivity() {
             device.openPauseAfterLayerPrompt()
             return
         }
+        if (id == "printer_toggle_follow") {
+            val inFullSpace = xrAdapter.capabilities.value.spaceMode == dev.orcaxr.nativeapp.xr.XrSpaceMode.FULL_SPACE
+            device.toggleFollowPrint(useBackgroundFgs = !inFullSpace)
+            return
+        }
         if (id == "printer_preview_stored_file") {
             area = R.string.nav_device
             val selected = device.files.selected?.path?.let { units -> String(CharArray(units.size) { units[it].toChar() }) }
@@ -322,6 +327,10 @@ class MainActivity : ComponentActivity() {
             val enabled = device.state.connected && device.files.selected != null
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
+        if (action.id == "printer_toggle_follow") {
+            val enabled = device.state.connected && device.state.activeId != null
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
             return action.copy(enabled = project.view.ready, reason = null)
         }
@@ -349,6 +358,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PRINTER_ID = "dev.orcaxr.nativeapp.PRINTER_ID"
         const val EXTRA_DEVICE_TAB = "dev.orcaxr.nativeapp.DEVICE_TAB"
         const val EXTRA_PAUSE_CONFIRM = "dev.orcaxr.nativeapp.PAUSE_CONFIRM"
+        const val EXTRA_EXPECTED_FILENAME = "dev.orcaxr.nativeapp.EXPECTED_FILENAME"
+        const val EXTRA_INSPECT_HEAD = "dev.orcaxr.nativeapp.INSPECT_HEAD"
     }
 
     /** Opens a handed-over document here — or, when another window already holds it, brings that
@@ -358,8 +369,9 @@ class MainActivity : ComponentActivity() {
         if (intent?.getStringExtra(EXTRA_NAV_AREA) == "device" || pauseConfirm) {
             area = R.string.nav_device
             val printerId = intent?.getStringExtra(EXTRA_PRINTER_ID)
+            val expectedFilename = intent?.getStringExtra(EXTRA_EXPECTED_FILENAME)
             if (pauseConfirm) {
-                device.requestPauseConfirmation(printerId)
+                device.requestPauseConfirmation(printerId, expectedFilename)
             } else if (!printerId.isNullOrEmpty()) {
                 device.activate(printerId)
             }
@@ -439,11 +451,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        dev.orcaxr.nativeapp.send.PrintSendService.setUiForeground(true)
+        dev.orcaxr.nativeapp.send.PrintMonitorService.setUiForeground(true)
     }
 
     override fun onStop() {
-        dev.orcaxr.nativeapp.send.PrintSendService.setUiForeground(false)
+        dev.orcaxr.nativeapp.send.PrintMonitorService.setUiForeground(false)
         super.onStop()
         // The system may end the app once it is out of sight, and a window closed or swiped
         // away finishes it without asking: keep unsaved work now (not what was just discarded).

@@ -653,5 +653,6 @@ final class NativeProject {
     static native String sessionAuxiliaries(long handle);
     static native long stageAuxiliary(long handle, String request, byte[] bytes);
     static native byte[] exportAuxiliary(long handle, String request);
+    static native String printerEvaluateAlert(String requestJson);
     static native void close(long handle);
 }

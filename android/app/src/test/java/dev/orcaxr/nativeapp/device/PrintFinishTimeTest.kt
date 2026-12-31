@@ -1,6 +1,6 @@
 package dev.orcaxr.nativeapp.device
 
-import dev.orcaxr.nativeapp.send.ActivePrintTelemetry
+import dev.orcaxr.nativeapp.send.PrinterMonitorTelemetry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -101,7 +101,7 @@ class PrintFinishTimeTest {
 
     @Test
     fun activePrintTelemetryFormatsFinishTimeAndHidesWhenPaused() {
-        val printing = ActivePrintTelemetry(
+        val printing = PrinterMonitorTelemetry(
             state = "printing",
             filename = "benchy.gcode",
             progressPercent = 25,

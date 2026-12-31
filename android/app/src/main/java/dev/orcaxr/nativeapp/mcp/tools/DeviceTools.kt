@@ -90,6 +90,7 @@ object DeviceTools {
                 "upcoming_tool_changes" to emptyList<Map<String, Any?>>(),
                 "gcode_cache_bytes" to device.gcodeFileCache().stats().bytes,
                 "gcode_cache_entries" to device.gcodeFileCache().stats().entries,
+                "monitor_state" to dev.orcaxr.nativeapp.send.PrinterMonitorCoordinator.fgsMode,
             )
 
             McpToolResult.text(McpJson.stringify(statusMap, indent = 2))
