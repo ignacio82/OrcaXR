@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "probeDate": "2026-12-31",
+  "printerModel": "Snapmaker U1",
+  "moonrakerVersion": "1.6.0",
+  "klipperSoftwareVersion": "1.6.0.267_20260815150420",
+  "apiVersion": [1, 4, 0],
+  "serverInfo": {
+    "klippy_connected": true,
+    "klippy_state": "ready",
+    "components": [
+      "secrets",
+      "template",
+      "klippy_connection",
+      "jsonrpc",
+      "internal_transport",
+      "application",
+      "websockets",
+      "database",
+      "dbus_manager",
+      "file_manager",
+      "authorization",
+      "klippy_apis",
+      "shell_command",
+      "machine",
+      "data_store",
+      "proc_stats",
+      "job_state",
+      "job_queue",
+      "history",
+      "http_client",
+      "httpx_client",
+      "announcements",
+      "webcam",
+      "extensions",
+      "snapmakercloud",
+      "client_manager",
+      "zeroconf",
+      "exception_manager",
+      "repeater",
+      "mqtt",
+      "timelapse",
+      "octoprint_compat"
+    ],
+    "registered_directories": ["config", "logs", "gcodes", "timelapse", "camera"]
+  },
+  "cors": {
+    "serverInfoAcaoEchoesAllowedOrigin": true,
+    "monitorJpgAcaoEchoesAllowedOrigin": true,
+    "oneshotTokenEndpointStatus": 200
+  },
+  "rpcTransports": {
+    "httpJsonRpcSupportsCustomU1Methods": false,
+    "httpJsonRpcErrorCode": -32601,
+    "httpJsonRpcErrorMessage": "Method not found for transport HTTP",
+    "wsSupportedMethods": [
+      "printer.control.print_speed",
+      "printer.control.main_fan",
+      "printer.control.extruder_temp",
+      "printer.control.bed_temp",
+      "camera.start_monitor",
+      "camera.stop_monitor",
+      "server.files.start_local_print"
+    ],
+    "cameraStartMonitorResult": {
+      "state": "success",
+      "url": "/files/camera/monitor.jpg"
+    },
+    "monitorJpgAfterStart": {
+      "httpStatus": 200,
+      "contentType": "image/jpeg"
+    }
+  },
+  "webcamsList": [
+    {
+      "name": "case",
+      "enabled": true,
+      "service": "webrtc-camerastreamer",
+      "stream_url": "/webcam/webrtc",
+      "snapshot_url": "/webcam/snapshot.jpg",
+      "port80SnapshotStatusWhenIdle": 502
+    },
+    {
+      "name": "gui",
+      "enabled": true,
+      "service": "iframe",
+      "stream_url": "/screen/",
+      "snapshot_url": "/screen/snapshot"
+    }
+  ],
+  "gcodeHelpCommandsPresent": [
+    "SDCARD_PRINT_FILE",
+    "SDCARD_PRINT_FILE_WITH_PARAMETERS",
+    "SET_PAUSE_AT_LAYER",
+    "SET_PAUSE_NEXT_LAYER",
+    "SET_PRINT_STATS_INFO",
+    "SET_LED",
+    "EXCLUDE_OBJECT",
+    "EXCLUDE_OBJECT_DEFINE",
+    "EXCLUDE_OBJECT_START",
+    "EXCLUDE_OBJECT_END"
+  ],
+  "objectsSample": {
+    "eventtime": 98422.473589848,
+    "status": {
+      "extruder": {
+        "temperature": 20.0,
+        "target": 0.0,
+        "extruder_index": 0,
+        "nozzle_diameter": 0.4,
+        "nozzle_volume_type": "standard",
+        "state": "PARKED",
+        "switch_count": 12163,
+        "extruder_offset": [-0.073544, 0.022777, 0.0]
+      },
+      "extruder1": {
+        "temperature": 20.0,
+        "target": 0.0,
+        "extruder_index": 1,
+        "nozzle_diameter": 0.4,
+        "nozzle_volume_type": "standard",
+        "state": "PARKED",
+        "switch_count": 10768
+      },
+      "extruder2": {
+        "temperature": 20.0,
+        "target": 0.0,
+        "extruder_index": 2,
+        "nozzle_diameter": 0.4,
+        "nozzle_volume_type": "standard",
+        "state": "PARKED",
+        "switch_count": 10252
+      },
+      "extruder3": {
+        "temperature": 20.0,
+        "target": 0.0,
+        "extruder_index": 3,
+        "nozzle_diameter": 0.4,
+        "nozzle_volume_type": "standard",
+        "state": "PARKED",
+        "switch_count": 11375
+      },
+      "heater_bed": { "temperature": 17.0, "target": 0.0 },
+      "fan": { "speed": 0.0, "rpm": 0.0 },
+      "fan_generic e1_fan": { "speed": 0.0, "rpm": 0.0 },
+      "fan_generic e2_fan": { "speed": 0.0, "rpm": 0.0 },
+      "fan_generic e3_fan": { "speed": 0.0, "rpm": 0.0 },
+      "led cavity_led": { "color_data": [[0.0, 0.0, 0.0, 0.0]] },
+      "filament_motion_sensor e0_filament": { "filament_detected": true, "enabled": true },
+      "filament_motion_sensor e1_filament": { "filament_detected": true, "enabled": true },
+      "filament_motion_sensor e2_filament": { "filament_detected": true, "enabled": true },
+      "filament_motion_sensor e3_filament": { "filament_detected": true, "enabled": true },
+      "gcode_macro SET_PRINT_STATS_INFO": {
+        "pause_next_layer": { "enable": false, "call": "PAUSE" },
+        "pause_at_layer": { "enable": false, "layer": 0, "call": "PAUSE" }
+      },
+      "print_task_config": {
+        "filament_vendor": ["Snapmaker", "Polymaker", "Snapmaker", "Snapmaker"],
+        "filament_type": ["PLA", "PETG", "PLA", "PLA"],
+        "filament_sub_type": ["Matte", "PolyLite", "SnapSpeed", "Wood"],
+        "filament_color_rgba": ["519F61FF", "000000FF", "F4C032FF", "6F4C2FFF"],
+        "filament_exist": [true, true, true, true],
+        "extruder_map_table": [0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extruders_used": [false, false, false, false],
+        "reprint_info": {
+          "extruder_map_table": [0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        }
+      },
+      "filament_detect": {
+        "state": [0, 0, 0, 0],
+        "note": "RFID tag state only; non-RFID loaded spools report 0 while print_task_config.filament_exist reports true"
+      },
+      "gcode_move": {
+        "speed_factor": 1.0,
+        "extrude_factor": 1.0,
+        "homing_origin": [-0.073544, 0.022777, 0.0, 0.0]
+      },
+      "motion_report": {
+        "live_position": [0.0, 0.0, 0.0, 0.0]
+      },
+      "toolhead": {
+        "extruder": "extruder",
+        "axis_minimum": [0.0, 0.0, -6.0, 0.0],
+        "axis_maximum": [271.0, 335.0, 275.0, 0.0]
+      },
+      "bed_mesh_config": {
+        "mesh_min": [3.0, 3.0],
+        "mesh_max": [267.0, 267.0],
+        "printableBedCenterMm": [135.0, 135.0]
+      },
+      "cavity_led_config": {
+        "white_pin": "PA10"
+      },
+      "exclude_object": {
+        "objects": [],
+        "excluded_objects": [],
+        "current_object": null
+      },
+      "print_stats": {
+        "filename": "",
+        "total_duration": 0.0,
+        "print_duration": 0.0,
+        "filament_used": 0.0,
+        "state": "standby",
+        "message": "",
+        "info": { "total_layer": null, "current_layer": null }
+      },
+      "virtual_sdcard": {
+        "file_path": null,
+        "progress": 0.0,
+        "is_active": false,
+        "file_position": 0,
+        "file_size": 0
+      },
+      "display_status": { "progress": 0.0, "message": null }
+    }
+  },
+  "historyMetadataKeysObserved": [
+    "size",
+    "modified",
+    "slicer",
+    "slicer_version",
+    "gcode_start_byte",
+    "gcode_end_byte",
+    "layer_count",
+    "object_height",
+    "estimated_time",
+    "nozzle_diameter",
+    "nozzle_diameter_list",
+    "layer_height",
+    "first_layer_height",
+    "first_layer_extr_temp",
+    "first_layer_bed_temp",
+    "filament_name",
+    "filament_type",
+    "filament_weight",
+    "filament_colour",
+    "filament_total",
+    "filament_weight_total",
+    "line_width",
+    "outer_wall_speed",
+    "outer_wall_acceleration",
+    "outer_wall_speed_list",
+    "outer_wall_acceleration_list",
+    "filament_diameter",
+    "filament_used_mm",
+    "filament_max_volumetric_speed",
+    "filament_flow_ratio",
+    "nozzle_temp",
+    "print_sequence",
+    "thumbnails"
+  ]
+}
