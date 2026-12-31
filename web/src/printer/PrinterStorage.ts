@@ -91,6 +91,15 @@ export interface PrinterFileMetadata {
   readonly firstLayerBedTempC?: number;
   readonly firstLayerNozzleTempC?: number;
   readonly thumbnails: readonly PrinterFileThumbnail[];
+  readonly layerCount?: number;
+  readonly firstLayerHeightMm?: number;
+  readonly nozzleDiametersMm?: readonly number[];
+  readonly filamentTypes?: readonly string[];
+  readonly filamentColors?: readonly string[];
+  readonly filamentWeightsG?: readonly number[];
+  readonly gcodeStartByte?: number;
+  readonly gcodeEndByte?: number;
+  readonly jobId?: string;
 }
 
 /**
@@ -104,6 +113,7 @@ export interface PrinterFileMetadata {
 export type PrinterStorageOperation =
   | { readonly kind: 'browse'; readonly path?: string }
   | { readonly kind: 'print'; readonly path: string }
+  | { readonly kind: 'preview'; readonly path: string; readonly initialLayer?: number }
   | { readonly kind: 'delete'; readonly path: string }
   | { readonly kind: 'rename'; readonly path: string; readonly nextName: string }
   | { readonly kind: 'download'; readonly path: string };
@@ -299,6 +309,11 @@ export async function readPrinterFileMetadata(
     );
   }
 
+  const nozzleDiametersMm = readFiniteList(payload.nozzle_diameter_list) ?? readFiniteList(payload.nozzle_diameter);
+  const filamentTypes = readMetaTextList(payload.filament_type);
+  const filamentColors = readMetaTextList(payload.filament_colors) ?? readMetaTextList(payload.filament_color);
+  const filamentWeightsG = readFiniteList(payload.filament_weights) ?? readFiniteList(payload.filament_weight);
+
   return Object.freeze({
     path: relative,
     ...optionalNumber('sizeBytes', readNumber(payload.size)),
@@ -314,7 +329,58 @@ export async function readPrinterFileMetadata(
     ...optionalNumber('firstLayerNozzleTempC', readNumber(payload.first_layer_extr_temp)),
     // Largest first: a panel showing one wants the best it can get.
     thumbnails: Object.freeze(thumbnails.sort((left, right) => right.width * right.height - left.width * left.height)),
+    ...optionalNumber('layerCount', readNumber(payload.layer_count)),
+    ...optionalNumber('firstLayerHeightMm', readNumber(payload.first_layer_height)),
+    ...(nozzleDiametersMm ? { nozzleDiametersMm } : {}),
+    ...(filamentTypes ? { filamentTypes } : {}),
+    ...(filamentColors ? { filamentColors } : {}),
+    ...(filamentWeightsG ? { filamentWeightsG } : {}),
+    ...optionalNumber('gcodeStartByte', readNumber(payload.gcode_start_byte)),
+    ...optionalNumber('gcodeEndByte', readNumber(payload.gcode_end_byte)),
+    ...optionalString('jobId', readString(payload.job_id)),
   });
+}
+
+function readFiniteList(value: unknown): readonly number[] | undefined {
+  const out: number[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value.slice(0, 64)) {
+      if (typeof item === 'number' && Number.isFinite(item)) out.push(item);
+      else if (typeof item === 'string') {
+        const parsed = Number(item.trim());
+        if (item.trim().length > 0 && Number.isFinite(parsed)) out.push(parsed);
+      }
+    }
+  } else if (typeof value === 'number' && Number.isFinite(value)) {
+    out.push(value);
+  } else if (typeof value === 'string') {
+    for (const part of value.split(/[,;]/).slice(0, 64)) {
+      const trimmed = part.trim();
+      if (trimmed.length === 0) continue;
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) out.push(parsed);
+    }
+  }
+  return out.length > 0 ? Object.freeze(out) : undefined;
+}
+
+function readMetaTextList(value: unknown): readonly string[] | undefined {
+  const out: string[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value.slice(0, 64)) {
+      if (typeof item === 'string') {
+        const trimmed = item.trim();
+        if (trimmed.length > 0) out.push(trimmed.slice(0, 512));
+      }
+    }
+  } else if (typeof value === 'string') {
+    const sep = value.includes(';') ? ';' : ',';
+    for (const part of value.split(sep).slice(0, 64)) {
+      const trimmed = part.trim();
+      if (trimmed.length > 0) out.push(trimmed.slice(0, 512));
+    }
+  }
+  return out.length > 0 ? Object.freeze(out) : undefined;
 }
 
 /** Fetch one stored file's bytes with the session's credentials attached. */

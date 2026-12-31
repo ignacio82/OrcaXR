@@ -1003,6 +1003,9 @@ fn collect_all_slots(
         slots.push(build_physical_slot(state, plate, f));
     }
     for ext in external_slots {
+        if ext.present == wire::OptionalFlag::Value(false) {
+            continue;
+        }
         if (ext.slot_index as usize) >= extruder_limit {
             continue;
         }

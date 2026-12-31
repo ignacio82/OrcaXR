@@ -21,7 +21,12 @@ object ProjectPrintWorkflowClientChecks {
         val hex = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         return PrintJobArtifact(
             filename, bytes, "Plate 1",
-            ProjectIntents.GcodeToolUsage(listOf(0L), false, emptyList(), emptyList(), emptyList()),
+            ProjectIntents.GcodeToolUsage(
+                listOf(0L), false, emptyList(), emptyList(), emptyList(),
+                ProjectIntents.OptionalFiniteList.Absent(ProjectIntents.Empty),
+                ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty),
+                ProjectIntents.OptionalCounter.Absent(ProjectIntents.Empty),
+            ),
             "sha256:$hex",
         ) { true }
     }
@@ -36,8 +41,9 @@ object ProjectPrintWorkflowClientChecks {
     @JvmStatic fun run(endpoint: String): Long {
         var checks = 0L
         val confirmations = Collections.synchronizedList(ArrayList<ProjectIntents.PrintWorkflowConfirmation>())
+        val absentMap = ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty)
         var decide: (ProjectIntents.PrintWorkflowConfirmation) -> ProjectIntents.PrintWorkflowDecision = {
-            ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Upload, false, emptyList())
+            ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Upload, false, emptyList(), absentMap)
         }
         PrinterSessionClient(ProjectPrinterSessionClientChecks::clientFor).use { session ->
             session.select(
@@ -68,17 +74,17 @@ object ProjectPrintWorkflowClientChecks {
                 check(!workflow.busy) { "idle" }; checks++
 
                 // Chosen as an overwrite, the upload takes the requested name.
-                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Upload, true, emptyList()) }
+                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Upload, true, emptyList(), absentMap) }
                 check(text(workflow.run(part).get(WAIT_S, TimeUnit.SECONDS)!!.path) == "part.gcode") { "overwrite_name" }; checks++
 
                 // Declined: nothing is uploaded. The existing file was offered with its identity.
-                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList()) }
+                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList(), absentMap) }
                 check(workflow.run(part).get(WAIT_S, TimeUnit.SECONDS) == null) { "declined" }; checks++
                 check(confirmations.last().overwrite.existing is ProjectIntents.OptionalPrintFileIdentity.Value) { "existing_offered" }
                 checks++
 
                 // The stored file, reprinted.
-                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, false, emptyList()) }
+                decide = { ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, false, emptyList(), absentMap) }
                 check(workflow.startStored("part.gcode").get(WAIT_S, TimeUnit.SECONDS) == "part.gcode") { "reprint" }; checks++
                 check(confirmations.last().stored) { "stored_confirmation" }; checks++
 

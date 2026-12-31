@@ -12,6 +12,16 @@ import {
  * confirmation needs. The workspace produces it; the composition root decides
  * how to confirm and submit it.
  */
+export interface PrintJobToolWeight {
+  readonly toolIndex: number;
+  readonly weightG: number;
+}
+
+export interface PrintJobSpoolBinding {
+  readonly toolIndex: number;
+  readonly spoolId: number;
+}
+
 export interface PrintJobIntent {
   readonly filename: string;
   readonly gcode: string;
@@ -25,6 +35,9 @@ export interface PrintJobIntent {
     readonly plateId: string;
     readonly shortPrimeTowerVerification?: ShortPrimeTowerVerification;
   };
+  readonly toolWeights?: readonly PrintJobToolWeight[];
+  readonly spoolmanBindings?: readonly PrintJobSpoolBinding[];
+  readonly enableExtendedCapabilities?: boolean;
   isCurrent(): boolean;
 }
 
@@ -32,7 +45,13 @@ export interface PrintJobIntent {
 export interface PrintSubmissionTransport {
   request<T>(
     path: string,
-    options?: { readonly signal?: AbortSignal; readonly operation?: string; readonly method?: string },
+    options?: {
+      readonly signal?: AbortSignal;
+      readonly operation?: string;
+      readonly method?: string;
+      readonly timeoutMs?: number | null;
+      readonly jsonBody?: string;
+    },
   ): Promise<T>;
   upload<T>(
     path: string,

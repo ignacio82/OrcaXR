@@ -38,6 +38,8 @@ export interface SupportInterfaceExternalSlot {
   readonly materialRaw?: string;
   readonly subType?: string;
   readonly vendor?: string;
+  readonly present?: boolean;
+  readonly nozzleDiameterMm?: number;
 }
 
 export interface SupportInterfaceCandidate {
@@ -156,6 +158,8 @@ function externalSlotsToWire(
     materialRaw: slot.materialRaw ? { value: encode(slot.materialRaw) } : { absent: {} },
     subType: slot.subType ? { value: encode(slot.subType) } : { absent: {} },
     vendor: encode(slot.vendor ?? ''),
+    present: slot.present === undefined ? { absent: {} } : { value: slot.present },
+    nozzleDiameterMm: slot.nozzleDiameterMm === undefined ? { absent: {} } : { value: slot.nozzleDiameterMm },
   }));
 }
 

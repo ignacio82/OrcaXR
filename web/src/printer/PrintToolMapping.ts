@@ -1,4 +1,5 @@
 import { normalizeFilamentMaterial, type MoonrakerFilamentSlot } from './MoonrakerFilamentSlots';
+import type { ToolHeadMappingEntry } from './PrintJobStatus';
 
 /**
  * Tool indices at or above this are slicer sentinels ("no tool"), not slots.
@@ -16,10 +17,21 @@ export interface GcodeToolUsage {
   readonly declaredMaterials: readonly string[];
   /** Per-tool `filament_is_support` flags (`"0"` / `"1"`) declared in G-code, when present. */
   readonly declaredSupportFlags?: readonly string[];
+  readonly nozzleDiametersMm?: readonly number[];
+  readonly noSparseLayers?: boolean;
+  readonly primeTowerToolSlot?: number;
 }
 
 export interface ToolMappingNotice {
-  readonly code: 'missing-slot' | 'material-mismatch' | 'color-mismatch' | 'slots-unknown';
+  readonly code:
+    | 'missing-slot'
+    | 'material-mismatch'
+    | 'color-mismatch'
+    | 'slots-unknown'
+    | 'nozzle-mismatch'
+    | 'nozzle-metadata-unavailable'
+    | 'duplicate-head'
+    | 'support-mismatch';
   readonly message: string;
   readonly toolIndex?: number;
 }
@@ -47,7 +59,38 @@ export function summarizeGcodeToolUsage(gcode: string): GcodeToolUsage {
 
   const declaredColors = declaredList(gcode, 'filament_colour') ?? declaredList(gcode, 'filament_color') ?? [];
   const declaredMaterials = declaredList(gcode, 'filament_type') ?? [];
-  const declaredSupportFlags = declaredList(gcode, 'filament_is_support') ?? [];
+  const declaredSupportFlags = [...(declaredList(gcode, 'filament_is_support') ?? [])];
+  const rawSif = declaredScalar(gcode, 'support_interface_filament');
+  if (rawSif !== null) {
+    const n = Number.parseInt(rawSif.trim(), 10);
+    if (Number.isInteger(n) && n >= 1 && n <= 64) {
+      while (declaredSupportFlags.length < n) declaredSupportFlags.push('');
+      declaredSupportFlags[n - 1] = '1';
+    }
+  }
+  const rawNozzles = declaredScalar(gcode, 'nozzle_diameter');
+  const nozzleDiametersMm = rawNozzles
+    ? rawNozzles
+        .split(/[,;]/)
+        .map((part) => Number(part.trim()))
+        .filter((v) => Number.isFinite(v) && v > 0)
+        .slice(0, 64)
+    : [];
+  const rawNoSparse = declaredScalar(gcode, 'wipe_tower_no_sparse_layers')?.trim().toLowerCase();
+  const noSparseLayers =
+    rawNoSparse === '1' || rawNoSparse === 'true'
+      ? true
+      : rawNoSparse === '0' || rawNoSparse === 'false'
+        ? false
+        : undefined;
+  const parse1BasedSlot = (raw: string | null): number | undefined => {
+    if (raw === null) return undefined;
+    const n = Number.parseInt(raw.trim(), 10);
+    return Number.isInteger(n) && n >= 1 && n <= 64 ? n - 1 : undefined;
+  };
+  const primeTowerToolSlot =
+    parse1BasedSlot(declaredScalar(gcode, 'wipe_tower_filament')) ??
+    parse1BasedSlot(declaredScalar(gcode, 'wipe_tower_extruder'));
 
   return Object.freeze({
     tools: Object.freeze([...tools].sort((left, right) => left - right)),
@@ -55,6 +98,9 @@ export function summarizeGcodeToolUsage(gcode: string): GcodeToolUsage {
     declaredColors: Object.freeze(declaredColors),
     declaredMaterials: Object.freeze(declaredMaterials),
     declaredSupportFlags: Object.freeze(declaredSupportFlags),
+    ...(nozzleDiametersMm.length > 0 ? { nozzleDiametersMm: Object.freeze(nozzleDiametersMm) } : {}),
+    ...(noSparseLayers !== undefined ? { noSparseLayers } : {}),
+    ...(primeTowerToolSlot !== undefined ? { primeTowerToolSlot } : {}),
   });
 }
 
@@ -86,7 +132,7 @@ export function validateToolMapping(
   const bySlot = new Map(slots.map((slot) => [slot.slotIndex, slot]));
   for (const tool of usage.tools) {
     const slot = bySlot.get(tool);
-    if (!slot) {
+    if (!slot || slot.present === false) {
       blockers.push({
         code: 'missing-slot',
         toolIndex: tool,
@@ -139,12 +185,164 @@ export function validateToolMapping(
   return freezeReport(blockers, warnings);
 }
 
-function declaredList(gcode: string, key: string): string[] | null {
-  // Orca writes its config block as `; key = a;b;c` at the end of the file.
+/**
+ * Strict 1-to-1 physical head mapping validator matching Rust
+ * `orcaxr_printer::tools::assess_tool_head_mapping`.
+ */
+export function validateToolHeadMapping(
+  usage: GcodeToolUsage,
+  slots: readonly MoonrakerFilamentSlot[] | undefined,
+  toolHeadMap: readonly ToolHeadMappingEntry[] | undefined,
+): ToolMappingReport {
+  const blockers: ToolMappingNotice[] = [];
+  const warnings: ToolMappingNotice[] = [];
+  if (usage.tools.length === 0) return freezeReport(blockers, warnings);
+  if (!slots || slots.length === 0) {
+    warnings.push({
+      code: 'slots-unknown',
+      message: 'Loaded printer filaments are unknown; verify the spools match before starting.',
+    });
+    return freezeReport(blockers, warnings);
+  }
+  const explicit = toolHeadMap ?? [];
+  const targetByLogical = new Map<number, number>();
+  for (const tool of usage.tools) {
+    let phys = tool;
+    for (let i = explicit.length - 1; i >= 0; i -= 1) {
+      if (explicit[i]!.logicalSlot === tool) {
+        phys = explicit[i]!.physicalHead;
+        break;
+      }
+    }
+    targetByLogical.set(tool, phys);
+  }
+  const isRemapped = [...targetByLogical.entries()].some(([l, p]) => l !== p);
+  const seenPhys = new Map<number, number>();
+  for (const [logical, phys] of targetByLogical) {
+    if (!Number.isInteger(logical) || logical < 0 || logical > 3 || !Number.isInteger(phys) || phys < 0 || phys > 3) {
+      blockers.push({
+        code: 'duplicate-head',
+        toolIndex: logical,
+        message: `Tool T${logical} maps to an invalid physical head index (${phys + 1}).`,
+      });
+      continue;
+    }
+    const existing = seenPhys.get(phys);
+    if (existing !== undefined) {
+      blockers.push({
+        code: 'duplicate-head',
+        toolIndex: logical,
+        message: `Tools T${existing} and T${logical} cannot both map to Head ${phys + 1}.`,
+      });
+    } else {
+      seenPhys.set(phys, logical);
+    }
+  }
+  const findSlot = (phys: number): MoonrakerFilamentSlot | undefined => {
+    for (let i = slots.length - 1; i >= 0; i -= 1) {
+      if (slots[i]!.slotIndex === phys) return slots[i];
+    }
+    return undefined;
+  };
+  const declaredNozzleFor = (index: number): number | undefined => {
+    const list = usage.nozzleDiametersMm;
+    if (!list || list.length === 0) return undefined;
+    return list[index] ?? list[0];
+  };
+  const isLogicalSupport = (index: number): boolean => {
+    const flag = usage.declaredSupportFlags?.[index];
+    if (flag && flag !== '0' && flag.toLowerCase() !== 'false') return true;
+    const mat = usage.declaredMaterials[index];
+    if (!mat) return false;
+    const norm = normalizeFilamentMaterial(mat);
+    return norm === 'PVA' || norm === 'BVOH' || norm === 'HIPS' || hasSupportTag(mat);
+  };
+  for (const [logical, phys] of targetByLogical) {
+    const slot = findSlot(phys);
+    if (!slot || slot.present === false) {
+      blockers.push({
+        code: 'missing-slot',
+        toolIndex: logical,
+        message: `Head ${phys + 1} is empty.`,
+      });
+      continue;
+    }
+    const declared = usage.declaredMaterials[logical];
+    let materialBlocked = false;
+    if (declared && slot.material && !sameFamily(declared, slot.material)) {
+      materialBlocked = true;
+      blockers.push({
+        code: 'material-mismatch',
+        toolIndex: logical,
+        message: `Head ${phys + 1} holds ${slot.material}; re-slice to change material family.`,
+      });
+    }
+    const declaredNozzle = declaredNozzleFor(logical);
+    if (declaredNozzle !== undefined && slot.nozzleDiameterMm !== undefined) {
+      if (Math.abs(declaredNozzle - slot.nozzleDiameterMm) > 0.01) {
+        blockers.push({
+          code: 'nozzle-mismatch',
+          toolIndex: logical,
+          message: `T${logical} requires a ${declaredNozzle.toFixed(2)} mm nozzle, but Head ${phys + 1} has a ${slot.nozzleDiameterMm.toFixed(2)} mm nozzle.`,
+        });
+      }
+    } else if (slot.nozzleDiameterMm === undefined && isRemapped) {
+      blockers.push({
+        code: 'nozzle-metadata-unavailable',
+        toolIndex: logical,
+        message: `Physical nozzle diameter metadata is unavailable for Head ${phys + 1}; non-identity remapping is blocked.`,
+      });
+    }
+    if (!materialBlocked) {
+      const logicalSupport = isLogicalSupport(logical);
+      const slotSupport = isSupportTaggedSlot(slot);
+      if (logicalSupport && !slotSupport) {
+        const targetFamily = normalizeFilamentMaterial(declared || slot.material);
+        const hasMatchingSupportHead = slots.some(
+          (candidate) =>
+            candidate.present !== false &&
+            isSupportTaggedSlot(candidate) &&
+            normalizeFilamentMaterial(candidate.material) === targetFamily,
+        );
+        if (hasMatchingSupportHead) {
+          blockers.push({
+            code: 'support-mismatch',
+            toolIndex: logical,
+            message: `Support tool T${logical} cannot map to non-support Head ${phys + 1} while a matching support head is loaded.`,
+          });
+        }
+      } else if (!logicalSupport && slotSupport) {
+        blockers.push({
+          code: 'support-mismatch',
+          toolIndex: logical,
+          message: `Model tool T${logical} cannot map to support filament on Head ${phys + 1}.`,
+        });
+      }
+    }
+    const color = normalizeColor(usage.declaredColors[logical]);
+    const slotColor = normalizeColor(slot.colorHex);
+    if (color && slotColor && color !== slotColor) {
+      warnings.push({
+        code: 'color-mismatch',
+        toolIndex: logical,
+        message: `T${logical} was sliced as ${color}, but Head ${phys + 1} holds ${slotColor}.`,
+      });
+    }
+  }
+  return freezeReport(blockers, warnings);
+}
+
+function declaredScalar(gcode: string, key: string): string | null {
   const pattern = new RegExp(`^;\\s*${key}\\s*=\\s*(.*)$`, 'm');
   const match = pattern.exec(gcode);
-  if (!match) return null;
-  return match[1]
+  return match ? match[1] : null;
+}
+
+function declaredList(gcode: string, key: string): string[] | null {
+  // Orca writes its config block as `; key = a;b;c` at the end of the file.
+  const raw = declaredScalar(gcode, key);
+  if (raw === null) return null;
+  return raw
     .split(';')
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);

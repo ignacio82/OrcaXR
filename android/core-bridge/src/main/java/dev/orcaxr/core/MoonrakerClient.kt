@@ -98,6 +98,11 @@ class MoonrakerUpload(
     }
 }
 
+/** Streaming byte sink for [MoonrakerClient.downloadToSink] (zero full-file heap buffering). */
+fun interface MoonrakerByteSink {
+    fun write(bytes: ByteArray, length: Int)
+}
+
 /** How a request is sent; the core decides what each choice means. */
 data class MoonrakerRequestOptions(
     val method: String? = null,
@@ -106,6 +111,10 @@ data class MoonrakerRequestOptions(
     val timeoutMs: Double? = null,
     val headers: List<Pair<String, String>> = emptyList(),
     val acceptBareEnvelope: Boolean = false,
+    /** Optional bounded JSON request body (UTF-16 <= 8,192 units). */
+    val jsonBody: String? = null,
+    /** Optional streaming download cap in bytes (up to 2 GiB). */
+    val maxDownloadBytes: Long? = null,
 )
 
 /** Result of an allowlisted JSON-RPC call sent over the Moonraker WebSocket. */
@@ -161,8 +170,11 @@ class MoonrakerClient(
         /** A request deadline of none at all, for a transfer the operator can stop. */
         const val UNBOUNDED = Double.POSITIVE_INFINITY
 
-        /** The core refuses a download past this many bytes; reading stops one byte later. */
+        /** The core refuses a buffered download past this many bytes; reading stops one byte later. */
         const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
+
+        /** Maximum streaming-sink download cap (2 GiB). */
+        const val MAX_STREAMING_DOWNLOAD_BYTES = 2L * 1024 * 1024 * 1024
 
         private val secure = SecureRandom()
         private val URL_QUERY_RE = Regex("(?i)(?:https?|wss?)://[^\\s\"'<>]+")
@@ -176,15 +188,17 @@ class MoonrakerClient(
         }
     }
 
+    private val sharedConnectionPool = LanTransportPolicy.idleConnections()
+
     private val http: OkHttpClient = http.newBuilder()
         // Refused at once, rather than left to time out, while the app may not use the local network.
         .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
         // Plain HTTP only to a local address, judged where the connection landed.
         .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
-        .connectionPool(LanTransportPolicy.idleConnections())
+        .connectionPool(sharedConnectionPool)
         .dispatcher(Dispatcher().apply {
             maxRequests = 32
-            maxRequestsPerHost = 2
+            maxRequestsPerHost = 4
         })
         .followRedirects(false)
         .followSslRedirects(false)
@@ -196,6 +210,28 @@ class MoonrakerClient(
         // Do not set OkHttp's pingInterval here: the shared core runs the configured JSON-RPC
         // heartbeat (e.g. 240s timeout during slow Wi-Fi uploads), whereas OkHttp's fixed 15s
         // ping interval kills the WebSocket on brief upload congestion and aborts the session lease.
+        .build()
+
+    /**
+     * Dedicated 1-concurrency OkHttp client for streaming `downloadToSink` transfers,
+     * sharing [LanTransportPolicy] and [LocalNetworkAccess] so urgent control requests
+     * execute immediately on primary slots without aborting large G-code downloads.
+     */
+    private val downloadHttp: OkHttpClient = http.newBuilder()
+        .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
+        .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
+        .connectionPool(sharedConnectionPool)
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 1
+            maxRequestsPerHost = 1
+        })
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(0, TimeUnit.MILLISECONDS)
         .build()
     private val textBound = MoonrakerTransport.maxTextUnits
     private val transport = MoonrakerTransport(config)
@@ -216,7 +252,13 @@ class MoonrakerClient(
     private val stateListeners = LinkedHashSet<(ProjectIntents.MoonrakerConnectionState) -> Unit>()
     private val notificationListeners = LinkedHashSet<(MoonrakerClientNotification) -> Unit>()
     private val tasks = HashMap<Long, (ProjectIntents.MoonrakerTaskResult) -> Unit>()
-    private val hints = HashMap<Long, Pair<Long, MoonrakerUpload?>>()
+    private class FetchHint(
+        val task: Long,
+        val upload: MoonrakerUpload? = null,
+        val sink: MoonrakerByteSink? = null,
+    )
+
+    private val hints = HashMap<Long, FetchHint>()
     private val calls = HashMap<Long, Exchange>()
     private val reads = HashMap<Long, Long>()
     private val downloads = HashMap<Long, ByteArray>()
@@ -226,7 +268,12 @@ class MoonrakerClient(
     private var draining = false
     private var closed = false
 
-    private class Exchange(val task: Long?, val call: Call) {
+    private class Exchange(
+        val task: Long?,
+        val call: Call,
+        val sink: MoonrakerByteSink? = null,
+        val maxDownloadBytes: Long? = null,
+    ) {
         var response: Response? = null
         var abandoned = false
     }
@@ -321,6 +368,22 @@ class MoonrakerClient(
     fun download(path: String, options: MoonrakerRequestOptions = MoonrakerRequestOptions()): MoonrakerCall<ByteArray> =
         start({ transport.download(requestOf(path, options), clock()) }) { task, _ -> downloads.remove(task) ?: ByteArray(0) }
 
+    /**
+     * Streams a downloaded file directly into [sink] on the dedicated 1-concurrency
+     * download dispatcher (up to [MAX_STREAMING_DOWNLOAD_BYTES], zero full-file heap
+     * buffering), resolving with total bytes written.
+     */
+    fun downloadToSink(
+        path: String,
+        sink: MoonrakerByteSink,
+        options: MoonrakerRequestOptions = MoonrakerRequestOptions(),
+    ): MoonrakerCall<Long> = start(
+        { transport.download(requestOf(path, options), clock()) },
+        sink = sink,
+    ) { _, result ->
+        (result as ProjectIntents.MoonrakerTaskResult.Bytes).value
+    }
+
     /** `emergency-stop` or `firmware-restart`: reaches HTTP even when the handshake or socket failed. */
     fun recovery(command: String): MoonrakerCall<String> = start({
         transport.recovery(ProjectIntents.MoonrakerRecoveryRequest(units(command), ProjectIntents.MoonrakerSignal.Live), clock())
@@ -391,6 +454,10 @@ class MoonrakerClient(
             options.headers.map { (name, value) -> ProjectIntents.MoonrakerHeader(units(name), units(value)) },
             options.acceptBareEnvelope,
             ProjectIntents.MoonrakerSignal.Live,
+            if (options.jsonBody == null) ProjectIntents.OptionalPrinterJsonText.Absent(EMPTY)
+            else ProjectIntents.OptionalPrinterJsonText.Value(units(options.jsonBody)),
+            if (options.maxDownloadBytes == null) ProjectIntents.OptionalFinite.Absent(EMPTY)
+            else ProjectIntents.OptionalFinite.Value(options.maxDownloadBytes.toDouble()),
         ),
     )
 
@@ -398,6 +465,7 @@ class MoonrakerClient(
     private fun <T> start(
         call: () -> ProjectIntents.MoonrakerTransportStep,
         upload: MoonrakerUpload? = null,
+        sink: MoonrakerByteSink? = null,
         read: (task: Long, result: ProjectIntents.MoonrakerTaskResult) -> T,
     ): MoonrakerCall<T> {
         val future = CompletableFuture<T>()
@@ -425,7 +493,7 @@ class MoonrakerClient(
             for (output in step.outputs) {
                 if (output is ProjectIntents.MoonrakerTransportOutput.Fetch) {
                     val withBody = output.value.body == ProjectIntents.MoonrakerRequestBody.Upload
-                    hints[output.value.id] = task to (if (withBody) upload else null)
+                    hints[output.value.id] = FetchHint(task, if (withBody) upload else null, sink)
                 }
             }
             apply(step)
@@ -499,24 +567,32 @@ class MoonrakerClient(
     }
 
     private fun issue(fetch: ProjectIntents.MoonrakerFetch) {
-        val (task, upload) = hints.remove(fetch.id) ?: (null to null)
+        val hint = hints.remove(fetch.id)
+        val task = hint?.task
+        val upload = hint?.upload
+        val sink = hint?.sink
         val method = text(fetch.method)
         val body: RequestBody? = when {
             upload != null -> MultipartBody.Builder().setType(MultipartBody.FORM).apply {
                 for ((name, value) in upload.fields) addFormDataPart(name, value)
                 addFormDataPart("file", upload.filename, upload.body())
             }.build()
+            fetch.body == ProjectIntents.MoonrakerRequestBody.Json &&
+                fetch.jsonBody is ProjectIntents.OptionalPrinterJsonText.Value ->
+                text(fetch.jsonBody.value).toByteArray(Charsets.UTF_8).toRequestBody(null)
             method == "GET" || method == "HEAD" -> null
             else -> ByteArray(0).toRequestBody(null)
         }
         val headers = headersOf(*fetch.headers.flatMap { listOf(text(it.name), text(it.value)) }.toTypedArray())
+        val client = if (sink != null) downloadHttp else http
         val call = try {
-            http.newCall(Request.Builder().url(text(fetch.url)).method(method, body).headers(headers).build())
+            client.newCall(Request.Builder().url(text(fetch.url)).method(method, body).headers(headers).build())
         } catch (failure: IllegalArgumentException) {
             queue.addLast(transport.resolve(fetch.id, ProjectIntents.MoonrakerTransportOutcome.Failed(EMPTY), clock()))
             return
         }
-        val exchange = Exchange(task, call)
+        val maxDownloadBytes = (fetch.maxDownloadBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong()
+        val exchange = Exchange(task, call, sink, maxDownloadBytes)
         calls[fetch.id] = exchange
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = post {
@@ -572,6 +648,25 @@ class MoonrakerClient(
                         var text = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
                         if (text.length > textBound) text = text.substring(0, textBound + 1)
                         done { transport.resolveText(body.id, text, clock()) }
+                    } else if (exchange.sink != null) {
+                        val cap = (exchange.maxDownloadBytes ?: MAX_DOWNLOAD_BYTES).coerceAtMost(MAX_STREAMING_DOWNLOAD_BYTES)
+                        val buf = ByteArray(65_536)
+                        var totalWritten = 0L
+                        val input = source.inputStream()
+                        while (true) {
+                            val readCount = input.read(buf)
+                            if (readCount < 0) break
+                            if (readCount == 0) continue
+                            totalWritten += readCount
+                            if (totalWritten > cap) {
+                                exchange.call.cancel()
+                                throw IOException("download_cap_exceeded")
+                            }
+                            exchange.sink.write(buf, readCount)
+                        }
+                        done {
+                            transport.resolve(body.id, ProjectIntents.MoonrakerTransportOutcome.Bytes(totalWritten), clock())
+                        }
                     } else {
                         source.request(MAX_DOWNLOAD_BYTES + 1)
                         val length = minOf(source.buffer.size, MAX_DOWNLOAD_BYTES + 1)

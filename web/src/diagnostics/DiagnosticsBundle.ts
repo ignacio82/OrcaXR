@@ -128,6 +128,8 @@ export interface DiagnosticsInput {
     readonly subscriptionProfile?: string;
     readonly wsAuthMode?: string;
     readonly activeCameraMechanism?: string;
+    readonly gcodeCacheBytes?: number;
+    readonly gcodeCacheEntries?: number;
   };
   readonly capabilities: {
     readonly actionCount: number;

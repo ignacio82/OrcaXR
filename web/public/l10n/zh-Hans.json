@@ -104,6 +104,7 @@
   "ui.changeModelColors.reset": "重置",
   "ui.changeModelColors.undo": "撤销",
   "ui.generatedSettingsPanel.detailLevel": "细节等级",
+  "ui.headAssignmentDialog.cancel": "取消",
   "ui.liveControlPanel.cancel": "取消",
   "ui.liveControlPanel.clearPause": "清除",
   "ui.liveControlPanel.layerNumberLabel": "层编号",

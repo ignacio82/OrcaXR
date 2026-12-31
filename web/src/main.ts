@@ -221,6 +221,7 @@ const PRINT_JOB_ACTION_IDS: Readonly<Record<PrintJobCommand, string>> = Object.f
 const PRINTER_STORAGE_ACTION_IDS: Readonly<Record<PrinterStorageOperation['kind'], string>> = Object.freeze({
   browse: 'printer_browse_storage',
   print: 'printer_print_stored_file',
+  preview: 'printer_preview_stored_file',
   rename: 'printer_rename_stored_file',
   download: 'printer_download_stored_file',
   delete: 'printer_delete_stored_file',
@@ -683,10 +684,20 @@ function setupDomUI(
       await connectConfiguredPrinter(signal);
       return printerSession.captureLease();
     },
-    confirm: async (input, signal) =>
-      xb.core.renderer?.xr?.isPresenting
-        ? workspace.askXrPrintSubmission(input, signal)
-        : (await import('./ui/dom/PrintSubmissionDialog')).askPrintSubmission(input, signal),
+    confirm: async (input, signal) => {
+      if (xb.core.renderer?.xr?.isPresenting) {
+        return workspace.askXrPrintSubmission(input, signal);
+      }
+      const [{ askPrintSubmission }, { validateToolHeadMapping }] = await Promise.all([
+        import('./ui/dom/PrintSubmissionDialog'),
+        import('./printer/PrintToolMapping'),
+      ]);
+      return askPrintSubmission(input, signal, {
+        validateHeadMap: (map) =>
+          input.usage ? validateToolHeadMapping(input.usage, input.slots, map) : { blockers: [], warnings: [] },
+        evaluateSpoolman: (map) => printWorkflow.evaluateSpoolman(map),
+      });
+    },
   };
   // Sends move onto the shared core when it loads; a running send finishes where it started.
   const printWorkflow = new PrintWorkflowSwitch(new PrintWorkflowController(printWorkflowDependencies));
@@ -906,6 +917,42 @@ function setupDomUI(
           storageState.listing = await listPrinterDirectory(transport, storageState.listing?.path ?? '');
           await loadStorageSelection(transport, next);
           storageState.message = `Renamed to ${next}.`;
+          break;
+        }
+        case 'preview': {
+          const { STATIC_PREVIEW_FILE_CAP_BYTES, sharedGcodeFileCache } = await import('./printer/GcodeFileCache');
+          const meta = await readPrinterFileMetadata(transport, operation.path).catch(() => undefined);
+          if (meta?.sizeBytes !== undefined && meta.sizeBytes > STATIC_PREVIEW_FILE_CAP_BYTES) {
+            storageState.message =
+              'Static 3D preview is limited to files up to 64 MB. Start the print to follow it in Live Twin.';
+            break;
+          }
+          let gcodeText: string | undefined;
+          const cached =
+            meta?.sizeBytes !== undefined && meta.modifiedMs !== undefined
+              ? await sharedGcodeFileCache.getFresh(operation.path, meta.sizeBytes, meta.modifiedMs)
+              : null;
+          if (cached) {
+            gcodeText = await cached.text();
+          } else {
+            const bytes = await downloadPrinterFile(transport, operation.path);
+            if (bytes.byteLength > STATIC_PREVIEW_FILE_CAP_BYTES) {
+              storageState.message =
+                'Static 3D preview is limited to files up to 64 MB. Start the print to follow it in Live Twin.';
+              break;
+            }
+            const writer = await sharedGcodeFileCache.createStreamingWriter(
+              operation.path,
+              operation.path,
+              bytes.byteLength,
+            );
+            await writer.write(bytes);
+            await writer.commit(bytes.byteLength, meta?.modifiedMs ?? Date.now());
+            gcodeText = new TextDecoder().decode(bytes);
+          }
+          const name = operation.path.split('/').pop() ?? operation.path;
+          await workspace.openGcodeForPreview(gcodeText, name);
+          storageState.message = `Opened ${name} in 3D preview.`;
           break;
         }
         case 'download': {
@@ -4938,6 +4985,9 @@ function setupDomUI(
 
   // Diagnostics: the operator reads exactly what would be sent, then decides.
   surfaces.bind(workspace, 'onRequestDiagnosticsExport', async () => {
+    const gcodeCacheStats = await import('./printer/GcodeFileCache')
+      .then((m) => m.sharedGcodeFileCache.stats())
+      .catch(() => null);
     const bundle = buildDiagnosticsBundle(
       {
         appVersion: window.ORCAXR_VERSION ?? 'unknown',
@@ -4970,6 +5020,12 @@ function setupDomUI(
             subscriptionProfile: 'foreground',
             wsAuthMode,
             ...(activeMechanism ? { activeCameraMechanism: activeMechanism } : {}),
+            ...(gcodeCacheStats?.available
+              ? {
+                  gcodeCacheBytes: gcodeCacheStats.bytes,
+                  gcodeCacheEntries: gcodeCacheStats.entries,
+                }
+              : {}),
           };
         })(),
         capabilities: diagnosticsCapabilities(registry.all()),

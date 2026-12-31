@@ -104,6 +104,7 @@
   "ui.changeModelColors.reset": "Sıfırla",
   "ui.changeModelColors.undo": "Geri al",
   "ui.generatedSettingsPanel.detailLevel": "Detay seviyesi",
+  "ui.headAssignmentDialog.cancel": "İptal",
   "ui.liveControlPanel.cancel": "İptal",
   "ui.liveControlPanel.clearPause": "Temizle",
   "ui.liveControlPanel.layerNumberLabel": "Katman numarası",

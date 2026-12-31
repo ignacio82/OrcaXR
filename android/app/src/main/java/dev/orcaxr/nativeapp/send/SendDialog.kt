@@ -48,10 +48,56 @@ fun SendDialog(
     keepLiveUpdate: Boolean = true,
     onKeepLiveUpdateChanged: ((Boolean) -> Unit)? = null,
     onUseAlreadyUploaded: ((String) -> Unit)? = null,
+    onEvaluateSpoolman: ((List<ProjectIntents.ToolHeadMappingEntry>) -> ProjectIntents.SpoolmanCheckReply?)? = null,
+    onFetchFileToRemap: ((String) -> Unit)? = null,
 ) {
     var overwrite by remember(view) { mutableStateOf(false) }
     var spoolmanAcknowledged by remember(view) { mutableStateOf(false) }
     var chosen by remember(view) { mutableStateOf(view.options.filter { it.checked }.map { it.id }.toSet()) }
+    var headMap by remember(view) {
+        mutableStateOf(view.initialToolHeadMap.associate { it.logicalSlot to it.physicalHead })
+    }
+    val currentHeadMapEntries = remember(headMap) {
+        headMap.entries.sortedBy { it.key }.map { ProjectIntents.ToolHeadMappingEntry(it.key, it.value) }
+    }
+    val liveReport = remember(view, currentHeadMapEntries) {
+        val usage = view.usage
+        if (usage != null && view.slots.isNotEmpty() && currentHeadMapEntries.isNotEmpty()) {
+            runCatching {
+                dev.orcaxr.core.PrinterTools.mapping(
+                    ProjectIntents.ToolMappingRequest(
+                        usage = usage,
+                        slots = ProjectIntents.OptionalMoonrakerFilamentSlots.Value(view.slots),
+                        toolHeadMap = ProjectIntents.OptionalToolHeadMappingList.Value(currentHeadMapEntries),
+                        u1Strict = ProjectIntents.OptionalFlag.Value(true),
+                    ),
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
+    val liveSpoolman = remember(view, currentHeadMapEntries) {
+        if (onEvaluateSpoolman != null && currentHeadMapEntries.isNotEmpty()) {
+            onEvaluateSpoolman(currentHeadMapEntries)
+        } else {
+            null
+        }
+    }
+    val activeBlockers = if (liveReport != null) {
+        view.readinessBlockers + liveReport.blockers.map { String(CharArray(it.message.size) { i -> it.message[i].toChar() }) }
+    } else {
+        view.blockers
+    }
+    val activeSpoolWarnings = liveSpoolman?.warnings?.map { String(CharArray(it.message.size) { i -> it.message[i].toChar() }) }
+        ?: view.spoolmanWarnings
+    val activeRequiresSpoolAck = liveSpoolman?.requiresConfirmation ?: view.requiresSpoolmanConfirmation
+    val activeWarnings = if (liveReport != null) {
+        liveReport.warnings.map { String(CharArray(it.message.size) { i -> it.message[i].toChar() }) } + activeSpoolWarnings
+    } else {
+        view.warnings
+    }
+    val effectiveStartEnabled = activeBlockers.isEmpty()
     AlertDialog(
         onDismissRequest = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Cancel)) },
         title = { Text(view.title) },
@@ -63,8 +109,54 @@ fun SendDialog(
                         Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                for (message in view.blockers) Notice(message, blocking = true)
-                for (message in view.warnings) Notice(message, blocking = false)
+                for (message in activeBlockers) Notice(message, blocking = true)
+                for (message in activeWarnings) Notice(message, blocking = false)
+                // Wave 2 one-to-one head assignment section (or Fetch File to Remap on unscanned stored files).
+                if (view.usage != null && view.slots.isNotEmpty() && view.usage.tools.isNotEmpty()) {
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                stringResource(R.string.send_assign_heads_title),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            val slotList = view.slots
+                            for (tool in view.usage.tools) {
+                                val assigned = headMap[tool] ?: tool
+                                val assignedSlot = slotList.firstOrNull { it.slotIndex == assigned }
+                                val headChip = stringResource(R.string.device_live_head_chip, (assigned + 1).toInt())
+                                val slotLabel = if (assignedSlot != null) {
+                                    val mat = String(CharArray(assignedSlot.material.size) { i -> assignedSlot.material[i].toChar() })
+                                    val emptyTag = if (assignedSlot.present == ProjectIntents.OptionalFlag.Value(false)) "Empty" else mat
+                                    "$headChip ($emptyTag)"
+                                } else {
+                                    headChip
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("T$tool", style = MaterialTheme.typography.bodyMedium)
+                                    OutlinedButton(onClick = {
+                                        val idx = slotList.indexOfFirst { it.slotIndex == assigned }
+                                        val nextSlot = slotList[(idx + 1).mod(slotList.size)].slotIndex
+                                        headMap = headMap + (tool to nextSlot)
+                                    }) {
+                                        Text(slotLabel)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (view.stored && view.usage == null && onFetchFileToRemap != null) {
+                    val storedFile = String(CharArray(view.input.filename.size) { i -> view.input.filename[i].toChar() })
+                    OutlinedButton(onClick = { onFetchFileToRemap(storedFile) }) {
+                        Text(stringResource(R.string.send_fetch_file_to_remap))
+                    }
+                }
                 val existingPath = view.alreadyUploadedPath
                 if (!view.stored && existingPath != null && onUseAlreadyUploaded != null) {
                     Card(
@@ -83,7 +175,7 @@ fun SendDialog(
                         }
                     }
                 }
-                if (view.requiresSpoolmanConfirmation) {
+                if (activeRequiresSpoolAck) {
                     Choice(
                         checked = spoolmanAcknowledged,
                         enabled = true,
@@ -92,7 +184,13 @@ fun SendDialog(
                     ) { spoolmanAcknowledged = it }
                 }
                 // The browser's disabled start button says why on hover; a touch screen shows it.
-                view.startRefusal?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (!effectiveStartEnabled) {
+                    Text(
+                        view.startRefusal ?: stringResource(R.string.send_resolve_mapping_blockers),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 view.optionsHeading?.let { heading ->
                     Text(heading, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (option in view.options) {
@@ -120,12 +218,13 @@ fun SendDialog(
         },
         // Each button a separate item, so a narrow window wraps them rather than squeezing them.
         confirmButton = {
+            val decidedMap = currentHeadMapEntries.takeIf { it.isNotEmpty() }
             TextButton(
-                onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, overwrite, chosen)) },
-                enabled = view.startEnabled && (!view.requiresSpoolmanConfirmation || spoolmanAcknowledged),
+                onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, overwrite, chosen, decidedMap)) },
+                enabled = effectiveStartEnabled && (!activeRequiresSpoolAck || spoolmanAcknowledged),
             ) { Text(view.startLabel) }
             view.uploadLabel?.let { label ->
-                TextButton(onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Upload, overwrite, chosen)) }) { Text(label) }
+                TextButton(onClick = { onDecide(view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Upload, overwrite, chosen, decidedMap)) }) { Text(label) }
             }
         },
         dismissButton = {

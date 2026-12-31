@@ -789,6 +789,8 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
             material_raw: wire::OptionalText::Value(u("PETG")),
             sub_type: wire::OptionalText::Absent(wire::Empty {}),
             vendor: u("Snapmaker"),
+            present: wire::OptionalFlag::Value(true),
+            nozzle_diameter_mm: wire::OptionalFinite::Absent(wire::Empty {}),
         },
         wire::MoonrakerFilamentSlot {
             slot_index: 2,
@@ -797,6 +799,8 @@ fn cuj1_adopts_unsynced_breakaway_spool_atomically_and_single_step_undo_restores
             material_raw: wire::OptionalText::Value(u("PLA Breakaway")),
             sub_type: wire::OptionalText::Value(u("Breakaway")),
             vendor: u("Snapmaker"),
+            present: wire::OptionalFlag::Value(true),
+            nozzle_diameter_mm: wire::OptionalFinite::Absent(wire::Empty {}),
         },
     ];
 

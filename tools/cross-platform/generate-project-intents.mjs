@@ -357,6 +357,9 @@ assert.deepEqual(schema.roots, [
   "MoonrakerTransportSessionPolicy",
   "SubscriptionProfile",
   "LiveMachineControlCommand",
+  "PrintWorkflowStoredIntent",
+  "ToolHeadMappingList",
+  "OptionalSpoolmanCheckReply",
 ]);
 const definitions = schema.definitions;
 const known = new Set();

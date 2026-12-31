@@ -373,6 +373,8 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                     ("subscriptionProfile", Text, false),
                     ("wsAuthMode", Text, false),
                     ("activeCameraMechanism", Text, false),
+                    ("gcodeCacheBytes", Number, false),
+                    ("gcodeCacheEntries", Number, false),
                 ],
             )?,
         ));

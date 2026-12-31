@@ -102,6 +102,7 @@
   "ui.changeModelColors.reset": "초기화",
   "ui.changeModelColors.undo": "실행 취소",
   "ui.generatedSettingsPanel.detailLevel": "세부 레벨",
+  "ui.headAssignmentDialog.cancel": "취소",
   "ui.liveControlPanel.cancel": "취소",
   "ui.liveControlPanel.clearPause": "지우기",
   "ui.liveControlPanel.layerNumberLabel": "레이어 번호",

@@ -15,6 +15,8 @@ fi
 echo "==> [1/8] Rust fmt & clippy (-D warnings)"
 cargo fmt --manifest-path core/Cargo.toml --all --check
 cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets --all-features --locked -- -D warnings
+cargo clippy --manifest-path core/Cargo.toml -p orcaxr-gcode --no-default-features --locked -- -D warnings
+cargo test --manifest-path core/Cargo.toml -p orcaxr-gcode --no-default-features --locked
 
 echo "==> [2/8] Web quality gate & dependency audits (ci.yml + deploy-pages.yml)"
 npm --prefix web run quality

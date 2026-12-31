@@ -36,18 +36,25 @@ object PrintJobArtifacts {
         try {
             val length = channel.size()
             val digest = MessageDigest.getInstance("SHA-256")
+            var summaryJson = ""
             val usage = ToolUsageScanner().use { scanner ->
-                val buffer = ByteArray(ProjectHost.MAX_CHUNK_BYTES)
-                var at = 0L
-                while (at < length) {
-                    val read = channel.read(ByteBuffer.wrap(buffer, 0, minOf(buffer.size.toLong(), length - at).toInt()), at)
-                    if (read < 0) throw IOException("The sliced G-code changed while it was read.")
-                    digest.update(buffer, 0, read)
-                    scanner.append(if (read == buffer.size) buffer else buffer.copyOf(read))
-                    at += read
+                SliceStatusTally().use { tally ->
+                    val buffer = ByteArray(ProjectHost.MAX_CHUNK_BYTES)
+                    var at = 0L
+                    while (at < length) {
+                        val read = channel.read(ByteBuffer.wrap(buffer, 0, minOf(buffer.size.toLong(), length - at).toInt()), at)
+                        if (read < 0) throw IOException("The sliced G-code changed while it was read.")
+                        digest.update(buffer, 0, read)
+                        val chunk = if (read == buffer.size) buffer else buffer.copyOf(read)
+                        scanner.append(chunk)
+                        tally.write(buffer, 0, read)
+                        at += read
+                    }
+                    summaryJson = runCatching { tally.summaryJson() }.getOrDefault("")
+                    scanner.finish()
                 }
-                scanner.finish()
             }
+            val toolWeights = parseToolWeightsFromSummary(summaryJson)
             val hash = "sha256:" + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             return PrintJobArtifact(
                 filename,
@@ -59,11 +66,28 @@ object PrintJobArtifacts {
                 isCurrent,
                 channel::close,
                 shortPrimeTowerVerification,
+                toolWeights,
             )
         } catch (failure: Throwable) {
             channel.close()
             throw failure
         }
+    }
+
+    private fun parseToolWeightsFromSummary(summaryJson: String): List<ProjectIntents.ToolWeight> {
+        if (summaryJson.isBlank()) return emptyList()
+        val obj = runCatching { CanonicalJson.read(summaryJson) as? ProjectJsonObject }.getOrNull() ?: return emptyList()
+        val perTool = obj.get("perTool") as? ProjectJsonArray ?: return emptyList()
+        val weights = ArrayList<ProjectIntents.ToolWeight>()
+        for (i in 0 until perTool.length()) {
+            val item = perTool.get(i) as? ProjectJsonObject ?: continue
+            val toolIndex = (item.get("toolIndex") as? Number)?.toLong() ?: continue
+            val weightG = (item.get("weightG") as? Number)?.toDouble() ?: continue
+            if (weightG.isFinite() && weightG > 0.0) {
+                weights.add(ProjectIntents.ToolWeight(toolIndex, weightG))
+            }
+        }
+        return weights
     }
 
     /** The held file's first [length] bytes, read by position, so no other reader moves it. */

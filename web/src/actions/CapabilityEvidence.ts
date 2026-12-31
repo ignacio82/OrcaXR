@@ -216,6 +216,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
   'P9.5': [
     'printer_browse_storage',
     'printer_print_stored_file',
+    'printer_preview_stored_file',
     'printer_rename_stored_file',
     'printer_download_stored_file',
     'printer_delete_stored_file',

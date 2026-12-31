@@ -33,6 +33,7 @@ class PrintJobArtifact(
     val isCurrent: () -> Boolean,
     private val release: () -> Unit = {},
     val shortPrimeTowerVerification: ProjectIntents.ShortPrimeTowerVerification? = null,
+    val toolWeights: List<ProjectIntents.ToolWeight> = emptyList(),
 ) : AutoCloseable {
     /** An artifact whose G-code is held in memory. */
     constructor(
@@ -125,13 +126,33 @@ class PrintWorkflowClient(
     val phase: ProjectIntents.PrintWorkflowPhase get() = onThread { phaseValue }
 
     /** Sends [artifact]: the submitted result, `null` when the operator declined. */
-    fun run(artifact: PrintJobArtifact, progress: PrintSendProgress = PrintSendProgress()): CompletableFuture<ProjectIntents.PrintSubmissionResult?> {
+    fun run(
+        artifact: PrintJobArtifact,
+        progress: PrintSendProgress = PrintSendProgress(),
+        spoolmanBindings: List<ProjectIntents.SpoolBinding> = emptyList(),
+        enableExtendedCapabilities: Boolean = false,
+    ): CompletableFuture<ProjectIntents.PrintSubmissionResult?> {
         val verification = artifact.shortPrimeTowerVerification?.let {
             ProjectIntents.OptionalShortPrimeTowerVerification.Value(it)
         } ?: ProjectIntents.OptionalShortPrimeTowerVerification.Absent(ProjectIntents.Empty)
+        val weights = if (artifact.toolWeights.isNotEmpty()) {
+            ProjectIntents.OptionalToolWeights.Value(artifact.toolWeights)
+        } else {
+            ProjectIntents.OptionalToolWeights.Absent(ProjectIntents.Empty)
+        }
+        val bindings = if (spoolmanBindings.isNotEmpty()) {
+            ProjectIntents.OptionalSpoolBindings.Value(spoolmanBindings)
+        } else {
+            ProjectIntents.OptionalSpoolBindings.Absent(ProjectIntents.Empty)
+        }
+        val extended = if (enableExtendedCapabilities) {
+            ProjectIntents.OptionalFlag.Value(true)
+        } else {
+            ProjectIntents.OptionalFlag.Absent(ProjectIntents.Empty)
+        }
         val intent = ProjectIntents.PrintWorkflowIntent(
             units(artifact.filename), artifact.byteLength, units(artifact.plateName), artifact.usage,
-            units(artifact.outputHash), verification,
+            units(artifact.outputHash), verification, weights, bindings, extended,
         )
         @Suppress("UNCHECKED_CAST")
         return start({ workflow.run(intent) }, progress, artifact) as CompletableFuture<ProjectIntents.PrintSubmissionResult?>
@@ -142,6 +163,16 @@ class PrintWorkflowClient(
         @Suppress("UNCHECKED_CAST")
         return start({ workflow.startStored(ProjectIntents.PrinterText(units(path))) }, PrintSendProgress(), null) as CompletableFuture<String?>
     }
+
+    /** Reprints a stored file using Wave 2 extended slot/remapping/Spoolman confirmation flow. */
+    fun startStoredWithIntent(intent: ProjectIntents.PrintWorkflowStoredIntent): CompletableFuture<String?> {
+        @Suppress("UNCHECKED_CAST")
+        return start({ workflow.startStoredWithIntent(intent) }, PrintSendProgress(), null) as CompletableFuture<String?>
+    }
+
+    /** Re-evaluates Spoolman warnings against cached workflow facts during `Confirming`. */
+    fun evaluateSpoolman(toolHeadMap: List<ProjectIntents.ToolHeadMappingEntry>): ProjectIntents.OptionalSpoolmanCheckReply =
+        onThread { workflow.evaluateSpoolman(toolHeadMap) }
 
     fun cancel() = onThread {
         val current = operation ?: return@onThread
@@ -264,6 +295,7 @@ class PrintWorkflowClient(
                     // A dialog that fails sent nothing: it reads as a cancelled send.
                     val chosen = if (thrown == null && decision != null) decision else ProjectIntents.PrintWorkflowDecision(
                         ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList(),
+                        ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
                     )
                     post { answer(id, ProjectIntents.PrintWorkflowOutcome.Decision(chosen)) }
                 }
@@ -322,10 +354,12 @@ class PrintWorkflowClient(
     private fun options(send: ProjectIntents.PrinterSend): MoonrakerRequestOptions {
         val method = text(send.method)
         val operation = text(send.operation)
+        val jsonBody = (send.jsonBody as? ProjectIntents.OptionalPrinterJsonText.Value)?.let { text(it.value) }
         return MoonrakerRequestOptions(
             method = method.takeIf { it != "GET" },
             operation = operation.ifEmpty { null },
             timeoutMs = (send.timeoutMs as? ProjectIntents.OptionalFinite.Value)?.value,
+            jsonBody = jsonBody,
         )
     }
 

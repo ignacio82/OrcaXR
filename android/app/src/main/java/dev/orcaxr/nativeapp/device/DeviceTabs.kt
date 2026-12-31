@@ -75,16 +75,38 @@ fun FilesTab(model: DeviceModel) {
         // Selected file card stays at the top so tapping any file in a 200+ file list immediately reveals Print/Delete.
         view.selected?.let { metadata ->
             val path = text(metadata.path)
+            val sizeBytes = (metadata.sizeBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+            val tooLargeForStaticPreview = sizeBytes > dev.orcaxr.core.GcodeFileCache.STATIC_PREVIEW_CAP_BYTES
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    view.thumbnail?.let { bmp ->
+                        Image(
+                            bmp.asImageBitmap(),
+                            contentDescription = path.substringAfterLast('/'),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
+                        )
+                    }
                     Text(path.substringAfterLast('/'), style = MaterialTheme.typography.titleMedium)
                     (metadata.slicer as? ProjectIntents.OptionalPrinterReplyText.Value)?.let { Text(stringResource(R.string.device_files_sliced_by, text(it.value))) }
                     (metadata.estimatedSeconds as? ProjectIntents.OptionalFinite.Value)?.let {
                         Text(stringResource(R.string.device_files_estimated_min, (it.value / 60).toLong()), style = MaterialTheme.typography.bodySmall)
                     }
+                    (metadata.layerCount as? ProjectIntents.OptionalFinite.Value)?.let {
+                        Text("Layers: ${it.value.toLong()}", style = MaterialTheme.typography.bodySmall)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { model.printFile(path) }) { Text(stringResource(R.string.device_files_print)) }
+                        OutlinedButton(
+                            onClick = { model.previewStoredFile(path) },
+                            enabled = !tooLargeForStaticPreview,
+                        ) { Text(stringResource(R.string.action_printer_preview_stored_file)) }
                         OutlinedButton(onClick = { model.deleteFile(path) }) { Text(stringResource(R.string.device_files_delete)) }
+                    }
+                    if (tooLargeForStaticPreview) {
+                        Text(
+                            "Static 3D preview is capped at 64 MB. Start this file to view it in Live Twin.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -120,14 +142,40 @@ fun HistoryTab(model: DeviceModel) {
     val view = model.history
     LaunchedEffect(Unit) { if (view.pager == null) model.loadHistory() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (view.totals.isNotEmpty()) Text(view.totals, style = MaterialTheme.typography.bodySmall)
+        val sampleCount = view.jobs.size
+        val sampleSuffix = if (sampleCount > 0) {
+            val completed = view.jobs.count { (job, _) -> job.status == ProjectIntents.PrintHistoryStatus.Completed }
+            val pct = (completed * 100) / sampleCount
+            " ($pct% success across $sampleCount loaded jobs)"
+        } else {
+            ""
+        }
+        if (view.totals.isNotEmpty() || sampleSuffix.isNotEmpty()) {
+            Text("${view.totals}$sampleSuffix".trim(), style = MaterialTheme.typography.bodySmall)
+        }
         for ((job, jobView) in view.jobs) {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text(job.filename), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(text(jobView.status), style = MaterialTheme.typography.labelMedium)
                 }
-                Text(text(jobView.facts), style = MaterialTheme.typography.bodySmall)
+                val usedMm = (job.filamentUsedMm as? ProjectIntents.OptionalFinite.Value)?.value
+                val totalMm = (job.filamentTotalMm as? ProjectIntents.OptionalFinite.Value)?.value
+                val totalG = (job.filamentWeightTotalG as? ProjectIntents.OptionalFinite.Value)?.value
+                val grams = if (usedMm != null && totalMm != null && totalG != null && usedMm > 0.0 && totalMm > 0.0 && totalG > 0.0) {
+                    " (%.1f g)".format(totalG * usedMm / totalMm)
+                } else {
+                    ""
+                }
+                Text("${text(jobView.facts)}$grams", style = MaterialTheme.typography.bodySmall)
+                if (job.fileExists && job.status != ProjectIntents.PrintHistoryStatus.Completed && usedMm != null && usedMm > 0.0) {
+                    TextButton(onClick = {
+                        val (_, approxLayer) = model.inspectHistoryStopCached(text(job.filename), usedMm)
+                        model.previewStoredFile(text(job.filename), approxLayer)
+                    }) {
+                        Text(stringResource(R.string.device_history_inspect_stop_layer))
+                    }
+                }
                 if (!job.fileExists) Text(stringResource(R.string.device_no_longer_on_printer), style = MaterialTheme.typography.bodySmall)
             }
         }

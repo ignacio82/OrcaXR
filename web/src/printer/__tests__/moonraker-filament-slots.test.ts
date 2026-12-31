@@ -22,8 +22,9 @@ await test('parses bounded loaded Snapmaker slots with normalized safe fields', 
     },
   });
   assert.deepStrictEqual(slots, [
-    { slotIndex: 0, colorHex: '#FF0000', material: 'PLA', materialRaw: 'PLA Matte', vendor: 'Maker' },
-    { slotIndex: 1, colorHex: '#00FF00', material: 'PETG', materialRaw: 'PETG-CF', vendor: 'Vendor' },
+    { slotIndex: 0, colorHex: '#FF0000', material: 'PLA', materialRaw: 'PLA Matte', vendor: 'Maker', present: true },
+    { slotIndex: 1, colorHex: '#00FF00', material: 'PETG', materialRaw: 'PETG-CF', vendor: 'Vendor', present: true },
+    { slotIndex: 2, colorHex: '#FFFFFF', material: 'UNKNOWN', vendor: '<unknown>', present: false },
   ]);
   assert.ok(Object.isFrozen(slots));
   assert.ok(Object.isFrozen(slots[0]));

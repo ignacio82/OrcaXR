@@ -102,6 +102,7 @@
   "ui.changeModelColors.reset": "Réinitialiser",
   "ui.changeModelColors.undo": "Annuler",
   "ui.generatedSettingsPanel.detailLevel": "Niveau de détail",
+  "ui.headAssignmentDialog.cancel": "Annuler",
   "ui.liveControlPanel.cancel": "Annuler",
   "ui.liveControlPanel.clearPause": "Nettoyer",
   "ui.liveControlPanel.layerNumberLabel": "Numéro de couche",

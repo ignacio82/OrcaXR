@@ -108,6 +108,11 @@ function confirmationWire(input: PrintWorkflowConfirmation): ProjectPrintWorkflo
       reason: text(input.overwrite.reason),
       filename: units(input.overwrite.filename),
     },
+    slots: absent,
+    usage: absent,
+    toolHeadMap: absent,
+    mappingBlockers: [],
+    spoolmanCheck: absent,
   };
 }
 
@@ -166,6 +171,7 @@ export class PrintWorkflowRecorder {
           method: units(options?.method ?? 'GET'),
           operation: units(options?.operation ?? ''),
           timeoutMs: typeof options?.timeoutMs === 'number' ? { value: options.timeoutMs } : absent,
+          jsonBody: absent,
         };
         // `reconcile` is the one query not bound to the operation's signal.
         const effect =

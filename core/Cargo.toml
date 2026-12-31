@@ -12,7 +12,7 @@ publish = false
 orcaxr-contracts = { path = "crates/orcaxr-contracts" }
 orcaxr-project = { path = "crates/orcaxr-project" }
 orcaxr-archive = { path = "crates/orcaxr-archive" }
-orcaxr-gcode = { path = "crates/orcaxr-gcode" }
+orcaxr-gcode = { path = "crates/orcaxr-gcode", default-features = false }
 orcaxr-printer = { path = "crates/orcaxr-printer" }
 orcaxr-cad = { path = "crates/orcaxr-cad" }
 manifold-rust = "=0.19.8"

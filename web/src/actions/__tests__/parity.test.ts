@@ -331,17 +331,14 @@ test('every action declares command-palette plus only its truthful presentation 
   }
 });
 
-test('DOM-only printer confirmation is never advertised as an immersive mutation path', () => {
+test('send_to_printer is supported on both DOM and immersive XR surfaces', () => {
   const send = registry.get('send_to_printer')!;
   assert.ok(send.capability.surfaces.includes('dom-menu'));
   assert.ok(send.capability.surfaces.includes('dom-inspector'));
-  assert.ok(!send.capability.surfaces.includes('xr-menu'));
-  assert.ok(!registry.forSurface('xr-menu').includes(send));
+  assert.ok(send.capability.surfaces.includes('xr-menu'));
+  assert.ok(registry.forSurface('xr-menu').includes(send));
   const immersiveAvailability = registry.availability(send, 'xr-menu', FULL_STATE);
-  assert.strictEqual(immersiveAvailability.state, 'hidden');
-  if (immersiveAvailability.state === 'hidden') {
-    assert.match(immersiveAvailability.reason, /XR-native dialog/);
-  }
+  assert.strictEqual(immersiveAvailability.state, 'enabled');
 });
 
 test('every XR toolbar action is on the rail, and the rail is only toolbar actions', () => {

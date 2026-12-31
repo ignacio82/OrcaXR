@@ -79,6 +79,7 @@ export async function answerStoragePlan(
           method: units(options?.method ?? 'GET'),
           operation: units(options?.operation ?? ''),
           timeoutMs: absent,
+          jsonBody: absent,
         },
       };
       throw new Error('sent');
@@ -210,5 +211,14 @@ function metadataWire(metadata: PrinterFileMetadata): ProjectPrinterStorageMetad
       relativePath: units(relativePath(thumbnail.path)),
       sizeBytes: finite(thumbnail.sizeBytes),
     })),
+    layerCount: finite(metadata.layerCount),
+    firstLayerHeightMm: finite(metadata.firstLayerHeightMm),
+    nozzleDiametersMm: metadata.nozzleDiametersMm ? { value: [...metadata.nozzleDiametersMm] } : absent,
+    filamentTypes: metadata.filamentTypes ? { value: metadata.filamentTypes.map(units) } : absent,
+    filamentColors: metadata.filamentColors ? { value: metadata.filamentColors.map(units) } : absent,
+    filamentWeightsG: metadata.filamentWeightsG ? { value: [...metadata.filamentWeightsG] } : absent,
+    gcodeStartByte: finite(metadata.gcodeStartByte),
+    gcodeEndByte: finite(metadata.gcodeEndByte),
+    jobId: optionalTextWire(metadata.jobId),
   };
 }

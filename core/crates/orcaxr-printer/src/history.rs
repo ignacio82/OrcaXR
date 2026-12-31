@@ -65,6 +65,7 @@ pub fn plan(op: &wire::PrintHistoryOperation) -> wire::PrintHistoryPlan {
             method: units("GET"),
             operation: units(operation),
             timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+            json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
         })
     };
     match op {
@@ -214,6 +215,9 @@ fn job(entry: &Value) -> Option<wire::PrintHistoryJob> {
     let metadata = record(field(entry, "metadata"));
     // The printer's id, unless it is the filename the id falls back to.
     let job_id = read_string(field(entry, "job_id")).filter(|id| *id != filename);
+    let thumbnails = metadata
+        .map(crate::storage::parse_thumbnails)
+        .filter(|list| !list.is_empty());
     Some(wire::PrintHistoryJob {
         job_id: optional_reply_text(job_id),
         status: known_status.unwrap_or(wire::PrintHistoryStatus::Interrupted),
@@ -228,6 +232,17 @@ fn job(entry: &Value) -> Option<wire::PrintHistoryJob> {
             metadata.and_then(|m| field(m, "estimated_time")),
         )),
         filename,
+        filament_weight_total_g: optional(read_number(
+            metadata.and_then(|m| field(m, "filament_weight_total")),
+        )),
+        filament_total_mm: optional(read_number(
+            metadata.and_then(|m| field(m, "filament_total")),
+        )),
+        layer_count: optional(read_number(metadata.and_then(|m| field(m, "layer_count")))),
+        thumbnails: match thumbnails {
+            Some(list) => wire::OptionalPrinterStorageThumbnails::Value(list),
+            None => wire::OptionalPrinterStorageThumbnails::Absent(wire::Empty {}),
+        },
     })
 }
 

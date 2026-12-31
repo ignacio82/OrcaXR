@@ -415,6 +415,28 @@ impl PrintWorkflow {
         let path = wire::decode_printer_text(path).map_err(|_| error("invalid_request"))?;
         workflow_step(self.inner.start_stored(&path.text))
     }
+    /// A `PrintWorkflowStoredIntent`: start a stored file with extended Wave 2 flow.
+    pub fn start_stored_with_intent(&mut self, intent: &str) -> Result<String, JsValue> {
+        if intent.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let intent = wire::decode_print_workflow_stored_intent(intent)
+            .map_err(|_| error("invalid_request"))?;
+        workflow_step(self.inner.start_stored_with_intent(intent))
+    }
+    /// Re-evaluate Spoolman warnings against cached `Facts.spoolman` during `Confirming`.
+    pub fn evaluate_spoolman(&self, tool_head_map: &str) -> Result<String, JsValue> {
+        if tool_head_map.len() > wire::MAX_BYTES {
+            return Err(error("input_limit"));
+        }
+        let map = wire::decode_tool_head_mapping_list(tool_head_map)
+            .map_err(|_| error("invalid_request"))?;
+        let reply = self
+            .inner
+            .evaluate_spoolman(&map)
+            .map_err(|refusal| error(refusal.code()))?;
+        wire::encode_optional_spoolman_check_reply(&reply).map_err(|_| error("output_limit"))
+    }
     /// A `PrintWorkflowOutcome` answering effect `id`.
     pub fn resolve(&mut self, id: f64, outcome: &str) -> Result<String, JsValue> {
         if outcome.len() > wire::MAX_BYTES {

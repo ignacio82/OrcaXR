@@ -164,6 +164,7 @@ fn send(path: String, method: &str, operation: &str) -> wire::PrinterStoragePlan
         method: units(method),
         operation: units(operation),
         timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+        json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
     })
 }
 
@@ -496,7 +497,7 @@ fn listing(relative: &[u16], payload: &Value) -> wire::PrinterStorageListing {
     }
 }
 
-fn metadata(relative: &[u16], payload: &Value) -> wire::PrinterStorageMetadata {
+pub(crate) fn parse_thumbnails(payload: &Value) -> Vec<wire::PrinterStorageThumbnail> {
     let mut thumbnails = Vec::new();
     for item in array(field(payload, "thumbnails")) {
         if !matches!(item, Value::Object(_)) {
@@ -533,8 +534,104 @@ fn metadata(relative: &[u16], payload: &Value) -> wire::PrinterStorageMetadata {
             difference.partial_cmp(&0.0).unwrap()
         }
     });
+    thumbnails
+}
+
+fn read_finite_list(value: Option<&Value>) -> wire::OptionalFiniteList {
+    let Some(value) = value else {
+        return wire::OptionalFiniteList::Absent(wire::Empty {});
+    };
+    let mut out = Vec::new();
+    match value {
+        Value::Array(items) => {
+            for item in items.iter().take(64) {
+                match item {
+                    Value::Number(n) if n.is_finite() => out.push(*n),
+                    Value::String(s) => {
+                        if let Ok(n) = String::from_utf16_lossy(s).trim().parse::<f64>()
+                            && n.is_finite()
+                        {
+                            out.push(n);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Value::Number(n) if n.is_finite() => out.push(*n),
+        Value::String(s) => {
+            let text = String::from_utf16_lossy(s);
+            for part in text.split([',', ';']).take(64) {
+                if let Ok(n) = part.trim().parse::<f64>()
+                    && n.is_finite()
+                {
+                    out.push(n);
+                }
+            }
+        }
+        _ => {}
+    }
+    if out.is_empty() {
+        wire::OptionalFiniteList::Absent(wire::Empty {})
+    } else {
+        wire::OptionalFiniteList::Value(out)
+    }
+}
+
+fn read_meta_text_list(value: Option<&Value>) -> wire::OptionalPrinterMetaTextList {
+    let Some(value) = value else {
+        return wire::OptionalPrinterMetaTextList::Absent(wire::Empty {});
+    };
+    let mut out: Vec<Vec<u16>> = Vec::new();
+    match value {
+        Value::Array(items) => {
+            for item in items.iter().take(64) {
+                if let Value::String(s) = item {
+                    let trimmed = trim_utf16(s);
+                    if !trimmed.is_empty() {
+                        out.push(trimmed[..trimmed.len().min(512)].to_vec());
+                    }
+                }
+            }
+        }
+        Value::String(s) => {
+            let semi = u16::from(b';');
+            let comma = u16::from(b',');
+            let sep = if s.contains(&semi) { semi } else { comma };
+            for part in s.split(|&u| u == sep).take(64) {
+                let trimmed = trim_utf16(part);
+                if !trimmed.is_empty() {
+                    out.push(trimmed[..trimmed.len().min(512)].to_vec());
+                }
+            }
+        }
+        _ => {}
+    }
+    if out.is_empty() {
+        wire::OptionalPrinterMetaTextList::Absent(wire::Empty {})
+    } else {
+        wire::OptionalPrinterMetaTextList::Value(out)
+    }
+}
+
+fn metadata(relative: &[u16], payload: &Value) -> wire::PrinterStorageMetadata {
+    let thumbnails = parse_thumbnails(payload);
     let text_of = |name: &str| optional_reply_text(read_string(field(payload, name)));
     let number_of = |name: &str| optional(read_number(field(payload, name)));
+    let nozzle_diameters_mm = match read_finite_list(field(payload, "nozzle_diameter_list")) {
+        wire::OptionalFiniteList::Value(v) => wire::OptionalFiniteList::Value(v),
+        wire::OptionalFiniteList::Absent(_) => read_finite_list(field(payload, "nozzle_diameter")),
+    };
+    let filament_colors = match read_meta_text_list(field(payload, "filament_colors")) {
+        wire::OptionalPrinterMetaTextList::Value(v) => wire::OptionalPrinterMetaTextList::Value(v),
+        wire::OptionalPrinterMetaTextList::Absent(_) => {
+            read_meta_text_list(field(payload, "filament_color"))
+        }
+    };
+    let filament_weights_g = match read_finite_list(field(payload, "filament_weights")) {
+        wire::OptionalFiniteList::Value(v) => wire::OptionalFiniteList::Value(v),
+        wire::OptionalFiniteList::Absent(_) => read_finite_list(field(payload, "filament_weight")),
+    };
     wire::PrinterStorageMetadata {
         path: relative.to_vec(),
         size_bytes: number_of("size"),
@@ -549,6 +646,18 @@ fn metadata(relative: &[u16], payload: &Value) -> wire::PrinterStorageMetadata {
         first_layer_bed_temp_c: number_of("first_layer_bed_temp"),
         first_layer_nozzle_temp_c: number_of("first_layer_extr_temp"),
         thumbnails,
+        layer_count: number_of("layer_count"),
+        first_layer_height_mm: number_of("first_layer_height"),
+        nozzle_diameters_mm,
+        filament_types: read_meta_text_list(field(payload, "filament_type")),
+        filament_colors,
+        filament_weights_g,
+        gcode_start_byte: number_of("gcode_start_byte"),
+        gcode_end_byte: number_of("gcode_end_byte"),
+        job_id: match read_string(field(payload, "job_id")) {
+            Some(v) => wire::OptionalText::Value(v),
+            None => wire::OptionalText::Absent(wire::Empty {}),
+        },
     }
 }
 

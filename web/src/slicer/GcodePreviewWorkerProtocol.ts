@@ -12,7 +12,7 @@ import type { RichGcodeModel, RichGcodeParseOptions } from './RichGcodeModel';
 
 export type PreviewAdapter = 'rust' | 'typescript';
 export type PreviewWorkerRequest = {
-  readonly version: 2;
+  readonly version: 3;
   readonly id: number;
 } & (
   | {
@@ -23,6 +23,20 @@ export type PreviewWorkerRequest = {
       readonly options?: RichGcodeParseOptions;
     }
   | { readonly type: 'view'; readonly patch: GcodePreviewViewPatch }
+  | { readonly type: 'twinPlanOpen'; readonly planId: number; readonly fileSize: number }
+  | { readonly type: 'twinPlanPush'; readonly planId: number; readonly bytes: Uint8Array }
+  | { readonly type: 'twinPlanFinish'; readonly planId: number }
+  | {
+      readonly type: 'twinPlanQueryLive';
+      readonly planId: number;
+      readonly filePosition: number;
+      readonly printDurationS: number;
+      readonly progress: number;
+      readonly speedFactor: number;
+      readonly activeToolMapJson: string;
+    }
+  | { readonly type: 'twinPlanLayerAtFilament'; readonly planId: number; readonly filamentUsedMm: number }
+  | { readonly type: 'twinPlanClose'; readonly planId: number }
 );
 
 export interface PreviewWorkerSnapshot {
@@ -37,9 +51,14 @@ export interface PreviewWorkerSnapshot {
   readonly projection: GcodePreviewProjection;
   readonly inspection: GcodeInspectionState;
 }
-export type PreviewWorkerResponse = { readonly version: 2; readonly id: number } & (
+export type PreviewWorkerResponse = { readonly version: 3; readonly id: number } & (
   | { readonly type: 'ready'; readonly snapshot: PreviewWorkerSnapshot }
   | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'twinAck' }
+  | { readonly type: 'twinJson'; readonly json: string }
+  | { readonly type: 'twinInt'; readonly value: number }
+  | { readonly type: 'twinPacket'; readonly bytes: ArrayBuffer }
+  | { readonly type: 'twinError'; readonly message: string }
 );
 
 /** Unique owned buffers, including subarray backing stores; never clone G-code text back. */

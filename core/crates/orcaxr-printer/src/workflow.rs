@@ -52,6 +52,8 @@ pub enum Refusal {
     NotPending,
     /// The outcome does not answer that kind of effect.
     Mismatch,
+    /// The workflow is not in a state that permits this call (e.g. non-Confirming).
+    InvalidState,
 }
 impl Refusal {
     /// What bindings throw.
@@ -60,6 +62,7 @@ impl Refusal {
             Refusal::Unavailable => "unavailable",
             Refusal::NotPending => "not_pending",
             Refusal::Mismatch => "mismatch",
+            Refusal::InvalidState => "invalid_state",
         }
     }
     /// What the browser says when it refuses a second send.
@@ -68,6 +71,7 @@ impl Refusal {
             Refusal::Unavailable => "A send is unavailable or already pending.",
             Refusal::NotPending => "That effect is not pending.",
             Refusal::Mismatch => "That outcome does not answer that effect.",
+            Refusal::InvalidState => "Spoolman evaluation is only valid while confirming.",
         }
     }
 }
@@ -188,6 +192,14 @@ fn answers(kind: Kind, answer: &Answer) -> bool {
     }
 }
 
+/// Cached Spoolman facts held privately while the workflow is in `Confirming`.
+struct SpoolmanContext {
+    inventory: wire::SpoolmanInventory,
+    tool_weights: Vec<wire::ToolWeight>,
+    bindings: Vec<wire::SpoolBinding>,
+    extruder_count: u64,
+}
+
 /// The controller's state, shared by the running operation and its effects.
 struct Shared {
     next_id: u64,
@@ -196,6 +208,7 @@ struct Shared {
     notices: Vec<Notice>,
     phase: Phase,
     aborted: bool,
+    spoolman_context: Option<SpoolmanContext>,
 }
 
 /// The shared state, locked only between awaits. Nothing panics while holding
@@ -347,6 +360,16 @@ fn request(
             Some(ms) => wire::OptionalFinite::Value(ms),
             None => wire::OptionalFinite::Absent(wire::Empty {}),
         },
+        json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
+    }
+}
+fn post_json(path: &str, operation: &str, json_body: Vec<u16>) -> wire::PrinterSend {
+    wire::PrinterSend {
+        path: t(path),
+        method: t("POST"),
+        operation: t(operation),
+        timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+        json_body: wire::OptionalPrinterJsonText::Value(json_body),
     }
 }
 fn get(path: &str, operation: &str) -> wire::PrinterSend {
@@ -365,6 +388,51 @@ fn start(filename: &[u16], operation: &str) -> wire::PrinterSend {
         operation,
         None,
     )
+}
+
+fn is_non_identity_map(map: &[wire::ToolHeadMappingEntry]) -> bool {
+    map.iter().any(|e| e.logical_slot != e.physical_head)
+}
+
+fn build_start_send(
+    filename: &[u16],
+    operation: &str,
+    tool_head_map: &[wire::ToolHeadMappingEntry],
+    has_u1_start_parameters: bool,
+) -> Result<wire::PrinterSend, Thrown> {
+    if !is_non_identity_map(tool_head_map) || !has_u1_start_parameters {
+        return Ok(start(filename, operation));
+    }
+    if !prep::is_safe_macro_param_value(filename) {
+        return Err(fail(
+            Code::InvalidTarget,
+            "Filename contains characters incompatible with remapped print start. Rename the file or use identity head assignment.",
+        ));
+    }
+    let mut sorted: Vec<(u64, u64)> = tool_head_map
+        .iter()
+        .map(|e| (e.logical_slot, e.physical_head))
+        .collect();
+    sorted.sort_by_key(|&(logical, _)| logical);
+    let pairs: Vec<String> = sorted
+        .iter()
+        .map(|(logical, phys)| format!("[{logical},{phys}]"))
+        .collect();
+    let map_table = format!("[{}]", pairs.join(","));
+    let filename_str = String::from_utf16_lossy(filename);
+    let script = format!(
+        "SDCARD_PRINT_FILE_WITH_PARAMETERS FILENAME={filename_str} MAP_TABLE=\"{map_table}\""
+    );
+    let escaped = script.replace('\\', "\\\\").replace('"', "\\\"");
+    let json = format!("{{\"script\":\"{escaped}\"}}");
+    let units = t(&json);
+    if units.len() > 8192 {
+        return Err(fail(
+            Code::InvalidTarget,
+            "Remapped print-start script exceeds maximum protocol length.",
+        ));
+    }
+    Ok(post_json("/printer/gcode/script", operation, units))
 }
 
 // --- Errors ----------------------------------------------------------------------------
@@ -420,18 +488,27 @@ struct Facts {
     slots: Option<Vec<wire::MoonrakerFilamentSlot>>,
     options: Vec<wire::PrintStartOption>,
     file_management: bool,
-    #[allow(dead_code)]
+    has_u1_start_parameters: bool,
     spoolman: Option<wire::SpoolmanInventory>,
 }
 /// `readFacts`: readiness (unless the caller just read it), loaded slots and
 /// capabilities, asked together; a question that fails is answered "unknown".
-async fn read_facts(flow: &Flow, readiness: Option<wire::PrintReadiness>) -> Facts {
+async fn read_facts(
+    flow: &Flow,
+    readiness: Option<wire::PrintReadiness>,
+    fetch_spoolman: bool,
+    extended_slots: bool,
+) -> Facts {
     let mut sends = Vec::with_capacity(5);
     if readiness.is_none() {
         sends.push(get(READINESS_PATH, "print_readiness"));
     }
     sends.push(get(
-        "/printer/objects/query?print_task_config=&filament_detect=",
+        if extended_slots {
+            tools::EXTENDED_SLOTS_QUERY_PATH
+        } else {
+            tools::SLOTS_QUERY_PATH
+        },
         "query_filament_slots",
     ));
     sends.push(get("/printer/objects/list", "printer_objects"));
@@ -469,11 +546,19 @@ async fn read_facts(flow: &Flow, readiness: Option<wire::PrintReadiness>) -> Fac
         &report.components,
         wire::OptionalTextList::Value(components) if components.contains(&t("file_manager"))
     );
+    let has_u1_start_parameters = matches!(
+        &report.commands,
+        wire::OptionalTextList::Value(commands)
+            if commands.iter().any(|c| {
+                String::from_utf16_lossy(c)
+                    .eq_ignore_ascii_case("SDCARD_PRINT_FILE_WITH_PARAMETERS")
+            })
+    );
     let has_spoolman = matches!(
         &report.components,
         wire::OptionalTextList::Value(components) if components.contains(&t("spoolman"))
     );
-    let spoolman = if has_spoolman {
+    let spoolman = if fetch_spoolman && has_spoolman {
         let mut sm_replies = flow
             .all(vec![
                 get("/server/spoolman/status", "spoolman_status"),
@@ -496,8 +581,54 @@ async fn read_facts(flow: &Flow, readiness: Option<wire::PrintReadiness>) -> Fac
         slots,
         options: prep::start_options(&report),
         file_management,
+        has_u1_start_parameters,
         spoolman,
     }
+}
+
+#[derive(Clone, PartialEq)]
+struct PhysicalHeadTraits {
+    present: Option<bool>,
+    material: Vec<u16>,
+    nozzle_diameter_mm: Option<f64>,
+    color_hex: Vec<u16>,
+}
+
+fn capture_head_traits(
+    slots: &Option<Vec<wire::MoonrakerFilamentSlot>>,
+) -> BTreeMap<u64, PhysicalHeadTraits> {
+    let mut map = BTreeMap::new();
+    if let Some(slots) = slots {
+        for slot in slots {
+            map.insert(
+                slot.slot_index,
+                PhysicalHeadTraits {
+                    present: match slot.present {
+                        wire::OptionalFlag::Value(b) => Some(b),
+                        wire::OptionalFlag::Absent(_) => None,
+                    },
+                    material: slot.material.clone(),
+                    nozzle_diameter_mm: match slot.nozzle_diameter_mm {
+                        wire::OptionalFinite::Value(d) => Some(d),
+                        wire::OptionalFinite::Absent(_) => None,
+                    },
+                    color_hex: slot.color_hex.clone(),
+                },
+            );
+        }
+    }
+    map
+}
+
+fn identity_tool_head_map(usage: &wire::GcodeToolUsage) -> Vec<wire::ToolHeadMappingEntry> {
+    usage
+        .tools
+        .iter()
+        .map(|&tool| wire::ToolHeadMappingEntry {
+            logical_slot: tool,
+            physical_head: tool,
+        })
+        .collect()
 }
 
 fn slots_wire(
@@ -723,6 +854,10 @@ struct Confirmed {
     plan: Plan,
     options: Vec<wire::PrintStartOption>,
     mapping: Vec<(u64, Option<SlotIdentity>)>,
+    head_traits: BTreeMap<u64, PhysicalHeadTraits>,
+    tool_head_map: Vec<wire::ToolHeadMappingEntry>,
+    has_u1_start_parameters: bool,
+    extended: bool,
 }
 
 struct Sending {
@@ -799,7 +934,16 @@ impl Sending {
         };
         self.session = true;
         self.current().await?;
-        let initial = read_facts(&flow, None).await;
+        let extended = self.intent.enable_extended_capabilities == wire::OptionalFlag::Value(true);
+        let intent_weights = match &self.intent.tool_weights {
+            wire::OptionalToolWeights::Value(w) if !w.is_empty() => Some(w.clone()),
+            _ => None,
+        };
+        let intent_bindings = match &self.intent.spoolman_bindings {
+            wire::OptionalSpoolBindings::Value(b) => b.clone(),
+            wire::OptionalSpoolBindings::Absent(_) => Vec::new(),
+        };
+        let initial = read_facts(&flow, None, extended && intent_weights.is_some(), extended).await;
         self.current().await?;
         if !initial.readiness.known || !initial.file_management {
             return Err(fail(
@@ -810,13 +954,73 @@ impl Sending {
         let plan = prepare_upload(&flow, &self.intent.filename).await?;
         self.current().await?;
         let usage = &self.intent.usage;
+        let default_map = identity_tool_head_map(usage);
+        let u1_strict = extended && initial.has_u1_start_parameters;
         let mapping = tools::mapping(&wire::ToolMappingRequest {
             usage: usage.clone(),
             slots: slots_wire(&initial.slots),
+            tool_head_map: if extended {
+                wire::OptionalToolHeadMappingList::Value(default_map.clone())
+            } else {
+                wire::OptionalToolHeadMappingList::Absent(wire::Empty {})
+            },
+            u1_strict: if u1_strict {
+                wire::OptionalFlag::Value(true)
+            } else {
+                wire::OptionalFlag::Absent(wire::Empty {})
+            },
         });
         let initial_mapping = mapping_identity(usage, &initial.slots);
+        let initial_head_traits = capture_head_traits(&initial.slots);
+        let extruder_count = initial
+            .slots
+            .as_ref()
+            .map(|s| s.len() as u64)
+            .filter(|&n| n > 0)
+            .unwrap_or(1);
+        let spoolman_check =
+            if extended && let (Some(inv), Some(weights)) = (&initial.spoolman, &intent_weights) {
+                let reply = tools::evaluate_spoolman(&wire::SpoolmanCheckRequest {
+                    inventory: inv.clone(),
+                    tool_weights: weights.clone(),
+                    bindings: intent_bindings.clone(),
+                    extruder_count,
+                    safety_margin: 1.10,
+                    tool_head_map: wire::OptionalToolHeadMappingList::Value(default_map.clone()),
+                });
+                lock(&flow.0).spoolman_context = Some(SpoolmanContext {
+                    inventory: inv.clone(),
+                    tool_weights: weights.clone(),
+                    bindings: intent_bindings,
+                    extruder_count,
+                });
+                wire::OptionalSpoolmanCheckReply::Value(reply)
+            } else {
+                lock(&flow.0).spoolman_context = None;
+                wire::OptionalSpoolmanCheckReply::Absent(wire::Empty {})
+            };
         flow.notice(Notice::Confirming);
         let readiness = &initial.readiness;
+        let (blockers, mapping_blockers) = if extended {
+            (
+                readiness
+                    .blockers
+                    .iter()
+                    .map(|b| b.message.clone())
+                    .collect(),
+                mapping.blockers.iter().map(|n| n.message.clone()).collect(),
+            )
+        } else {
+            (
+                mapping
+                    .blockers
+                    .iter()
+                    .map(|n| n.message.clone())
+                    .chain(readiness.blockers.iter().map(|b| b.message.clone()))
+                    .collect(),
+                Vec::new(),
+            )
+        };
         let confirmation = wire::PrintWorkflowConfirmation {
             stored: false,
             filename: plan.unique.clone(),
@@ -829,12 +1033,7 @@ impl Sending {
                 join(readiness.blockers.iter().map(|b| b.message.clone()), " ")
             },
             tool_summary: describe_tools(usage, &initial.slots),
-            blockers: mapping
-                .blockers
-                .iter()
-                .map(|n| n.message.clone())
-                .chain(readiness.blockers.iter().map(|b| b.message.clone()))
-                .collect(),
+            blockers,
             warnings: mapping.warnings.iter().map(|n| n.message.clone()).collect(),
             start_options: initial.options.clone(),
             overwrite: wire::PrintOverwrite {
@@ -846,13 +1045,36 @@ impl Sending {
                 reason: optional(plan.overwrite.reason.clone()),
                 filename: plan.requested.clone(),
             },
+            slots: if extended {
+                slots_wire(&initial.slots)
+            } else {
+                wire::OptionalMoonrakerFilamentSlots::Absent(wire::Empty {})
+            },
+            usage: if extended {
+                wire::OptionalGcodeToolUsage::Value(usage.clone())
+            } else {
+                wire::OptionalGcodeToolUsage::Absent(wire::Empty {})
+            },
+            tool_head_map: if extended {
+                wire::OptionalToolHeadMappingList::Value(default_map.clone())
+            } else {
+                wire::OptionalToolHeadMappingList::Absent(wire::Empty {})
+            },
+            mapping_blockers,
+            spoolman_check,
         };
         let decision = match flow
             .ask(wire::PrintWorkflowEffect::Confirm(confirmation))
             .await
         {
-            Answer::Decision(decision) => decision,
-            Answer::Withdrawn => return Err(fail(Code::Cancelled, "Send cancelled.")),
+            Answer::Decision(decision) => {
+                lock(&flow.0).spoolman_context = None;
+                decision
+            }
+            Answer::Withdrawn => {
+                lock(&flow.0).spoolman_context = None;
+                return Err(fail(Code::Cancelled, "Send cancelled."));
+            }
             _ => unreachable!("resolve admits only a decision for a confirmation"),
         };
         self.current().await?;
@@ -860,6 +1082,10 @@ impl Sending {
             flow.set(Phase::Cancelled);
             return Ok(None);
         }
+        let chosen_map = match &decision.tool_head_map {
+            wire::OptionalToolHeadMappingList::Value(m) => m.clone(),
+            wire::OptionalToolHeadMappingList::Absent(_) => default_map,
+        };
         let start_print = decision.choice == wire::PrintWorkflowDecisionChoice::UploadAndPrint;
         let preparation = if start_print {
             match prep::preparation_plan(&wire::PrintPreparationPlanRequest {
@@ -882,6 +1108,10 @@ impl Sending {
             plan,
             options: initial.options,
             mapping: initial_mapping,
+            head_traits: initial_head_traits,
+            tool_head_map: chosen_map,
+            has_u1_start_parameters: initial.has_u1_start_parameters,
+            extended,
         };
         // No currency check after this: once the printer accepted what was
         // confirmed, a later session or artifact change does not undo it.
@@ -909,7 +1139,7 @@ impl Sending {
             ));
         }
         self.current().await?;
-        let current = read_facts(flow, Some(readiness)).await;
+        let current = read_facts(flow, Some(readiness), false, job.extended).await;
         self.current().await?;
         if !current.file_management {
             return Err(fail(
@@ -917,16 +1147,42 @@ impl Sending {
                 "The printer no longer reports file-management support.",
             ));
         }
-        if mapping_identity(&self.intent.usage, &current.slots) != job.mapping {
+        if job.extended {
+            let current_traits = capture_head_traits(&current.slots);
+            let targeted_heads: BTreeSet<u64> = if job.tool_head_map.is_empty() {
+                self.intent.usage.tools.iter().copied().collect()
+            } else {
+                job.tool_head_map.iter().map(|e| e.physical_head).collect()
+            };
+            for phys in targeted_heads {
+                if job.head_traits.get(&phys) != current_traits.get(&phys) {
+                    return Err(fail(
+                        Code::StaleContext,
+                        "The loaded filament mapping changed after confirmation. Review it and confirm a new send.",
+                    ));
+                }
+            }
+        } else if mapping_identity(&self.intent.usage, &current.slots) != job.mapping {
             return Err(fail(
                 Code::StaleContext,
                 "The loaded filament mapping changed after confirmation. Review it and confirm a new send.",
             ));
         }
         if job.start_print {
+            let u1_strict = job.extended && current.has_u1_start_parameters;
             let mapping = tools::mapping(&wire::ToolMappingRequest {
                 usage: self.intent.usage.clone(),
                 slots: slots_wire(&current.slots),
+                tool_head_map: if job.extended {
+                    wire::OptionalToolHeadMappingList::Value(job.tool_head_map.clone())
+                } else {
+                    wire::OptionalToolHeadMappingList::Absent(wire::Empty {})
+                },
+                u1_strict: if u1_strict {
+                    wire::OptionalFlag::Value(true)
+                } else {
+                    wire::OptionalFlag::Absent(wire::Empty {})
+                },
             });
             if !mapping.blockers.is_empty() {
                 return Err(Thrown::Submission(
@@ -1196,7 +1452,13 @@ impl Sending {
             flow.notice(Notice::Starting);
             self.current().await?;
             throw_if_cancelled(&flow)?;
-            if let Err(failure) = flow.send(start(&path, "start_print")).await {
+            let start_send = build_start_send(
+                &path,
+                "start_print",
+                &job.tool_head_map,
+                job.has_u1_start_parameters,
+            )?;
+            if let Err(failure) = flow.send(start_send).await {
                 let detail = failure_detail(&failure);
                 return Err(Thrown::Submission(
                     Code::StartUncertain,
@@ -1375,6 +1637,11 @@ async fn reprint(
             reason: wire::OptionalText::Absent(wire::Empty {}),
             filename: filename.to_vec(),
         },
+        slots: wire::OptionalMoonrakerFilamentSlots::Absent(wire::Empty {}),
+        usage: wire::OptionalGcodeToolUsage::Absent(wire::Empty {}),
+        tool_head_map: wire::OptionalToolHeadMappingList::Absent(wire::Empty {}),
+        mapping_blockers: Vec::new(),
+        spoolman_check: wire::OptionalSpoolmanCheckReply::Absent(wire::Empty {}),
     };
     let decision = match flow
         .ask(wire::PrintWorkflowEffect::Confirm(confirmation))
@@ -1419,6 +1686,280 @@ async fn reprint(
     // Once the printer accepted the start, it has started.
     flow.set(Phase::Completed);
     Ok(Some(filename.to_vec()))
+}
+
+async fn reprint_with_intent(
+    flow: &Flow,
+    filename: &[u16],
+    intent: &wire::PrintWorkflowStoredIntent,
+    session: &mut bool,
+) -> Result<Option<Vec<u16>>, Thrown> {
+    flow.set(Phase::Checking);
+    let label = match flow
+        .ask(wire::PrintWorkflowEffect::CaptureSession(wire::Empty {}))
+        .await
+    {
+        Answer::Session(label) => label,
+        Answer::SessionFailed(message) => return Err(Thrown::Other(message)),
+        _ => unreachable!("resolve admits only a session for a capture"),
+    };
+    *session = true;
+    stored_current(flow).await?;
+    let intent_weights = match &intent.tool_weights {
+        wire::OptionalToolWeights::Value(w) if !w.is_empty() => Some(w.clone()),
+        _ => None,
+    };
+    let intent_bindings = match &intent.spoolman_bindings {
+        wire::OptionalSpoolBindings::Value(b) => b.clone(),
+        wire::OptionalSpoolBindings::Absent(_) => Vec::new(),
+    };
+    let initial = read_facts(flow, None, intent_weights.is_some(), true).await;
+    stored_cancelled(flow)?;
+    if !initial.readiness.ready {
+        return Err(fail(
+            Code::NotReady,
+            "The printer must report a ready, idle state before reprinting.",
+        ));
+    }
+    let original = read_identity(flow, filename).await?;
+    stored_current(flow).await?;
+    let scanned_usage = match &intent.usage {
+        wire::OptionalGcodeToolUsage::Value(u) => Some(u.clone()),
+        wire::OptionalGcodeToolUsage::Absent(_) => None,
+    };
+    let default_map = scanned_usage
+        .as_ref()
+        .map(identity_tool_head_map)
+        .unwrap_or_default();
+    let u1_strict = initial.has_u1_start_parameters;
+    let (tool_summary, mapping_blockers, warnings) = if let Some(u) = &scanned_usage {
+        let rep = tools::mapping(&wire::ToolMappingRequest {
+            usage: u.clone(),
+            slots: slots_wire(&initial.slots),
+            tool_head_map: wire::OptionalToolHeadMappingList::Value(default_map.clone()),
+            u1_strict: if u1_strict {
+                wire::OptionalFlag::Value(true)
+            } else {
+                wire::OptionalFlag::Absent(wire::Empty {})
+            },
+        });
+        (
+            describe_tools(u, &initial.slots),
+            rep.blockers.into_iter().map(|n| n.message).collect(),
+            rep.warnings.into_iter().map(|n| n.message).collect(),
+        )
+    } else {
+        (
+            t("Use the filament requirements recorded in this stored G-code."),
+            Vec::new(),
+            vec![t(
+                "Check that the loaded filaments match this file before starting.",
+            )],
+        )
+    };
+    let initial_head_traits = capture_head_traits(&initial.slots);
+    let extruder_count = initial
+        .slots
+        .as_ref()
+        .map(|s| s.len() as u64)
+        .filter(|&n| n > 0)
+        .unwrap_or(1);
+    let spoolman_check = if let (Some(inv), Some(weights)) = (&initial.spoolman, &intent_weights) {
+        let reply = tools::evaluate_spoolman(&wire::SpoolmanCheckRequest {
+            inventory: inv.clone(),
+            tool_weights: weights.clone(),
+            bindings: intent_bindings.clone(),
+            extruder_count,
+            safety_margin: 1.10,
+            tool_head_map: wire::OptionalToolHeadMappingList::Value(default_map.clone()),
+        });
+        lock(&flow.0).spoolman_context = Some(SpoolmanContext {
+            inventory: inv.clone(),
+            tool_weights: weights.clone(),
+            bindings: intent_bindings,
+            extruder_count,
+        });
+        wire::OptionalSpoolmanCheckReply::Value(reply)
+    } else {
+        lock(&flow.0).spoolman_context = None;
+        wire::OptionalSpoolmanCheckReply::Absent(wire::Empty {})
+    };
+    flow.set(Phase::Confirming);
+    let confirmation = wire::PrintWorkflowConfirmation {
+        stored: true,
+        filename: filename.to_vec(),
+        plate_name: t("Stored file"),
+        byte_length: original.size as u64,
+        endpoint_label: label,
+        printer_state_label: text_of(&initial.readiness.print_state),
+        tool_summary,
+        blockers: Vec::new(),
+        warnings,
+        start_options: initial.options.clone(),
+        overwrite: wire::PrintOverwrite {
+            allowed: false,
+            existing: wire::OptionalPrintFileIdentity::Value(original.clone()),
+            reason: wire::OptionalText::Absent(wire::Empty {}),
+            filename: filename.to_vec(),
+        },
+        slots: slots_wire(&initial.slots),
+        usage: match &scanned_usage {
+            Some(u) => wire::OptionalGcodeToolUsage::Value(u.clone()),
+            None => wire::OptionalGcodeToolUsage::Absent(wire::Empty {}),
+        },
+        tool_head_map: if scanned_usage.is_some() {
+            wire::OptionalToolHeadMappingList::Value(default_map.clone())
+        } else {
+            wire::OptionalToolHeadMappingList::Absent(wire::Empty {})
+        },
+        mapping_blockers,
+        spoolman_check,
+    };
+    let decision = match flow
+        .ask(wire::PrintWorkflowEffect::Confirm(confirmation))
+        .await
+    {
+        Answer::Decision(decision) => {
+            lock(&flow.0).spoolman_context = None;
+            decision
+        }
+        Answer::Withdrawn => {
+            lock(&flow.0).spoolman_context = None;
+            return Err(fail(Code::Cancelled, "Send cancelled."));
+        }
+        _ => unreachable!("resolve admits only a decision for a confirmation"),
+    };
+    stored_current(flow).await?;
+    if decision.choice != wire::PrintWorkflowDecisionChoice::UploadAndPrint {
+        flow.set(Phase::Cancelled);
+        return Ok(None);
+    }
+    let chosen_map = match &decision.tool_head_map {
+        wire::OptionalToolHeadMappingList::Value(m) => m.clone(),
+        wire::OptionalToolHeadMappingList::Absent(_) => default_map,
+    };
+    if is_non_identity_map(&chosen_map) && scanned_usage.is_none() {
+        return Err(fail(
+            Code::NotReady,
+            "Fetch and scan this stored file before remapping printer heads.",
+        ));
+    }
+    if !same_file(&original, &read_identity(flow, filename).await?) {
+        return Err(fail(
+            Code::TargetChanged,
+            "The stored file changed after confirmation. Review it again.",
+        ));
+    }
+    let fresh = read_facts(flow, None, false, true).await;
+    stored_cancelled(flow)?;
+    if !fresh.readiness.ready {
+        return Err(fail(
+            Code::NotReady,
+            "Printer readiness changed after confirmation. Printing was not started.",
+        ));
+    }
+    if let Some(u) = &scanned_usage {
+        let current_traits = capture_head_traits(&fresh.slots);
+        let targeted_heads: BTreeSet<u64> = if chosen_map.is_empty() {
+            u.tools.iter().copied().collect()
+        } else {
+            chosen_map.iter().map(|e| e.physical_head).collect()
+        };
+        for phys in targeted_heads {
+            if initial_head_traits.get(&phys) != current_traits.get(&phys) {
+                return Err(fail(
+                    Code::StaleContext,
+                    "The loaded filament mapping changed after confirmation. Review it and confirm a new send.",
+                ));
+            }
+        }
+        let rep = tools::mapping(&wire::ToolMappingRequest {
+            usage: u.clone(),
+            slots: slots_wire(&fresh.slots),
+            tool_head_map: wire::OptionalToolHeadMappingList::Value(chosen_map.clone()),
+            u1_strict: if fresh.has_u1_start_parameters {
+                wire::OptionalFlag::Value(true)
+            } else {
+                wire::OptionalFlag::Absent(wire::Empty {})
+            },
+        });
+        if !rep.blockers.is_empty() {
+            return Err(Thrown::Submission(
+                Code::NotReady,
+                join(rep.blockers.iter().map(|n| n.message.clone()), " "),
+            ));
+        }
+    }
+    stored_current(flow).await?;
+    flow.set(Phase::Starting);
+    let start_send = build_start_send(
+        filename,
+        "start_stored_print",
+        &chosen_map,
+        fresh.has_u1_start_parameters,
+    )?;
+    if let Err(failure) = flow.send(start_send).await {
+        let detail = failure_detail(&failure);
+        return Err(Thrown::Submission(
+            Code::StartUncertain,
+            cat(&[
+                &t("The print-start request has an uncertain outcome"),
+                &detail,
+                &t(". It was not retried."),
+            ]),
+        ));
+    }
+    flow.set(Phase::Completed);
+    Ok(Some(filename.to_vec()))
+}
+
+async fn start_stored_with_intent_task(
+    flow: Flow,
+    filename: Vec<u16>,
+    intent: wire::PrintWorkflowStoredIntent,
+) -> wire::PrintWorkflowState {
+    let mut session = false;
+    let error = match reprint_with_intent(&flow, &filename, &intent, &mut session).await {
+        Ok(Some(path)) => {
+            return wire::PrintWorkflowState::Started(wire::PrinterText { text: path });
+        }
+        Ok(None) => return wire::PrintWorkflowState::Declined(wire::Empty {}),
+        Err(error) => error,
+    };
+    let (code, message) = match error {
+        Thrown::Submission(code, message) => (Some(code), message),
+        Thrown::Other(message) => (None, message),
+    };
+    let uncertain = code == Some(Code::StartUncertain);
+    flow.set(if uncertain {
+        Phase::Uncertain
+    } else if flow.aborted() {
+        Phase::Cancelled
+    } else {
+        Phase::Failed
+    });
+    let status = if uncertain && session {
+        reconcile(&flow).await
+    } else {
+        None
+    };
+    let reconciled = match status {
+        Some(status) if status.known => cat(&[
+            &t(" Fresh printer state: "),
+            &text_of(&status.print_state),
+            &t("."),
+        ]),
+        _ if uncertain => t(" Current printer state could not be verified."),
+        _ => Vec::new(),
+    };
+    wire::PrintWorkflowState::Failed(wire::PrintWorkflowFailure {
+        code: code.unwrap_or(if flow.aborted() {
+            Code::Cancelled
+        } else {
+            Code::StaleContext
+        }),
+        message: cat(&[&message, &reconciled]),
+    })
 }
 
 async fn start_stored(flow: Flow, filename: Vec<u16>) -> wire::PrintWorkflowState {
@@ -1492,6 +2033,7 @@ impl PrintWorkflow {
                 notices: Vec::new(),
                 phase: Phase::Idle,
                 aborted: false,
+                spoolman_context: None,
             })),
             operation: None,
             disposed: false,
@@ -1535,6 +2077,58 @@ impl PrintWorkflow {
                 },
             ))),
         }
+    }
+
+    /// Start a file already stored on the printer, using the extended Wave 2
+    /// slot, head-remapping, and Spoolman flow.
+    pub fn start_stored_with_intent(
+        &mut self,
+        intent: wire::PrintWorkflowStoredIntent,
+    ) -> Result<wire::PrintWorkflowStep, Refusal> {
+        if self.disposed || self.busy() {
+            return Err(Refusal::Unavailable);
+        }
+        match storage_path(&intent.path, "That file") {
+            Ok(filename) => {
+                let flow = Flow(self.shared.clone());
+                Ok(self.begin(Box::pin(start_stored_with_intent_task(
+                    flow, filename, intent,
+                ))))
+            }
+            Err(message) => Ok(self.step(wire::PrintWorkflowState::Failed(
+                wire::PrintWorkflowFailure {
+                    code: Code::InvalidTarget,
+                    message,
+                },
+            ))),
+        }
+    }
+
+    /// Re-evaluate Spoolman warnings against the workflow's cached `Facts.spoolman`
+    /// while in `Confirming` state (zero network I/O).
+    pub fn evaluate_spoolman(
+        &self,
+        tool_head_map: &[wire::ToolHeadMappingEntry],
+    ) -> Result<wire::OptionalSpoolmanCheckReply, Refusal> {
+        if self.disposed {
+            return Err(Refusal::InvalidState);
+        }
+        let shared = lock(&self.shared);
+        if shared.phase != Phase::Confirming {
+            return Err(Refusal::InvalidState);
+        }
+        let Some(ctx) = &shared.spoolman_context else {
+            return Ok(wire::OptionalSpoolmanCheckReply::Absent(wire::Empty {}));
+        };
+        let reply = tools::evaluate_spoolman(&wire::SpoolmanCheckRequest {
+            inventory: ctx.inventory.clone(),
+            tool_weights: ctx.tool_weights.clone(),
+            bindings: ctx.bindings.clone(),
+            extruder_count: ctx.extruder_count,
+            safety_margin: 1.10,
+            tool_head_map: wire::OptionalToolHeadMappingList::Value(tool_head_map.to_vec()),
+        });
+        Ok(wire::OptionalSpoolmanCheckReply::Value(reply))
     }
 
     /// Answer one effect.
@@ -1584,6 +2178,7 @@ impl PrintWorkflow {
         if self.operation.is_some() {
             let mut shared = lock(&self.shared);
             shared.aborted = true;
+            shared.spoolman_context = None;
             for (kind, answer) in shared.pending.values_mut() {
                 if *kind == Kind::Confirm && answer.is_none() {
                     *answer = Some(Answer::Withdrawn);

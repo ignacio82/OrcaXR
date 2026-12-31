@@ -245,6 +245,12 @@ class MainActivity : ComponentActivity() {
             device.openPauseAfterLayerPrompt()
             return
         }
+        if (id == "printer_preview_stored_file") {
+            area = R.string.nav_device
+            val selected = device.files.selected?.path?.let { units -> String(CharArray(units.size) { units[it].toChar() }) }
+            if (selected != null) device.previewStoredFile(selected)
+            return
+        }
         if (id == "printer_inspect_filaments") {
             device.queryFilamentSlots().whenComplete { slots, err ->
                 if (err != null) {
@@ -310,6 +316,10 @@ class MainActivity : ComponentActivity() {
             val activePrint = jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Printing ||
                 jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Paused
             val enabled = device.state.connected && device.state.hasPauseAtLayer && activePrint
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
+        if (action.id == "printer_preview_stored_file") {
+            val enabled = device.state.connected && device.files.selected != null
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
@@ -1036,6 +1046,8 @@ class MainActivity : ComponentActivity() {
                         keepLiveUpdate = device.state.keepLiveUpdateWhilePrinting,
                         onKeepLiveUpdateChanged = device::setKeepLiveUpdateWhilePrinting,
                         onUseAlreadyUploaded = device::useAlreadyUploaded,
+                        onEvaluateSpoolman = device::evaluateSpoolmanForHeadMap,
+                        onFetchFileToRemap = device::fetchFileToRemap,
                     )
                 }
                 // The command palette, over whichever area is shown, once the app is ready.

@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["gcode"]
-gcode = ["dep:orcaxr-gcode"]
+gcode = ["dep:orcaxr-gcode", "orcaxr-gcode?/full"]
 project = ["dep:orcaxr-project", "dep:orcaxr-archive", "printer"]
 printer = ["dep:orcaxr-printer"]
 cad = ["dep:orcaxr-cad", "dep:serde_json"]

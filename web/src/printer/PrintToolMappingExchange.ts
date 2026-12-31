@@ -16,6 +16,7 @@ import { parseMoonrakerFilamentSlots, type MoonrakerFilamentSlot } from './Moonr
 import { MoonrakerTransportError } from './MoonrakerTypes';
 import {
   summarizeGcodeToolUsage,
+  validateToolHeadMapping,
   validateToolMapping,
   type GcodeToolUsage,
   type ToolMappingNotice,
@@ -30,6 +31,10 @@ const NOTICES = {
   'material-mismatch': 'materialMismatch',
   'color-mismatch': 'colorMismatch',
   'slots-unknown': 'slotsUnknown',
+  'nozzle-mismatch': 'nozzleMismatch',
+  'nozzle-metadata-unavailable': 'nozzleMetadataUnavailable',
+  'duplicate-head': 'duplicateHead',
+  'support-mismatch': 'supportMismatch',
 } as const satisfies Record<ToolMappingNotice['code'], string>;
 
 export function toolUsageWire(usage: GcodeToolUsage): ProjectGcodeToolUsageWire {
@@ -39,6 +44,10 @@ export function toolUsageWire(usage: GcodeToolUsage): ProjectGcodeToolUsageWire 
     declaredColors: usage.declaredColors.map(units),
     declaredMaterials: usage.declaredMaterials.map(units),
     declaredSupportFlags: (usage.declaredSupportFlags ?? []).map(units),
+    nozzleDiametersMm:
+      usage.nozzleDiametersMm && usage.nozzleDiametersMm.length > 0 ? { value: [...usage.nozzleDiametersMm] } : absent,
+    noSparseLayers: usage.noSparseLayers === undefined ? absent : { value: usage.noSparseLayers },
+    primeTowerToolSlot: usage.primeTowerToolSlot === undefined ? absent : { value: usage.primeTowerToolSlot },
   };
 }
 export function toolUsageFromWire(wire: ProjectGcodeToolUsageWire): GcodeToolUsage {
@@ -48,9 +57,12 @@ export function toolUsageFromWire(wire: ProjectGcodeToolUsageWire): GcodeToolUsa
     declaredColors: wire.declaredColors.map(fromUnits),
     declaredMaterials: wire.declaredMaterials.map(fromUnits),
     declaredSupportFlags: wire.declaredSupportFlags.map(fromUnits),
+    ...('value' in wire.nozzleDiametersMm ? { nozzleDiametersMm: [...wire.nozzleDiametersMm.value] } : {}),
+    ...('value' in wire.noSparseLayers ? { noSparseLayers: wire.noSparseLayers.value } : {}),
+    ...('value' in wire.primeTowerToolSlot ? { primeTowerToolSlot: wire.primeTowerToolSlot.value } : {}),
   };
 }
-function slotWire(slot: MoonrakerFilamentSlot): ProjectMoonrakerFilamentSlotWire {
+export function slotWire(slot: MoonrakerFilamentSlot): ProjectMoonrakerFilamentSlotWire {
   return {
     slotIndex: slot.slotIndex,
     colorHex: units(slot.colorHex),
@@ -58,9 +70,11 @@ function slotWire(slot: MoonrakerFilamentSlot): ProjectMoonrakerFilamentSlotWire
     materialRaw: slot.materialRaw === undefined ? absent : { value: units(slot.materialRaw) },
     subType: slot.subType === undefined ? absent : { value: units(slot.subType) },
     vendor: units(slot.vendor),
+    present: slot.present === undefined ? absent : { value: slot.present },
+    nozzleDiameterMm: slot.nozzleDiameterMm === undefined ? absent : { value: slot.nozzleDiameterMm },
   };
 }
-function slotFromWire(wire: ProjectMoonrakerFilamentSlotWire): MoonrakerFilamentSlot {
+export function slotFromWire(wire: ProjectMoonrakerFilamentSlotWire): MoonrakerFilamentSlot {
   return {
     slotIndex: wire.slotIndex,
     colorHex: fromUnits(wire.colorHex),
@@ -68,6 +82,8 @@ function slotFromWire(wire: ProjectMoonrakerFilamentSlotWire): MoonrakerFilament
     ...('value' in wire.materialRaw ? { materialRaw: fromUnits(wire.materialRaw.value) } : {}),
     ...('value' in wire.subType ? { subType: fromUnits(wire.subType.value) } : {}),
     vendor: fromUnits(wire.vendor),
+    ...('value' in wire.present ? { present: wire.present.value } : {}),
+    ...('value' in wire.nozzleDiameterMm ? { nozzleDiameterMm: wire.nozzleDiameterMm.value } : {}),
   };
 }
 function noticeWire(notice: ToolMappingNotice): ProjectToolMappingNoticeWire {
@@ -94,9 +110,13 @@ export function answerFilamentSlots(reply: unknown): ProjectFilamentSlotsReplyWi
 }
 
 export function answerToolMapping(request: ProjectToolMappingRequestWire): ProjectToolMappingReportWire {
-  const report = validateToolMapping(
-    toolUsageFromWire(request.usage),
-    'value' in request.slots ? request.slots.value.map(slotFromWire) : undefined,
-  );
+  const usage = toolUsageFromWire(request.usage);
+  const slots = 'value' in request.slots ? request.slots.value.map(slotFromWire) : undefined;
+  const u1Strict = 'value' in request.u1Strict ? request.u1Strict.value : false;
+  const toolHeadMap = 'value' in request.toolHeadMap ? request.toolHeadMap.value : undefined;
+  const report =
+    u1Strict || toolHeadMap !== undefined
+      ? validateToolHeadMapping(usage, slots, toolHeadMap)
+      : validateToolMapping(usage, slots);
   return { blockers: report.blockers.map(noticeWire), warnings: report.warnings.map(noticeWire) };
 }

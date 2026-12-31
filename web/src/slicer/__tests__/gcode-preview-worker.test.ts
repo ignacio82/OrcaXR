@@ -30,10 +30,11 @@ class ControlledWorker implements PreviewWorkerPort {
   reply(request = this.messages.at(-1)!) {
     if (request.type === 'open')
       this.session = GcodePreviewSession.fromGcode(request.gcode, request.source, { limits: { records: 8 } });
-    else this.session!.updateView(request.patch);
+    else if (request.type === 'view') this.session!.updateView(request.patch);
+    else return;
     const session = this.session!;
     this.deliver({
-      version: 2,
+      version: 3,
       id: request.id,
       type: 'ready',
       snapshot: structuredClone({
@@ -148,7 +149,7 @@ await test('a crash, malformed message, unreadable message and post failure sett
     (worker: ControlledWorker) => worker.deliver({ version: 9 } as unknown as PreviewWorkerResponse),
     (worker: ControlledWorker) =>
       worker.deliver({
-        version: 2,
+        version: 3,
         id: worker.messages.at(-1)!.id,
         type: 'ready',
         snapshot: {} as PreviewWorkerSnapshot,

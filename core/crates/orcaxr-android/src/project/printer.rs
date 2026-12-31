@@ -467,6 +467,29 @@ pub(super) fn print_workflow_start_stored(
     let step = with_workflow(handle, |w| w.start_stored(&path.text))?;
     workflow_step(env, step)
 }
+/// A `PrintWorkflowStoredIntent`: start a stored file with extended Wave 2 flow.
+pub(super) fn print_workflow_start_stored_with_intent(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    intent: JString<'_>,
+) -> Result<jstring> {
+    let intent = wire::decode_print_workflow_stored_intent(&intent_text(env, &intent)?)
+        .map_err(|_| "invalid_request")?;
+    let step = with_workflow(handle, |w| w.start_stored_with_intent(intent))?;
+    workflow_step(env, step)
+}
+/// Re-evaluate Spoolman warnings against cached `Facts.spoolman` during `Confirming`.
+pub(super) fn print_workflow_evaluate_spoolman(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    tool_head_map: JString<'_>,
+) -> Result<jstring> {
+    let map = wire::decode_tool_head_mapping_list(&intent_text(env, &tool_head_map)?)
+        .map_err(|_| "invalid_request")?;
+    let reply = with_workflow(handle, |w| w.evaluate_spoolman(&map))?;
+    let json = wire::encode_optional_spoolman_check_reply(&reply).map_err(|_| "output_limit")?;
+    string(env, json)
+}
 /// A `PrintWorkflowOutcome` answering effect `id`.
 pub(super) fn print_workflow_resolve(
     env: &mut JNIEnv<'_>,

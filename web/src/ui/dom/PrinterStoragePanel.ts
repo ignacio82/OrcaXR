@@ -20,6 +20,7 @@ import type {
   PrinterStorageOperation,
 } from '../../printer/PrinterStorage';
 import { formatStorageSize, parentStorageDirectory } from '../../printer/PrinterStorage';
+import { STATIC_PREVIEW_FILE_CAP_BYTES } from '../../printer/GcodeFileCache';
 import { t } from '../../l10n/t';
 
 export interface PrinterStoragePanelPort {
@@ -101,6 +102,7 @@ export class PrinterStoragePanel {
     actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
     for (const [kind, label] of [
       ['print', 'Print'],
+      ['preview', 'Preview in 3D'],
       ['rename', 'Rename'],
       ['download', 'Download'],
       ['delete', 'Delete'],
@@ -135,7 +137,7 @@ export class PrinterStoragePanel {
     this.render();
   }
 
-  private async runOnSelection(kind: 'print' | 'rename' | 'download' | 'delete'): Promise<void> {
+  private async runOnSelection(kind: 'print' | 'preview' | 'rename' | 'download' | 'delete'): Promise<void> {
     const path = this.port.getSelectedPath();
     if (!path) return;
     if (kind === 'rename') {
@@ -226,7 +228,23 @@ export class PrinterStoragePanel {
     }
 
     this.renderDetail();
+    const selectedFile = listing?.files.find((f) => f.path === selected);
+    const meta = this.port.getMetadata();
+    const sizeBytes = meta?.sizeBytes ?? selectedFile?.sizeBytes;
+    const tooLargeForStaticPreview = sizeBytes !== undefined && sizeBytes > STATIC_PREVIEW_FILE_CAP_BYTES;
     for (const [kind, button] of this.buttons) {
+      if (kind === 'preview') {
+        button.disabled = state.busy || !selected || tooLargeForStaticPreview;
+        button.title = !selected
+          ? 'Select a file on the printer first.'
+          : tooLargeForStaticPreview
+            ? t(
+                'ui.printerStoragePanel.previewTooLarge',
+                'Static 3D preview is limited to files up to 64 MB. Start the print to follow it in Live Twin.',
+              )
+            : `Preview ${selected} in 3D`;
+        continue;
+      }
       button.disabled = state.busy || !selected;
       button.title = selected ? `${button.textContent} ${selected}` : 'Select a file on the printer first.';
       if (kind === 'delete') button.style.borderColor = selected ? 'var(--oxr-danger)' : '';

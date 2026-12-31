@@ -5561,6 +5561,19 @@
       "min": 0,
       "max": 64
     },
+    "FiniteList": {
+      "kind": "array",
+      "items": "Finite",
+      "min": 0,
+      "max": 64
+    },
+    "OptionalFiniteList": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "FiniteList"
+      }
+    },
     "GcodeToolUsage": {
       "kind": "object",
       "fields": {
@@ -5568,7 +5581,10 @@
         "multiMaterial": "Flag",
         "declaredColors": "TextList",
         "declaredMaterials": "TextList",
-        "declaredSupportFlags": "TextList"
+        "declaredSupportFlags": "TextList",
+        "nozzleDiametersMm": "OptionalFiniteList",
+        "noSparseLayers": "OptionalFlag",
+        "primeTowerToolSlot": "OptionalCounter"
       }
     },
     "MoonrakerFilamentSlot": {
@@ -5579,7 +5595,9 @@
         "material": "EditText",
         "materialRaw": "OptionalText",
         "subType": "OptionalText",
-        "vendor": "EditText"
+        "vendor": "EditText",
+        "present": "OptionalFlag",
+        "nozzleDiameterMm": "OptionalFinite"
       }
     },
     "MoonrakerFilamentSlots": {
@@ -5608,7 +5626,11 @@
         "missingSlot",
         "materialMismatch",
         "colorMismatch",
-        "slotsUnknown"
+        "slotsUnknown",
+        "nozzleMismatch",
+        "nozzleMetadataUnavailable",
+        "duplicateHead",
+        "supportMismatch"
       ]
     },
     "ToolMappingNotice": {
@@ -5629,7 +5651,9 @@
       "kind": "object",
       "fields": {
         "usage": "GcodeToolUsage",
-        "slots": "OptionalMoonrakerFilamentSlots"
+        "slots": "OptionalMoonrakerFilamentSlots",
+        "toolHeadMap": "OptionalToolHeadMappingList",
+        "u1Strict": "OptionalFlag"
       }
     },
     "ToolMappingReport": {
@@ -5721,13 +5745,27 @@
         "refused": "PrintStartOptionRefusal"
       }
     },
+    "PrinterJsonText": {
+      "kind": "array",
+      "items": "Unit",
+      "min": 0,
+      "max": 8192
+    },
+    "OptionalPrinterJsonText": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "PrinterJsonText"
+      }
+    },
     "PrinterSend": {
       "kind": "object",
       "fields": {
         "path": "EditText",
         "method": "EditText",
         "operation": "EditText",
-        "timeoutMs": "OptionalFinite"
+        "timeoutMs": "OptionalFinite",
+        "jsonBody": "OptionalPrinterJsonText"
       }
     },
     "PrintReadinessBlockerCode": {
@@ -5831,6 +5869,95 @@
         "value": "ShortPrimeTowerVerification"
       }
     },
+    "ToolWeight": {
+      "kind": "object",
+      "fields": {
+        "toolIndex": "Counter",
+        "weightG": "Finite"
+      }
+    },
+    "ToolWeights": {
+      "kind": "array",
+      "items": "ToolWeight",
+      "min": 0,
+      "max": 64
+    },
+    "OptionalToolWeights": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "ToolWeights"
+      }
+    },
+    "SpoolBinding": {
+      "kind": "object",
+      "fields": {
+        "toolIndex": "Counter",
+        "spoolId": "Counter"
+      }
+    },
+    "SpoolBindings": {
+      "kind": "array",
+      "items": "SpoolBinding",
+      "min": 0,
+      "max": 64
+    },
+    "OptionalSpoolBindings": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "SpoolBindings"
+      }
+    },
+    "SpoolmanWarningKind": {
+      "kind": "enum",
+      "values": [
+        "deficit",
+        "unmappedHead",
+        "archivedSpool",
+        "missingSpool"
+      ]
+    },
+    "SpoolmanWarning": {
+      "kind": "object",
+      "fields": {
+        "kind": "SpoolmanWarningKind",
+        "toolIndex": "Counter",
+        "spoolId": "OptionalCounter",
+        "spoolName": "OptionalText",
+        "material": "OptionalText",
+        "requiredWeightG": "Finite",
+        "remainingWeightG": "OptionalFinite",
+        "message": "EditText"
+      }
+    },
+    "SpoolmanWarnings": {
+      "kind": "array",
+      "items": "SpoolmanWarning",
+      "min": 0,
+      "max": 64
+    },
+    "SpoolmanCheckReply": {
+      "kind": "object",
+      "fields": {
+        "warnings": "SpoolmanWarnings",
+        "requiresConfirmation": "Flag"
+      }
+    },
+    "OptionalSpoolmanCheckReply": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "SpoolmanCheckReply"
+      }
+    },
+    "OptionalGcodeToolUsage": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "GcodeToolUsage"
+      }
+    },
     "PrintWorkflowIntent": {
       "kind": "object",
       "fields": {
@@ -5839,7 +5966,19 @@
         "plateName": "EditText",
         "usage": "GcodeToolUsage",
         "outputHash": "EditText",
-        "shortPrimeTowerVerification": "OptionalShortPrimeTowerVerification"
+        "shortPrimeTowerVerification": "OptionalShortPrimeTowerVerification",
+        "toolWeights": "OptionalToolWeights",
+        "spoolmanBindings": "OptionalSpoolBindings",
+        "enableExtendedCapabilities": "OptionalFlag"
+      }
+    },
+    "PrintWorkflowStoredIntent": {
+      "kind": "object",
+      "fields": {
+        "path": "EditText",
+        "usage": "OptionalGcodeToolUsage",
+        "toolWeights": "OptionalToolWeights",
+        "spoolmanBindings": "OptionalSpoolBindings"
       }
     },
     "PrinterUpload": {
@@ -5877,7 +6016,12 @@
         "blockers": "TextList",
         "warnings": "TextList",
         "startOptions": "PrintStartOptions",
-        "overwrite": "PrintOverwrite"
+        "overwrite": "PrintOverwrite",
+        "slots": "OptionalMoonrakerFilamentSlots",
+        "usage": "OptionalGcodeToolUsage",
+        "toolHeadMap": "OptionalToolHeadMappingList",
+        "mappingBlockers": "TextList",
+        "spoolmanCheck": "OptionalSpoolmanCheckReply"
       }
     },
     "PrintWorkflowEffect": {
@@ -5919,7 +6063,8 @@
       "fields": {
         "choice": "PrintWorkflowDecisionChoice",
         "overwrite": "Flag",
-        "startOptions": "PrintStartOptionIds"
+        "startOptions": "PrintStartOptionIds",
+        "toolHeadMap": "OptionalToolHeadMappingList"
       }
     },
     "Byte": {
@@ -6696,7 +6841,9 @@
         "timeoutMs": "MoonrakerDeadline",
         "headers": "MoonrakerHeaders",
         "acceptBareEnvelope": "Flag",
-        "signal": "MoonrakerSignal"
+        "signal": "MoonrakerSignal",
+        "jsonBody": "OptionalPrinterJsonText",
+        "maxDownloadBytes": "OptionalFinite"
       }
     },
     "MoonrakerRequest": {
@@ -6763,7 +6910,8 @@
       "kind": "enum",
       "values": [
         "none",
-        "upload"
+        "upload",
+        "json"
       ]
     },
     "MoonrakerCredentialsMode": {
@@ -6781,7 +6929,9 @@
         "method": "EditText",
         "headers": "MoonrakerHeaders",
         "body": "MoonrakerRequestBody",
-        "credentials": "MoonrakerCredentialsMode"
+        "credentials": "MoonrakerCredentialsMode",
+        "jsonBody": "OptionalPrinterJsonText",
+        "maxDownloadBytes": "OptionalFinite"
       }
     },
     "MoonrakerBodyKind": {
@@ -7075,6 +7225,19 @@
       "min": 0,
       "max": 65536
     },
+    "PrinterMetaTextList": {
+      "kind": "array",
+      "items": "EditText",
+      "min": 0,
+      "max": 64
+    },
+    "OptionalPrinterMetaTextList": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "PrinterMetaTextList"
+      }
+    },
     "PrinterStorageMetadata": {
       "kind": "object",
       "fields": {
@@ -7090,7 +7253,16 @@
         "estimatedSeconds": "OptionalFinite",
         "firstLayerBedTempC": "OptionalFinite",
         "firstLayerNozzleTempC": "OptionalFinite",
-        "thumbnails": "PrinterStorageThumbnails"
+        "thumbnails": "PrinterStorageThumbnails",
+        "layerCount": "OptionalFinite",
+        "firstLayerHeightMm": "OptionalFinite",
+        "nozzleDiametersMm": "OptionalFiniteList",
+        "filamentTypes": "OptionalPrinterMetaTextList",
+        "filamentColors": "OptionalPrinterMetaTextList",
+        "filamentWeightsG": "OptionalFiniteList",
+        "gcodeStartByte": "OptionalFinite",
+        "gcodeEndByte": "OptionalFinite",
+        "jobId": "OptionalText"
       }
     },
     "PrintHistoryPageRequest": {
@@ -7136,6 +7308,13 @@
       "kind": "enum",
       "values": ["completed", "cancelled", "error", "klippyShutdown", "klippyDisconnect", "inProgress", "interrupted"]
     },
+    "OptionalPrinterStorageThumbnails": {
+      "kind": "union",
+      "variants": {
+        "absent": "Empty",
+        "value": "PrinterStorageThumbnails"
+      }
+    },
     "PrintHistoryJob": {
       "kind": "object",
       "fields": {
@@ -7149,7 +7328,11 @@
         "totalSeconds": "OptionalFinite",
         "filamentUsedMm": "OptionalFinite",
         "fileExists": "Flag",
-        "estimatedSeconds": "OptionalFinite"
+        "estimatedSeconds": "OptionalFinite",
+        "filamentWeightTotalG": "OptionalFinite",
+        "filamentTotalMm": "OptionalFinite",
+        "layerCount": "OptionalFinite",
+        "thumbnails": "OptionalPrinterStorageThumbnails"
       }
     },
     "PrintHistoryJobs": {
@@ -8317,32 +8500,6 @@
         "refused": "PrintJobCommandRefusal"
       }
     },
-    "ToolWeight": {
-      "kind": "object",
-      "fields": {
-        "toolIndex": "Counter",
-        "weightG": "Finite"
-      }
-    },
-    "ToolWeights": {
-      "kind": "array",
-      "items": "ToolWeight",
-      "min": 0,
-      "max": 64
-    },
-    "SpoolBinding": {
-      "kind": "object",
-      "fields": {
-        "toolIndex": "Counter",
-        "spoolId": "Counter"
-      }
-    },
-    "SpoolBindings": {
-      "kind": "array",
-      "items": "SpoolBinding",
-      "min": 0,
-      "max": 64
-    },
     "SpoolmanSpool": {
       "kind": "object",
       "fields": {
@@ -8375,42 +8532,8 @@
         "toolWeights": "ToolWeights",
         "bindings": "SpoolBindings",
         "extruderCount": "Counter",
-        "safetyMargin": "Finite"
-      }
-    },
-    "SpoolmanWarningKind": {
-      "kind": "enum",
-      "values": [
-        "deficit",
-        "unmappedHead",
-        "archivedSpool",
-        "missingSpool"
-      ]
-    },
-    "SpoolmanWarning": {
-      "kind": "object",
-      "fields": {
-        "kind": "SpoolmanWarningKind",
-        "toolIndex": "Counter",
-        "spoolId": "OptionalCounter",
-        "spoolName": "OptionalText",
-        "material": "OptionalText",
-        "requiredWeightG": "Finite",
-        "remainingWeightG": "OptionalFinite",
-        "message": "EditText"
-      }
-    },
-    "SpoolmanWarnings": {
-      "kind": "array",
-      "items": "SpoolmanWarning",
-      "min": 0,
-      "max": 64
-    },
-    "SpoolmanCheckReply": {
-      "kind": "object",
-      "fields": {
-        "warnings": "SpoolmanWarnings",
-        "requiresConfirmation": "Flag"
+        "safetyMargin": "Finite",
+        "toolHeadMap": "OptionalToolHeadMappingList"
       }
     },
     "ModelColorUsageRequest": {
@@ -9134,7 +9257,10 @@
     "MoonrakerRpcReply",
     "MoonrakerTransportSessionPolicy",
     "SubscriptionProfile",
-    "LiveMachineControlCommand"
+    "LiveMachineControlCommand",
+    "PrintWorkflowStoredIntent",
+    "ToolHeadMappingList",
+    "OptionalSpoolmanCheckReply"
   ],
   "sessionVersion": 1
 }

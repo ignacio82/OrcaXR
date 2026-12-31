@@ -93,6 +93,7 @@
   "ui.changeModelColors.reset": "Terugzetten",
   "ui.changeModelColors.undo": "Ongedaan maken",
   "ui.generatedSettingsPanel.detailLevel": "Detailniveau",
+  "ui.headAssignmentDialog.cancel": "Annuleren",
   "ui.liveControlPanel.cancel": "Annuleren",
   "ui.liveControlPanel.clearPause": "Wissen",
   "ui.printJobPanel.cancelPrintInstead": "Print annuleren",

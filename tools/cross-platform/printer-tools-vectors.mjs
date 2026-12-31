@@ -333,6 +333,8 @@ const SLOT_SETS = [
       materialRaw: { value: units("PLA") },
       subType: { absent: {} },
       vendor: [],
+      present: { absent: {} },
+      nozzleDiameterMm: { absent: {} },
     },
     {
       slotIndex: 0,
@@ -341,6 +343,8 @@ const SLOT_SETS = [
       materialRaw: { value: units("PETG") },
       subType: { absent: {} },
       vendor: [],
+      present: { absent: {} },
+      nozzleDiameterMm: { absent: {} },
     },
     {
       slotIndex: 1,
@@ -349,6 +353,8 @@ const SLOT_SETS = [
       materialRaw: { absent: {} },
       subType: { absent: {} },
       vendor: [],
+      present: { absent: {} },
+      nozzleDiameterMm: { absent: {} },
     },
     {
       slotIndex: 2,
@@ -357,6 +363,8 @@ const SLOT_SETS = [
       materialRaw: { absent: {} },
       subType: { value: units("Matte") },
       vendor: units("x"),
+      present: { absent: {} },
+      nozzleDiameterMm: { absent: {} },
     },
   ],
   [
@@ -367,6 +375,8 @@ const SLOT_SETS = [
       materialRaw: { value: units("PLA") },
       subType: { value: units("Basic") },
       vendor: units("Snapmaker"),
+      present: { value: true },
+      nozzleDiameterMm: { value: 0.4 },
     },
     {
       slotIndex: 1,
@@ -375,6 +385,8 @@ const SLOT_SETS = [
       materialRaw: { value: units("PLA") },
       subType: { value: units("Breakaway") },
       vendor: units("Snapmaker"),
+      present: { value: true },
+      nozzleDiameterMm: { value: 0.4 },
     },
   ],
 ];
@@ -385,6 +397,9 @@ const extraUsages = [
     declaredColors: [units("#ff0000ff"), units("#ABCDEF"), units(" #00ffff ")],
     declaredMaterials: [units("PLA-CF"), units("petg"), [0xd800]],
     declaredSupportFlags: [],
+    nozzleDiametersMm: { absent: {} },
+    noSparseLayers: { absent: {} },
+    primeTowerToolSlot: { absent: {} },
   },
   {
     tools: [5],
@@ -392,6 +407,9 @@ const extraUsages = [
     declaredColors: [],
     declaredMaterials: [],
     declaredSupportFlags: [],
+    nozzleDiametersMm: { absent: {} },
+    noSparseLayers: { absent: {} },
+    primeTowerToolSlot: { absent: {} },
   },
   {
     tools: [0, 1],
@@ -399,6 +417,9 @@ const extraUsages = [
     declaredColors: [units("#\ufb00\ufb00\ufb00"), units("bogus")],
     declaredMaterials: [[], units("ABS")],
     declaredSupportFlags: [],
+    nozzleDiametersMm: { absent: {} },
+    noSparseLayers: { absent: {} },
+    primeTowerToolSlot: { absent: {} },
   },
   {
     tools: [0, 1],
@@ -406,6 +427,9 @@ const extraUsages = [
     declaredColors: [units("#FF0000"), units("#EEEEEE")],
     declaredMaterials: [units("PLA"), units("PLA")],
     declaredSupportFlags: [units("0"), units("1")],
+    nozzleDiametersMm: { value: [0.4, 0.4] },
+    noSparseLayers: { absent: {} },
+    primeTowerToolSlot: { absent: {} },
   },
 ];
 const distinct = new Map();
@@ -417,6 +441,8 @@ for (const u of distinct.values())
         usage: u,
         slots:
           slotsValue === undefined ? { absent: {} } : { value: slotsValue },
+        toolHeadMap: { absent: {} },
+        u1Strict: { absent: {} },
       }),
     );
     mapping.push({

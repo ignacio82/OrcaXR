@@ -168,3 +168,103 @@ impl ShortTowerVerifier {
         Ok(verifier.finish_json())
     }
 }
+
+#[cfg(feature = "gcode")]
+enum LivePlanState {
+    Building(Box<orcaxr_gcode::plan::LivePrintPlanBuilder>),
+    Ready(std::sync::Arc<orcaxr_gcode::plan::LivePrintPlan>),
+    Closed,
+}
+
+/// Streaming single-pass G-code plan builder and query owner for live print telemetry.
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+pub struct LivePrintPlan {
+    state: LivePlanState,
+}
+
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+impl LivePrintPlan {
+    #[wasm_bindgen(constructor)]
+    pub fn new(file_size: f64) -> Result<LivePrintPlan, JsValue> {
+        let size = if file_size.is_finite() && file_size >= 0.0 {
+            file_size as u64
+        } else {
+            0
+        };
+        Ok(Self {
+            state: LivePlanState::Building(Box::new(
+                orcaxr_gcode::plan::LivePrintPlanBuilder::new(size),
+            )),
+        })
+    }
+
+    pub fn push(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        match &mut self.state {
+            LivePlanState::Building(builder) => {
+                builder.push(bytes);
+                Ok(())
+            }
+            LivePlanState::Ready(_) => Err(JsValue::from_str("invalid_state")),
+            LivePlanState::Closed => Err(JsValue::from_str("closed")),
+        }
+    }
+
+    pub fn finish(&mut self) -> Result<String, JsValue> {
+        let prev = std::mem::replace(&mut self.state, LivePlanState::Closed);
+        match prev {
+            LivePlanState::Building(builder) => {
+                let plan = std::sync::Arc::new(builder.finish());
+                let json = plan.summary_json();
+                self.state = LivePlanState::Ready(plan);
+                Ok(json)
+            }
+            LivePlanState::Ready(plan) => {
+                let json = plan.summary_json();
+                self.state = LivePlanState::Ready(plan);
+                Ok(json)
+            }
+            LivePlanState::Closed => Err(JsValue::from_str("closed")),
+        }
+    }
+
+    #[wasm_bindgen(js_name = queryLive)]
+    pub fn query_live(
+        &self,
+        file_position: f64,
+        print_duration_s: f64,
+        progress: f64,
+        speed_factor: f64,
+        active_tool_map_json: &str,
+    ) -> Result<String, JsValue> {
+        let LivePlanState::Ready(plan) = &self.state else {
+            return Err(JsValue::from_str("invalid_state"));
+        };
+        let pos = if file_position.is_finite() && file_position >= 0.0 {
+            file_position as u64
+        } else {
+            0
+        };
+        plan.query_live(
+            pos,
+            print_duration_s,
+            progress,
+            speed_factor,
+            active_tool_map_json,
+        )
+        .map_err(JsValue::from_str)
+    }
+
+    #[wasm_bindgen(js_name = layerAtFilamentMm)]
+    pub fn layer_at_filament_mm(&self, filament_used_mm: f64) -> Result<i32, JsValue> {
+        let LivePlanState::Ready(plan) = &self.state else {
+            return Err(JsValue::from_str("invalid_state"));
+        };
+        Ok(plan.layer_at_filament_mm(filament_used_mm))
+    }
+
+    pub fn close(&mut self) {
+        self.state = LivePlanState::Closed;
+    }
+}

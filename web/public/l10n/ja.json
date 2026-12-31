@@ -87,6 +87,7 @@
   "ui.changeModelColors.reset": "リセット",
   "ui.changeModelColors.undo": "元に戻す",
   "ui.generatedSettingsPanel.detailLevel": "細部レベル",
+  "ui.headAssignmentDialog.cancel": "取消し",
   "ui.liveControlPanel.cancel": "取消し",
   "ui.liveControlPanel.clearPause": "クリア",
   "ui.liveControlPanel.layerNumberLabel": "レイヤーナンバー",

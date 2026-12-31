@@ -877,6 +877,244 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyClose(
     });
 }
 
+// --- Unified TWIN_OWNERS pool (Wave 2 LivePrintPlan, Wave 4 TwinSession, Wave 5 Export) ---
+
+const MAX_TWIN_PLANS: usize = 4;
+
+enum TwinOwnerKind {
+    PlanBuilder(Box<orcaxr_gcode::plan::LivePrintPlanBuilder>),
+    Plan(Arc<orcaxr_gcode::plan::LivePrintPlan>),
+}
+
+struct TwinSlot {
+    owner: TwinOwnerKind,
+    #[allow(dead_code)]
+    staged_packet: Option<Vec<u8>>,
+}
+
+static TWIN_OWNERS: OnceLock<Mutex<HashMap<i64, TwinSlot>>> = OnceLock::new();
+static NEXT_TWIN: AtomicI64 = AtomicI64::new(1);
+
+fn twin_owners() -> &'static Mutex<HashMap<i64, TwinSlot>> {
+    TWIN_OWNERS.get_or_init(Default::default)
+}
+
+fn twin_plan_open(file_size: u64) -> Result<i64, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let plan_count = map
+        .values()
+        .filter(|s| {
+            matches!(
+                s.owner,
+                TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Plan(_)
+            )
+        })
+        .count();
+    if plan_count >= MAX_TWIN_PLANS {
+        return Err("resource_limit");
+    }
+    let handle = NEXT_TWIN
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+        .map_err(|_| "resource_limit")?;
+    map.insert(
+        handle,
+        TwinSlot {
+            owner: TwinOwnerKind::PlanBuilder(Box::new(
+                orcaxr_gcode::plan::LivePrintPlanBuilder::new(file_size),
+            )),
+            staged_packet: None,
+        },
+    );
+    Ok(handle)
+}
+
+fn twin_plan_push(handle: i64, bytes: &[u8]) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::PlanBuilder(builder) => {
+            builder.push(bytes);
+            Ok(())
+        }
+        TwinOwnerKind::Plan(_) => Err("invalid_state"),
+    }
+}
+
+fn twin_plan_finish(handle: i64) -> Result<String, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.remove(&handle).ok_or("closed")?;
+    match slot.owner {
+        TwinOwnerKind::PlanBuilder(builder) => {
+            let plan = Arc::new(builder.finish());
+            let json = plan.summary_json();
+            map.insert(
+                handle,
+                TwinSlot {
+                    owner: TwinOwnerKind::Plan(plan),
+                    staged_packet: None,
+                },
+            );
+            Ok(json)
+        }
+        TwinOwnerKind::Plan(plan) => {
+            let json = plan.summary_json();
+            map.insert(
+                handle,
+                TwinSlot {
+                    owner: TwinOwnerKind::Plan(plan),
+                    staged_packet: None,
+                },
+            );
+            Ok(json)
+        }
+    }
+}
+
+fn twin_plan_query_live(
+    handle: i64,
+    file_position: u64,
+    print_duration_s: f64,
+    progress: f64,
+    speed_factor: f64,
+    active_tool_map_json: &str,
+) -> Result<String, &'static str> {
+    let plan = {
+        let map = twin_owners().lock().map_err(|_| "invalid_state")?;
+        let slot = map.get(&handle).ok_or("closed")?;
+        match &slot.owner {
+            TwinOwnerKind::Plan(plan) => Arc::clone(plan),
+            TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+        }
+    };
+    plan.query_live(
+        file_position,
+        print_duration_s,
+        progress,
+        speed_factor,
+        active_tool_map_json,
+    )
+}
+
+fn twin_plan_layer_at_filament(handle: i64, filament_used_mm: f64) -> Result<i32, &'static str> {
+    let plan = {
+        let map = twin_owners().lock().map_err(|_| "invalid_state")?;
+        let slot = map.get(&handle).ok_or("closed")?;
+        match &slot.owner {
+            TwinOwnerKind::Plan(plan) => Arc::clone(plan),
+            TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+        }
+    };
+    Ok(plan.layer_at_filament_mm(filament_used_mm))
+}
+
+fn twin_plan_close(handle: i64) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    map.remove(&handle);
+    Ok(())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanOpen(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    file_size: jlong,
+) -> jlong {
+    boundary(&mut env, |_| {
+        let size = u64::try_from(file_size).unwrap_or(0);
+        twin_plan_open(size)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanPush(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    bytes: JByteArray<'_>,
+    length: jint,
+) {
+    boundary(&mut env, |env| {
+        let len = integer(length)?;
+        let array_len = env.get_array_length(&bytes).map_err(|_| "invalid_source")?;
+        if len > array_len as usize || len > MAX_DECODE_BYTES {
+            return Err("invalid_range");
+        }
+        if len == 0 {
+            return Ok(());
+        }
+        let mut buf = vec![0i8; len];
+        env.get_byte_array_region(&bytes, 0, &mut buf)
+            .map_err(|_| "invalid_source")?;
+        // SAFETY: `i8` and `u8` have identical size and alignment (1 byte), and
+        // `buf` is fully initialized with `len` elements for the duration of `raw`.
+        let raw: &[u8] =
+            unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, buf.len()) };
+        twin_plan_push(handle, raw)
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanFinish(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) -> jstring {
+    boundary(&mut env, |env| {
+        let json = twin_plan_finish(handle)?;
+        string(env, json)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanQueryLive(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    file_position: jlong,
+    print_duration_s: jdouble,
+    progress: jdouble,
+    speed_factor: jdouble,
+    active_tool_map_json: JString<'_>,
+) -> jstring {
+    boundary(&mut env, |env| {
+        let map_json: String = env
+            .get_string(&active_tool_map_json)
+            .map_err(|_| "invalid_request")?
+            .into();
+        let pos = u64::try_from(file_position).unwrap_or(0);
+        let json = twin_plan_query_live(
+            handle,
+            pos,
+            print_duration_s,
+            progress,
+            speed_factor,
+            &map_json,
+        )?;
+        string(env, json)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanLayerAtFilament(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    filament_used_mm: jdouble,
+) -> jint {
+    boundary(&mut env, |_| {
+        twin_plan_layer_at_filament(handle, filament_used_mm)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanClose(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) {
+    boundary(&mut env, |_| twin_plan_close(handle));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

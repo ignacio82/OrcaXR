@@ -270,7 +270,9 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --all-features --locked --jobs 2 -- -D warnings
+          cargo clippy -p orcaxr-gcode --no-default-features --locked --jobs 2 -- -D warnings
           cargo test --workspace --all-features --locked --jobs 2
+          cargo test -p orcaxr-gcode --no-default-features --locked --jobs 2
           cargo test -p orcaxr-gcode --lib --test preview --test inspection --test views --test session --test requests --test document_vectors --test document_session --test oracle --release --locked --jobs 2
           cargo test -p orcaxr-contracts --test project_intents --release --locked --jobs 2
           cargo test -p orcaxr-project --release --locked --jobs 2

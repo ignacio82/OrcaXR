@@ -238,6 +238,15 @@ export const advancedActions: Action[] = [
     run: (ctx, invocation) => storageOperation(ctx, invocation.printerStorage, 'print', 'Print Stored File'),
   },
   {
+    id: 'printer_preview_stored_file',
+    label: 'Preview Stored File',
+    icon: 'view',
+    group: 'advanced',
+    disclosure: 'inspector',
+    hint: 'Download and open a stored G-code file in 3D preview (up to 64 MB)',
+    run: (ctx, invocation) => storageOperation(ctx, invocation.printerStorage, 'preview', 'Preview Stored File'),
+  },
+  {
     id: 'printer_rename_stored_file',
     label: 'Rename Stored File',
     icon: 'edit',

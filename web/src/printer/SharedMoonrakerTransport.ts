@@ -247,10 +247,17 @@ interface Task {
   readonly release?: () => void;
 }
 
+/** Streaming chunk receiver for `downloadToSink` (zero full-file heap buffering). */
+export interface MoonrakerByteSink {
+  write(chunk: Uint8Array): void | Promise<void>;
+}
+
 interface Fetch {
   readonly controller: AbortController;
   /** The caller's task, when a request, upload or download issued it. */
   readonly task?: number;
+  readonly sink?: MoonrakerByteSink;
+  readonly maxDownloadBytes?: number;
   response?: Response;
   /** The core abandoned it: it is never answered. */
   abandoned?: boolean;
@@ -271,8 +278,11 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
   private readonly notificationListeners = new Set<MoonrakerNotificationListener>();
 
   private readonly tasks = new Map<number, Task>();
-  /** The task (and upload body) of a fetch a caller's call issued, until it is issued. */
-  private readonly hints = new Map<number, { readonly task: number; readonly body?: FormData }>();
+  /** The task (and upload body or download sink) of a fetch a caller's call issued, until it is issued. */
+  private readonly hints = new Map<
+    number,
+    { readonly task: number; readonly body?: FormData; readonly sink?: MoonrakerByteSink }
+  >();
   private readonly fetches = new Map<number, Fetch>();
   /** Body reads in flight, by effect id, with the fetch whose body they read. */
   private readonly reads = new Map<number, number>();
@@ -442,6 +452,15 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     return this.send<Uint8Array>('download', path, options);
   }
 
+  /**
+   * Streams a downloaded file directly into [sink] without full-file heap
+   * buffering, retaining auth, endpoint validation, `redirect: "error"`, and
+   * generation-cancel control. Resolves with total bytes written.
+   */
+  downloadToSink(path: string, sink: MoonrakerByteSink, options: MoonrakerRequestOptions = {}): Promise<number> {
+    return this.send<number>('download', path, options, undefined, sink);
+  }
+
   requestRecoveryCommand(command: 'emergency-stop' | 'firmware-restart', signal?: AbortSignal): Promise<unknown> {
     const request = encodeProjectMoonrakerRecoveryRequest({
       command: units(String(command)),
@@ -483,6 +502,7 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     path: string,
     options: MoonrakerRequestOptions,
     body?: FormData,
+    sink?: MoonrakerByteSink,
   ): Promise<T> {
     const operation = options.operation ?? kind;
     let request: string;
@@ -502,11 +522,16 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
         : kind === 'upload'
           ? () => this.machine.upload(request, this.now())
           : () => this.machine.download(request, this.now());
-    return this.start(call, options.signal, body) as Promise<T>;
+    return this.start(call, options.signal, body, sink) as Promise<T>;
   }
 
   /** A call that starts a task: its promise settles when the task finishes. */
-  private start(call: () => string, signal: AbortSignal | undefined, body?: FormData): Promise<unknown> {
+  private start(
+    call: () => string,
+    signal: AbortSignal | undefined,
+    body?: FormData,
+    sink?: MoonrakerByteSink,
+  ): Promise<unknown> {
     let step: Step;
     try {
       step = decodeProjectMoonrakerTransportStep(call());
@@ -529,11 +554,16 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
       this.tasks.set(task, { resolve, reject, release });
     });
     // The fetch a request, upload or download issues is in the step that
-    // started it; an upload's is the one with a body.
+    // started it; an upload's carries its FormData, and downloadToSink binds sink
+    // into hints[fetch.id] before apply(step).
     for (const output of step.outputs) {
       if (!('fetch' in output)) continue;
       const upload = output.fetch.body === 'upload' && body !== undefined;
-      this.hints.set(output.fetch.id, upload ? { task, body } : { task });
+      this.hints.set(output.fetch.id, {
+        task,
+        ...(upload ? { body } : {}),
+        ...(sink !== undefined ? { sink } : {}),
+      });
     }
     this.apply(step);
     return settled;
@@ -626,8 +656,10 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     pending.release?.();
     if ('handshake' in result) pending.resolve(handshake(result.handshake));
     else if ('result' in result) pending.resolve(JSON.parse(this.machine.take_result(task)));
-    else if ('bytes' in result) pending.resolve(bytes ?? new Uint8Array(0));
-    else if ('rpcResult' in result) {
+    else if ('bytes' in result) {
+      // Streaming sink downloads settle with totalWritten (number); buffered downloads settle with Uint8Array.
+      pending.resolve(bytes !== undefined ? bytes : result.bytes);
+    } else if ('rpcResult' in result) {
       const rpc = result.rpcResult;
       let parsed: unknown;
       if ('value' in rpc.result) {
@@ -657,9 +689,16 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
     const hint = this.hints.get(fetch.id);
     this.hints.delete(fetch.id);
     const task = hint?.task;
-    const body = hint?.body;
+    const jsonBody = fetch.body === 'json' && 'value' in fetch.jsonBody ? fromUnits(fetch.jsonBody.value) : undefined;
+    const body = hint?.body ?? jsonBody;
+    const maxDownloadBytes = 'value' in fetch.maxDownloadBytes ? fetch.maxDownloadBytes.value : undefined;
     const controller = new AbortController();
-    const entry: Fetch = { controller, ...(task === undefined ? {} : { task }) };
+    const entry: Fetch = {
+      controller,
+      ...(task === undefined ? {} : { task }),
+      ...(hint?.sink === undefined ? {} : { sink: hint.sink }),
+      ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
+    };
     this.fetches.set(fetch.id, entry);
     const headers = new Headers(
       fetch.headers.map(({ name, value }): [string, string] => [fromUnits(name), fromUnits(value)]),
@@ -718,6 +757,46 @@ export class SharedMoonrakerTransport implements MoonrakerConnection {
               this.now(),
             ),
           ),
+        () => done(() => this.outcome(id, { failed: {} })),
+      );
+    } else if (entry.sink) {
+      const sink = entry.sink;
+      const cap = entry.maxDownloadBytes ?? 256 * 1024 * 1024;
+      const streamBody = response.body;
+      const runStream = async (): Promise<number> => {
+        let totalWritten = 0;
+        if (streamBody && typeof streamBody.getReader === 'function') {
+          const reader = streamBody.getReader();
+          try {
+            for (;;) {
+              const { done: eof, value } = await reader.read();
+              if (eof) break;
+              if (value && value.byteLength > 0) {
+                totalWritten += value.byteLength;
+                if (totalWritten > cap) {
+                  entry.controller.abort();
+                  throw new Error('download_cap_exceeded');
+                }
+                await sink.write(value);
+              }
+            }
+          } finally {
+            try {
+              reader.releaseLock();
+            } catch {
+              // ignore
+            }
+          }
+        } else {
+          const buf = new Uint8Array(await response.arrayBuffer());
+          totalWritten = buf.byteLength;
+          if (totalWritten > cap) throw new Error('download_cap_exceeded');
+          if (buf.byteLength > 0) await sink.write(buf);
+        }
+        return totalWritten;
+      };
+      runStream().then(
+        (totalWritten) => done(() => this.outcome(id, { bytes: totalWritten })),
         () => done(() => this.outcome(id, { failed: {} })),
       );
     } else {
@@ -876,6 +955,8 @@ function requestOptions(options: MoonrakerRequestOptions): ProjectMoonrakerReque
     headers: Object.entries(options.headers ?? {}).map(([name, value]) => ({ name: units(name), value: units(value) })),
     acceptBareEnvelope: options.acceptBareEnvelope ?? false,
     signal: signalName(options.signal),
+    jsonBody: options.jsonBody === undefined ? absent : { value: units(options.jsonBody) },
+    maxDownloadBytes: finite(options.maxDownloadBytes),
   };
 }
 

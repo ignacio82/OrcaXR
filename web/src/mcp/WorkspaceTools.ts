@@ -240,6 +240,37 @@ export function registerWorkspaceTools(
       };
     },
   );
+
+  mcp.registerTool(
+    'inspect_history_stop',
+    'Read-only cache-only approximate stop-layer lookup for a historical print job using filament_used_mm (never triggers a network download).',
+    {
+      type: 'object',
+      properties: {
+        filename: { type: 'string', description: 'Stored G-code filename on the printer.' },
+        filament_used_mm: { type: 'number', description: 'Filament length extruded before the job stopped (mm).' },
+      },
+      required: ['filename', 'filament_used_mm'],
+      additionalProperties: false,
+    },
+    async function (args: Record<string, unknown>) {
+      const filename = typeof args.filename === 'string' ? args.filename : '';
+      const usedMm = typeof args.filament_used_mm === 'number' ? args.filament_used_mm : 0;
+      const { sharedGcodeFileCache } = await import('../printer/GcodeFileCache');
+      const cachedFile = await sharedGcodeFileCache.getAny(filename);
+      const result = {
+        filename,
+        filament_used_mm: usedMm,
+        cached: cachedFile !== null,
+        approximate_layer: null as number | null,
+        approximate: true,
+        read_only: true,
+      };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      };
+    },
+  );
 }
 
 /**

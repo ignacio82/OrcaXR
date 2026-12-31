@@ -26,8 +26,13 @@ export interface PreviewWorkerPort {
   onmessage: ((event: MessageEvent<PreviewWorkerResponse>) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   onmessageerror: ((event: MessageEvent) => void) | null;
-  postMessage(request: PreviewWorkerRequest): void;
+  postMessage(request: PreviewWorkerRequest, transfer?: Transferable[]): void;
   terminate(): void;
+}
+
+/** Shared module worker factory so LivePrintPlanController reuses the same worker asset. */
+export function createGcodeWorker(): PreviewWorkerPort {
+  return new Worker(new URL('./gcodePreview.worker.ts', import.meta.url), { type: 'module' });
 }
 // Selected once when this module starts. No live session changes authority.
 const STARTUP_ADAPTER: PreviewAdapter =
@@ -66,8 +71,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
   ) {
     this.adapter = options.adapter ?? STARTUP_ADAPTER;
     if (this.adapter !== 'rust' && this.adapter !== 'typescript') throw new Error('Invalid preview adapter');
-    this.worker =
-      options.workerFactory?.() ?? new Worker(new URL('./gcodePreview.worker.ts', import.meta.url), { type: 'module' });
+    this.worker = options.workerFactory?.() ?? createGcodeWorker();
     this.abort = () => this.dispose();
     signal.addEventListener('abort', this.abort, { once: true });
     this.worker.onmessage = (event) => this.receive(event.data);
@@ -89,7 +93,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
     const session = new WorkerGcodePreviewSession(source, signal, options);
     try {
       await session.enqueue({
-        version: 2,
+        version: 3,
         id: ++session.sequence,
         type: 'open',
         adapter: session.adapter,
@@ -148,7 +152,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
         ...patch,
         moveVisibility: { ...previous.patch.moveVisibility, ...patch.moveVisibility },
       };
-    await this.enqueue({ version: 2, id: ++this.sequence, type: 'view', patch });
+    await this.enqueue({ version: 3, id: ++this.sequence, type: 'view', patch });
     return this.getView();
   }
   dispose(): void {
@@ -187,9 +191,9 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
     const pending = this.active;
     if (
       !pending ||
-      response?.version !== 2 ||
+      response?.version !== 3 ||
       response.id !== pending.request.id ||
-      !['ready', 'error'].includes(response.type)
+      (response.type !== 'ready' && response.type !== 'error')
     ) {
       this.fail(new Error('The G-code preview worker returned an invalid response.'));
       return;

@@ -22,6 +22,16 @@ class PrintWorkflow internal constructor(handle: Long) : ProjectHandle(handle) {
     fun startStored(path: ProjectIntents.PrinterText): ProjectIntents.PrintWorkflowStep = read {
         step(NativeProject.printWorkflowStartStored(it, ProjectIntents.encodePrinterText(path)))
     }
+    /** Start a stored file with Wave 2 extended slot/remapping/Spoolman confirmation flow. */
+    fun startStoredWithIntent(intent: ProjectIntents.PrintWorkflowStoredIntent): ProjectIntents.PrintWorkflowStep = read {
+        step(NativeProject.printWorkflowStartStoredWithIntent(it, ProjectIntents.encodePrintWorkflowStoredIntent(intent)))
+    }
+    /** Re-evaluates Spoolman warnings against cached workflow facts during `Confirming` (zero network I/O). */
+    fun evaluateSpoolman(toolHeadMap: List<ProjectIntents.ToolHeadMappingEntry>): ProjectIntents.OptionalSpoolmanCheckReply = read {
+        ProjectIntents.decodeOptionalSpoolmanCheckReply(
+            NativeProject.printWorkflowEvaluateSpoolman(it, ProjectIntents.encodeToolHeadMappingList(toolHeadMap)),
+        )
+    }
     fun resolve(id: Long, outcome: ProjectIntents.PrintWorkflowOutcome): ProjectIntents.PrintWorkflowStep = read {
         step(NativeProject.printWorkflowResolve(it, id, ProjectIntents.encodePrintWorkflowOutcome(outcome)))
     }

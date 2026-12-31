@@ -40,6 +40,8 @@ const MAX_JSON_RESPONSE: usize = 2 * 1024 * 1024;
 pub const MAX_TEXT_UNITS: usize = MAX_JSON_RESPONSE;
 const _: () = assert!(MAX_SOCKET_MESSAGE <= MAX_TEXT_UNITS && 2048 < MAX_TEXT_UNITS);
 const MAX_DOWNLOAD: f64 = 256.0 * 1024.0 * 1024.0;
+const MAX_STREAMING_DOWNLOAD: f64 = 2.0 * 1024.0 * 1024.0 * 1024.0;
+const MAX_JSON_BODY_UNITS: usize = 8192;
 const MINIMUM_TRANSFER_BYTES_PER_SECOND: f64 = 256.0 * 1024.0;
 const MAXIMUM_REQUEST_DEADLINE_MS: f64 = 60.0 * 60_000.0;
 const MAX_SOCKET_MESSAGE: usize = 1024 * 1024;
@@ -841,6 +843,8 @@ struct Options {
     headers: Vec<wire::MoonrakerHeader>,
     accept_bare: bool,
     upload: bool,
+    json_body: Option<Vec<u16>>,
+    max_download_bytes: Option<f64>,
     signal: Option<u64>,
 }
 enum Read {
@@ -923,7 +927,23 @@ async fn fetch_with(
             return Err(refuse(Code::InvalidEndpoint, operation));
         }
         moonraker::method_suits(parsed.path(), options.method.as_deref(), operation)?;
-        let timeout_ms = request_deadline(&options.timeout, s.config.request_timeout_ms)?;
+        if let Some(limit) = options.max_download_bytes
+            && (!limit.is_finite() || limit <= 0.0 || limit > MAX_STREAMING_DOWNLOAD)
+        {
+            return Err(refuse(Code::InvalidRequest, "configure_request"));
+        }
+        if let Some(body) = &options.json_body
+            && (options.upload || body.len() > MAX_JSON_BODY_UNITS)
+        {
+            return Err(refuse(Code::InvalidRequest, "configure_request"));
+        }
+        let effective_deadline = match (&options.timeout, options.max_download_bytes) {
+            (wire::MoonrakerDeadline::Default(_), Some(limit)) if limit > MAX_DOWNLOAD => {
+                wire::MoonrakerDeadline::Unbounded(wire::Empty {})
+            }
+            _ => options.timeout.clone(),
+        };
+        let timeout_ms = request_deadline(&effective_deadline, s.config.request_timeout_ms)?;
         if s.active.len() >= MAX_ACTIVE_REQUESTS {
             return Err(refuse(Code::InvalidState, operation));
         }
@@ -1045,6 +1065,11 @@ async fn fetch_inner(
         headers
             .entry(t("accept"))
             .or_insert_with(|| t("application/json"));
+        if !options.upload && options.json_body.is_some() {
+            headers
+                .entry(t("content-type"))
+                .or_insert_with(|| t("application/json"));
+        }
         for header in s.credentials.request_headers() {
             headers.insert(ascii_lower(&header.name), header.value);
         }
@@ -1052,6 +1077,12 @@ async fn fetch_inner(
     };
     let method = options.method.clone().unwrap_or_else(|| t("GET"));
     let upload = options.upload;
+    let json_body = if upload {
+        None
+    } else {
+        options.json_body.clone()
+    };
+    let max_download_bytes = options.max_download_bytes;
     let url = t(url);
     let (fetch, answer) = flow
         .effect(
@@ -1067,8 +1098,18 @@ async fn fetch_inner(
                         .collect(),
                     body: if upload {
                         wire::MoonrakerRequestBody::Upload
+                    } else if json_body.is_some() {
+                        wire::MoonrakerRequestBody::Json
                     } else {
                         wire::MoonrakerRequestBody::None
+                    },
+                    json_body: match json_body {
+                        Some(text) => wire::OptionalPrinterJsonText::Value(text),
+                        None => wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
+                    },
+                    max_download_bytes: match max_download_bytes {
+                        Some(limit) => wire::OptionalFinite::Value(limit),
+                        None => wire::OptionalFinite::Absent(wire::Empty {}),
                     },
                     credentials: if same_origin {
                         wire::MoonrakerCredentialsMode::SameOrigin
@@ -1135,11 +1176,15 @@ async fn fetch_inner(
     let declared = content_length.as_deref().map_or(0.0, utf16_number);
     match read {
         Read::Download => {
-            if declared.is_finite() && declared > MAX_DOWNLOAD {
+            let cap = options
+                .max_download_bytes
+                .unwrap_or(MAX_DOWNLOAD)
+                .min(MAX_STREAMING_DOWNLOAD);
+            if declared.is_finite() && declared > cap {
                 return invalid();
             }
             match read_body(wire::MoonrakerBodyKind::Bytes).await.1 {
-                Answer::Bytes(length) if length > MAX_DOWNLOAD => invalid(),
+                Answer::Bytes(length) if length > cap => invalid(),
                 Answer::Bytes(length) => Ok(Body::Bytes(length)),
                 _ => Err(None),
             }
@@ -1223,6 +1268,8 @@ fn plain() -> Options {
         headers: Vec::new(),
         accept_bare: false,
         upload: false,
+        json_body: None,
+        max_download_bytes: None,
         signal: None,
     }
 }
@@ -2385,6 +2432,11 @@ impl MoonrakerTransport {
         upload: bool,
     ) -> (Options, Option<Vec<u16>>) {
         let signal = self.signal_for(options.signal);
+        let json_body = match &options.json_body {
+            wire::OptionalPrinterJsonText::Value(body) if !upload => Some(body.clone()),
+            _ => None,
+        };
+        let max_download_bytes = read_finite(&options.max_download_bytes);
         (
             Options {
                 method: if upload {
@@ -2396,6 +2448,8 @@ impl MoonrakerTransport {
                 headers: options.headers.clone(),
                 accept_bare: upload || options.accept_bare_envelope,
                 upload,
+                json_body,
+                max_download_bytes,
                 signal,
             },
             read_text(&options.operation).map(<[u16]>::to_vec),

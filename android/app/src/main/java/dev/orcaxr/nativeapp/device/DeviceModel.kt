@@ -67,6 +67,7 @@ data class FilesView(
     val path: String = "",
     val listing: ProjectIntents.PrinterStorageListing? = null,
     val selected: ProjectIntents.PrinterStorageMetadata? = null,
+    val thumbnail: Bitmap? = null,
     val loading: Boolean = false,
 )
 
@@ -642,30 +643,29 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         }.getOrNull()
     }
 
+    private val gcodeCache: dev.orcaxr.core.GcodeFileCache by lazy {
+        dev.orcaxr.core.GcodeFileCache(java.io.File(app.cacheDir, "gcode_twin"))
+    }
+
+    /** Bounded disk cache for streamed Moonraker G-code files (256 MiB LRU). */
+    fun gcodeFileCache(): dev.orcaxr.core.GcodeFileCache = gcodeCache
+
+    /** Re-evaluates Spoolman warnings against cached workflow facts during Confirming (zero network I/O). */
+    fun evaluateSpoolmanForHeadMap(
+        toolHeadMap: List<ProjectIntents.ToolHeadMappingEntry>,
+    ): ProjectIntents.SpoolmanCheckReply? {
+        if (!::workspace.isInitialized) return null
+        return runCatching {
+            (workspace.evaluateSpoolman(toolHeadMap) as? ProjectIntents.OptionalSpoolmanCheckReply.Value)?.value
+        }.getOrNull()
+    }
+
     /** Asks the operator; a send that stops waiting (cancelled, its session ended) withdraws the dialog, sending nothing. */
     private fun confirmSend(
         input: ProjectIntents.PrintWorkflowConfirmation,
         withdrawn: CompletableFuture<Unit>,
     ): CompletableFuture<ProjectIntents.PrintWorkflowDecision> {
-        val spoolmanReply = runCatching {
-            val weights = pendingSendToolWeights
-            if (weights.isEmpty()) return@runCatching null
-            val inventory = workspace.querySpoolmanInventory().get()
-            if (!inventory.available) return@runCatching null
-            val activeId = workspace.active?.let { text(it.id) }
-            val bindings = activeId?.let(::loadSpoolBindings).orEmpty()
-                .map { (tool, spool) -> ProjectIntents.SpoolBinding(tool.toLong(), spool) }
-            val extruderCount = maxOf(1L, (weights.maxOfOrNull { it.toolIndex } ?: 0L) + 1L)
-            dev.orcaxr.core.PrinterTools.evaluateSpoolman(
-                ProjectIntents.SpoolmanCheckRequest(
-                    inventory = inventory,
-                    toolWeights = weights,
-                    bindings = bindings,
-                    extruderCount = extruderCount,
-                    safetyMargin = 1.10,
-                ),
-            )
-        }.getOrNull()
+        val spoolmanReply = (input.spoolmanCheck as? ProjectIntents.OptionalSpoolmanCheckReply.Value)?.value
         val answer = CompletableFuture<ProjectIntents.PrintWorkflowDecision>()
         val alreadyLevels = !input.stored && pendingSendAlreadyLevelsBed
         val alreadyUploaded = if (input.stored) null else pendingSendAlreadyUploadedPath
@@ -897,7 +897,14 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 },
             )
             val sent = try {
-                workspace.send(artifact, progress)
+                val bindings = activePrinterId?.let(::loadSpoolBindings).orEmpty()
+                    .map { (tool, spool) -> ProjectIntents.SpoolBinding(tool.toLong(), spool) }
+                workspace.send(
+                    artifact = artifact,
+                    progress = progress,
+                    spoolmanBindings = bindings,
+                    enableExtendedCapabilities = true,
+                )
             } catch (failure: Exception) {
                 CompletableFuture.failedFuture(failure)
             }
@@ -1002,18 +1009,57 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         val result = exchanges().storage(ProjectIntents.PrinterStorageOperation.Metadata(ProjectIntents.PrinterText(units(path)))).get().result
         failure(result)?.let { failed -> main.post { message = failed } }
         (result as? ProjectIntents.PrinterStorageResult.Metadata)?.let { metadata ->
-            main.post { files = files.copy(selected = metadata.value) }
+            main.post { files = files.copy(selected = metadata.value, thumbnail = null) }
+            val thumb = metadata.value.thumbnails.firstOrNull()
+            if (thumb != null) {
+                val fullPath = text(dev.orcaxr.core.PrinterStorage.thumbnailPath(metadata.value, thumb))
+                if (fullPath.isNotEmpty()) {
+                    val bmp = runCatching {
+                        val bytes = workspace.session.client?.download("/server/files/gcodes/$fullPath")?.result?.get()
+                        bytes?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    }.getOrNull()
+                    if (bmp != null) {
+                        main.post {
+                            if (files.selected?.path == metadata.value.path) {
+                                files = files.copy(thumbnail = bmp)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
     /**
      * "Print this file": the stored file reprinted through the shared print
-     * workflow, as the browser's storage panel does — its confirmation is the
-     * send dialog in its stored-file mode — with the browser's words.
+     * workflow, using Wave 2 `startStoredWithIntent` so slots, head remapping,
+     * and Spoolman checks execute inside Rust.
      */
-    fun printFile(path: String) = work {
+    fun printFile(
+        path: String,
+        scannedUsage: ProjectIntents.GcodeToolUsage? = null,
+        scannedWeights: List<ProjectIntents.ToolWeight> = emptyList(),
+    ) = work {
+        val activePrinterId = workspace.active?.let { text(it.id) }
+        val bindings = activePrinterId?.let(::loadSpoolBindings).orEmpty()
+            .map { (tool, spool) -> ProjectIntents.SpoolBinding(tool.toLong(), spool) }
+        val intent = ProjectIntents.PrintWorkflowStoredIntent(
+            path = units(path),
+            usage = scannedUsage?.let { ProjectIntents.OptionalGcodeToolUsage.Value(it) }
+                ?: ProjectIntents.OptionalGcodeToolUsage.Absent(absent),
+            toolWeights = if (scannedWeights.isNotEmpty()) {
+                ProjectIntents.OptionalToolWeights.Value(scannedWeights)
+            } else {
+                ProjectIntents.OptionalToolWeights.Absent(absent)
+            },
+            spoolmanBindings = if (bindings.isNotEmpty()) {
+                ProjectIntents.OptionalSpoolBindings.Value(bindings)
+            } else {
+                ProjectIntents.OptionalSpoolBindings.Absent(absent)
+            },
+        )
         val started = try {
-            workspace.startStored(path)
+            workspace.startStoredWithIntent(intent)
         } catch (failure: Exception) {
             CompletableFuture.failedFuture(failure)
         }
@@ -1027,6 +1073,146 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /**
+     * Cancel-scan-restart flow for `"Fetch File to Remap"`: cancels the active
+     * unscanned stored confirmation, streams the file through `GcodeFileCache` +
+     * `LivePrintPlanClient` + `ToolUsageScanner`, then re-opens `printFile`
+     * with populated `usage` and `toolWeights`.
+     */
+    fun fetchFileToRemap(path: String) {
+        answerSend(SendDialogView.CANCEL)
+        work {
+            val activePrinterId = workspace.active?.let { text(it.id) } ?: "printer"
+            val cacheKey = "$activePrinterId|$path"
+            main.post { message = "Scanning $path for head assignment..." }
+            val result = runCatching {
+                val metaRes = exchanges().storage(ProjectIntents.PrinterStorageOperation.Metadata(ProjectIntents.PrinterText(units(path)))).get().result
+                val meta = (metaRes as? ProjectIntents.PrinterStorageResult.Metadata)?.value
+                val sizeBytes = (meta?.sizeBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+                val modifiedMs = (meta?.modifiedMs as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+                val cachedFile = if (sizeBytes > 0L) gcodeCache.getFresh(cacheKey, sizeBytes, modifiedMs) else null
+                var usage: ProjectIntents.GcodeToolUsage? = null
+                var summaryJson = ""
+                dev.orcaxr.core.ToolUsageScanner().use { scanner ->
+                    dev.orcaxr.core.LivePrintPlanClient(sizeBytes).use { plan ->
+                        if (cachedFile != null) {
+                            val buf = ByteArray(65_536)
+                            cachedFile.inputStream().use { input ->
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    if (n == 0) continue
+                                    val slice = if (n == buf.size) buf else buf.copyOf(n)
+                                    scanner.append(slice)
+                                    plan.push(buf, n)
+                                }
+                            }
+                        } else {
+                            gcodeCache.openStreamWriter(cacheKey, path, sizeBytes.takeIf { it > 0L }).use { writer ->
+                                val encodedPath = path.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                                workspace.downloadToSink(
+                                    "/server/files/gcodes/$encodedPath",
+                                    dev.orcaxr.core.MoonrakerByteSink { bytes, length ->
+                                        writer.write(bytes, length)
+                                        val slice = if (length == bytes.size) bytes else bytes.copyOf(length)
+                                        scanner.append(slice)
+                                        plan.push(bytes, length)
+                                    },
+                                    dev.orcaxr.core.MoonrakerRequestOptions(
+                                        operation = "scan_stored_file",
+                                        maxDownloadBytes = dev.orcaxr.core.MoonrakerClient.MAX_STREAMING_DOWNLOAD_BYTES,
+                                    ),
+                                ).result.get()
+                                writer.commit(sizeBytes, modifiedMs)
+                            }
+                        }
+                        summaryJson = plan.finishJson()
+                        usage = scanner.finish()
+                    }
+                }
+                val weights = parsePlanToolWeights(summaryJson)
+                usage!! to weights
+            }
+            result.fold(
+                onSuccess = { (usage, weights) -> printFile(path, usage, weights) },
+                onFailure = { err ->
+                    val cause = unwrapFailure(err) ?: err
+                    main.post { message = cause.message ?: "Failed to fetch file for head remapping." }
+                },
+            )
+        }
+    }
+
+    /** Cache-only read-only approximate stop-layer lookup for MCP `inspect_history_stop`. */
+    fun inspectHistoryStopCached(filename: String, filamentUsedMm: Double): Pair<Boolean, Int?> {
+        val activePrinterId = if (::workspace.isInitialized) workspace.active?.let { text(it.id) } ?: "printer" else "printer"
+        val file = gcodeCache.getAny("$activePrinterId|$filename") ?: return false to null
+        val layer = runCatching {
+            dev.orcaxr.core.LivePrintPlanClient(file.length()).use { plan ->
+                val buf = ByteArray(65_536)
+                file.inputStream().use { input ->
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (n > 0) plan.push(buf, n)
+                    }
+                }
+                plan.finishJson()
+                plan.layerAtFilamentMm(filamentUsedMm).takeIf { it > 0 }
+            }
+        }.getOrNull()
+        return true to layer
+    }
+
+    /** Streams a stored file (<= 64 MiB) into `GcodeFileCache` and invokes [onReady] for 3D preview. */
+    fun previewStoredFile(path: String, initialLayer: Int? = null, onReady: ((java.io.File, Int?) -> Unit)? = null) = work {
+        val activePrinterId = workspace.active?.let { text(it.id) } ?: "printer"
+        val cacheKey = "$activePrinterId|$path"
+        val metaRes = exchanges().storage(ProjectIntents.PrinterStorageOperation.Metadata(ProjectIntents.PrinterText(units(path)))).get().result
+        val meta = (metaRes as? ProjectIntents.PrinterStorageResult.Metadata)?.value
+        val sizeBytes = (meta?.sizeBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+        val modifiedMs = (meta?.modifiedMs as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+        if (sizeBytes > dev.orcaxr.core.GcodeFileCache.STATIC_PREVIEW_CAP_BYTES) {
+            main.post { message = "Static 3D preview is limited to files up to 64 MB." }
+            return@work
+        }
+        val cached = if (sizeBytes > 0L) gcodeCache.getFresh(cacheKey, sizeBytes, modifiedMs) else null
+        val file = cached ?: runCatching {
+            gcodeCache.openStreamWriter(cacheKey, path, sizeBytes.takeIf { it > 0L }).use { writer ->
+                val encodedPath = path.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+                workspace.downloadToSink(
+                    "/server/files/gcodes/$encodedPath",
+                    dev.orcaxr.core.MoonrakerByteSink { bytes, length -> writer.write(bytes, length) },
+                    dev.orcaxr.core.MoonrakerRequestOptions(
+                        operation = "preview_stored_file",
+                        maxDownloadBytes = dev.orcaxr.core.GcodeFileCache.STATIC_PREVIEW_CAP_BYTES,
+                    ),
+                ).result.get()
+                writer.commit(sizeBytes, modifiedMs)
+            }
+        }.getOrNull()
+        if (file == null) {
+            main.post { message = "Could not download $path for 3D preview." }
+        } else {
+            main.post {
+                if (onReady != null) onReady(file, initialLayer)
+                else message = "Ready to preview ${file.name}"
+            }
+        }
+    }
+
+    private fun parsePlanToolWeights(summaryJson: String): List<ProjectIntents.ToolWeight> {
+        val obj = runCatching { dev.orcaxr.nativeapp.widget.SimpleJson.parse(summaryJson) as? Map<*, *> }.getOrNull()
+            ?: return emptyList()
+        val arr = obj["perToolFilamentG"] as? List<*> ?: return emptyList()
+        val out = ArrayList<ProjectIntents.ToolWeight>()
+        for (i in arr.indices) {
+            val g = (arr[i] as? Number)?.toDouble() ?: continue
+            if (g.isFinite() && g > 0.0) out.add(ProjectIntents.ToolWeight(i.toLong(), g))
+        }
+        return out
     }
 
     fun deleteFile(path: String) = askFirst(
@@ -1085,6 +1271,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             if (caps?.hasPauseAtLayer == true) add("pause@layer")
             if (caps?.hasU1CameraMonitor == true) add("u1-cam")
         }
+        val cacheStats = gcodeCache.stats()
         return Diagnostics.Printer(
             configured = state.activeId != null,
             connected = state.connected,
@@ -1093,6 +1280,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             subscriptionProfile = "foreground",
             wsAuthMode = workspace.session.client?.wsAuthMode ?: "none",
             activeCameraMechanism = routes.getOrNull(route)?.name?.lowercase(),
+            gcodeCacheBytes = cacheStats.bytes,
+            gcodeCacheEntries = cacheStats.entries,
         )
     }
 

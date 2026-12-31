@@ -339,6 +339,7 @@ pub fn plan(op: &wire::ConsoleOperation) -> wire::ConsolePlan {
             method: units(method),
             operation: units(operation),
             timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+            json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
         })
     };
     match op {

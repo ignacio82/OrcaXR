@@ -86,6 +86,10 @@ object DeviceTools {
                 "capabilities" to capabilitiesMap,
                 "ws_auth_mode" to device.wsAuthMode(),
                 "active_camera_mechanism" to device.activeCameraMechanism(),
+                "eta_s" to (snap?.estimatedRemainingS as? ProjectIntents.OptionalFinite.Value)?.value,
+                "upcoming_tool_changes" to emptyList<Map<String, Any?>>(),
+                "gcode_cache_bytes" to device.gcodeFileCache().stats().bytes,
+                "gcode_cache_entries" to device.gcodeFileCache().stats().entries,
             )
 
             McpToolResult.text(McpJson.stringify(statusMap, indent = 2))
@@ -452,6 +456,37 @@ object DeviceTools {
             )
 
             McpToolResult.text(McpJson.stringify(diag, indent = 2))
+        }
+
+        registry.registerTool(
+            name = "inspect_history_stop",
+            description = "Read-only cache-only approximate stop-layer estimation for a historical print job using filament_used_mm. Never triggers a network download.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "filename" to mapOf("type" to "string", "description" to "Stored G-code filename on the printer."),
+                    "filament_used_mm" to mapOf("type" to "number", "description" to "Filament length extruded before the job stopped (mm)."),
+                ),
+                "required" to listOf("filename", "filament_used_mm"),
+                "additionalProperties" to false,
+            ),
+        ) { args ->
+            val device = context.device
+                ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            val filename = args["filename"] as? String
+                ?: return@registerTool McpToolResult.error("Missing required parameter: filename")
+            val usedMm = (args["filament_used_mm"] as? Number)?.toDouble()
+                ?: return@registerTool McpToolResult.error("Missing required parameter: filament_used_mm")
+            val (cached, approxLayer) = device.inspectHistoryStopCached(filename, usedMm)
+            val payload = mapOf(
+                "filename" to filename,
+                "filament_used_mm" to usedMm,
+                "cached" to cached,
+                "approximate_layer" to approxLayer,
+                "approximate" to true,
+                "read_only" to true,
+            )
+            McpToolResult.text(McpJson.stringify(payload, indent = 2))
         }
     }
 }

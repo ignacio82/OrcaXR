@@ -28,6 +28,8 @@ export interface PrintHistoryPanelPort {
   subscribe(listener: () => void): () => void;
   /** Load one page; `start` is an offset into the printer's own ordering. */
   load(start: number): void | Promise<void>;
+  /** Optional read-only approximate stop-layer inspector for failed/cancelled jobs. */
+  inspectStopLayer?(job: PrintHistoryJob): void | Promise<void>;
 }
 
 const STATUS_COLOR: Readonly<Record<string, string>> = Object.freeze({
@@ -110,7 +112,16 @@ export class PrintHistoryPanel {
     const page = this.port.getPage();
     const state = this.port.getStatus();
     if (this.status) this.status.textContent = state.message ?? '';
-    if (this.totalsLine) this.totalsLine.textContent = describeHistoryTotals(this.port.getTotals());
+    if (this.totalsLine) {
+      const baseTotals = describeHistoryTotals(this.port.getTotals());
+      if (page && page.jobs.length > 0) {
+        const completed = page.jobs.filter((j) => j.status === 'completed').length;
+        const rate = Math.round((completed / page.jobs.length) * 100);
+        this.totalsLine.textContent = `${baseTotals} (${rate}% success across ${page.jobs.length} loaded jobs)`;
+      } else {
+        this.totalsLine.textContent = baseTotals;
+      }
+    }
 
     const list = this.list;
     if (list) {
@@ -185,8 +196,26 @@ export class PrintHistoryPanel {
     const facts = doc.createElement('span');
     facts.dataset.printHistoryFacts = 'true';
     facts.style.cssText = 'font-size:11px;opacity:0.75;';
-    facts.textContent = describeJob(job);
+    const grams = estimatedJobGrams(job);
+    const gramsSuffix = grams !== undefined ? ` (${grams.toFixed(1)} g)` : '';
+    facts.textContent = `${describeJob(job)}${gramsSuffix}`;
     row.appendChild(facts);
+    if (
+      job.fileExists &&
+      job.status !== 'completed' &&
+      job.filamentUsedMm !== undefined &&
+      job.filamentUsedMm > 0 &&
+      this.port.inspectStopLayer
+    ) {
+      const inspectBtn = doc.createElement('button');
+      inspectBtn.type = 'button';
+      inspectBtn.className = 'action-btn';
+      inspectBtn.dataset.printHistoryInspectStop = job.id;
+      inspectBtn.textContent = t('ui.printHistoryPanel.inspectStopLayer', 'Inspect Stop Layer (approx., read-only)');
+      inspectBtn.style.cssText = 'align-self:flex-start;margin-top:2px;font-size:11px;padding:3px 8px;';
+      inspectBtn.addEventListener('click', () => void this.port.inspectStopLayer?.(job));
+      row.appendChild(inspectBtn);
+    }
     // The file is gone from the printer, so "print it again" is not on offer.
     if (!job.fileExists) {
       const missing = doc.createElement('span');
@@ -206,6 +235,24 @@ export class PrintHistoryPanel {
     this.root?.remove();
     this.root = undefined;
   }
+}
+
+/** Computes grams only when both total weight and total length are finite and positive. */
+export function estimatedJobGrams(job: PrintHistoryJob): number | undefined {
+  if (
+    job.filamentUsedMm !== undefined &&
+    job.filamentWeightTotalG !== undefined &&
+    job.filamentTotalMm !== undefined &&
+    Number.isFinite(job.filamentUsedMm) &&
+    Number.isFinite(job.filamentWeightTotalG) &&
+    Number.isFinite(job.filamentTotalMm) &&
+    job.filamentUsedMm > 0 &&
+    job.filamentWeightTotalG > 0 &&
+    job.filamentTotalMm > 0
+  ) {
+    return (job.filamentWeightTotalG * job.filamentUsedMm) / job.filamentTotalMm;
+  }
+  return undefined;
 }
 
 /** One line of facts per job, then when it started in this browser's locale. */

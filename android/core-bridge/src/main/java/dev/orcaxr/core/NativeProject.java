@@ -281,6 +281,8 @@ final class NativeProject {
     static native boolean printWorkflowBusy(long handle);
     static native String printWorkflowRun(long handle, String intent);
     static native String printWorkflowStartStored(long handle, String path);
+    static native String printWorkflowStartStoredWithIntent(long handle, String intent);
+    static native String printWorkflowEvaluateSpoolman(long handle, String toolHeadMap);
     static native String printWorkflowResolve(long handle, long id, String outcome);
     static native String printWorkflowReply(long handle, long id, String text);
     static native String printWorkflowCancel(long handle);

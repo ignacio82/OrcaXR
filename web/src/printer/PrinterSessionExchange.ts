@@ -589,6 +589,7 @@ class ScriptedTransport implements PrinterSessionTransport {
             method: units(options?.method ?? 'GET'),
             operation: units(options?.operation ?? ''),
             timeoutMs: absent,
+            jsonBody: absent,
           },
         },
       },

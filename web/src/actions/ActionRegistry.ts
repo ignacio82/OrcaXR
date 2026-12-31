@@ -656,6 +656,7 @@ function prerequisitesFor(action: ActionDefinition): PrerequisiteId[] {
 const INSPECTOR_MIRRORED = new Set([
   'send_to_printer',
   'view_webcam',
+  'printer_preview_stored_file',
   // The Project page carries Open and Save beside what they act on, the way
   // upstream's Project tab does. Same action, second place to reach it.
   'file_open_project',

@@ -165,6 +165,9 @@ pub(crate) fn command(
         );
         return None;
     }
+    if is_klipper_extended_command(&s[cursor..end]) {
+        return None;
+    }
     let code = scan(s, cursor + 1, end);
     let letter = letter as u8;
     if !code.valid
@@ -275,4 +278,28 @@ pub(crate) fn command(
         cursor = value.end;
     }
     Some(output)
+}
+
+const KLIPPER_EXTENDED_COMMANDS: [&[u8]; 4] = [
+    b"EXCLUDE_OBJECT_DEFINE",
+    b"EXCLUDE_OBJECT_START",
+    b"EXCLUDE_OBJECT_END",
+    b"SET_PRINT_STATS_INFO",
+];
+
+fn is_klipper_extended_command(statement: &[u16]) -> bool {
+    for &cmd in &KLIPPER_EXTENDED_COMMANDS {
+        if statement.len() >= cmd.len()
+            && statement[..cmd.len()]
+                .iter()
+                .zip(cmd.iter())
+                .all(|(&u, &b)| upper(u) == u16::from(b))
+        {
+            let next = statement.get(cmd.len()).copied();
+            if next.is_none() || matches!(next, Some(32 | 9)) {
+                return true;
+            }
+        }
+    }
+    false
 }

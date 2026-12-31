@@ -1768,6 +1768,32 @@ function strictFiniteNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+const KLIPPER_EXTENDED_COMMANDS = [
+  'EXCLUDE_OBJECT_DEFINE',
+  'EXCLUDE_OBJECT_START',
+  'EXCLUDE_OBJECT_END',
+  'SET_PRINT_STATS_INFO',
+] as const;
+
+function isKlipperExtendedCommand(line: string, start: number, end: number): boolean {
+  const len = end - start;
+  for (const cmd of KLIPPER_EXTENDED_COMMANDS) {
+    if (len < cmd.length) continue;
+    let matches = true;
+    for (let i = 0; i < cmd.length; i += 1) {
+      if (asciiUpper(line[start + i]) !== cmd[i]) {
+        matches = false;
+        break;
+      }
+    }
+    if (!matches) continue;
+    if (len === cmd.length) return true;
+    const delim = line.charCodeAt(start + cmd.length);
+    if (delim === 32 || delim === 9) return true;
+  }
+  return false;
+}
+
 function parseCommand(
   line: string,
   source: SourceLocation,
@@ -1803,6 +1829,7 @@ function parseCommand(
     warn('invalid-command', 'Source line does not begin with a valid G-code command');
     return undefined;
   }
+  if (isKlipperExtendedCommand(line, cursor, end)) return undefined;
   const commandNumber = scanNumber(line, cursor + 1, end);
   if (!commandNumber.valid || !Number.isSafeInteger(commandNumber.value) || commandNumber.value < 0) {
     warn('invalid-command', `Command ${letter} has an invalid numeric code`);

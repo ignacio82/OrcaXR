@@ -37,4 +37,11 @@ final class NativeGcode {
     static native String shortTowerVerifyFinish(long handle);
     static native void shortTowerVerifyCancel(long handle);
     static native void shortTowerVerifyClose(long handle);
+    // LivePrintPlan (Wave 2) and unified Live Twin handle pool.
+    static native long twinPlanOpen(long fileSize);
+    static native void twinPlanPush(long handle, byte[] bytes, int length);
+    static native String twinPlanFinish(long handle);
+    static native String twinPlanQueryLive(long handle, long filePosition, double printDurationS, double progress, double speedFactor, String activeToolMapJson);
+    static native int twinPlanLayerAtFilament(long handle, double filamentUsedMm);
+    static native void twinPlanClose(long handle);
 }

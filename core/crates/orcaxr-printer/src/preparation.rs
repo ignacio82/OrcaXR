@@ -289,6 +289,7 @@ pub fn preparation_send(step: &wire::PrintPreparationStep) -> wire::PrinterSend 
             method: units("POST"),
             operation: units("timelapse_enable"),
             timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+            json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
         },
         wire::PrintPreparationStepKind::Leveling => {
             let command = match &step.command {
@@ -308,6 +309,7 @@ pub fn preparation_send(step: &wire::PrintPreparationStep) -> wire::PrinterSend 
                 method: units("POST"),
                 operation: units("bed_leveling"),
                 timeout_ms: wire::OptionalFinite::Value(LEVELING_TIMEOUT_MS),
+                json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
             }
         }
     }
@@ -440,6 +442,22 @@ pub(crate) fn readiness_of(payload: &Value) -> wire::PrintReadiness {
 
 fn safe_name(unit: u16) -> bool {
     matches!(unit, 0x30..=0x39 | 0x41..=0x5a | 0x61..=0x7a | 0x2e | 0x5f | 0x2d)
+}
+
+/// Strict allowlist for unquoted Klipper macro parameter values and remapped
+/// filenames (`SDCARD_PRINT_FILE_WITH_PARAMETERS`): printable ASCII `0x21..=0x7E`
+/// with zero whitespace and none of `# * ; " ' = { } % \`.
+pub fn is_safe_macro_param_value(text: &[u16]) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    text.iter().all(|&u| {
+        (0x21..=0x7e).contains(&u)
+            && !matches!(
+                u as u8,
+                b'#' | b'*' | b';' | b'"' | b'\'' | b'=' | b'{' | b'}' | b'%' | b'\\'
+            )
+    })
 }
 /// `sanitizeGcodeFilename`: the last path segment, its extension replaced by
 /// `.gcode`, runs of characters Klipper refuses as `_`, no leading `_` or `.`,

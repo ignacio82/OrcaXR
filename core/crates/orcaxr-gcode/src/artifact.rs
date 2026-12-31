@@ -344,7 +344,9 @@ struct Statements {
 }
 
 /// The longest statement kept, as long as a preview session's metadata may be.
-pub const MAX_STATEMENT_BYTES: usize = crate::layout::MAX_METADATA_BYTES;
+pub const MAX_STATEMENT_BYTES: usize = 8_388_608;
+#[cfg(feature = "full")]
+const _: () = assert!(MAX_STATEMENT_BYTES == crate::layout::MAX_METADATA_BYTES);
 const STATEMENTS: [&[u8]; 2] = [COLOURS, MATERIALS];
 
 impl Statements {

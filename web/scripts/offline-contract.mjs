@@ -49,7 +49,7 @@ assert.match(staticWorker, /SKIP_WAITING/, 'static updates must use the unsaved-
 assert.doesNotMatch(staticWorker, /precacheShell\(\)\.then/, 'install must not activate an update automatically');
 const preview = JSON.parse(await readFile(join(root, 'dist', 'core-preview-assets.json'), 'utf8'));
 assert.equal(preview.schemaVersion, 1);
-assert.equal(preview.workerProtocol, 2);
+assert.equal(preview.workerProtocol, 3);
 assert.ok(preview.assets.every((asset) => !asset.startsWith('core-project/')));
 assert.ok(preview.assets.every((asset) => !asset.startsWith('core-cad/')));
 assert.ok(preview.assets.some((asset) => /projectArchive\.worker-.*\.js$/.test(asset)));

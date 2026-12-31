@@ -85,6 +85,7 @@ export async function answerConsolePlan(operation: ProjectConsoleOperationWire):
           method: units(options?.method ?? 'GET'),
           operation: units(options?.operation ?? ''),
           timeoutMs: absent,
+          jsonBody: absent,
         },
       };
       throw new Error('sent');

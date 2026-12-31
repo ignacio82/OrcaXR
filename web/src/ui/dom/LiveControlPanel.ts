@@ -9,11 +9,13 @@
 
 import type { PrinterCapabilities, PrintJobSnapshot } from '../../printer/PrintJobStatus';
 import type { LiveMachineControlCommand } from '../../printer/PrinterSessionController';
+import type { LivePlanQueryResult } from '../../printer/LivePrintPlanController';
 import { t } from '../../l10n/t';
 
 export interface LiveControlPanelPort {
   getSnapshot(): PrintJobSnapshot | null;
   getCapabilities(): PrinterCapabilities | null;
+  getLivePlanTelemetry?(): LivePlanQueryResult | null;
   subscribe(listener: () => void): () => void;
   submitControl(command: LiveMachineControlCommand): Promise<void>;
   /** Prompt/dialog entry point when invoked externally via action registry. */
@@ -47,6 +49,7 @@ export class LiveControlPanel {
   private pauseClearBtn?: HTMLButtonElement;
   private pauseDialog?: HTMLDialogElement;
   private pauseLayerInput?: HTMLInputElement;
+  private planTelemetryBox?: HTMLElement;
   private unsubscribe?: () => void;
   private disposed = false;
   private selectedHeadIndex = 0;
@@ -253,7 +256,15 @@ export class LiveControlPanel {
       }
     });
 
-    root.append(firmwareHint, headsStrip, headsDetails, slidersBox, lightRow, pauseRow, pauseDialog);
+    // Live plan ETA & upcoming tool changes telemetry strip
+    const planTelemetryBox = doc.createElement('div');
+    planTelemetryBox.dataset.liveControlPlanTelemetry = 'true';
+    planTelemetryBox.hidden = true;
+    planTelemetryBox.style.cssText =
+      'display:flex;flex-direction:column;gap:4px;padding:6px 8px;border-radius:var(--radius-sm,6px);' +
+      'font-size:11px;background:var(--oxr-surface);border:1px solid var(--oxr-stroke);';
+
+    root.append(firmwareHint, headsStrip, headsDetails, planTelemetryBox, slidersBox, lightRow, pauseRow, pauseDialog);
     this.container.replaceChildren(root);
 
     this.root = root;
@@ -261,6 +272,7 @@ export class LiveControlPanel {
     this.headsStrip = headsStrip;
     this.headsDetails = headsDetails;
     this.headsDetailBody = headsDetailBody;
+    this.planTelemetryBox = planTelemetryBox;
     this.speedSlider = speedSlider.control;
     this.fanSlider = fanSlider.control;
     this.bedSlider = bedSlider.control;
@@ -393,6 +405,52 @@ export class LiveControlPanel {
           targetC,
           targetC <= 0 ? t('ui.liveControlPanel.tempOff', 'Off') : `${Math.round(targetC)} °C`,
         );
+      }
+    }
+
+    if (this.planTelemetryBox) {
+      const plan = this.port.getLivePlanTelemetry?.() ?? null;
+      const hasEta = plan !== null && plan.etaS !== null && plan.etaSource !== 'none';
+      const hasChanges = plan !== null && plan.upcomingToolChanges.length > 0;
+      this.planTelemetryBox.hidden = !hasEta && !hasChanges;
+      if (hasEta || hasChanges) {
+        const doc = this.planTelemetryBox.ownerDocument;
+        const rows: HTMLElement[] = [];
+        if (hasEta && plan.etaS !== null) {
+          const etaRow = doc.createElement('div');
+          etaRow.dataset.liveControlPlanEta = plan.etaSource;
+          etaRow.style.cssText = 'display:flex;justify-content:space-between;gap:8px;align-items:center;';
+          const label = doc.createElement('span');
+          label.style.cssText = 'color:var(--oxr-text-muted);';
+          label.textContent = t('ui.liveControlPanel.etaSource', 'ETA ({source})', { source: plan.etaSource });
+          const val = doc.createElement('span');
+          val.style.cssText = 'font-weight:600;';
+          const mins = Math.max(0, Math.round(plan.etaS / 60));
+          const h = Math.floor(mins / 60);
+          const m = mins % 60;
+          val.textContent = h > 0 ? `${h}h ${m}m` : `${m}m`;
+          etaRow.append(label, val);
+          rows.push(etaRow);
+        }
+        if (hasChanges) {
+          const changesRow = doc.createElement('div');
+          changesRow.dataset.liveControlUpcomingChanges = 'true';
+          changesRow.style.cssText =
+            'display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--oxr-text-muted);';
+          const prefix = doc.createElement('span');
+          prefix.textContent = t('ui.liveControlPanel.upcomingHeads', 'Next:');
+          changesRow.append(prefix);
+          for (const change of plan.upcomingToolChanges.slice(0, 3)) {
+            const chip = doc.createElement('span');
+            chip.style.cssText =
+              'padding:1px 6px;border-radius:999px;border:1px solid var(--oxr-stroke);color:var(--oxr-text);';
+            const etaPart = change.etaS !== null ? ` (~${Math.max(1, Math.round(change.etaS / 60))}m)` : '';
+            chip.textContent = `T${change.physicalHead + 1} L${change.layer}${etaPart}`;
+            changesRow.append(chip);
+          }
+          rows.push(changesRow);
+        }
+        this.planTelemetryBox.replaceChildren(...rows);
       }
     }
 

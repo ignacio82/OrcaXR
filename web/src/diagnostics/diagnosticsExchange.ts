@@ -102,6 +102,8 @@ function readInput(value: unknown): DiagnosticsInput {
       ['subscriptionProfile', 'text', false],
       ['wsAuthMode', 'text', false],
       ['activeCameraMechanism', 'text', false],
+      ['gcodeCacheBytes', 'number', false],
+      ['gcodeCacheEntries', 'number', false],
     ]);
   read.capabilities = section(value.capabilities, [
     ['actionCount', 'number', true],

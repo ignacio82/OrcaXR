@@ -516,6 +516,7 @@ fn gcode_send(script: &str, operation: &str) -> wire::PrinterSend {
         method: units("POST"),
         operation: units(operation),
         timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+        json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
     }
 }
 

@@ -1,10 +1,23 @@
 import { t } from '../../l10n/t';
 import type { PrintStartOptionId } from '../../printer/PrintStartOptions';
+import type { ToolHeadMappingEntry } from '../../printer/PrintJobStatus';
+import type { ToolMappingReport } from '../../printer/PrintToolMapping';
 import { printOverwriteLabel } from '../PrintSubmissionLabels';
+import type {
+  PrintWorkflowConfirmation,
+  PrintWorkflowDecision,
+  PrintWorkflowSpoolmanCheck,
+} from '../../printer/PrintWorkflowController';
+import { askHeadAssignment } from './HeadAssignmentDialog';
 
-import type { PrintWorkflowConfirmation, PrintWorkflowDecision } from '../../printer/PrintWorkflowController';
 export type PrintSubmissionDialogInput = PrintWorkflowConfirmation;
 export type PrintSubmissionDecision = PrintWorkflowDecision;
+
+export interface PrintSubmissionDialogHooks {
+  readonly validateHeadMap?: (map: readonly ToolHeadMappingEntry[]) => ToolMappingReport;
+  readonly evaluateSpoolman?: (map: readonly ToolHeadMappingEntry[]) => PrintWorkflowSpoolmanCheck | undefined;
+  readonly onFetchFileToRemap?: (filename: string) => void;
+}
 
 /**
  * Confirm exactly what is about to be sent, and whether the printer should
@@ -19,6 +32,7 @@ export type PrintSubmissionDecision = PrintWorkflowDecision;
 export function askPrintSubmission(
   input: PrintSubmissionDialogInput,
   signal?: AbortSignal,
+  hooks?: PrintSubmissionDialogHooks,
 ): Promise<PrintSubmissionDecision> {
   if (signal?.aborted) return Promise.resolve({ choice: 'cancel' });
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -71,28 +85,90 @@ export function askPrintSubmission(
     body.append(row);
   }
 
+  let activeToolHeadMap: readonly ToolHeadMappingEntry[] | undefined = input.toolHeadMap;
+  let activeMappingBlockers: readonly string[] = input.mappingBlockers ?? [];
+  let activeMappingWarnings: readonly string[] = input.warnings;
+  let activeSpoolmanWarnings: readonly string[] = input.spoolmanWarnings ?? [];
+  let activeRequiresSpoolmanAck = Boolean(input.requiresSpoolmanConfirmation);
+
   const notices = document.createElement('div');
   notices.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-  for (const message of input.blockers) notices.append(notice(message, true));
-  for (const message of input.warnings) notices.append(notice(message, false));
-  for (const message of input.spoolmanWarnings ?? []) notices.append(notice(message, false));
 
   let spoolmanAckInput: HTMLInputElement | undefined;
-  let spoolmanAckRow: HTMLLabelElement | undefined;
-  if (input.requiresSpoolmanConfirmation) {
-    spoolmanAckRow = document.createElement('label');
-    spoolmanAckRow.dataset.spoolmanAck = 'true';
-    spoolmanAckRow.style.cssText = 'display:flex;gap:8px;align-items:center;cursor:pointer;';
-    spoolmanAckInput = document.createElement('input');
-    spoolmanAckInput.type = 'checkbox';
-    spoolmanAckInput.checked = false;
-    const ackText = document.createElement('span');
-    ackText.textContent = t(
-      'ui.printSubmissionDialog.spoolmanDeficitAck',
-      'Start print despite Spoolman filament deficit warning',
-    );
-    spoolmanAckRow.append(spoolmanAckInput, ackText);
-    notices.append(spoolmanAckRow);
+  const renderNotices = () => {
+    notices.textContent = '';
+    for (const message of input.blockers) notices.append(notice(message, true));
+    for (const message of activeMappingBlockers) notices.append(notice(message, true));
+    for (const message of activeMappingWarnings) notices.append(notice(message, false));
+    for (const message of activeSpoolmanWarnings) notices.append(notice(message, false));
+    if (activeRequiresSpoolmanAck) {
+      const spoolmanAckRow = document.createElement('label');
+      spoolmanAckRow.dataset.spoolmanAck = 'true';
+      spoolmanAckRow.style.cssText = 'display:flex;gap:8px;align-items:center;cursor:pointer;';
+      const prevChecked = spoolmanAckInput?.checked ?? false;
+      spoolmanAckInput = document.createElement('input');
+      spoolmanAckInput.type = 'checkbox';
+      spoolmanAckInput.checked = prevChecked;
+      spoolmanAckInput.onchange = () => updateStartButtonState();
+      const ackText = document.createElement('span');
+      ackText.textContent = t(
+        'ui.printSubmissionDialog.spoolmanDeficitAck',
+        'Start print despite Spoolman filament deficit warning',
+      );
+      spoolmanAckRow.append(spoolmanAckInput, ackText);
+      notices.append(spoolmanAckRow);
+    } else {
+      spoolmanAckInput = undefined;
+    }
+  };
+  renderNotices();
+
+  // Optional Wave 2 head-assignment controls (or Fetch File to Remap on unscanned stored files).
+  const headAssignRow = document.createElement('div');
+  headAssignRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;';
+  if (input.usage && input.slots && input.slots.length > 0 && hooks?.validateHeadMap) {
+    const assignBtn = document.createElement('button');
+    assignBtn.type = 'button';
+    assignBtn.dataset.printSubmissionAssignHeads = 'true';
+    assignBtn.textContent = t('ui.printSubmissionDialog.assignHeads', 'Assign File Materials to Printer Heads');
+    assignBtn.style.cssText =
+      'min-height:40px;padding:8px 12px;border-radius:8px;cursor:pointer;color:inherit;' +
+      'border:1px solid var(--oxr-stroke);background:var(--oxr-surface);';
+    assignBtn.onclick = async () => {
+      const updated = await askHeadAssignment({
+        usage: input.usage!,
+        slots: input.slots!,
+        initialMap: activeToolHeadMap ?? [],
+        validate: hooks.validateHeadMap!,
+        evaluateSpoolman: hooks.evaluateSpoolman,
+      });
+      if (!updated) return;
+      activeToolHeadMap = updated;
+      const rep = hooks.validateHeadMap!(updated);
+      activeMappingBlockers = rep.blockers.map((b) => b.message);
+      activeMappingWarnings = rep.warnings.map((w) => w.message);
+      const spool = hooks.evaluateSpoolman?.(updated);
+      if (spool) {
+        activeSpoolmanWarnings = spool.warnings.map((w) => w.message);
+        activeRequiresSpoolmanAck = spool.requiresConfirmation;
+      }
+      renderNotices();
+      updateStartButtonState();
+    };
+    headAssignRow.append(assignBtn);
+  } else if (input.mode === 'stored' && !input.usage && hooks?.onFetchFileToRemap) {
+    const fetchBtn = document.createElement('button');
+    fetchBtn.type = 'button';
+    fetchBtn.dataset.printSubmissionFetchToRemap = 'true';
+    fetchBtn.textContent = t('ui.printSubmissionDialog.fetchFileToRemap', 'Fetch File to Remap');
+    fetchBtn.style.cssText =
+      'min-height:40px;padding:8px 12px;border-radius:8px;cursor:pointer;color:inherit;' +
+      'border:1px solid var(--oxr-stroke);background:var(--oxr-surface);';
+    fetchBtn.onclick = () => {
+      hooks.onFetchFileToRemap!(input.filename);
+      finish({ choice: 'cancel' });
+    };
+    headAssignRow.append(fetchBtn);
   }
 
   // What the machine can do around this print. Unavailable entries stay on
@@ -179,7 +255,12 @@ export function askPrintSubmission(
       finish(
         choice === 'cancel'
           ? { choice }
-          : { choice, overwrite: overwrite.checked && !overwrite.disabled, startOptions: chosenOptions() },
+          : {
+              choice,
+              overwrite: overwrite.checked && !overwrite.disabled,
+              startOptions: chosenOptions(),
+              ...(activeToolHeadMap ? { toolHeadMap: activeToolHeadMap } : {}),
+            },
       );
     buttons.push(button);
     return button;
@@ -194,8 +275,8 @@ export function askPrintSubmission(
       : 'Store the file and immediately start printing it',
   );
   const updateStartButtonState = () => {
-    const blocked = input.blockers.length > 0;
-    const needsSpoolAck = Boolean(input.requiresSpoolmanConfirmation && !spoolmanAckInput?.checked);
+    const blocked = input.blockers.length > 0 || activeMappingBlockers.length > 0;
+    const needsSpoolAck = Boolean(activeRequiresSpoolmanAck && !spoolmanAckInput?.checked);
     startButton.disabled = blocked || needsSpoolAck;
     startButton.style.opacity = startButton.disabled ? '0.5' : '1';
     startButton.style.cursor = startButton.disabled ? 'not-allowed' : 'pointer';
@@ -221,6 +302,7 @@ export function askPrintSubmission(
   actions.append(make('Cancel', 'cancel', false, 'Send nothing'));
 
   dialog.append(title, body, notices);
+  if (headAssignRow.childElementCount > 0) dialog.append(headAssignRow);
   if ((input.startOptions?.length ?? 0) > 0) dialog.append(optionsBox);
   if (input.mode !== 'stored') dialog.append(overwriteLabel);
   dialog.append(actions);

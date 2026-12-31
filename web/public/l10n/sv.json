@@ -93,6 +93,7 @@
   "ui.changeModelColors.reset": "Återställ",
   "ui.changeModelColors.undo": "Ångra",
   "ui.generatedSettingsPanel.detailLevel": "Detaljnivå",
+  "ui.headAssignmentDialog.cancel": "Avbryt",
   "ui.liveControlPanel.cancel": "Avbryt",
   "ui.liveControlPanel.clearPause": "Rensa",
   "ui.printJobPanel.cancelPrintInstead": "Avbryt utskrift",

@@ -218,6 +218,7 @@ object OrcaActionGlyphs {
         "printer_pause_after_layer" to OrcaActionGlyph(R.drawable.ic_symbol_pause_circle),
         "printer_browse_storage" to OrcaActionGlyph(R.drawable.ic_symbol_folder),
         "printer_print_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_play_circle),
+        "printer_preview_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_visibility),
         "printer_rename_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_edit),
         "printer_download_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_download),
         "printer_delete_stored_file" to OrcaActionGlyph(R.drawable.ic_symbol_delete),

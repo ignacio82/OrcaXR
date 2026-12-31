@@ -535,6 +535,8 @@ export class MoonrakerTransportRecorder {
         headers: [...new Headers(init.headers)].map(([name, value]) => ({ name: units(name), value: units(value) })),
         body,
         credentials: init.credentials === 'same-origin' ? 'sameOrigin' : 'omit',
+        jsonBody: absent,
+        maxDownloadBytes: absent,
       },
     });
     this.fetchSignals.set(id, init.signal ?? undefined);

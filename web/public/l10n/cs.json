@@ -94,6 +94,7 @@
   "ui.changeModelColors.reset": "Výchozí",
   "ui.changeModelColors.undo": "Zpět",
   "ui.generatedSettingsPanel.detailLevel": "Úroveň detailu",
+  "ui.headAssignmentDialog.cancel": "Zrušit",
   "ui.liveControlPanel.cancel": "Zrušit",
   "ui.liveControlPanel.clearPause": "Vymazat",
   "ui.liveControlPanel.layerNumberLabel": "Číslo vrstvy",

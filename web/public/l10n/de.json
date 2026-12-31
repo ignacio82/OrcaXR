@@ -104,6 +104,7 @@
   "ui.changeModelColors.reset": "Zurücksetzen",
   "ui.changeModelColors.undo": "Rückgängig machen",
   "ui.generatedSettingsPanel.detailLevel": "Detailgrad",
+  "ui.headAssignmentDialog.cancel": "Abbrechen",
   "ui.liveControlPanel.cancel": "Abbrechen",
   "ui.liveControlPanel.clearPause": "Löschen",
   "ui.liveControlPanel.layerNumberLabel": "Schichtnummer",

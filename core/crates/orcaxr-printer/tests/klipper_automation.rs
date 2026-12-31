@@ -188,6 +188,7 @@ fn spoolman_parses_inventory_extracts_gcode_weights_and_flags_deficits_and_unmap
         }],
         extruder_count: 4,
         safety_margin: 1.10,
+        tool_head_map: wire::OptionalToolHeadMappingList::Absent(wire::Empty {}),
     });
     assert!(reply.requires_confirmation);
     assert!(
@@ -213,6 +214,7 @@ fn spoolman_parses_inventory_extracts_gcode_weights_and_flags_deficits_and_unmap
         bindings: Vec::new(),
         extruder_count: 1,
         safety_margin: 1.10,
+        tool_head_map: wire::OptionalToolHeadMappingList::Absent(wire::Empty {}),
     });
     assert!(single.requires_confirmation);
     assert_eq!(single.warnings.len(), 1);

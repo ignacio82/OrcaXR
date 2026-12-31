@@ -1358,6 +1358,12 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     start_stored(path) {
       return call("printWorkflowStartStored", this.handle, path);
     }
+    start_stored_with_intent(intent) {
+      return call("printWorkflowStartStoredWithIntent", this.handle, intent);
+    }
+    evaluate_spoolman(toolHeadMap) {
+      return call("printWorkflowEvaluateSpoolman", this.handle, toolHeadMap);
+    }
     resolve(id, outcome) {
       return call("printWorkflowResolve", this.handle, id, outcome);
     }

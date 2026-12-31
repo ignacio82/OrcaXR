@@ -135,23 +135,23 @@
     "catalog": {
       "targets": {
         "androidFlat": {
-          "implemented": 236,
+          "implemented": 237,
           "unavailable": 4
         },
         "androidXr": {
-          "implemented": 236,
+          "implemented": 237,
           "unavailable": 4
         },
         "webDom": {
-          "implemented": 235,
+          "implemented": 236,
           "unavailable": 5
         },
         "webXr": {
-          "implemented": 209,
-          "unavailable": 31
+          "implemented": 211,
+          "unavailable": 30
         }
       },
-      "total": 240
+      "total": 241
     },
     "upstreamMapped": {
       "absentByTarget": {

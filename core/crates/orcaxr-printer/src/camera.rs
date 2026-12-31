@@ -241,6 +241,7 @@ pub fn list_plan() -> wire::PrinterSend {
         method: units("GET"),
         operation: units("list_webcams"),
         timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+        json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
     }
 }
 

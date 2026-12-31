@@ -102,6 +102,7 @@
   "ui.changeModelColors.reset": "Reimposta",
   "ui.changeModelColors.undo": "Annulla",
   "ui.generatedSettingsPanel.detailLevel": "Livello di dettaglio",
+  "ui.headAssignmentDialog.cancel": "Annulla",
   "ui.liveControlPanel.cancel": "Annulla",
   "ui.liveControlPanel.clearPause": "Cancella",
   "ui.liveControlPanel.layerNumberLabel": "Numero dello strato",

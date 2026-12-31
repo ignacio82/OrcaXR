@@ -11697,6 +11697,25 @@ pub type ToolIndices = Vec<Counter>;
 fn read_tool_indices(v: &Value) -> Result<ToolIndices, InvalidIntent> {
     list(v, 0, 64)?.iter().map(read_counter).collect()
 }
+pub type FiniteList = Vec<Finite>;
+fn read_finite_list(v: &Value) -> Result<FiniteList, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_finite).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalFiniteList {
+    Absent(Empty),
+    Value(FiniteList),
+}
+fn read_optional_finite_list(v: &Value) -> Result<OptionalFiniteList, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalFiniteList::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalFiniteList::Value(read_finite_list(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GcodeToolUsage {
@@ -11705,6 +11724,9 @@ pub struct GcodeToolUsage {
     pub declared_colors: TextList,
     pub declared_materials: TextList,
     pub declared_support_flags: TextList,
+    pub nozzle_diameters_mm: OptionalFiniteList,
+    pub no_sparse_layers: OptionalFlag,
+    pub prime_tower_tool_slot: OptionalCounter,
 }
 fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
     let object = fields(
@@ -11715,6 +11737,9 @@ fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
             "declaredColors",
             "declaredMaterials",
             "declaredSupportFlags",
+            "nozzleDiametersMm",
+            "noSparseLayers",
+            "primeTowerToolSlot",
         ],
         false,
     )?;
@@ -11724,6 +11749,9 @@ fn read_gcode_tool_usage(v: &Value) -> Result<GcodeToolUsage, InvalidIntent> {
         declared_colors: read_text_list(&object["declaredColors"])?,
         declared_materials: read_text_list(&object["declaredMaterials"])?,
         declared_support_flags: read_text_list(&object["declaredSupportFlags"])?,
+        nozzle_diameters_mm: read_optional_finite_list(&object["nozzleDiametersMm"])?,
+        no_sparse_layers: read_optional_flag(&object["noSparseLayers"])?,
+        prime_tower_tool_slot: read_optional_counter(&object["primeTowerToolSlot"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -11735,6 +11763,8 @@ pub struct MoonrakerFilamentSlot {
     pub material_raw: OptionalText,
     pub sub_type: OptionalText,
     pub vendor: EditText,
+    pub present: OptionalFlag,
+    pub nozzle_diameter_mm: OptionalFinite,
 }
 fn read_moonraker_filament_slot(v: &Value) -> Result<MoonrakerFilamentSlot, InvalidIntent> {
     let object = fields(
@@ -11746,6 +11776,8 @@ fn read_moonraker_filament_slot(v: &Value) -> Result<MoonrakerFilamentSlot, Inva
             "materialRaw",
             "subType",
             "vendor",
+            "present",
+            "nozzleDiameterMm",
         ],
         false,
     )?;
@@ -11756,6 +11788,8 @@ fn read_moonraker_filament_slot(v: &Value) -> Result<MoonrakerFilamentSlot, Inva
         material_raw: read_optional_text(&object["materialRaw"])?,
         sub_type: read_optional_text(&object["subType"])?,
         vendor: read_edit_text(&object["vendor"])?,
+        present: read_optional_flag(&object["present"])?,
+        nozzle_diameter_mm: read_optional_finite(&object["nozzleDiameterMm"])?,
     })
 }
 pub type MoonrakerFilamentSlots = Vec<MoonrakerFilamentSlot>;
@@ -11808,6 +11842,10 @@ pub enum ToolMappingNoticeCode {
     MaterialMismatch,
     ColorMismatch,
     SlotsUnknown,
+    NozzleMismatch,
+    NozzleMetadataUnavailable,
+    DuplicateHead,
+    SupportMismatch,
 }
 fn read_tool_mapping_notice_code(v: &Value) -> Result<ToolMappingNoticeCode, InvalidIntent> {
     match v.as_str() {
@@ -11815,6 +11853,10 @@ fn read_tool_mapping_notice_code(v: &Value) -> Result<ToolMappingNoticeCode, Inv
         Some("materialMismatch") => Ok(ToolMappingNoticeCode::MaterialMismatch),
         Some("colorMismatch") => Ok(ToolMappingNoticeCode::ColorMismatch),
         Some("slotsUnknown") => Ok(ToolMappingNoticeCode::SlotsUnknown),
+        Some("nozzleMismatch") => Ok(ToolMappingNoticeCode::NozzleMismatch),
+        Some("nozzleMetadataUnavailable") => Ok(ToolMappingNoticeCode::NozzleMetadataUnavailable),
+        Some("duplicateHead") => Ok(ToolMappingNoticeCode::DuplicateHead),
+        Some("supportMismatch") => Ok(ToolMappingNoticeCode::SupportMismatch),
         _ => Err(InvalidIntent),
     }
 }
@@ -11845,12 +11887,16 @@ fn read_tool_mapping_notices(v: &Value) -> Result<ToolMappingNotices, InvalidInt
 pub struct ToolMappingRequest {
     pub usage: GcodeToolUsage,
     pub slots: OptionalMoonrakerFilamentSlots,
+    pub tool_head_map: OptionalToolHeadMappingList,
+    pub u1_strict: OptionalFlag,
 }
 fn read_tool_mapping_request(v: &Value) -> Result<ToolMappingRequest, InvalidIntent> {
-    let object = fields(v, &["usage", "slots"], false)?;
+    let object = fields(v, &["usage", "slots", "toolHeadMap", "u1Strict"], false)?;
     Ok(ToolMappingRequest {
         usage: read_gcode_tool_usage(&object["usage"])?,
         slots: read_optional_moonraker_filament_slots(&object["slots"])?,
+        tool_head_map: read_optional_tool_head_mapping_list(&object["toolHeadMap"])?,
+        u1_strict: read_optional_flag(&object["u1Strict"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12024,6 +12070,27 @@ fn read_print_preparation_plan(v: &Value) -> Result<PrintPreparationPlan, Invali
         _ => Err(InvalidIntent),
     }
 }
+pub type PrinterJsonText = Vec<Unit>;
+fn read_printer_json_text(v: &Value) -> Result<PrinterJsonText, InvalidIntent> {
+    list(v, 0, 8192)?.iter().map(read_unit).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalPrinterJsonText {
+    Absent(Empty),
+    Value(PrinterJsonText),
+}
+fn read_optional_printer_json_text(v: &Value) -> Result<OptionalPrinterJsonText, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalPrinterJsonText::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalPrinterJsonText::Value(read_printer_json_text(
+            value,
+        )?)),
+        _ => Err(InvalidIntent),
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrinterSend {
@@ -12031,14 +12098,20 @@ pub struct PrinterSend {
     pub method: EditText,
     pub operation: EditText,
     pub timeout_ms: OptionalFinite,
+    pub json_body: OptionalPrinterJsonText,
 }
 fn read_printer_send(v: &Value) -> Result<PrinterSend, InvalidIntent> {
-    let object = fields(v, &["path", "method", "operation", "timeoutMs"], false)?;
+    let object = fields(
+        v,
+        &["path", "method", "operation", "timeoutMs", "jsonBody"],
+        false,
+    )?;
     Ok(PrinterSend {
         path: read_edit_text(&object["path"])?,
         method: read_edit_text(&object["method"])?,
         operation: read_edit_text(&object["operation"])?,
         timeout_ms: read_optional_finite(&object["timeoutMs"])?,
+        json_body: read_optional_printer_json_text(&object["jsonBody"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -12276,6 +12349,176 @@ fn read_optional_short_prime_tower_verification(
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ToolWeight {
+    pub tool_index: Counter,
+    pub weight_g: Finite,
+}
+fn read_tool_weight(v: &Value) -> Result<ToolWeight, InvalidIntent> {
+    let object = fields(v, &["toolIndex", "weightG"], false)?;
+    Ok(ToolWeight {
+        tool_index: read_counter(&object["toolIndex"])?,
+        weight_g: read_finite(&object["weightG"])?,
+    })
+}
+pub type ToolWeights = Vec<ToolWeight>;
+fn read_tool_weights(v: &Value) -> Result<ToolWeights, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_tool_weight).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalToolWeights {
+    Absent(Empty),
+    Value(ToolWeights),
+}
+fn read_optional_tool_weights(v: &Value) -> Result<OptionalToolWeights, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalToolWeights::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalToolWeights::Value(read_tool_weights(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolBinding {
+    pub tool_index: Counter,
+    pub spool_id: Counter,
+}
+fn read_spool_binding(v: &Value) -> Result<SpoolBinding, InvalidIntent> {
+    let object = fields(v, &["toolIndex", "spoolId"], false)?;
+    Ok(SpoolBinding {
+        tool_index: read_counter(&object["toolIndex"])?,
+        spool_id: read_counter(&object["spoolId"])?,
+    })
+}
+pub type SpoolBindings = Vec<SpoolBinding>;
+fn read_spool_bindings(v: &Value) -> Result<SpoolBindings, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_spool_binding).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalSpoolBindings {
+    Absent(Empty),
+    Value(SpoolBindings),
+}
+fn read_optional_spool_bindings(v: &Value) -> Result<OptionalSpoolBindings, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalSpoolBindings::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalSpoolBindings::Value(read_spool_bindings(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SpoolmanWarningKind {
+    Deficit,
+    UnmappedHead,
+    ArchivedSpool,
+    MissingSpool,
+}
+fn read_spoolman_warning_kind(v: &Value) -> Result<SpoolmanWarningKind, InvalidIntent> {
+    match v.as_str() {
+        Some("deficit") => Ok(SpoolmanWarningKind::Deficit),
+        Some("unmappedHead") => Ok(SpoolmanWarningKind::UnmappedHead),
+        Some("archivedSpool") => Ok(SpoolmanWarningKind::ArchivedSpool),
+        Some("missingSpool") => Ok(SpoolmanWarningKind::MissingSpool),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanWarning {
+    pub kind: SpoolmanWarningKind,
+    pub tool_index: Counter,
+    pub spool_id: OptionalCounter,
+    pub spool_name: OptionalText,
+    pub material: OptionalText,
+    pub required_weight_g: Finite,
+    pub remaining_weight_g: OptionalFinite,
+    pub message: EditText,
+}
+fn read_spoolman_warning(v: &Value) -> Result<SpoolmanWarning, InvalidIntent> {
+    let object = fields(
+        v,
+        &[
+            "kind",
+            "toolIndex",
+            "spoolId",
+            "spoolName",
+            "material",
+            "requiredWeightG",
+            "remainingWeightG",
+            "message",
+        ],
+        false,
+    )?;
+    Ok(SpoolmanWarning {
+        kind: read_spoolman_warning_kind(&object["kind"])?,
+        tool_index: read_counter(&object["toolIndex"])?,
+        spool_id: read_optional_counter(&object["spoolId"])?,
+        spool_name: read_optional_text(&object["spoolName"])?,
+        material: read_optional_text(&object["material"])?,
+        required_weight_g: read_finite(&object["requiredWeightG"])?,
+        remaining_weight_g: read_optional_finite(&object["remainingWeightG"])?,
+        message: read_edit_text(&object["message"])?,
+    })
+}
+pub type SpoolmanWarnings = Vec<SpoolmanWarning>;
+fn read_spoolman_warnings(v: &Value) -> Result<SpoolmanWarnings, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_spoolman_warning).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpoolmanCheckReply {
+    pub warnings: SpoolmanWarnings,
+    pub requires_confirmation: Flag,
+}
+fn read_spoolman_check_reply(v: &Value) -> Result<SpoolmanCheckReply, InvalidIntent> {
+    let object = fields(v, &["warnings", "requiresConfirmation"], false)?;
+    Ok(SpoolmanCheckReply {
+        warnings: read_spoolman_warnings(&object["warnings"])?,
+        requires_confirmation: read_flag(&object["requiresConfirmation"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalSpoolmanCheckReply {
+    Absent(Empty),
+    Value(SpoolmanCheckReply),
+}
+fn read_optional_spoolman_check_reply(
+    v: &Value,
+) -> Result<OptionalSpoolmanCheckReply, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalSpoolmanCheckReply::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalSpoolmanCheckReply::Value(
+            read_spoolman_check_reply(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalGcodeToolUsage {
+    Absent(Empty),
+    Value(GcodeToolUsage),
+}
+fn read_optional_gcode_tool_usage(v: &Value) -> Result<OptionalGcodeToolUsage, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalGcodeToolUsage::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalGcodeToolUsage::Value(read_gcode_tool_usage(value)?)),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PrintWorkflowIntent {
     pub filename: EditText,
     pub byte_length: Counter,
@@ -12283,6 +12526,9 @@ pub struct PrintWorkflowIntent {
     pub usage: GcodeToolUsage,
     pub output_hash: EditText,
     pub short_prime_tower_verification: OptionalShortPrimeTowerVerification,
+    pub tool_weights: OptionalToolWeights,
+    pub spoolman_bindings: OptionalSpoolBindings,
+    pub enable_extended_capabilities: OptionalFlag,
 }
 fn read_print_workflow_intent(v: &Value) -> Result<PrintWorkflowIntent, InvalidIntent> {
     let object = fields(
@@ -12294,6 +12540,9 @@ fn read_print_workflow_intent(v: &Value) -> Result<PrintWorkflowIntent, InvalidI
             "usage",
             "outputHash",
             "shortPrimeTowerVerification",
+            "toolWeights",
+            "spoolmanBindings",
+            "enableExtendedCapabilities",
         ],
         false,
     )?;
@@ -12306,6 +12555,32 @@ fn read_print_workflow_intent(v: &Value) -> Result<PrintWorkflowIntent, InvalidI
         short_prime_tower_verification: read_optional_short_prime_tower_verification(
             &object["shortPrimeTowerVerification"],
         )?,
+        tool_weights: read_optional_tool_weights(&object["toolWeights"])?,
+        spoolman_bindings: read_optional_spool_bindings(&object["spoolmanBindings"])?,
+        enable_extended_capabilities: read_optional_flag(&object["enableExtendedCapabilities"])?,
+    })
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintWorkflowStoredIntent {
+    pub path: EditText,
+    pub usage: OptionalGcodeToolUsage,
+    pub tool_weights: OptionalToolWeights,
+    pub spoolman_bindings: OptionalSpoolBindings,
+}
+fn read_print_workflow_stored_intent(
+    v: &Value,
+) -> Result<PrintWorkflowStoredIntent, InvalidIntent> {
+    let object = fields(
+        v,
+        &["path", "usage", "toolWeights", "spoolmanBindings"],
+        false,
+    )?;
+    Ok(PrintWorkflowStoredIntent {
+        path: read_edit_text(&object["path"])?,
+        usage: read_optional_gcode_tool_usage(&object["usage"])?,
+        tool_weights: read_optional_tool_weights(&object["toolWeights"])?,
+        spoolman_bindings: read_optional_spool_bindings(&object["spoolmanBindings"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12377,6 +12652,11 @@ pub struct PrintWorkflowConfirmation {
     pub warnings: TextList,
     pub start_options: PrintStartOptions,
     pub overwrite: PrintOverwrite,
+    pub slots: OptionalMoonrakerFilamentSlots,
+    pub usage: OptionalGcodeToolUsage,
+    pub tool_head_map: OptionalToolHeadMappingList,
+    pub mapping_blockers: TextList,
+    pub spoolman_check: OptionalSpoolmanCheckReply,
 }
 fn read_print_workflow_confirmation(v: &Value) -> Result<PrintWorkflowConfirmation, InvalidIntent> {
     let object = fields(
@@ -12393,6 +12673,11 @@ fn read_print_workflow_confirmation(v: &Value) -> Result<PrintWorkflowConfirmati
             "warnings",
             "startOptions",
             "overwrite",
+            "slots",
+            "usage",
+            "toolHeadMap",
+            "mappingBlockers",
+            "spoolmanCheck",
         ],
         false,
     )?;
@@ -12408,6 +12693,11 @@ fn read_print_workflow_confirmation(v: &Value) -> Result<PrintWorkflowConfirmati
         warnings: read_text_list(&object["warnings"])?,
         start_options: read_print_start_options(&object["startOptions"])?,
         overwrite: read_print_overwrite(&object["overwrite"])?,
+        slots: read_optional_moonraker_filament_slots(&object["slots"])?,
+        usage: read_optional_gcode_tool_usage(&object["usage"])?,
+        tool_head_map: read_optional_tool_head_mapping_list(&object["toolHeadMap"])?,
+        mapping_blockers: read_text_list(&object["mappingBlockers"])?,
+        spoolman_check: read_optional_spoolman_check_reply(&object["spoolmanCheck"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -12499,13 +12789,19 @@ pub struct PrintWorkflowDecision {
     pub choice: PrintWorkflowDecisionChoice,
     pub overwrite: Flag,
     pub start_options: PrintStartOptionIds,
+    pub tool_head_map: OptionalToolHeadMappingList,
 }
 fn read_print_workflow_decision(v: &Value) -> Result<PrintWorkflowDecision, InvalidIntent> {
-    let object = fields(v, &["choice", "overwrite", "startOptions"], false)?;
+    let object = fields(
+        v,
+        &["choice", "overwrite", "startOptions", "toolHeadMap"],
+        false,
+    )?;
     Ok(PrintWorkflowDecision {
         choice: read_print_workflow_decision_choice(&object["choice"])?,
         overwrite: read_flag(&object["overwrite"])?,
         start_options: read_print_start_option_ids(&object["startOptions"])?,
+        tool_head_map: read_optional_tool_head_mapping_list(&object["toolHeadMap"])?,
     })
 }
 pub type Byte = u16;
@@ -14258,6 +14554,8 @@ pub struct MoonrakerRequestOptions {
     pub headers: MoonrakerHeaders,
     pub accept_bare_envelope: Flag,
     pub signal: MoonrakerSignal,
+    pub json_body: OptionalPrinterJsonText,
+    pub max_download_bytes: OptionalFinite,
 }
 fn read_moonraker_request_options(v: &Value) -> Result<MoonrakerRequestOptions, InvalidIntent> {
     let object = fields(
@@ -14269,6 +14567,8 @@ fn read_moonraker_request_options(v: &Value) -> Result<MoonrakerRequestOptions, 
             "headers",
             "acceptBareEnvelope",
             "signal",
+            "jsonBody",
+            "maxDownloadBytes",
         ],
         false,
     )?;
@@ -14279,6 +14579,8 @@ fn read_moonraker_request_options(v: &Value) -> Result<MoonrakerRequestOptions, 
         headers: read_moonraker_headers(&object["headers"])?,
         accept_bare_envelope: read_flag(&object["acceptBareEnvelope"])?,
         signal: read_moonraker_signal(&object["signal"])?,
+        json_body: read_optional_printer_json_text(&object["jsonBody"])?,
+        max_download_bytes: read_optional_finite(&object["maxDownloadBytes"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -14418,11 +14720,13 @@ fn read_moonraker_tasks_finished(v: &Value) -> Result<MoonrakerTasksFinished, In
 pub enum MoonrakerRequestBody {
     None,
     Upload,
+    Json,
 }
 fn read_moonraker_request_body(v: &Value) -> Result<MoonrakerRequestBody, InvalidIntent> {
     match v.as_str() {
         Some("none") => Ok(MoonrakerRequestBody::None),
         Some("upload") => Ok(MoonrakerRequestBody::Upload),
+        Some("json") => Ok(MoonrakerRequestBody::Json),
         _ => Err(InvalidIntent),
     }
 }
@@ -14448,11 +14752,22 @@ pub struct MoonrakerFetch {
     pub headers: MoonrakerHeaders,
     pub body: MoonrakerRequestBody,
     pub credentials: MoonrakerCredentialsMode,
+    pub json_body: OptionalPrinterJsonText,
+    pub max_download_bytes: OptionalFinite,
 }
 fn read_moonraker_fetch(v: &Value) -> Result<MoonrakerFetch, InvalidIntent> {
     let object = fields(
         v,
-        &["id", "url", "method", "headers", "body", "credentials"],
+        &[
+            "id",
+            "url",
+            "method",
+            "headers",
+            "body",
+            "credentials",
+            "jsonBody",
+            "maxDownloadBytes",
+        ],
         false,
     )?;
     Ok(MoonrakerFetch {
@@ -14462,6 +14777,8 @@ fn read_moonraker_fetch(v: &Value) -> Result<MoonrakerFetch, InvalidIntent> {
         headers: read_moonraker_headers(&object["headers"])?,
         body: read_moonraker_request_body(&object["body"])?,
         credentials: read_moonraker_credentials_mode(&object["credentials"])?,
+        json_body: read_optional_printer_json_text(&object["jsonBody"])?,
+        max_download_bytes: read_optional_finite(&object["maxDownloadBytes"])?,
     })
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -15099,6 +15416,29 @@ fn read_printer_storage_thumbnails(v: &Value) -> Result<PrinterStorageThumbnails
         .map(read_printer_storage_thumbnail)
         .collect()
 }
+pub type PrinterMetaTextList = Vec<EditText>;
+fn read_printer_meta_text_list(v: &Value) -> Result<PrinterMetaTextList, InvalidIntent> {
+    list(v, 0, 64)?.iter().map(read_edit_text).collect()
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OptionalPrinterMetaTextList {
+    Absent(Empty),
+    Value(PrinterMetaTextList),
+}
+fn read_optional_printer_meta_text_list(
+    v: &Value,
+) -> Result<OptionalPrinterMetaTextList, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalPrinterMetaTextList::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalPrinterMetaTextList::Value(
+            read_printer_meta_text_list(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrinterStorageMetadata {
@@ -15115,6 +15455,15 @@ pub struct PrinterStorageMetadata {
     pub first_layer_bed_temp_c: OptionalFinite,
     pub first_layer_nozzle_temp_c: OptionalFinite,
     pub thumbnails: PrinterStorageThumbnails,
+    pub layer_count: OptionalFinite,
+    pub first_layer_height_mm: OptionalFinite,
+    pub nozzle_diameters_mm: OptionalFiniteList,
+    pub filament_types: OptionalPrinterMetaTextList,
+    pub filament_colors: OptionalPrinterMetaTextList,
+    pub filament_weights_g: OptionalFiniteList,
+    pub gcode_start_byte: OptionalFinite,
+    pub gcode_end_byte: OptionalFinite,
+    pub job_id: OptionalText,
 }
 fn read_printer_storage_metadata(v: &Value) -> Result<PrinterStorageMetadata, InvalidIntent> {
     let object = fields(
@@ -15133,6 +15482,15 @@ fn read_printer_storage_metadata(v: &Value) -> Result<PrinterStorageMetadata, In
             "firstLayerBedTempC",
             "firstLayerNozzleTempC",
             "thumbnails",
+            "layerCount",
+            "firstLayerHeightMm",
+            "nozzleDiametersMm",
+            "filamentTypes",
+            "filamentColors",
+            "filamentWeightsG",
+            "gcodeStartByte",
+            "gcodeEndByte",
+            "jobId",
         ],
         false,
     )?;
@@ -15150,6 +15508,15 @@ fn read_printer_storage_metadata(v: &Value) -> Result<PrinterStorageMetadata, In
         first_layer_bed_temp_c: read_optional_finite(&object["firstLayerBedTempC"])?,
         first_layer_nozzle_temp_c: read_optional_finite(&object["firstLayerNozzleTempC"])?,
         thumbnails: read_printer_storage_thumbnails(&object["thumbnails"])?,
+        layer_count: read_optional_finite(&object["layerCount"])?,
+        first_layer_height_mm: read_optional_finite(&object["firstLayerHeightMm"])?,
+        nozzle_diameters_mm: read_optional_finite_list(&object["nozzleDiametersMm"])?,
+        filament_types: read_optional_printer_meta_text_list(&object["filamentTypes"])?,
+        filament_colors: read_optional_printer_meta_text_list(&object["filamentColors"])?,
+        filament_weights_g: read_optional_finite_list(&object["filamentWeightsG"])?,
+        gcode_start_byte: read_optional_finite(&object["gcodeStartByte"])?,
+        gcode_end_byte: read_optional_finite(&object["gcodeEndByte"])?,
+        job_id: read_optional_text(&object["jobId"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -15265,6 +15632,25 @@ fn read_print_history_status(v: &Value) -> Result<PrintHistoryStatus, InvalidInt
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum OptionalPrinterStorageThumbnails {
+    Absent(Empty),
+    Value(PrinterStorageThumbnails),
+}
+fn read_optional_printer_storage_thumbnails(
+    v: &Value,
+) -> Result<OptionalPrinterStorageThumbnails, InvalidIntent> {
+    let object = fields(v, &["absent", "value"], true)?;
+    let (key, value) = object.iter().next().ok_or(InvalidIntent)?;
+    match key.as_str() {
+        "absent" => Ok(OptionalPrinterStorageThumbnails::Absent(read_empty(value)?)),
+        "value" => Ok(OptionalPrinterStorageThumbnails::Value(
+            read_printer_storage_thumbnails(value)?,
+        )),
+        _ => Err(InvalidIntent),
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PrintHistoryJob {
     pub job_id: OptionalPrinterReplyText,
     pub filename: PrinterReplyText,
@@ -15277,6 +15663,10 @@ pub struct PrintHistoryJob {
     pub filament_used_mm: OptionalFinite,
     pub file_exists: Flag,
     pub estimated_seconds: OptionalFinite,
+    pub filament_weight_total_g: OptionalFinite,
+    pub filament_total_mm: OptionalFinite,
+    pub layer_count: OptionalFinite,
+    pub thumbnails: OptionalPrinterStorageThumbnails,
 }
 fn read_print_history_job(v: &Value) -> Result<PrintHistoryJob, InvalidIntent> {
     let object = fields(
@@ -15293,6 +15683,10 @@ fn read_print_history_job(v: &Value) -> Result<PrintHistoryJob, InvalidIntent> {
             "filamentUsedMm",
             "fileExists",
             "estimatedSeconds",
+            "filamentWeightTotalG",
+            "filamentTotalMm",
+            "layerCount",
+            "thumbnails",
         ],
         false,
     )?;
@@ -15308,6 +15702,10 @@ fn read_print_history_job(v: &Value) -> Result<PrintHistoryJob, InvalidIntent> {
         filament_used_mm: read_optional_finite(&object["filamentUsedMm"])?,
         file_exists: read_flag(&object["fileExists"])?,
         estimated_seconds: read_optional_finite(&object["estimatedSeconds"])?,
+        filament_weight_total_g: read_optional_finite(&object["filamentWeightTotalG"])?,
+        filament_total_mm: read_optional_finite(&object["filamentTotalMm"])?,
+        layer_count: read_optional_finite(&object["layerCount"])?,
+        thumbnails: read_optional_printer_storage_thumbnails(&object["thumbnails"])?,
     })
 }
 pub type PrintHistoryJobs = Vec<PrintHistoryJob>;
@@ -17915,40 +18313,6 @@ fn read_exclude_object_command_plan(v: &Value) -> Result<ExcludeObjectCommandPla
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ToolWeight {
-    pub tool_index: Counter,
-    pub weight_g: Finite,
-}
-fn read_tool_weight(v: &Value) -> Result<ToolWeight, InvalidIntent> {
-    let object = fields(v, &["toolIndex", "weightG"], false)?;
-    Ok(ToolWeight {
-        tool_index: read_counter(&object["toolIndex"])?,
-        weight_g: read_finite(&object["weightG"])?,
-    })
-}
-pub type ToolWeights = Vec<ToolWeight>;
-fn read_tool_weights(v: &Value) -> Result<ToolWeights, InvalidIntent> {
-    list(v, 0, 64)?.iter().map(read_tool_weight).collect()
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SpoolBinding {
-    pub tool_index: Counter,
-    pub spool_id: Counter,
-}
-fn read_spool_binding(v: &Value) -> Result<SpoolBinding, InvalidIntent> {
-    let object = fields(v, &["toolIndex", "spoolId"], false)?;
-    Ok(SpoolBinding {
-        tool_index: read_counter(&object["toolIndex"])?,
-        spool_id: read_counter(&object["spoolId"])?,
-    })
-}
-pub type SpoolBindings = Vec<SpoolBinding>;
-fn read_spool_bindings(v: &Value) -> Result<SpoolBindings, InvalidIntent> {
-    list(v, 0, 64)?.iter().map(read_spool_binding).collect()
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SpoolmanSpool {
     pub id: Counter,
     pub name: EditText,
@@ -18006,6 +18370,7 @@ pub struct SpoolmanCheckRequest {
     pub bindings: SpoolBindings,
     pub extruder_count: Counter,
     pub safety_margin: Finite,
+    pub tool_head_map: OptionalToolHeadMappingList,
 }
 fn read_spoolman_check_request(v: &Value) -> Result<SpoolmanCheckRequest, InvalidIntent> {
     let object = fields(
@@ -18016,6 +18381,7 @@ fn read_spoolman_check_request(v: &Value) -> Result<SpoolmanCheckRequest, Invali
             "bindings",
             "extruderCount",
             "safetyMargin",
+            "toolHeadMap",
         ],
         false,
     )?;
@@ -18025,78 +18391,7 @@ fn read_spoolman_check_request(v: &Value) -> Result<SpoolmanCheckRequest, Invali
         bindings: read_spool_bindings(&object["bindings"])?,
         extruder_count: read_counter(&object["extruderCount"])?,
         safety_margin: read_finite(&object["safetyMargin"])?,
-    })
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SpoolmanWarningKind {
-    Deficit,
-    UnmappedHead,
-    ArchivedSpool,
-    MissingSpool,
-}
-fn read_spoolman_warning_kind(v: &Value) -> Result<SpoolmanWarningKind, InvalidIntent> {
-    match v.as_str() {
-        Some("deficit") => Ok(SpoolmanWarningKind::Deficit),
-        Some("unmappedHead") => Ok(SpoolmanWarningKind::UnmappedHead),
-        Some("archivedSpool") => Ok(SpoolmanWarningKind::ArchivedSpool),
-        Some("missingSpool") => Ok(SpoolmanWarningKind::MissingSpool),
-        _ => Err(InvalidIntent),
-    }
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SpoolmanWarning {
-    pub kind: SpoolmanWarningKind,
-    pub tool_index: Counter,
-    pub spool_id: OptionalCounter,
-    pub spool_name: OptionalText,
-    pub material: OptionalText,
-    pub required_weight_g: Finite,
-    pub remaining_weight_g: OptionalFinite,
-    pub message: EditText,
-}
-fn read_spoolman_warning(v: &Value) -> Result<SpoolmanWarning, InvalidIntent> {
-    let object = fields(
-        v,
-        &[
-            "kind",
-            "toolIndex",
-            "spoolId",
-            "spoolName",
-            "material",
-            "requiredWeightG",
-            "remainingWeightG",
-            "message",
-        ],
-        false,
-    )?;
-    Ok(SpoolmanWarning {
-        kind: read_spoolman_warning_kind(&object["kind"])?,
-        tool_index: read_counter(&object["toolIndex"])?,
-        spool_id: read_optional_counter(&object["spoolId"])?,
-        spool_name: read_optional_text(&object["spoolName"])?,
-        material: read_optional_text(&object["material"])?,
-        required_weight_g: read_finite(&object["requiredWeightG"])?,
-        remaining_weight_g: read_optional_finite(&object["remainingWeightG"])?,
-        message: read_edit_text(&object["message"])?,
-    })
-}
-pub type SpoolmanWarnings = Vec<SpoolmanWarning>;
-fn read_spoolman_warnings(v: &Value) -> Result<SpoolmanWarnings, InvalidIntent> {
-    list(v, 0, 64)?.iter().map(read_spoolman_warning).collect()
-}
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SpoolmanCheckReply {
-    pub warnings: SpoolmanWarnings,
-    pub requires_confirmation: Flag,
-}
-fn read_spoolman_check_reply(v: &Value) -> Result<SpoolmanCheckReply, InvalidIntent> {
-    let object = fields(v, &["warnings", "requiresConfirmation"], false)?;
-    Ok(SpoolmanCheckReply {
-        warnings: read_spoolman_warnings(&object["warnings"])?,
-        requires_confirmation: read_flag(&object["requiresConfirmation"])?,
+        tool_head_map: read_optional_tool_head_mapping_list(&object["toolHeadMap"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -21925,5 +22220,37 @@ pub fn encode_live_machine_control_command(
 ) -> Result<String, InvalidIntent> {
     let text = super::project_intents::encode(value)?;
     decode_live_machine_control_command(&text)?;
+    Ok(text)
+}
+pub fn decode_print_workflow_stored_intent(
+    text: &str,
+) -> Result<PrintWorkflowStoredIntent, InvalidIntent> {
+    read_print_workflow_stored_intent(&super::project_intents::parse(text)?)
+}
+pub fn encode_print_workflow_stored_intent(
+    value: &PrintWorkflowStoredIntent,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_print_workflow_stored_intent(&text)?;
+    Ok(text)
+}
+pub fn decode_tool_head_mapping_list(text: &str) -> Result<ToolHeadMappingList, InvalidIntent> {
+    read_tool_head_mapping_list(&super::project_intents::parse(text)?)
+}
+pub fn encode_tool_head_mapping_list(value: &ToolHeadMappingList) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_tool_head_mapping_list(&text)?;
+    Ok(text)
+}
+pub fn decode_optional_spoolman_check_reply(
+    text: &str,
+) -> Result<OptionalSpoolmanCheckReply, InvalidIntent> {
+    read_optional_spoolman_check_reply(&super::project_intents::parse(text)?)
+}
+pub fn encode_optional_spoolman_check_reply(
+    value: &OptionalSpoolmanCheckReply,
+) -> Result<String, InvalidIntent> {
+    let text = super::project_intents::encode(value)?;
+    decode_optional_spoolman_check_reply(&text)?;
     Ok(text)
 }

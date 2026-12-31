@@ -24,6 +24,8 @@ export interface MoonrakerFilamentSlot {
    */
   readonly subType?: string;
   readonly vendor: string;
+  readonly present?: boolean;
+  readonly nozzleDiameterMm?: number;
 }
 
 /** Query Snapmaker's Moonraker extension without leaking its untyped payload into UI code. */
@@ -39,8 +41,8 @@ export async function queryMoonrakerFilamentSlots(
 }
 
 export function parseMoonrakerFilamentSlots(result: unknown): readonly MoonrakerFilamentSlot[] {
-  const status = record(result)?.status;
-  const config = record(record(status)?.print_task_config);
+  const statusRec = record(record(result)?.status);
+  const config = record(statusRec?.print_task_config);
   if (!config) throw invalidResponse();
 
   const colors = stringLikeArray(config.filament_color_rgba);
@@ -48,11 +50,22 @@ export function parseMoonrakerFilamentSlots(result: unknown): readonly Moonraker
   const subTypes = stringLikeArray(config.filament_sub_type);
   const vendors = stringLikeArray(config.filament_vendor);
   const exists = scalarArray(config.filament_exist);
+  const detectState = scalarArray(record(statusRec?.filament_detect)?.state);
   if (!colors) throw invalidResponse();
 
   const slots: MoonrakerFilamentSlot[] = [];
   for (let index = 0; index < Math.min(colors.length, MAX_FILAMENT_SLOTS); index += 1) {
-    if (exists && index < exists.length && !loadedValue(exists[index])) continue;
+    let present: boolean | undefined;
+    if (exists && index < exists.length) {
+      present = loadedValue(exists[index]);
+    } else if (detectState && index < detectState.length) {
+      present = loadedValue(detectState[index]);
+    }
+    const extKey = index === 0 ? 'extruder' : `extruder${index}`;
+    const extObj = record(statusRec?.[extKey]);
+    const rawNozzle = extObj?.nozzle_diameter;
+    const nozzleDiameterMm =
+      typeof rawNozzle === 'number' && Number.isFinite(rawNozzle) && rawNozzle > 0 ? rawNozzle : undefined;
     const rawMaterial = safeLabel(types?.[index]);
     const subType = safeLabel(subTypes?.[index]);
     slots.push(
@@ -63,6 +76,8 @@ export function parseMoonrakerFilamentSlots(result: unknown): readonly Moonraker
         ...(rawMaterial ? { materialRaw: rawMaterial } : {}),
         ...(subType ? { subType } : {}),
         vendor: safeLabel(vendors?.[index]),
+        ...(present !== undefined ? { present } : {}),
+        ...(nozzleDiameterMm !== undefined ? { nozzleDiameterMm } : {}),
       }),
     );
   }
@@ -102,7 +117,7 @@ function normalizedColor(value: string | undefined): string {
  */
 export function normalizeFilamentMaterial(value: string | undefined): string {
   const material = safeLabel(value).toUpperCase();
-  for (const known of ['PETG', 'PLA', 'ABS', 'ASA', 'TPU', 'PVA', 'BVOH', 'HIPS']) {
+  for (const known of ['PETG', 'PLA', 'ABS', 'ASA', 'TPU', 'PC', 'PVA', 'BVOH', 'HIPS']) {
     if (material.startsWith(known)) return known;
   }
   if (material.startsWith('PA')) return 'PA';

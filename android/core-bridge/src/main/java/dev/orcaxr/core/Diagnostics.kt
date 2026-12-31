@@ -46,6 +46,8 @@ object Diagnostics {
         val subscriptionProfile: String? = null,
         val wsAuthMode: String? = null,
         val activeCameraMechanism: String? = null,
+        val gcodeCacheBytes: Long? = null,
+        val gcodeCacheEntries: Int? = null,
     )
 
     /**
@@ -115,6 +117,8 @@ object Diagnostics {
             printer.subscriptionProfile?.let { append(",\"subscriptionProfile\":").append(quote(it)) }
             printer.wsAuthMode?.let { append(",\"wsAuthMode\":").append(quote(it)) }
             printer.activeCameraMechanism?.let { append(",\"activeCameraMechanism\":").append(quote(it)) }
+            printer.gcodeCacheBytes?.let { append(",\"gcodeCacheBytes\":").append(it) }
+            printer.gcodeCacheEntries?.let { append(",\"gcodeCacheEntries\":").append(it) }
             append("}")
         }
         append(",\"capabilities\":{\"actionCount\":").append(input.actionCount)

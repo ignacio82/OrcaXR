@@ -53,10 +53,26 @@ const intent = (overrides = {}) => ({
     declaredColors: [units("#FF0000"), units("#00FF00")],
     declaredMaterials: [units("PLA"), units("PLA")],
     declaredSupportFlags: [],
+    nozzleDiametersMm: { absent: {} },
+    noSparseLayers: { absent: {} },
+    primeTowerToolSlot: { absent: {} },
   },
   outputHash: units(HASH),
   shortPrimeTowerVerification: { absent: {} },
+  toolWeights: { absent: {} },
+  spoolmanBindings: { absent: {} },
+  enableExtendedCapabilities: { absent: {} },
   ...overrides,
+  ...(overrides.usage
+    ? {
+        usage: {
+          nozzleDiametersMm: { absent: {} },
+          noSparseLayers: { absent: {} },
+          primeTowerToolSlot: { absent: {} },
+          ...overrides.usage,
+        },
+      }
+    : {}),
 });
 const UNIQUE = (byte) =>
   `Model_Plate_1_${byte.toString(16).padStart(2, "0").repeat(16)}.gcode`;
@@ -87,6 +103,7 @@ function printer(overrides = {}) {
       choice: "uploadAndPrint",
       overwrite: false,
       startOptions: ["timelapse", "bedLeveling"],
+      toolHeadMap: { absent: {} },
     }),
     // (operation, path, model, record) => an answer instead of the printer's own.
     override: () => undefined,
@@ -110,7 +127,12 @@ function answer(model, record) {
     case "random":
       return { random: model.random() };
     case "confirm":
-      return { decision: model.decide(effect.confirm, model) };
+      return {
+        decision: {
+          toolHeadMap: { absent: {} },
+          ...model.decide(effect.confirm, model),
+        },
+      };
     case "upload": {
       const upload = effect.upload;
       const name = fromUnits(upload.filename);

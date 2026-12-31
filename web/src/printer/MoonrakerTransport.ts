@@ -160,6 +160,10 @@ export interface MoonrakerRequestOptions extends Omit<RequestInit, 'signal' | 'h
    * working. Callers that pass `null` must give the operator a way to cancel.
    */
   readonly timeoutMs?: number | null;
+  /** Optional bounded JSON request body (UTF-16 <= 8,192 units). */
+  readonly jsonBody?: string;
+  /** Optional streaming download cap in bytes (up to 2 GiB). */
+  readonly maxDownloadBytes?: number;
 }
 
 export type MoonrakerObjectSubscription = Readonly<Record<string, readonly string[] | null>>;

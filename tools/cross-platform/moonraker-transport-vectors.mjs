@@ -117,6 +117,8 @@ const options = (overrides = {}) => ({
   })),
   acceptBareEnvelope: overrides.acceptBareEnvelope ?? false,
   signal: overrides.signal ?? "none",
+  jsonBody: text(overrides.jsonBody),
+  maxDownloadBytes: number(overrides.maxDownloadBytes),
 });
 const req = (path, overrides) => ({
   path: units(path),

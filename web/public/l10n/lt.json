@@ -102,6 +102,7 @@
   "ui.changeModelColors.reset": "Nustatyti iš naujo",
   "ui.changeModelColors.undo": "Anuliuoti",
   "ui.generatedSettingsPanel.detailLevel": "Detalių lygis",
+  "ui.headAssignmentDialog.cancel": "Atšaukti",
   "ui.liveControlPanel.cancel": "Atšaukti",
   "ui.liveControlPanel.clearPause": "Išvalyti",
   "ui.liveControlPanel.layerNumberLabel": "Sluoksnio numeris",

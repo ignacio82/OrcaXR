@@ -109,7 +109,13 @@ export function answerCameraListPlan(): ProjectPrinterSendWire {
   let sent: ProjectPrinterSendWire | undefined;
   void listPrinterCameras({
     request: async (path, options) => {
-      sent = { path: units(path), method: units('GET'), operation: units(options?.operation ?? ''), timeoutMs: absent };
+      sent = {
+        path: units(path),
+        method: units('GET'),
+        operation: units(options?.operation ?? ''),
+        timeoutMs: absent,
+        jsonBody: absent,
+      };
       throw new Error('sent');
     },
     download: async () => new Uint8Array(0),

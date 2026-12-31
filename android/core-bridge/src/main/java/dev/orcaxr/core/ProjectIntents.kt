@@ -8453,10 +8453,35 @@ object ProjectIntents {
     private fun writeToolIndices(w: ProjectIntentWriter, v: List<Long>) {
         w.array(v, 0, 64) { writeCounter(w, it) }
     }
-    data class GcodeToolUsage(val tools: List<Long>, val multiMaterial: Boolean, val declaredColors: List<List<Int>>, val declaredMaterials: List<List<Int>>, val declaredSupportFlags: List<List<Int>>)
+    private fun readFiniteList(v: Any): List<Double> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readFinite(array.get(it)) }
+    }
+    private fun writeFiniteList(w: ProjectIntentWriter, v: List<Double>) {
+        w.array(v, 0, 64) { writeFinite(w, it) }
+    }
+    sealed interface OptionalFiniteList {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalFiniteList
+        data class Value(val value: List<Double>) : OptionalFiniteList
+    }
+    private fun readOptionalFiniteList(v: Any): OptionalFiniteList {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalFiniteList.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalFiniteList.Value(readFiniteList(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalFiniteList(w: ProjectIntentWriter, v: OptionalFiniteList) {
+        w.obj { when(v) {
+            is OptionalFiniteList.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalFiniteList.Value -> w.field("value") { writeFiniteList(w, v.value) }
+        } }
+    }
+    data class GcodeToolUsage(val tools: List<Long>, val multiMaterial: Boolean, val declaredColors: List<List<Int>>, val declaredMaterials: List<List<Int>>, val declaredSupportFlags: List<List<Int>>, val nozzleDiametersMm: OptionalFiniteList, val noSparseLayers: OptionalFlag, val primeTowerToolSlot: OptionalCounter)
     private fun readGcodeToolUsage(v: Any): GcodeToolUsage {
-        val obj = ProjectIntentJson.fields(v, setOf("tools", "multiMaterial", "declaredColors", "declaredMaterials", "declaredSupportFlags"), false)
-        return GcodeToolUsage(readToolIndices(obj.get("tools")), readFlag(obj.get("multiMaterial")), readTextList(obj.get("declaredColors")), readTextList(obj.get("declaredMaterials")), readTextList(obj.get("declaredSupportFlags")))
+        val obj = ProjectIntentJson.fields(v, setOf("tools", "multiMaterial", "declaredColors", "declaredMaterials", "declaredSupportFlags", "nozzleDiametersMm", "noSparseLayers", "primeTowerToolSlot"), false)
+        return GcodeToolUsage(readToolIndices(obj.get("tools")), readFlag(obj.get("multiMaterial")), readTextList(obj.get("declaredColors")), readTextList(obj.get("declaredMaterials")), readTextList(obj.get("declaredSupportFlags")), readOptionalFiniteList(obj.get("nozzleDiametersMm")), readOptionalFlag(obj.get("noSparseLayers")), readOptionalCounter(obj.get("primeTowerToolSlot")))
     }
     private fun writeGcodeToolUsage(w: ProjectIntentWriter, v: GcodeToolUsage) {
         w.obj {
@@ -8465,12 +8490,15 @@ object ProjectIntents {
             w.field("declaredColors") { writeTextList(w, v.declaredColors) }
             w.field("declaredMaterials") { writeTextList(w, v.declaredMaterials) }
             w.field("declaredSupportFlags") { writeTextList(w, v.declaredSupportFlags) }
+            w.field("nozzleDiametersMm") { writeOptionalFiniteList(w, v.nozzleDiametersMm) }
+            w.field("noSparseLayers") { writeOptionalFlag(w, v.noSparseLayers) }
+            w.field("primeTowerToolSlot") { writeOptionalCounter(w, v.primeTowerToolSlot) }
         }
     }
-    data class MoonrakerFilamentSlot(val slotIndex: Long, val colorHex: List<Int>, val material: List<Int>, val materialRaw: OptionalText, val subType: OptionalText, val vendor: List<Int>)
+    data class MoonrakerFilamentSlot(val slotIndex: Long, val colorHex: List<Int>, val material: List<Int>, val materialRaw: OptionalText, val subType: OptionalText, val vendor: List<Int>, val present: OptionalFlag, val nozzleDiameterMm: OptionalFinite)
     private fun readMoonrakerFilamentSlot(v: Any): MoonrakerFilamentSlot {
-        val obj = ProjectIntentJson.fields(v, setOf("slotIndex", "colorHex", "material", "materialRaw", "subType", "vendor"), false)
-        return MoonrakerFilamentSlot(readCounter(obj.get("slotIndex")), readEditText(obj.get("colorHex")), readEditText(obj.get("material")), readOptionalText(obj.get("materialRaw")), readOptionalText(obj.get("subType")), readEditText(obj.get("vendor")))
+        val obj = ProjectIntentJson.fields(v, setOf("slotIndex", "colorHex", "material", "materialRaw", "subType", "vendor", "present", "nozzleDiameterMm"), false)
+        return MoonrakerFilamentSlot(readCounter(obj.get("slotIndex")), readEditText(obj.get("colorHex")), readEditText(obj.get("material")), readOptionalText(obj.get("materialRaw")), readOptionalText(obj.get("subType")), readEditText(obj.get("vendor")), readOptionalFlag(obj.get("present")), readOptionalFinite(obj.get("nozzleDiameterMm")))
     }
     private fun writeMoonrakerFilamentSlot(w: ProjectIntentWriter, v: MoonrakerFilamentSlot) {
         w.obj {
@@ -8480,6 +8508,8 @@ object ProjectIntents {
             w.field("materialRaw") { writeOptionalText(w, v.materialRaw) }
             w.field("subType") { writeOptionalText(w, v.subType) }
             w.field("vendor") { writeEditText(w, v.vendor) }
+            w.field("present") { writeOptionalFlag(w, v.present) }
+            w.field("nozzleDiameterMm") { writeOptionalFinite(w, v.nozzleDiameterMm) }
         }
     }
     private fun readMoonrakerFilamentSlots(v: Any): List<MoonrakerFilamentSlot> {
@@ -8525,12 +8555,12 @@ object ProjectIntents {
             is FilamentSlotsReply.InvalidResponse -> w.field("invalidResponse") { writeEmpty(w, v.value) }
         } }
     }
-    enum class ToolMappingNoticeCode {MissingSlot,MaterialMismatch,ColorMismatch,SlotsUnknown}
+    enum class ToolMappingNoticeCode {MissingSlot,MaterialMismatch,ColorMismatch,SlotsUnknown,NozzleMismatch,NozzleMetadataUnavailable,DuplicateHead,SupportMismatch}
     private fun readToolMappingNoticeCode(v: Any): ToolMappingNoticeCode {
-        return when(v) {"missingSlot" -> ToolMappingNoticeCode.MissingSlot;"materialMismatch" -> ToolMappingNoticeCode.MaterialMismatch;"colorMismatch" -> ToolMappingNoticeCode.ColorMismatch;"slotsUnknown" -> ToolMappingNoticeCode.SlotsUnknown; else -> throw InvalidProjectIntent()}
+        return when(v) {"missingSlot" -> ToolMappingNoticeCode.MissingSlot;"materialMismatch" -> ToolMappingNoticeCode.MaterialMismatch;"colorMismatch" -> ToolMappingNoticeCode.ColorMismatch;"slotsUnknown" -> ToolMappingNoticeCode.SlotsUnknown;"nozzleMismatch" -> ToolMappingNoticeCode.NozzleMismatch;"nozzleMetadataUnavailable" -> ToolMappingNoticeCode.NozzleMetadataUnavailable;"duplicateHead" -> ToolMappingNoticeCode.DuplicateHead;"supportMismatch" -> ToolMappingNoticeCode.SupportMismatch; else -> throw InvalidProjectIntent()}
     }
     private fun writeToolMappingNoticeCode(w: ProjectIntentWriter, v: ToolMappingNoticeCode) {
-        w.literal(when(v) {ToolMappingNoticeCode.MissingSlot -> "missingSlot";ToolMappingNoticeCode.MaterialMismatch -> "materialMismatch";ToolMappingNoticeCode.ColorMismatch -> "colorMismatch";ToolMappingNoticeCode.SlotsUnknown -> "slotsUnknown";})
+        w.literal(when(v) {ToolMappingNoticeCode.MissingSlot -> "missingSlot";ToolMappingNoticeCode.MaterialMismatch -> "materialMismatch";ToolMappingNoticeCode.ColorMismatch -> "colorMismatch";ToolMappingNoticeCode.SlotsUnknown -> "slotsUnknown";ToolMappingNoticeCode.NozzleMismatch -> "nozzleMismatch";ToolMappingNoticeCode.NozzleMetadataUnavailable -> "nozzleMetadataUnavailable";ToolMappingNoticeCode.DuplicateHead -> "duplicateHead";ToolMappingNoticeCode.SupportMismatch -> "supportMismatch";})
     }
     data class ToolMappingNotice(val code: ToolMappingNoticeCode, val message: List<Int>, val toolIndex: OptionalCounter)
     private fun readToolMappingNotice(v: Any): ToolMappingNotice {
@@ -8551,15 +8581,17 @@ object ProjectIntents {
     private fun writeToolMappingNotices(w: ProjectIntentWriter, v: List<ToolMappingNotice>) {
         w.array(v, 0, 128) { writeToolMappingNotice(w, it) }
     }
-    data class ToolMappingRequest(val usage: GcodeToolUsage, val slots: OptionalMoonrakerFilamentSlots)
+    data class ToolMappingRequest(val usage: GcodeToolUsage, val slots: OptionalMoonrakerFilamentSlots, val toolHeadMap: OptionalToolHeadMappingList, val u1Strict: OptionalFlag)
     private fun readToolMappingRequest(v: Any): ToolMappingRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("usage", "slots"), false)
-        return ToolMappingRequest(readGcodeToolUsage(obj.get("usage")), readOptionalMoonrakerFilamentSlots(obj.get("slots")))
+        val obj = ProjectIntentJson.fields(v, setOf("usage", "slots", "toolHeadMap", "u1Strict"), false)
+        return ToolMappingRequest(readGcodeToolUsage(obj.get("usage")), readOptionalMoonrakerFilamentSlots(obj.get("slots")), readOptionalToolHeadMappingList(obj.get("toolHeadMap")), readOptionalFlag(obj.get("u1Strict")))
     }
     private fun writeToolMappingRequest(w: ProjectIntentWriter, v: ToolMappingRequest) {
         w.obj {
             w.field("usage") { writeGcodeToolUsage(w, v.usage) }
             w.field("slots") { writeOptionalMoonrakerFilamentSlots(w, v.slots) }
+            w.field("toolHeadMap") { writeOptionalToolHeadMappingList(w, v.toolHeadMap) }
+            w.field("u1Strict") { writeOptionalFlag(w, v.u1Strict) }
         }
     }
     data class ToolMappingReport(val blockers: List<ToolMappingNotice>, val warnings: List<ToolMappingNotice>)
@@ -8689,10 +8721,35 @@ object ProjectIntents {
             is PrintPreparationPlan.Refused -> w.field("refused") { writePrintStartOptionRefusal(w, v.value) }
         } }
     }
-    data class PrinterSend(val path: List<Int>, val method: List<Int>, val operation: List<Int>, val timeoutMs: OptionalFinite)
+    private fun readPrinterJsonText(v: Any): List<Int> {
+        val array = ProjectIntentJson.list(v, 0, 8192)
+        return List(array.length()) { readUnit(array.get(it)) }
+    }
+    private fun writePrinterJsonText(w: ProjectIntentWriter, v: List<Int>) {
+        w.array(v, 0, 8192) { writeUnit(w, it) }
+    }
+    sealed interface OptionalPrinterJsonText {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalPrinterJsonText
+        data class Value(val value: List<Int>) : OptionalPrinterJsonText
+    }
+    private fun readOptionalPrinterJsonText(v: Any): OptionalPrinterJsonText {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalPrinterJsonText.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalPrinterJsonText.Value(readPrinterJsonText(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalPrinterJsonText(w: ProjectIntentWriter, v: OptionalPrinterJsonText) {
+        w.obj { when(v) {
+            is OptionalPrinterJsonText.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalPrinterJsonText.Value -> w.field("value") { writePrinterJsonText(w, v.value) }
+        } }
+    }
+    data class PrinterSend(val path: List<Int>, val method: List<Int>, val operation: List<Int>, val timeoutMs: OptionalFinite, val jsonBody: OptionalPrinterJsonText)
     private fun readPrinterSend(v: Any): PrinterSend {
-        val obj = ProjectIntentJson.fields(v, setOf("path", "method", "operation", "timeoutMs"), false)
-        return PrinterSend(readEditText(obj.get("path")), readEditText(obj.get("method")), readEditText(obj.get("operation")), readOptionalFinite(obj.get("timeoutMs")))
+        val obj = ProjectIntentJson.fields(v, setOf("path", "method", "operation", "timeoutMs", "jsonBody"), false)
+        return PrinterSend(readEditText(obj.get("path")), readEditText(obj.get("method")), readEditText(obj.get("operation")), readOptionalFinite(obj.get("timeoutMs")), readOptionalPrinterJsonText(obj.get("jsonBody")))
     }
     private fun writePrinterSend(w: ProjectIntentWriter, v: PrinterSend) {
         w.obj {
@@ -8700,6 +8757,7 @@ object ProjectIntents {
             w.field("method") { writeEditText(w, v.method) }
             w.field("operation") { writeEditText(w, v.operation) }
             w.field("timeoutMs") { writeOptionalFinite(w, v.timeoutMs) }
+            w.field("jsonBody") { writeOptionalPrinterJsonText(w, v.jsonBody) }
         }
     }
     enum class PrintReadinessBlockerCode {KlippyNotReady,PrinterBusy,StateUnavailable,FileRootUnavailable}
@@ -8862,10 +8920,160 @@ object ProjectIntents {
             is OptionalShortPrimeTowerVerification.Value -> w.field("value") { writeShortPrimeTowerVerification(w, v.value) }
         } }
     }
-    data class PrintWorkflowIntent(val filename: List<Int>, val byteLength: Long, val plateName: List<Int>, val usage: GcodeToolUsage, val outputHash: List<Int>, val shortPrimeTowerVerification: OptionalShortPrimeTowerVerification)
+    data class ToolWeight(val toolIndex: Long, val weightG: Double)
+    private fun readToolWeight(v: Any): ToolWeight {
+        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "weightG"), false)
+        return ToolWeight(readCounter(obj.get("toolIndex")), readFinite(obj.get("weightG")))
+    }
+    private fun writeToolWeight(w: ProjectIntentWriter, v: ToolWeight) {
+        w.obj {
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("weightG") { writeFinite(w, v.weightG) }
+        }
+    }
+    private fun readToolWeights(v: Any): List<ToolWeight> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readToolWeight(array.get(it)) }
+    }
+    private fun writeToolWeights(w: ProjectIntentWriter, v: List<ToolWeight>) {
+        w.array(v, 0, 64) { writeToolWeight(w, it) }
+    }
+    sealed interface OptionalToolWeights {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalToolWeights
+        data class Value(val value: List<ProjectIntents.ToolWeight>) : OptionalToolWeights
+    }
+    private fun readOptionalToolWeights(v: Any): OptionalToolWeights {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalToolWeights.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalToolWeights.Value(readToolWeights(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalToolWeights(w: ProjectIntentWriter, v: OptionalToolWeights) {
+        w.obj { when(v) {
+            is OptionalToolWeights.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalToolWeights.Value -> w.field("value") { writeToolWeights(w, v.value) }
+        } }
+    }
+    data class SpoolBinding(val toolIndex: Long, val spoolId: Long)
+    private fun readSpoolBinding(v: Any): SpoolBinding {
+        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "spoolId"), false)
+        return SpoolBinding(readCounter(obj.get("toolIndex")), readCounter(obj.get("spoolId")))
+    }
+    private fun writeSpoolBinding(w: ProjectIntentWriter, v: SpoolBinding) {
+        w.obj {
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("spoolId") { writeCounter(w, v.spoolId) }
+        }
+    }
+    private fun readSpoolBindings(v: Any): List<SpoolBinding> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSpoolBinding(array.get(it)) }
+    }
+    private fun writeSpoolBindings(w: ProjectIntentWriter, v: List<SpoolBinding>) {
+        w.array(v, 0, 64) { writeSpoolBinding(w, it) }
+    }
+    sealed interface OptionalSpoolBindings {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalSpoolBindings
+        data class Value(val value: List<ProjectIntents.SpoolBinding>) : OptionalSpoolBindings
+    }
+    private fun readOptionalSpoolBindings(v: Any): OptionalSpoolBindings {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalSpoolBindings.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalSpoolBindings.Value(readSpoolBindings(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalSpoolBindings(w: ProjectIntentWriter, v: OptionalSpoolBindings) {
+        w.obj { when(v) {
+            is OptionalSpoolBindings.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalSpoolBindings.Value -> w.field("value") { writeSpoolBindings(w, v.value) }
+        } }
+    }
+    enum class SpoolmanWarningKind {Deficit,UnmappedHead,ArchivedSpool,MissingSpool}
+    private fun readSpoolmanWarningKind(v: Any): SpoolmanWarningKind {
+        return when(v) {"deficit" -> SpoolmanWarningKind.Deficit;"unmappedHead" -> SpoolmanWarningKind.UnmappedHead;"archivedSpool" -> SpoolmanWarningKind.ArchivedSpool;"missingSpool" -> SpoolmanWarningKind.MissingSpool; else -> throw InvalidProjectIntent()}
+    }
+    private fun writeSpoolmanWarningKind(w: ProjectIntentWriter, v: SpoolmanWarningKind) {
+        w.literal(when(v) {SpoolmanWarningKind.Deficit -> "deficit";SpoolmanWarningKind.UnmappedHead -> "unmappedHead";SpoolmanWarningKind.ArchivedSpool -> "archivedSpool";SpoolmanWarningKind.MissingSpool -> "missingSpool";})
+    }
+    data class SpoolmanWarning(val kind: SpoolmanWarningKind, val toolIndex: Long, val spoolId: OptionalCounter, val spoolName: OptionalText, val material: OptionalText, val requiredWeightG: Double, val remainingWeightG: OptionalFinite, val message: List<Int>)
+    private fun readSpoolmanWarning(v: Any): SpoolmanWarning {
+        val obj = ProjectIntentJson.fields(v, setOf("kind", "toolIndex", "spoolId", "spoolName", "material", "requiredWeightG", "remainingWeightG", "message"), false)
+        return SpoolmanWarning(readSpoolmanWarningKind(obj.get("kind")), readCounter(obj.get("toolIndex")), readOptionalCounter(obj.get("spoolId")), readOptionalText(obj.get("spoolName")), readOptionalText(obj.get("material")), readFinite(obj.get("requiredWeightG")), readOptionalFinite(obj.get("remainingWeightG")), readEditText(obj.get("message")))
+    }
+    private fun writeSpoolmanWarning(w: ProjectIntentWriter, v: SpoolmanWarning) {
+        w.obj {
+            w.field("kind") { writeSpoolmanWarningKind(w, v.kind) }
+            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
+            w.field("spoolId") { writeOptionalCounter(w, v.spoolId) }
+            w.field("spoolName") { writeOptionalText(w, v.spoolName) }
+            w.field("material") { writeOptionalText(w, v.material) }
+            w.field("requiredWeightG") { writeFinite(w, v.requiredWeightG) }
+            w.field("remainingWeightG") { writeOptionalFinite(w, v.remainingWeightG) }
+            w.field("message") { writeEditText(w, v.message) }
+        }
+    }
+    private fun readSpoolmanWarnings(v: Any): List<SpoolmanWarning> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readSpoolmanWarning(array.get(it)) }
+    }
+    private fun writeSpoolmanWarnings(w: ProjectIntentWriter, v: List<SpoolmanWarning>) {
+        w.array(v, 0, 64) { writeSpoolmanWarning(w, it) }
+    }
+    data class SpoolmanCheckReply(val warnings: List<SpoolmanWarning>, val requiresConfirmation: Boolean)
+    private fun readSpoolmanCheckReply(v: Any): SpoolmanCheckReply {
+        val obj = ProjectIntentJson.fields(v, setOf("warnings", "requiresConfirmation"), false)
+        return SpoolmanCheckReply(readSpoolmanWarnings(obj.get("warnings")), readFlag(obj.get("requiresConfirmation")))
+    }
+    private fun writeSpoolmanCheckReply(w: ProjectIntentWriter, v: SpoolmanCheckReply) {
+        w.obj {
+            w.field("warnings") { writeSpoolmanWarnings(w, v.warnings) }
+            w.field("requiresConfirmation") { writeFlag(w, v.requiresConfirmation) }
+        }
+    }
+    sealed interface OptionalSpoolmanCheckReply {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalSpoolmanCheckReply
+        data class Value(val value: ProjectIntents.SpoolmanCheckReply) : OptionalSpoolmanCheckReply
+    }
+    private fun readOptionalSpoolmanCheckReply(v: Any): OptionalSpoolmanCheckReply {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalSpoolmanCheckReply.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalSpoolmanCheckReply.Value(readSpoolmanCheckReply(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalSpoolmanCheckReply(w: ProjectIntentWriter, v: OptionalSpoolmanCheckReply) {
+        w.obj { when(v) {
+            is OptionalSpoolmanCheckReply.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalSpoolmanCheckReply.Value -> w.field("value") { writeSpoolmanCheckReply(w, v.value) }
+        } }
+    }
+    sealed interface OptionalGcodeToolUsage {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalGcodeToolUsage
+        data class Value(val value: ProjectIntents.GcodeToolUsage) : OptionalGcodeToolUsage
+    }
+    private fun readOptionalGcodeToolUsage(v: Any): OptionalGcodeToolUsage {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalGcodeToolUsage.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalGcodeToolUsage.Value(readGcodeToolUsage(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalGcodeToolUsage(w: ProjectIntentWriter, v: OptionalGcodeToolUsage) {
+        w.obj { when(v) {
+            is OptionalGcodeToolUsage.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalGcodeToolUsage.Value -> w.field("value") { writeGcodeToolUsage(w, v.value) }
+        } }
+    }
+    data class PrintWorkflowIntent(val filename: List<Int>, val byteLength: Long, val plateName: List<Int>, val usage: GcodeToolUsage, val outputHash: List<Int>, val shortPrimeTowerVerification: OptionalShortPrimeTowerVerification, val toolWeights: OptionalToolWeights, val spoolmanBindings: OptionalSpoolBindings, val enableExtendedCapabilities: OptionalFlag)
     private fun readPrintWorkflowIntent(v: Any): PrintWorkflowIntent {
-        val obj = ProjectIntentJson.fields(v, setOf("filename", "byteLength", "plateName", "usage", "outputHash", "shortPrimeTowerVerification"), false)
-        return PrintWorkflowIntent(readEditText(obj.get("filename")), readCounter(obj.get("byteLength")), readEditText(obj.get("plateName")), readGcodeToolUsage(obj.get("usage")), readEditText(obj.get("outputHash")), readOptionalShortPrimeTowerVerification(obj.get("shortPrimeTowerVerification")))
+        val obj = ProjectIntentJson.fields(v, setOf("filename", "byteLength", "plateName", "usage", "outputHash", "shortPrimeTowerVerification", "toolWeights", "spoolmanBindings", "enableExtendedCapabilities"), false)
+        return PrintWorkflowIntent(readEditText(obj.get("filename")), readCounter(obj.get("byteLength")), readEditText(obj.get("plateName")), readGcodeToolUsage(obj.get("usage")), readEditText(obj.get("outputHash")), readOptionalShortPrimeTowerVerification(obj.get("shortPrimeTowerVerification")), readOptionalToolWeights(obj.get("toolWeights")), readOptionalSpoolBindings(obj.get("spoolmanBindings")), readOptionalFlag(obj.get("enableExtendedCapabilities")))
     }
     private fun writePrintWorkflowIntent(w: ProjectIntentWriter, v: PrintWorkflowIntent) {
         w.obj {
@@ -8875,6 +9083,22 @@ object ProjectIntents {
             w.field("usage") { writeGcodeToolUsage(w, v.usage) }
             w.field("outputHash") { writeEditText(w, v.outputHash) }
             w.field("shortPrimeTowerVerification") { writeOptionalShortPrimeTowerVerification(w, v.shortPrimeTowerVerification) }
+            w.field("toolWeights") { writeOptionalToolWeights(w, v.toolWeights) }
+            w.field("spoolmanBindings") { writeOptionalSpoolBindings(w, v.spoolmanBindings) }
+            w.field("enableExtendedCapabilities") { writeOptionalFlag(w, v.enableExtendedCapabilities) }
+        }
+    }
+    data class PrintWorkflowStoredIntent(val path: List<Int>, val usage: OptionalGcodeToolUsage, val toolWeights: OptionalToolWeights, val spoolmanBindings: OptionalSpoolBindings)
+    private fun readPrintWorkflowStoredIntent(v: Any): PrintWorkflowStoredIntent {
+        val obj = ProjectIntentJson.fields(v, setOf("path", "usage", "toolWeights", "spoolmanBindings"), false)
+        return PrintWorkflowStoredIntent(readEditText(obj.get("path")), readOptionalGcodeToolUsage(obj.get("usage")), readOptionalToolWeights(obj.get("toolWeights")), readOptionalSpoolBindings(obj.get("spoolmanBindings")))
+    }
+    private fun writePrintWorkflowStoredIntent(w: ProjectIntentWriter, v: PrintWorkflowStoredIntent) {
+        w.obj {
+            w.field("path") { writeEditText(w, v.path) }
+            w.field("usage") { writeOptionalGcodeToolUsage(w, v.usage) }
+            w.field("toolWeights") { writeOptionalToolWeights(w, v.toolWeights) }
+            w.field("spoolmanBindings") { writeOptionalSpoolBindings(w, v.spoolmanBindings) }
         }
     }
     data class PrinterUpload(val path: List<Int>, val operation: List<Int>, val root: List<Int>, val directory: List<Int>, val print: Boolean, val checksum: OptionalText, val filename: List<Int>, val size: Long)
@@ -8907,10 +9131,10 @@ object ProjectIntents {
             w.field("filename") { writeEditText(w, v.filename) }
         }
     }
-    data class PrintWorkflowConfirmation(val stored: Boolean, val filename: List<Int>, val plateName: List<Int>, val byteLength: Long, val endpointLabel: List<Int>, val printerStateLabel: List<Int>, val toolSummary: List<Int>, val blockers: List<List<Int>>, val warnings: List<List<Int>>, val startOptions: List<PrintStartOption>, val overwrite: PrintOverwrite)
+    data class PrintWorkflowConfirmation(val stored: Boolean, val filename: List<Int>, val plateName: List<Int>, val byteLength: Long, val endpointLabel: List<Int>, val printerStateLabel: List<Int>, val toolSummary: List<Int>, val blockers: List<List<Int>>, val warnings: List<List<Int>>, val startOptions: List<PrintStartOption>, val overwrite: PrintOverwrite, val slots: OptionalMoonrakerFilamentSlots, val usage: OptionalGcodeToolUsage, val toolHeadMap: OptionalToolHeadMappingList, val mappingBlockers: List<List<Int>>, val spoolmanCheck: OptionalSpoolmanCheckReply)
     private fun readPrintWorkflowConfirmation(v: Any): PrintWorkflowConfirmation {
-        val obj = ProjectIntentJson.fields(v, setOf("stored", "filename", "plateName", "byteLength", "endpointLabel", "printerStateLabel", "toolSummary", "blockers", "warnings", "startOptions", "overwrite"), false)
-        return PrintWorkflowConfirmation(readFlag(obj.get("stored")), readEditText(obj.get("filename")), readEditText(obj.get("plateName")), readCounter(obj.get("byteLength")), readEditText(obj.get("endpointLabel")), readEditText(obj.get("printerStateLabel")), readEditText(obj.get("toolSummary")), readTextList(obj.get("blockers")), readTextList(obj.get("warnings")), readPrintStartOptions(obj.get("startOptions")), readPrintOverwrite(obj.get("overwrite")))
+        val obj = ProjectIntentJson.fields(v, setOf("stored", "filename", "plateName", "byteLength", "endpointLabel", "printerStateLabel", "toolSummary", "blockers", "warnings", "startOptions", "overwrite", "slots", "usage", "toolHeadMap", "mappingBlockers", "spoolmanCheck"), false)
+        return PrintWorkflowConfirmation(readFlag(obj.get("stored")), readEditText(obj.get("filename")), readEditText(obj.get("plateName")), readCounter(obj.get("byteLength")), readEditText(obj.get("endpointLabel")), readEditText(obj.get("printerStateLabel")), readEditText(obj.get("toolSummary")), readTextList(obj.get("blockers")), readTextList(obj.get("warnings")), readPrintStartOptions(obj.get("startOptions")), readPrintOverwrite(obj.get("overwrite")), readOptionalMoonrakerFilamentSlots(obj.get("slots")), readOptionalGcodeToolUsage(obj.get("usage")), readOptionalToolHeadMappingList(obj.get("toolHeadMap")), readTextList(obj.get("mappingBlockers")), readOptionalSpoolmanCheckReply(obj.get("spoolmanCheck")))
     }
     private fun writePrintWorkflowConfirmation(w: ProjectIntentWriter, v: PrintWorkflowConfirmation) {
         w.obj {
@@ -8925,6 +9149,11 @@ object ProjectIntents {
             w.field("warnings") { writeTextList(w, v.warnings) }
             w.field("startOptions") { writePrintStartOptions(w, v.startOptions) }
             w.field("overwrite") { writePrintOverwrite(w, v.overwrite) }
+            w.field("slots") { writeOptionalMoonrakerFilamentSlots(w, v.slots) }
+            w.field("usage") { writeOptionalGcodeToolUsage(w, v.usage) }
+            w.field("toolHeadMap") { writeOptionalToolHeadMappingList(w, v.toolHeadMap) }
+            w.field("mappingBlockers") { writeTextList(w, v.mappingBlockers) }
+            w.field("spoolmanCheck") { writeOptionalSpoolmanCheckReply(w, v.spoolmanCheck) }
         }
     }
     sealed interface PrintWorkflowEffect {
@@ -8988,16 +9217,17 @@ object ProjectIntents {
     private fun writePrintWorkflowDecisionChoice(w: ProjectIntentWriter, v: PrintWorkflowDecisionChoice) {
         w.literal(when(v) {PrintWorkflowDecisionChoice.Cancel -> "cancel";PrintWorkflowDecisionChoice.Upload -> "upload";PrintWorkflowDecisionChoice.UploadAndPrint -> "uploadAndPrint";})
     }
-    data class PrintWorkflowDecision(val choice: PrintWorkflowDecisionChoice, val overwrite: Boolean, val startOptions: List<PrintStartOptionId>)
+    data class PrintWorkflowDecision(val choice: PrintWorkflowDecisionChoice, val overwrite: Boolean, val startOptions: List<PrintStartOptionId>, val toolHeadMap: OptionalToolHeadMappingList)
     private fun readPrintWorkflowDecision(v: Any): PrintWorkflowDecision {
-        val obj = ProjectIntentJson.fields(v, setOf("choice", "overwrite", "startOptions"), false)
-        return PrintWorkflowDecision(readPrintWorkflowDecisionChoice(obj.get("choice")), readFlag(obj.get("overwrite")), readPrintStartOptionIds(obj.get("startOptions")))
+        val obj = ProjectIntentJson.fields(v, setOf("choice", "overwrite", "startOptions", "toolHeadMap"), false)
+        return PrintWorkflowDecision(readPrintWorkflowDecisionChoice(obj.get("choice")), readFlag(obj.get("overwrite")), readPrintStartOptionIds(obj.get("startOptions")), readOptionalToolHeadMappingList(obj.get("toolHeadMap")))
     }
     private fun writePrintWorkflowDecision(w: ProjectIntentWriter, v: PrintWorkflowDecision) {
         w.obj {
             w.field("choice") { writePrintWorkflowDecisionChoice(w, v.choice) }
             w.field("overwrite") { writeFlag(w, v.overwrite) }
             w.field("startOptions") { writePrintStartOptionIds(w, v.startOptions) }
+            w.field("toolHeadMap") { writeOptionalToolHeadMappingList(w, v.toolHeadMap) }
         }
     }
     private fun readByte(v: Any): Int {
@@ -10239,10 +10469,10 @@ object ProjectIntents {
     private fun writeMoonrakerSignal(w: ProjectIntentWriter, v: MoonrakerSignal) {
         w.literal(when(v) {MoonrakerSignal.None -> "none";MoonrakerSignal.Live -> "live";MoonrakerSignal.Aborted -> "aborted";})
     }
-    data class MoonrakerRequestOptions(val method: OptionalText, val operation: OptionalText, val timeoutMs: MoonrakerDeadline, val headers: List<MoonrakerHeader>, val acceptBareEnvelope: Boolean, val signal: MoonrakerSignal)
+    data class MoonrakerRequestOptions(val method: OptionalText, val operation: OptionalText, val timeoutMs: MoonrakerDeadline, val headers: List<MoonrakerHeader>, val acceptBareEnvelope: Boolean, val signal: MoonrakerSignal, val jsonBody: OptionalPrinterJsonText, val maxDownloadBytes: OptionalFinite)
     private fun readMoonrakerRequestOptions(v: Any): MoonrakerRequestOptions {
-        val obj = ProjectIntentJson.fields(v, setOf("method", "operation", "timeoutMs", "headers", "acceptBareEnvelope", "signal"), false)
-        return MoonrakerRequestOptions(readOptionalText(obj.get("method")), readOptionalText(obj.get("operation")), readMoonrakerDeadline(obj.get("timeoutMs")), readMoonrakerHeaders(obj.get("headers")), readFlag(obj.get("acceptBareEnvelope")), readMoonrakerSignal(obj.get("signal")))
+        val obj = ProjectIntentJson.fields(v, setOf("method", "operation", "timeoutMs", "headers", "acceptBareEnvelope", "signal", "jsonBody", "maxDownloadBytes"), false)
+        return MoonrakerRequestOptions(readOptionalText(obj.get("method")), readOptionalText(obj.get("operation")), readMoonrakerDeadline(obj.get("timeoutMs")), readMoonrakerHeaders(obj.get("headers")), readFlag(obj.get("acceptBareEnvelope")), readMoonrakerSignal(obj.get("signal")), readOptionalPrinterJsonText(obj.get("jsonBody")), readOptionalFinite(obj.get("maxDownloadBytes")))
     }
     private fun writeMoonrakerRequestOptions(w: ProjectIntentWriter, v: MoonrakerRequestOptions) {
         w.obj {
@@ -10252,6 +10482,8 @@ object ProjectIntents {
             w.field("headers") { writeMoonrakerHeaders(w, v.headers) }
             w.field("acceptBareEnvelope") { writeFlag(w, v.acceptBareEnvelope) }
             w.field("signal") { writeMoonrakerSignal(w, v.signal) }
+            w.field("jsonBody") { writeOptionalPrinterJsonText(w, v.jsonBody) }
+            w.field("maxDownloadBytes") { writeOptionalFinite(w, v.maxDownloadBytes) }
         }
     }
     data class MoonrakerRequest(val path: List<Int>, val options: MoonrakerRequestOptions)
@@ -10363,12 +10595,12 @@ object ProjectIntents {
     private fun writeMoonrakerTasksFinished(w: ProjectIntentWriter, v: List<MoonrakerTaskFinished>) {
         w.array(v, 0, 1024) { writeMoonrakerTaskFinished(w, it) }
     }
-    enum class MoonrakerRequestBody {None,Upload}
+    enum class MoonrakerRequestBody {None,Upload,Json}
     private fun readMoonrakerRequestBody(v: Any): MoonrakerRequestBody {
-        return when(v) {"none" -> MoonrakerRequestBody.None;"upload" -> MoonrakerRequestBody.Upload; else -> throw InvalidProjectIntent()}
+        return when(v) {"none" -> MoonrakerRequestBody.None;"upload" -> MoonrakerRequestBody.Upload;"json" -> MoonrakerRequestBody.Json; else -> throw InvalidProjectIntent()}
     }
     private fun writeMoonrakerRequestBody(w: ProjectIntentWriter, v: MoonrakerRequestBody) {
-        w.literal(when(v) {MoonrakerRequestBody.None -> "none";MoonrakerRequestBody.Upload -> "upload";})
+        w.literal(when(v) {MoonrakerRequestBody.None -> "none";MoonrakerRequestBody.Upload -> "upload";MoonrakerRequestBody.Json -> "json";})
     }
     enum class MoonrakerCredentialsMode {Omit,SameOrigin}
     private fun readMoonrakerCredentialsMode(v: Any): MoonrakerCredentialsMode {
@@ -10377,10 +10609,10 @@ object ProjectIntents {
     private fun writeMoonrakerCredentialsMode(w: ProjectIntentWriter, v: MoonrakerCredentialsMode) {
         w.literal(when(v) {MoonrakerCredentialsMode.Omit -> "omit";MoonrakerCredentialsMode.SameOrigin -> "sameOrigin";})
     }
-    data class MoonrakerFetch(val id: Long, val url: List<Int>, val method: List<Int>, val headers: List<MoonrakerHeader>, val body: MoonrakerRequestBody, val credentials: MoonrakerCredentialsMode)
+    data class MoonrakerFetch(val id: Long, val url: List<Int>, val method: List<Int>, val headers: List<MoonrakerHeader>, val body: MoonrakerRequestBody, val credentials: MoonrakerCredentialsMode, val jsonBody: OptionalPrinterJsonText, val maxDownloadBytes: OptionalFinite)
     private fun readMoonrakerFetch(v: Any): MoonrakerFetch {
-        val obj = ProjectIntentJson.fields(v, setOf("id", "url", "method", "headers", "body", "credentials"), false)
-        return MoonrakerFetch(readCounter(obj.get("id")), readEditText(obj.get("url")), readEditText(obj.get("method")), readMoonrakerHeaders(obj.get("headers")), readMoonrakerRequestBody(obj.get("body")), readMoonrakerCredentialsMode(obj.get("credentials")))
+        val obj = ProjectIntentJson.fields(v, setOf("id", "url", "method", "headers", "body", "credentials", "jsonBody", "maxDownloadBytes"), false)
+        return MoonrakerFetch(readCounter(obj.get("id")), readEditText(obj.get("url")), readEditText(obj.get("method")), readMoonrakerHeaders(obj.get("headers")), readMoonrakerRequestBody(obj.get("body")), readMoonrakerCredentialsMode(obj.get("credentials")), readOptionalPrinterJsonText(obj.get("jsonBody")), readOptionalFinite(obj.get("maxDownloadBytes")))
     }
     private fun writeMoonrakerFetch(w: ProjectIntentWriter, v: MoonrakerFetch) {
         w.obj {
@@ -10390,6 +10622,8 @@ object ProjectIntents {
             w.field("headers") { writeMoonrakerHeaders(w, v.headers) }
             w.field("body") { writeMoonrakerRequestBody(w, v.body) }
             w.field("credentials") { writeMoonrakerCredentialsMode(w, v.credentials) }
+            w.field("jsonBody") { writeOptionalPrinterJsonText(w, v.jsonBody) }
+            w.field("maxDownloadBytes") { writeOptionalFinite(w, v.maxDownloadBytes) }
         }
     }
     enum class MoonrakerBodyKind {Text,Bytes}
@@ -10874,10 +11108,35 @@ object ProjectIntents {
     private fun writePrinterStorageThumbnails(w: ProjectIntentWriter, v: List<PrinterStorageThumbnail>) {
         w.array(v, 0, 65536) { writePrinterStorageThumbnail(w, it) }
     }
-    data class PrinterStorageMetadata(val path: List<Int>, val sizeBytes: OptionalFinite, val modifiedMs: OptionalFinite, val slicer: OptionalPrinterReplyText, val slicerVersion: OptionalPrinterReplyText, val layerHeightMm: OptionalFinite, val objectHeightMm: OptionalFinite, val filamentTotalMm: OptionalFinite, val filamentWeightG: OptionalFinite, val estimatedSeconds: OptionalFinite, val firstLayerBedTempC: OptionalFinite, val firstLayerNozzleTempC: OptionalFinite, val thumbnails: List<PrinterStorageThumbnail>)
+    private fun readPrinterMetaTextList(v: Any): List<List<Int>> {
+        val array = ProjectIntentJson.list(v, 0, 64)
+        return List(array.length()) { readEditText(array.get(it)) }
+    }
+    private fun writePrinterMetaTextList(w: ProjectIntentWriter, v: List<List<Int>>) {
+        w.array(v, 0, 64) { writeEditText(w, it) }
+    }
+    sealed interface OptionalPrinterMetaTextList {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalPrinterMetaTextList
+        data class Value(val value: List<List<Int>>) : OptionalPrinterMetaTextList
+    }
+    private fun readOptionalPrinterMetaTextList(v: Any): OptionalPrinterMetaTextList {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalPrinterMetaTextList.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalPrinterMetaTextList.Value(readPrinterMetaTextList(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalPrinterMetaTextList(w: ProjectIntentWriter, v: OptionalPrinterMetaTextList) {
+        w.obj { when(v) {
+            is OptionalPrinterMetaTextList.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalPrinterMetaTextList.Value -> w.field("value") { writePrinterMetaTextList(w, v.value) }
+        } }
+    }
+    data class PrinterStorageMetadata(val path: List<Int>, val sizeBytes: OptionalFinite, val modifiedMs: OptionalFinite, val slicer: OptionalPrinterReplyText, val slicerVersion: OptionalPrinterReplyText, val layerHeightMm: OptionalFinite, val objectHeightMm: OptionalFinite, val filamentTotalMm: OptionalFinite, val filamentWeightG: OptionalFinite, val estimatedSeconds: OptionalFinite, val firstLayerBedTempC: OptionalFinite, val firstLayerNozzleTempC: OptionalFinite, val thumbnails: List<PrinterStorageThumbnail>, val layerCount: OptionalFinite, val firstLayerHeightMm: OptionalFinite, val nozzleDiametersMm: OptionalFiniteList, val filamentTypes: OptionalPrinterMetaTextList, val filamentColors: OptionalPrinterMetaTextList, val filamentWeightsG: OptionalFiniteList, val gcodeStartByte: OptionalFinite, val gcodeEndByte: OptionalFinite, val jobId: OptionalText)
     private fun readPrinterStorageMetadata(v: Any): PrinterStorageMetadata {
-        val obj = ProjectIntentJson.fields(v, setOf("path", "sizeBytes", "modifiedMs", "slicer", "slicerVersion", "layerHeightMm", "objectHeightMm", "filamentTotalMm", "filamentWeightG", "estimatedSeconds", "firstLayerBedTempC", "firstLayerNozzleTempC", "thumbnails"), false)
-        return PrinterStorageMetadata(readEditText(obj.get("path")), readOptionalFinite(obj.get("sizeBytes")), readOptionalFinite(obj.get("modifiedMs")), readOptionalPrinterReplyText(obj.get("slicer")), readOptionalPrinterReplyText(obj.get("slicerVersion")), readOptionalFinite(obj.get("layerHeightMm")), readOptionalFinite(obj.get("objectHeightMm")), readOptionalFinite(obj.get("filamentTotalMm")), readOptionalFinite(obj.get("filamentWeightG")), readOptionalFinite(obj.get("estimatedSeconds")), readOptionalFinite(obj.get("firstLayerBedTempC")), readOptionalFinite(obj.get("firstLayerNozzleTempC")), readPrinterStorageThumbnails(obj.get("thumbnails")))
+        val obj = ProjectIntentJson.fields(v, setOf("path", "sizeBytes", "modifiedMs", "slicer", "slicerVersion", "layerHeightMm", "objectHeightMm", "filamentTotalMm", "filamentWeightG", "estimatedSeconds", "firstLayerBedTempC", "firstLayerNozzleTempC", "thumbnails", "layerCount", "firstLayerHeightMm", "nozzleDiametersMm", "filamentTypes", "filamentColors", "filamentWeightsG", "gcodeStartByte", "gcodeEndByte", "jobId"), false)
+        return PrinterStorageMetadata(readEditText(obj.get("path")), readOptionalFinite(obj.get("sizeBytes")), readOptionalFinite(obj.get("modifiedMs")), readOptionalPrinterReplyText(obj.get("slicer")), readOptionalPrinterReplyText(obj.get("slicerVersion")), readOptionalFinite(obj.get("layerHeightMm")), readOptionalFinite(obj.get("objectHeightMm")), readOptionalFinite(obj.get("filamentTotalMm")), readOptionalFinite(obj.get("filamentWeightG")), readOptionalFinite(obj.get("estimatedSeconds")), readOptionalFinite(obj.get("firstLayerBedTempC")), readOptionalFinite(obj.get("firstLayerNozzleTempC")), readPrinterStorageThumbnails(obj.get("thumbnails")), readOptionalFinite(obj.get("layerCount")), readOptionalFinite(obj.get("firstLayerHeightMm")), readOptionalFiniteList(obj.get("nozzleDiametersMm")), readOptionalPrinterMetaTextList(obj.get("filamentTypes")), readOptionalPrinterMetaTextList(obj.get("filamentColors")), readOptionalFiniteList(obj.get("filamentWeightsG")), readOptionalFinite(obj.get("gcodeStartByte")), readOptionalFinite(obj.get("gcodeEndByte")), readOptionalText(obj.get("jobId")))
     }
     private fun writePrinterStorageMetadata(w: ProjectIntentWriter, v: PrinterStorageMetadata) {
         w.obj {
@@ -10894,6 +11153,15 @@ object ProjectIntents {
             w.field("firstLayerBedTempC") { writeOptionalFinite(w, v.firstLayerBedTempC) }
             w.field("firstLayerNozzleTempC") { writeOptionalFinite(w, v.firstLayerNozzleTempC) }
             w.field("thumbnails") { writePrinterStorageThumbnails(w, v.thumbnails) }
+            w.field("layerCount") { writeOptionalFinite(w, v.layerCount) }
+            w.field("firstLayerHeightMm") { writeOptionalFinite(w, v.firstLayerHeightMm) }
+            w.field("nozzleDiametersMm") { writeOptionalFiniteList(w, v.nozzleDiametersMm) }
+            w.field("filamentTypes") { writeOptionalPrinterMetaTextList(w, v.filamentTypes) }
+            w.field("filamentColors") { writeOptionalPrinterMetaTextList(w, v.filamentColors) }
+            w.field("filamentWeightsG") { writeOptionalFiniteList(w, v.filamentWeightsG) }
+            w.field("gcodeStartByte") { writeOptionalFinite(w, v.gcodeStartByte) }
+            w.field("gcodeEndByte") { writeOptionalFinite(w, v.gcodeEndByte) }
+            w.field("jobId") { writeOptionalText(w, v.jobId) }
         }
     }
     data class PrintHistoryPageRequest(val start: OptionalFinite, val limit: OptionalFinite)
@@ -10979,10 +11247,28 @@ object ProjectIntents {
     private fun writePrintHistoryStatus(w: ProjectIntentWriter, v: PrintHistoryStatus) {
         w.literal(when(v) {PrintHistoryStatus.Completed -> "completed";PrintHistoryStatus.Cancelled -> "cancelled";PrintHistoryStatus.Error -> "error";PrintHistoryStatus.KlippyShutdown -> "klippyShutdown";PrintHistoryStatus.KlippyDisconnect -> "klippyDisconnect";PrintHistoryStatus.InProgress -> "inProgress";PrintHistoryStatus.Interrupted -> "interrupted";})
     }
-    data class PrintHistoryJob(val jobId: OptionalPrinterReplyText, val filename: List<Int>, val status: PrintHistoryStatus, val rawStatus: OptionalPrinterReplyText, val startedAtMs: OptionalFinite, val endedAtMs: OptionalFinite, val printSeconds: OptionalFinite, val totalSeconds: OptionalFinite, val filamentUsedMm: OptionalFinite, val fileExists: Boolean, val estimatedSeconds: OptionalFinite)
+    sealed interface OptionalPrinterStorageThumbnails {
+        data class Absent(val value: ProjectIntents.Empty) : OptionalPrinterStorageThumbnails
+        data class Value(val value: List<ProjectIntents.PrinterStorageThumbnail>) : OptionalPrinterStorageThumbnails
+    }
+    private fun readOptionalPrinterStorageThumbnails(v: Any): OptionalPrinterStorageThumbnails {
+        val obj = ProjectIntentJson.fields(v, setOf("absent", "value"), true)
+        return when(val key = obj.keys().next()) {
+            "absent" -> OptionalPrinterStorageThumbnails.Absent(readEmpty(obj.get(key)))
+            "value" -> OptionalPrinterStorageThumbnails.Value(readPrinterStorageThumbnails(obj.get(key)))
+            else -> throw InvalidProjectIntent()
+        }
+    }
+    private fun writeOptionalPrinterStorageThumbnails(w: ProjectIntentWriter, v: OptionalPrinterStorageThumbnails) {
+        w.obj { when(v) {
+            is OptionalPrinterStorageThumbnails.Absent -> w.field("absent") { writeEmpty(w, v.value) }
+            is OptionalPrinterStorageThumbnails.Value -> w.field("value") { writePrinterStorageThumbnails(w, v.value) }
+        } }
+    }
+    data class PrintHistoryJob(val jobId: OptionalPrinterReplyText, val filename: List<Int>, val status: PrintHistoryStatus, val rawStatus: OptionalPrinterReplyText, val startedAtMs: OptionalFinite, val endedAtMs: OptionalFinite, val printSeconds: OptionalFinite, val totalSeconds: OptionalFinite, val filamentUsedMm: OptionalFinite, val fileExists: Boolean, val estimatedSeconds: OptionalFinite, val filamentWeightTotalG: OptionalFinite, val filamentTotalMm: OptionalFinite, val layerCount: OptionalFinite, val thumbnails: OptionalPrinterStorageThumbnails)
     private fun readPrintHistoryJob(v: Any): PrintHistoryJob {
-        val obj = ProjectIntentJson.fields(v, setOf("jobId", "filename", "status", "rawStatus", "startedAtMs", "endedAtMs", "printSeconds", "totalSeconds", "filamentUsedMm", "fileExists", "estimatedSeconds"), false)
-        return PrintHistoryJob(readOptionalPrinterReplyText(obj.get("jobId")), readPrinterReplyText(obj.get("filename")), readPrintHistoryStatus(obj.get("status")), readOptionalPrinterReplyText(obj.get("rawStatus")), readOptionalFinite(obj.get("startedAtMs")), readOptionalFinite(obj.get("endedAtMs")), readOptionalFinite(obj.get("printSeconds")), readOptionalFinite(obj.get("totalSeconds")), readOptionalFinite(obj.get("filamentUsedMm")), readFlag(obj.get("fileExists")), readOptionalFinite(obj.get("estimatedSeconds")))
+        val obj = ProjectIntentJson.fields(v, setOf("jobId", "filename", "status", "rawStatus", "startedAtMs", "endedAtMs", "printSeconds", "totalSeconds", "filamentUsedMm", "fileExists", "estimatedSeconds", "filamentWeightTotalG", "filamentTotalMm", "layerCount", "thumbnails"), false)
+        return PrintHistoryJob(readOptionalPrinterReplyText(obj.get("jobId")), readPrinterReplyText(obj.get("filename")), readPrintHistoryStatus(obj.get("status")), readOptionalPrinterReplyText(obj.get("rawStatus")), readOptionalFinite(obj.get("startedAtMs")), readOptionalFinite(obj.get("endedAtMs")), readOptionalFinite(obj.get("printSeconds")), readOptionalFinite(obj.get("totalSeconds")), readOptionalFinite(obj.get("filamentUsedMm")), readFlag(obj.get("fileExists")), readOptionalFinite(obj.get("estimatedSeconds")), readOptionalFinite(obj.get("filamentWeightTotalG")), readOptionalFinite(obj.get("filamentTotalMm")), readOptionalFinite(obj.get("layerCount")), readOptionalPrinterStorageThumbnails(obj.get("thumbnails")))
     }
     private fun writePrintHistoryJob(w: ProjectIntentWriter, v: PrintHistoryJob) {
         w.obj {
@@ -10997,6 +11283,10 @@ object ProjectIntents {
             w.field("filamentUsedMm") { writeOptionalFinite(w, v.filamentUsedMm) }
             w.field("fileExists") { writeFlag(w, v.fileExists) }
             w.field("estimatedSeconds") { writeOptionalFinite(w, v.estimatedSeconds) }
+            w.field("filamentWeightTotalG") { writeOptionalFinite(w, v.filamentWeightTotalG) }
+            w.field("filamentTotalMm") { writeOptionalFinite(w, v.filamentTotalMm) }
+            w.field("layerCount") { writeOptionalFinite(w, v.layerCount) }
+            w.field("thumbnails") { writeOptionalPrinterStorageThumbnails(w, v.thumbnails) }
         }
     }
     private fun readPrintHistoryJobs(v: Any): List<PrintHistoryJob> {
@@ -12941,42 +13231,6 @@ object ProjectIntents {
             is ExcludeObjectCommandPlan.Refused -> w.field("refused") { writePrintJobCommandRefusal(w, v.value) }
         } }
     }
-    data class ToolWeight(val toolIndex: Long, val weightG: Double)
-    private fun readToolWeight(v: Any): ToolWeight {
-        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "weightG"), false)
-        return ToolWeight(readCounter(obj.get("toolIndex")), readFinite(obj.get("weightG")))
-    }
-    private fun writeToolWeight(w: ProjectIntentWriter, v: ToolWeight) {
-        w.obj {
-            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
-            w.field("weightG") { writeFinite(w, v.weightG) }
-        }
-    }
-    private fun readToolWeights(v: Any): List<ToolWeight> {
-        val array = ProjectIntentJson.list(v, 0, 64)
-        return List(array.length()) { readToolWeight(array.get(it)) }
-    }
-    private fun writeToolWeights(w: ProjectIntentWriter, v: List<ToolWeight>) {
-        w.array(v, 0, 64) { writeToolWeight(w, it) }
-    }
-    data class SpoolBinding(val toolIndex: Long, val spoolId: Long)
-    private fun readSpoolBinding(v: Any): SpoolBinding {
-        val obj = ProjectIntentJson.fields(v, setOf("toolIndex", "spoolId"), false)
-        return SpoolBinding(readCounter(obj.get("toolIndex")), readCounter(obj.get("spoolId")))
-    }
-    private fun writeSpoolBinding(w: ProjectIntentWriter, v: SpoolBinding) {
-        w.obj {
-            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
-            w.field("spoolId") { writeCounter(w, v.spoolId) }
-        }
-    }
-    private fun readSpoolBindings(v: Any): List<SpoolBinding> {
-        val array = ProjectIntentJson.list(v, 0, 64)
-        return List(array.length()) { readSpoolBinding(array.get(it)) }
-    }
-    private fun writeSpoolBindings(w: ProjectIntentWriter, v: List<SpoolBinding>) {
-        w.array(v, 0, 64) { writeSpoolBinding(w, it) }
-    }
     data class SpoolmanSpool(val id: Long, val name: List<Int>, val material: List<Int>, val colorHex: List<Int>, val remainingWeightG: Double, val archived: Boolean)
     private fun readSpoolmanSpool(v: Any): SpoolmanSpool {
         val obj = ProjectIntentJson.fields(v, setOf("id", "name", "material", "colorHex", "remainingWeightG", "archived"), false)
@@ -13011,10 +13265,10 @@ object ProjectIntents {
             w.field("spools") { writeSpoolmanSpools(w, v.spools) }
         }
     }
-    data class SpoolmanCheckRequest(val inventory: SpoolmanInventory, val toolWeights: List<ToolWeight>, val bindings: List<SpoolBinding>, val extruderCount: Long, val safetyMargin: Double)
+    data class SpoolmanCheckRequest(val inventory: SpoolmanInventory, val toolWeights: List<ToolWeight>, val bindings: List<SpoolBinding>, val extruderCount: Long, val safetyMargin: Double, val toolHeadMap: OptionalToolHeadMappingList)
     private fun readSpoolmanCheckRequest(v: Any): SpoolmanCheckRequest {
-        val obj = ProjectIntentJson.fields(v, setOf("inventory", "toolWeights", "bindings", "extruderCount", "safetyMargin"), false)
-        return SpoolmanCheckRequest(readSpoolmanInventory(obj.get("inventory")), readToolWeights(obj.get("toolWeights")), readSpoolBindings(obj.get("bindings")), readCounter(obj.get("extruderCount")), readFinite(obj.get("safetyMargin")))
+        val obj = ProjectIntentJson.fields(v, setOf("inventory", "toolWeights", "bindings", "extruderCount", "safetyMargin", "toolHeadMap"), false)
+        return SpoolmanCheckRequest(readSpoolmanInventory(obj.get("inventory")), readToolWeights(obj.get("toolWeights")), readSpoolBindings(obj.get("bindings")), readCounter(obj.get("extruderCount")), readFinite(obj.get("safetyMargin")), readOptionalToolHeadMappingList(obj.get("toolHeadMap")))
     }
     private fun writeSpoolmanCheckRequest(w: ProjectIntentWriter, v: SpoolmanCheckRequest) {
         w.obj {
@@ -13023,48 +13277,7 @@ object ProjectIntents {
             w.field("bindings") { writeSpoolBindings(w, v.bindings) }
             w.field("extruderCount") { writeCounter(w, v.extruderCount) }
             w.field("safetyMargin") { writeFinite(w, v.safetyMargin) }
-        }
-    }
-    enum class SpoolmanWarningKind {Deficit,UnmappedHead,ArchivedSpool,MissingSpool}
-    private fun readSpoolmanWarningKind(v: Any): SpoolmanWarningKind {
-        return when(v) {"deficit" -> SpoolmanWarningKind.Deficit;"unmappedHead" -> SpoolmanWarningKind.UnmappedHead;"archivedSpool" -> SpoolmanWarningKind.ArchivedSpool;"missingSpool" -> SpoolmanWarningKind.MissingSpool; else -> throw InvalidProjectIntent()}
-    }
-    private fun writeSpoolmanWarningKind(w: ProjectIntentWriter, v: SpoolmanWarningKind) {
-        w.literal(when(v) {SpoolmanWarningKind.Deficit -> "deficit";SpoolmanWarningKind.UnmappedHead -> "unmappedHead";SpoolmanWarningKind.ArchivedSpool -> "archivedSpool";SpoolmanWarningKind.MissingSpool -> "missingSpool";})
-    }
-    data class SpoolmanWarning(val kind: SpoolmanWarningKind, val toolIndex: Long, val spoolId: OptionalCounter, val spoolName: OptionalText, val material: OptionalText, val requiredWeightG: Double, val remainingWeightG: OptionalFinite, val message: List<Int>)
-    private fun readSpoolmanWarning(v: Any): SpoolmanWarning {
-        val obj = ProjectIntentJson.fields(v, setOf("kind", "toolIndex", "spoolId", "spoolName", "material", "requiredWeightG", "remainingWeightG", "message"), false)
-        return SpoolmanWarning(readSpoolmanWarningKind(obj.get("kind")), readCounter(obj.get("toolIndex")), readOptionalCounter(obj.get("spoolId")), readOptionalText(obj.get("spoolName")), readOptionalText(obj.get("material")), readFinite(obj.get("requiredWeightG")), readOptionalFinite(obj.get("remainingWeightG")), readEditText(obj.get("message")))
-    }
-    private fun writeSpoolmanWarning(w: ProjectIntentWriter, v: SpoolmanWarning) {
-        w.obj {
-            w.field("kind") { writeSpoolmanWarningKind(w, v.kind) }
-            w.field("toolIndex") { writeCounter(w, v.toolIndex) }
-            w.field("spoolId") { writeOptionalCounter(w, v.spoolId) }
-            w.field("spoolName") { writeOptionalText(w, v.spoolName) }
-            w.field("material") { writeOptionalText(w, v.material) }
-            w.field("requiredWeightG") { writeFinite(w, v.requiredWeightG) }
-            w.field("remainingWeightG") { writeOptionalFinite(w, v.remainingWeightG) }
-            w.field("message") { writeEditText(w, v.message) }
-        }
-    }
-    private fun readSpoolmanWarnings(v: Any): List<SpoolmanWarning> {
-        val array = ProjectIntentJson.list(v, 0, 64)
-        return List(array.length()) { readSpoolmanWarning(array.get(it)) }
-    }
-    private fun writeSpoolmanWarnings(w: ProjectIntentWriter, v: List<SpoolmanWarning>) {
-        w.array(v, 0, 64) { writeSpoolmanWarning(w, it) }
-    }
-    data class SpoolmanCheckReply(val warnings: List<SpoolmanWarning>, val requiresConfirmation: Boolean)
-    private fun readSpoolmanCheckReply(v: Any): SpoolmanCheckReply {
-        val obj = ProjectIntentJson.fields(v, setOf("warnings", "requiresConfirmation"), false)
-        return SpoolmanCheckReply(readSpoolmanWarnings(obj.get("warnings")), readFlag(obj.get("requiresConfirmation")))
-    }
-    private fun writeSpoolmanCheckReply(w: ProjectIntentWriter, v: SpoolmanCheckReply) {
-        w.obj {
-            w.field("warnings") { writeSpoolmanWarnings(w, v.warnings) }
-            w.field("requiresConfirmation") { writeFlag(w, v.requiresConfirmation) }
+            w.field("toolHeadMap") { writeOptionalToolHeadMappingList(w, v.toolHeadMap) }
         }
     }
     data class ModelColorUsageRequest(val scope: ModelColorScope)
@@ -14279,4 +14492,10 @@ object ProjectIntents {
     fun encodeSubscriptionProfile(value: SubscriptionProfile): String = ProjectIntentWriter().also { writeSubscriptionProfile(it, value) }.finish()
     fun decodeLiveMachineControlCommand(text: String): LiveMachineControlCommand = readLiveMachineControlCommand(ProjectIntentJson.parse(text))
     fun encodeLiveMachineControlCommand(value: LiveMachineControlCommand): String = ProjectIntentWriter().also { writeLiveMachineControlCommand(it, value) }.finish()
+    fun decodePrintWorkflowStoredIntent(text: String): PrintWorkflowStoredIntent = readPrintWorkflowStoredIntent(ProjectIntentJson.parse(text))
+    fun encodePrintWorkflowStoredIntent(value: PrintWorkflowStoredIntent): String = ProjectIntentWriter().also { writePrintWorkflowStoredIntent(it, value) }.finish()
+    fun decodeToolHeadMappingList(text: String): List<ToolHeadMappingEntry> = readToolHeadMappingList(ProjectIntentJson.parse(text))
+    fun encodeToolHeadMappingList(value: List<ToolHeadMappingEntry>): String = ProjectIntentWriter().also { writeToolHeadMappingList(it, value) }.finish()
+    fun decodeOptionalSpoolmanCheckReply(text: String): OptionalSpoolmanCheckReply = readOptionalSpoolmanCheckReply(ProjectIntentJson.parse(text))
+    fun encodeOptionalSpoolmanCheckReply(value: OptionalSpoolmanCheckReply): String = ProjectIntentWriter().also { writeOptionalSpoolmanCheckReply(it, value) }.finish()
 }

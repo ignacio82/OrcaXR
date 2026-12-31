@@ -22,6 +22,7 @@ import {
   type PrintStartOption,
   type PrintStartOptionId,
 } from './PrintStartOptions';
+import type { ToolHeadMappingEntry } from './PrintJobStatus';
 import { validateToolMapping, type GcodeToolUsage } from './PrintToolMapping';
 import { assertStoragePath } from './PrinterStorage';
 
@@ -32,6 +33,29 @@ export interface PrintWorkflowSession {
   readonly transport: PrintSubmissionTransport;
   readonly signal: AbortSignal;
   assertCurrent(): void;
+}
+
+export interface PrintWorkflowSpoolmanWarning {
+  readonly kind: 'deficit' | 'unmapped-head' | 'missing-spool' | 'archived-spool';
+  readonly toolIndex: number;
+  readonly spoolId?: number;
+  readonly spoolName?: string;
+  readonly material?: string;
+  readonly requiredWeightG: number;
+  readonly remainingWeightG?: number;
+  readonly message: string;
+}
+
+export interface PrintWorkflowSpoolmanCheck {
+  readonly warnings: readonly PrintWorkflowSpoolmanWarning[];
+  readonly requiresConfirmation: boolean;
+}
+
+export interface PrintWorkflowStoredIntent {
+  readonly path: string;
+  readonly usage?: GcodeToolUsage;
+  readonly toolWeights?: readonly { readonly toolIndex: number; readonly weightG: number }[];
+  readonly spoolmanBindings?: readonly { readonly toolIndex: number; readonly spoolId: number }[];
 }
 
 export interface PrintWorkflowConfirmation {
@@ -48,6 +72,11 @@ export interface PrintWorkflowConfirmation {
   readonly requiresSpoolmanConfirmation?: boolean;
   readonly startOptions: readonly PrintStartOption[];
   readonly overwrite: PrintUploadPlan['overwrite'] & { readonly filename: string };
+  readonly slots?: readonly MoonrakerFilamentSlot[];
+  readonly usage?: GcodeToolUsage;
+  readonly toolHeadMap?: readonly ToolHeadMappingEntry[];
+  readonly mappingBlockers?: readonly string[];
+  readonly spoolmanCheck?: PrintWorkflowSpoolmanCheck;
 }
 
 export type PrintWorkflowDecision =
@@ -56,6 +85,7 @@ export type PrintWorkflowDecision =
       readonly choice: 'upload' | 'upload-and-print';
       readonly overwrite: boolean;
       readonly startOptions: readonly PrintStartOptionId[];
+      readonly toolHeadMap?: readonly ToolHeadMappingEntry[];
     };
 
 export interface PrintWorkflowDependencies {
@@ -90,6 +120,8 @@ export interface PrintWorkflow {
   dispose(): void;
   run(input: PrintJobIntent, progress?: PrintWorkflowProgress): Promise<PrintSubmissionResult | null>;
   startStored(path: string): Promise<string | null>;
+  startStoredWithIntent?(intent: PrintWorkflowStoredIntent): Promise<string | null>;
+  evaluateSpoolman?(toolHeadMap: readonly ToolHeadMappingEntry[]): PrintWorkflowSpoolmanCheck | undefined;
 }
 
 /** One shared, cancellable owner for DOM and XR submission, including confirmation. */

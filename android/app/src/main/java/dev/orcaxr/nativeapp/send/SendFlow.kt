@@ -373,7 +373,15 @@ class SendDialogView(
 ) {
     val stored = input.stored
     val title = if (stored) "Start stored file" else "Send to printer"
-    val blockers = input.blockers.map(::text)
+    val readinessBlockers = input.blockers.map(::text)
+    val mappingBlockers = input.mappingBlockers.map(::text)
+    val blockers = readinessBlockers + mappingBlockers
+    val slots: List<ProjectIntents.MoonrakerFilamentSlot> =
+        (input.slots as? ProjectIntents.OptionalMoonrakerFilamentSlots.Value)?.value.orEmpty()
+    val usage: ProjectIntents.GcodeToolUsage? =
+        (input.usage as? ProjectIntents.OptionalGcodeToolUsage.Value)?.value
+    val initialToolHeadMap: List<ProjectIntents.ToolHeadMappingEntry> =
+        (input.toolHeadMap as? ProjectIntents.OptionalToolHeadMappingList.Value)?.value.orEmpty()
     val spoolmanWarnings = spoolmanReply?.warnings?.map { text(it.message) }.orEmpty()
     val requiresSpoolmanConfirmation = spoolmanReply?.requiresConfirmation == true
     val warnings = input.warnings.map(::text) + spoolmanWarnings
@@ -422,14 +430,24 @@ class SendDialogView(
         choice: ProjectIntents.PrintWorkflowDecisionChoice,
         overwrite: Boolean = false,
         chosen: Set<ProjectIntents.PrintStartOptionId> = emptySet(),
+        toolHeadMap: List<ProjectIntents.ToolHeadMappingEntry>? = null,
     ): ProjectIntents.PrintWorkflowDecision = if (choice == ProjectIntents.PrintWorkflowDecisionChoice.Cancel) {
         CANCEL
     } else {
-        ProjectIntents.PrintWorkflowDecision(choice, overwrite && overwriteAllowed, options.filter { it.available && it.id in chosen }.map { it.id })
+        ProjectIntents.PrintWorkflowDecision(
+            choice,
+            overwrite && overwriteAllowed,
+            options.filter { it.available && it.id in chosen }.map { it.id },
+            if (toolHeadMap != null) ProjectIntents.OptionalToolHeadMappingList.Value(toolHeadMap)
+            else ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
+        )
     }
 
     companion object {
         /** Closing the dialog, or anything that withdraws it, sends nothing. */
-        val CANCEL = ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList())
+        val CANCEL = ProjectIntents.PrintWorkflowDecision(
+            ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList(),
+            ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
+        )
     }
 }

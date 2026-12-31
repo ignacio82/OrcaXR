@@ -87,6 +87,7 @@ export async function answerHistoryPlan(
           method: units(options?.method ?? 'GET'),
           operation: units(options?.operation ?? ''),
           timeoutMs: absent,
+          jsonBody: absent,
         },
       };
       throw new Error('sent');
@@ -190,6 +191,20 @@ export function jobWire(job: PrintHistoryJob): ProjectPrintHistoryJobWire {
     filamentUsedMm: finite(job.filamentUsedMm),
     fileExists: job.fileExists,
     estimatedSeconds: finite(job.estimatedSeconds),
+    filamentWeightTotalG: finite(job.filamentWeightTotalG),
+    filamentTotalMm: finite(job.filamentTotalMm),
+    layerCount: finite(job.layerCount),
+    thumbnails:
+      job.thumbnails && job.thumbnails.length > 0
+        ? {
+            value: job.thumbnails.map((t) => ({
+              width: t.width,
+              height: t.height,
+              relativePath: units(t.relativePath),
+              sizeBytes: finite(t.sizeBytes),
+            })),
+          }
+        : absent,
   };
 }
 

@@ -161,6 +161,7 @@ export async function answerPrintPreparationSend(
           method: units(options?.method ?? 'GET'),
           operation: units(options?.operation ?? ''),
           timeoutMs: typeof options?.timeoutMs === 'number' ? { value: options.timeoutMs } : absent,
+          jsonBody: absent,
         };
         return undefined as T;
       },

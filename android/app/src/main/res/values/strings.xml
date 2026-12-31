@@ -1417,6 +1417,12 @@
     <string name="action_hint_printer_browse_storage">List the G-code already on the connected printer, with each file\'s own metadata</string>
     <string name="action_printer_print_stored_file">Print Stored File</string>
     <string name="action_hint_printer_print_stored_file">Start a print of a file already on the printer, without re-slicing or re-uploading it</string>
+    <string name="action_printer_preview_stored_file">Preview Stored File</string>
+    <string name="action_hint_printer_preview_stored_file">Download and open a stored G-code file in 3D preview (up to 64 MB)</string>
+    <string name="send_assign_heads_title">Assign File Materials to Printer Heads</string>
+    <string name="send_fetch_file_to_remap">Fetch File to Remap</string>
+    <string name="send_resolve_mapping_blockers">Resolve the filament mapping problems above before starting this print</string>
+    <string name="device_history_inspect_stop_layer">Inspect Stop Layer (approx., read-only)</string>
     <string name="action_printer_rename_stored_file">Rename Stored File</string>
     <string name="action_hint_printer_rename_stored_file">Rename one file on the printer, leaving it in the folder it is already in</string>
     <string name="action_printer_download_stored_file">Download Stored File</string>

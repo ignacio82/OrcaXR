@@ -101,6 +101,7 @@
   "ui.changeModelColors.reset": "Reiniciar",
   "ui.changeModelColors.undo": "Deshacer",
   "ui.generatedSettingsPanel.detailLevel": "Nivel de detalle",
+  "ui.headAssignmentDialog.cancel": "Cancelar",
   "ui.liveControlPanel.cancel": "Cancelar",
   "ui.liveControlPanel.clearPause": "Vaciar",
   "ui.liveControlPanel.layerNumberLabel": "Número de capa",

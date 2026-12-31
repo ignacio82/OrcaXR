@@ -1160,6 +1160,18 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printWorkflowStartStoredWithIntent, print_workflow_start_stored_with_intent, jstring,
+    handle: jlong,
+    intent: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printWorkflowEvaluateSpoolman, print_workflow_evaluate_spoolman, jstring,
+    handle: jlong,
+    tool_head_map: JString<'local>,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_printWorkflowResolve, print_workflow_resolve, jstring,
     handle: jlong,
     id: jlong,

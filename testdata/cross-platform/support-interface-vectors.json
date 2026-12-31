@@ -1,7 +1,7 @@
 {
   "version": 1,
   "sources": {
-    "contracts/project-intents.json": "05e875294da5ac889aa0bfdc82ce62f7fc3a4a6113aa8677fedac3d86a3993d3"
+    "contracts/project-intents.json": "d2b7c87edddc51b536e60b5f25a933452e9090d3be6f14cecdcb1963dec87da9"
   },
   "presetMatchCases": [
     {

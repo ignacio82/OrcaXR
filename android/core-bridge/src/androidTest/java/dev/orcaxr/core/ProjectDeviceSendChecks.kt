@@ -56,7 +56,7 @@ object ProjectDeviceSendChecks {
     private fun sha256(bytes: ByteArray) = "sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     private fun decision(choice: ProjectIntents.PrintWorkflowDecisionChoice, overwrite: Boolean = false,
                          options: List<ProjectIntents.PrintStartOptionId> = emptyList()) =
-        ProjectIntents.PrintWorkflowDecision(choice, overwrite, options)
+        ProjectIntents.PrintWorkflowDecision(choice, overwrite, options, ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty))
 
     private fun failure(future: CompletableFuture<*>): PrintSubmissionException? = try {
         future.get(WAIT_S, TimeUnit.SECONDS)

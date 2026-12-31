@@ -53,6 +53,15 @@ export interface PrintHistoryJob {
   readonly fileExists: boolean;
   /** The slicer's own estimate, when the file was scanned. */
   readonly estimatedSeconds?: number;
+  readonly filamentWeightTotalG?: number;
+  readonly filamentTotalMm?: number;
+  readonly layerCount?: number;
+  readonly thumbnails?: readonly {
+    readonly width: number;
+    readonly height: number;
+    readonly relativePath: string;
+    readonly sizeBytes?: number;
+  }[];
 }
 
 export interface PrintHistoryPage {
@@ -173,6 +182,25 @@ function readJob(entry: unknown): PrintHistoryJob | undefined {
   const rawStatus = readString(entry.status) ?? '';
   const status = KNOWN_STATUSES.has(rawStatus) ? (rawStatus as PrintHistoryStatus) : 'interrupted';
   const metadata = isRecord(entry.metadata) ? entry.metadata : undefined;
+  const rawThumbs = Array.isArray(metadata?.thumbnails) ? metadata.thumbnails : [];
+  const thumbnails: { width: number; height: number; relativePath: string; sizeBytes?: number }[] = [];
+  for (const item of rawThumbs) {
+    if (!isRecord(item)) continue;
+    const width = readNumber(item.width);
+    const height = readNumber(item.height);
+    const rel = readString(item.relative_path);
+    if (width === undefined || height === undefined || !rel) continue;
+    const size = readNumber(item.size);
+    thumbnails.push(
+      Object.freeze({
+        width,
+        height,
+        relativePath: rel.replace(/^\.?\//, ''),
+        ...(size === undefined ? {} : { sizeBytes: size }),
+      }),
+    );
+  }
+  thumbnails.sort((a, b) => b.width * b.height - a.width * a.height);
   return Object.freeze({
     id: readString(entry.job_id) ?? filename,
     filename,
@@ -187,6 +215,10 @@ function readJob(entry: unknown): PrintHistoryJob | undefined {
     ...optional('filamentUsedMm', readNumber(entry.filament_used)),
     ...optional('estimatedSeconds', readNumber(metadata?.estimated_time)),
     fileExists: entry.exists !== false,
+    ...optional('filamentWeightTotalG', readNumber(metadata?.filament_weight_total)),
+    ...optional('filamentTotalMm', readNumber(metadata?.filament_total)),
+    ...optional('layerCount', readNumber(metadata?.layer_count)),
+    ...(thumbnails.length > 0 ? { thumbnails: Object.freeze(thumbnails) } : {}),
   });
 }
 

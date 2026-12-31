@@ -15,10 +15,13 @@
  * is answered at once, as the browser controller asks it inline.
  */
 import {
+  decodeProjectOptionalSpoolmanCheckReply,
   decodeProjectPrintWorkflowStep,
   encodeProjectPrintWorkflowIntent,
   encodeProjectPrintWorkflowOutcome,
+  encodeProjectPrintWorkflowStoredIntent,
   encodeProjectPrinterText,
+  encodeProjectToolHeadMappingList,
   type ProjectPrintWorkflowConfirmationWire,
   type ProjectPrintWorkflowEffectWire,
   type ProjectPrintWorkflowOutcomeWire,
@@ -26,8 +29,10 @@ import {
   type ProjectPrintWorkflowStepWire,
   type ProjectPrinterSendWire,
   type ProjectPrinterUploadWire,
+  type ProjectSpoolmanCheckReplyWire,
   type ProjectTransportFailureWire,
 } from '../../../contracts/generated/project-intents';
+import { slotFromWire, toolUsageFromWire, toolUsageWire } from './PrintToolMappingExchange';
 import { MoonrakerTransportError } from './MoonrakerTypes';
 import {
   PrintSubmissionError,
@@ -37,6 +42,7 @@ import {
 } from './PrintJobSubmission';
 import type { PrintStartOption, PrintStartOptionId } from './PrintStartOptions';
 import { PrinterStorageError } from './PrinterStorage';
+import type { ToolHeadMappingEntry } from './PrintJobStatus';
 import type {
   PrintWorkflow,
   PrintWorkflowConfirmation,
@@ -44,6 +50,8 @@ import type {
   PrintWorkflowDependencies,
   PrintWorkflowProgress,
   PrintWorkflowSession,
+  PrintWorkflowSpoolmanCheck,
+  PrintWorkflowStoredIntent,
 } from './PrintWorkflowController';
 import { fromUnits, optionalTextFromWire, optionalTextWire, units } from './PrinterWire';
 
@@ -52,6 +60,8 @@ export interface PrintWorkflowMachine {
   busy(): boolean;
   run(intent: string): string;
   start_stored(path: string): string;
+  start_stored_with_intent?(intent: string): string;
+  evaluate_spoolman?(toolHeadMap: string): string;
   resolve(id: number, outcome: string): string;
   resolve_reply(id: number, text: string): string;
   cancel(): string;
@@ -89,9 +99,30 @@ function failureWire(error: unknown): ProjectTransportFailureWire {
   };
 }
 
+function spoolmanCheckFromWire(wire: ProjectSpoolmanCheckReplyWire): PrintWorkflowSpoolmanCheck {
+  return Object.freeze({
+    warnings: Object.freeze(
+      wire.warnings.map((w) =>
+        Object.freeze({
+          kind: kebab(w.kind) as 'deficit' | 'unmapped-head' | 'missing-spool' | 'archived-spool',
+          toolIndex: w.toolIndex,
+          ...('value' in w.spoolId ? { spoolId: w.spoolId.value } : {}),
+          ...('value' in w.spoolName ? { spoolName: fromUnits(w.spoolName.value) } : {}),
+          ...('value' in w.material ? { material: fromUnits(w.material.value) } : {}),
+          requiredWeightG: w.requiredWeightG,
+          ...('value' in w.remainingWeightG ? { remainingWeightG: w.remainingWeightG.value } : {}),
+          message: fromUnits(w.message),
+        }),
+      ),
+    ),
+    requiresConfirmation: wire.requiresConfirmation,
+  });
+}
+
 function confirmationFromWire(wire: ProjectPrintWorkflowConfirmationWire): PrintWorkflowConfirmation {
   const existing = 'value' in wire.overwrite.existing ? wire.overwrite.existing.value : undefined;
   const reason = optionalTextFromWire(wire.overwrite.reason);
+  const spoolmanCheck = 'value' in wire.spoolmanCheck ? spoolmanCheckFromWire(wire.spoolmanCheck.value) : undefined;
   return Object.freeze({
     ...(wire.stored ? { mode: 'stored' as const } : {}),
     filename: fromUnits(wire.filename),
@@ -102,6 +133,13 @@ function confirmationFromWire(wire: ProjectPrintWorkflowConfirmationWire): Print
     toolSummary: fromUnits(wire.toolSummary),
     blockers: Object.freeze(wire.blockers.map(fromUnits)),
     warnings: Object.freeze(wire.warnings.map(fromUnits)),
+    ...(spoolmanCheck
+      ? {
+          spoolmanWarnings: Object.freeze(spoolmanCheck.warnings.map((w) => w.message)),
+          requiresSpoolmanConfirmation: spoolmanCheck.requiresConfirmation,
+          spoolmanCheck,
+        }
+      : {}),
     startOptions: Object.freeze(
       wire.startOptions.map((option): PrintStartOption => {
         const command = optionalTextFromWire(option.command);
@@ -124,16 +162,33 @@ function confirmationFromWire(wire: ProjectPrintWorkflowConfirmationWire): Print
       ...(reason === undefined ? {} : { reason }),
       filename: fromUnits(wire.overwrite.filename),
     }),
+    ...('value' in wire.slots ? { slots: Object.freeze(wire.slots.value.map(slotFromWire)) } : {}),
+    ...('value' in wire.usage ? { usage: toolUsageFromWire(wire.usage.value) } : {}),
+    ...('value' in wire.toolHeadMap
+      ? {
+          toolHeadMap: Object.freeze(
+            wire.toolHeadMap.value.map((e) =>
+              Object.freeze({ logicalSlot: e.logicalSlot, physicalHead: e.physicalHead }),
+            ),
+          ),
+        }
+      : {}),
+    ...(wire.mappingBlockers.length > 0 ? { mappingBlockers: Object.freeze(wire.mappingBlockers.map(fromUnits)) } : {}),
   });
 }
 
 function decisionOutcome(decision: PrintWorkflowDecision): ProjectPrintWorkflowOutcomeWire {
-  if (decision.choice === 'cancel') return { decision: { choice: 'cancel', overwrite: false, startOptions: [] } };
+  if (decision.choice === 'cancel')
+    return { decision: { choice: 'cancel', overwrite: false, startOptions: [], toolHeadMap: absent } };
   return {
     decision: {
       choice: decision.choice === 'upload' ? 'upload' : 'uploadAndPrint',
       overwrite: decision.overwrite === true,
       startOptions: decision.startOptions.map((id) => START_OPTION_WIRE[id]),
+      toolHeadMap:
+        decision.toolHeadMap !== undefined
+          ? { value: decision.toolHeadMap.map((e) => ({ logicalSlot: e.logicalSlot, physicalHead: e.physicalHead })) }
+          : absent,
     },
   };
 }
@@ -197,13 +252,7 @@ export class SharedPrintWorkflow implements PrintWorkflow {
       filename: units(input.filename),
       byteLength: bytes.byteLength,
       plateName: units(input.plateName),
-      usage: {
-        tools: [...input.usage.tools],
-        multiMaterial: input.usage.multiMaterial,
-        declaredColors: input.usage.declaredColors.map(units),
-        declaredMaterials: input.usage.declaredMaterials.map(units),
-        declaredSupportFlags: (input.usage.declaredSupportFlags ?? []).map(units),
-      },
+      usage: toolUsageWire(input.usage),
       outputHash: units(input.artifact.outputHash),
       shortPrimeTowerVerification: input.artifact.shortPrimeTowerVerification
         ? {
@@ -230,6 +279,16 @@ export class SharedPrintWorkflow implements PrintWorkflow {
             },
           }
         : absent,
+      toolWeights:
+        input.toolWeights && input.toolWeights.length > 0
+          ? { value: input.toolWeights.map((w) => ({ toolIndex: w.toolIndex, weightG: w.weightG })) }
+          : absent,
+      spoolmanBindings:
+        input.spoolmanBindings && input.spoolmanBindings.length > 0
+          ? { value: input.spoolmanBindings.map((b) => ({ toolIndex: b.toolIndex, spoolId: b.spoolId })) }
+          : absent,
+      enableExtendedCapabilities:
+        input.enableExtendedCapabilities === undefined ? absent : { value: input.enableExtendedCapabilities },
     });
     return this.start(() => this.machine.run(intent), {
       progress,
@@ -241,6 +300,32 @@ export class SharedPrintWorkflow implements PrintWorkflow {
   startStored(path: string): Promise<string | null> {
     const wire = encodeProjectPrinterText({ text: units(path) });
     return this.start(() => this.machine.start_stored(wire), { progress: {} }) as Promise<string | null>;
+  }
+
+  startStoredWithIntent(input: PrintWorkflowStoredIntent): Promise<string | null> {
+    if (!this.machine.start_stored_with_intent) return this.startStored(input.path);
+    const wire = encodeProjectPrintWorkflowStoredIntent({
+      path: units(input.path),
+      usage: input.usage ? { value: toolUsageWire(input.usage) } : absent,
+      toolWeights:
+        input.toolWeights && input.toolWeights.length > 0
+          ? { value: input.toolWeights.map((w) => ({ toolIndex: w.toolIndex, weightG: w.weightG })) }
+          : absent,
+      spoolmanBindings:
+        input.spoolmanBindings && input.spoolmanBindings.length > 0
+          ? { value: input.spoolmanBindings.map((b) => ({ toolIndex: b.toolIndex, spoolId: b.spoolId })) }
+          : absent,
+    });
+    return this.start(() => this.machine.start_stored_with_intent!(wire), { progress: {} }) as Promise<string | null>;
+  }
+
+  evaluateSpoolman(toolHeadMap: readonly ToolHeadMappingEntry[]): PrintWorkflowSpoolmanCheck | undefined {
+    if (!this.machine.evaluate_spoolman) return undefined;
+    const encoded = encodeProjectToolHeadMappingList(
+      toolHeadMap.map((e) => ({ logicalSlot: e.logicalSlot, physicalHead: e.physicalHead })),
+    );
+    const reply = decodeProjectOptionalSpoolmanCheckReply(this.machine.evaluate_spoolman(encoded));
+    return 'value' in reply ? spoolmanCheckFromWire(reply.value) : undefined;
   }
 
   private start(call: () => string, context: Pick<Operation, 'progress' | 'intent' | 'bytes'>): Promise<unknown> {
@@ -377,7 +462,7 @@ export class SharedPrintWorkflow implements PrintWorkflow {
   private send(
     send: ProjectPrinterSendWire,
     signal?: AbortSignal,
-  ): [string, { signal?: AbortSignal; method?: string; operation?: string; timeoutMs?: number }] {
+  ): [string, { signal?: AbortSignal; method?: string; operation?: string; timeoutMs?: number; jsonBody?: string }] {
     const method = fromUnits(send.method);
     const operation = fromUnits(send.operation);
     return [
@@ -387,6 +472,7 @@ export class SharedPrintWorkflow implements PrintWorkflow {
         ...(method === 'GET' ? {} : { method }),
         ...(operation ? { operation } : {}),
         ...('value' in send.timeoutMs ? { timeoutMs: send.timeoutMs.value } : {}),
+        ...('value' in send.jsonBody ? { jsonBody: fromUnits(send.jsonBody.value) } : {}),
       },
     ];
   }

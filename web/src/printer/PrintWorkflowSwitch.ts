@@ -7,7 +7,13 @@
  * running finishes on the implementation it started with.
  */
 import type { PrintJobIntent, PrintSubmissionResult } from './PrintJobSubmission';
-import type { PrintWorkflow, PrintWorkflowProgress } from './PrintWorkflowController';
+import type { ToolHeadMappingEntry } from './PrintJobStatus';
+import type {
+  PrintWorkflow,
+  PrintWorkflowProgress,
+  PrintWorkflowSpoolmanCheck,
+  PrintWorkflowStoredIntent,
+} from './PrintWorkflowController';
 
 export class PrintWorkflowSwitch implements PrintWorkflow {
   private active: PrintWorkflow;
@@ -64,5 +70,13 @@ export class PrintWorkflowSwitch implements PrintWorkflow {
   startStored(path: string): Promise<string | null> {
     this.settle();
     return this.active.startStored(path);
+  }
+  startStoredWithIntent(intent: PrintWorkflowStoredIntent): Promise<string | null> {
+    this.settle();
+    if (this.active.startStoredWithIntent) return this.active.startStoredWithIntent(intent);
+    return this.active.startStored(intent.path);
+  }
+  evaluateSpoolman(toolHeadMap: readonly ToolHeadMappingEntry[]): PrintWorkflowSpoolmanCheck | undefined {
+    return this.active.evaluateSpoolman?.(toolHeadMap);
   }
 }

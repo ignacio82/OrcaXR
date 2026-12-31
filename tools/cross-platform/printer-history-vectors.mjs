@@ -397,6 +397,10 @@ for (const [printSeconds, estimatedSeconds] of [
       filamentUsedMm: finite(filamentUsedMm),
       fileExists: true,
       estimatedSeconds: finite(estimatedSeconds),
+      filamentWeightTotalG: absent,
+      filamentTotalMm: absent,
+      layerCount: absent,
+      thumbnails: absent,
     };
     unique.set(encodeProjectPrintHistoryJob(job), job);
   }

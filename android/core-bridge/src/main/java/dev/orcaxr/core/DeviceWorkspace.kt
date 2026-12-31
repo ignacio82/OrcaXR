@@ -66,7 +66,10 @@ class DeviceWorkspace(
     ) : this(directoryStore, SharedCredentials(vault), localNetwork, newId, http, clock, logger, confirmSend, onTransportError)
 
     private companion object {
-        val DECLINE = ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList())
+        val DECLINE = ProjectIntents.PrintWorkflowDecision(
+            ProjectIntents.PrintWorkflowDecisionChoice.Cancel, false, emptyList(),
+            ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
+        )
     }
 
     private val lock = Any()
@@ -479,14 +482,17 @@ class DeviceWorkspace(
     fun send(
         artifact: PrintJobArtifact,
         progress: PrintSendProgress = PrintSendProgress(),
-    ): CompletableFuture<ProjectIntents.PrintSubmissionResult?> = workflow.run(artifact, progress).thenCompose { result ->
-        if (result?.startedPrint != true) {
-            CompletableFuture.completedFuture(result)
-        } else {
-            // The browser refreshes once and ignores a failure: the print started either way.
-            session.refresh().handle { _, _ -> result }
+        spoolmanBindings: List<ProjectIntents.SpoolBinding> = emptyList(),
+        enableExtendedCapabilities: Boolean = false,
+    ): CompletableFuture<ProjectIntents.PrintSubmissionResult?> =
+        workflow.run(artifact, progress, spoolmanBindings, enableExtendedCapabilities).thenCompose { result ->
+            if (result?.startedPrint != true) {
+                CompletableFuture.completedFuture(result)
+            } else {
+                // The browser refreshes once and ignores a failure: the print started either way.
+                session.refresh().handle { _, _ -> result }
+            }
         }
-    }
 
     /**
      * Reprints the stored file at [path] through the same workflow, as the
@@ -498,6 +504,27 @@ class DeviceWorkspace(
      */
     fun startStored(path: String): CompletableFuture<String?> = workflow.startStored(path).thenCompose { started ->
         if (started == null) CompletableFuture.completedFuture(null) else session.refresh().handle { _, _ -> started }
+    }
+
+    /** Reprints a stored file using Wave 2 extended slot/remapping/Spoolman confirmation flow. */
+    fun startStoredWithIntent(intent: ProjectIntents.PrintWorkflowStoredIntent): CompletableFuture<String?> =
+        workflow.startStoredWithIntent(intent).thenCompose { started ->
+            if (started == null) CompletableFuture.completedFuture(null) else session.refresh().handle { _, _ -> started }
+        }
+
+    /** Re-evaluates Spoolman warnings against cached workflow facts during `Confirming`. */
+    fun evaluateSpoolman(toolHeadMap: List<ProjectIntents.ToolHeadMappingEntry>): ProjectIntents.OptionalSpoolmanCheckReply =
+        workflow.evaluateSpoolman(toolHeadMap)
+
+    /** Streams a stored file from Moonraker directly into [sink] on the dedicated download dispatcher. */
+    fun downloadToSink(
+        path: String,
+        sink: MoonrakerByteSink,
+        options: MoonrakerRequestOptions = MoonrakerRequestOptions(),
+    ): MoonrakerCall<Long> {
+        val client = session.client
+            ?: return MoonrakerCall(CompletableFuture.failedFuture(DeviceRefusal("Printer is not connected."))) {}
+        return client.downloadToSink(path, sink, options)
     }
 
     /** Whether a send is running. */

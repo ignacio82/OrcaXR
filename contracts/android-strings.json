@@ -2338,6 +2338,24 @@
     "action_hint_printer_print_stored_file": {
       "key": "action.printer_print_stored_file.hint"
     },
+    "action_printer_preview_stored_file": {
+      "key": "action.printer_preview_stored_file.label"
+    },
+    "action_hint_printer_preview_stored_file": {
+      "key": "action.printer_preview_stored_file.hint"
+    },
+    "send_assign_heads_title": {
+      "key": "ui.printSubmissionDialog.assignHeads"
+    },
+    "send_fetch_file_to_remap": {
+      "key": "ui.printSubmissionDialog.fetchFileToRemap"
+    },
+    "send_resolve_mapping_blockers": {
+      "key": "ui.printSubmissionDialog.resolveTheFilamentMappingProblems"
+    },
+    "device_history_inspect_stop_layer": {
+      "key": "ui.printHistoryPanel.inspectStopLayer"
+    },
     "action_printer_rename_stored_file": {
       "key": "action.printer_rename_stored_file.label"
     },

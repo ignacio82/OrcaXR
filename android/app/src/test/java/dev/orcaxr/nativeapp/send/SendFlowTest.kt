@@ -117,6 +117,11 @@ class SendFlowTest {
         stored, units("part_0123.gcode"), units("Plate 1"), 2048, units("Toolchanger"), units("ready (standby)"),
         units("2 tools (T0, T1) · H1: PLA #FF0000"), blockers.map(::units), listOf(units("T0 was sliced as #00FF00, but slot 1 holds #FF0000.")),
         options, target,
+        ProjectIntents.OptionalMoonrakerFilamentSlots.Absent(ProjectIntents.Empty),
+        ProjectIntents.OptionalGcodeToolUsage.Absent(ProjectIntents.Empty),
+        ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
+        emptyList(),
+        ProjectIntents.OptionalSpoolmanCheckReply.Absent(ProjectIntents.Empty),
     )
 
     @Test
@@ -167,7 +172,10 @@ class SendFlowTest {
         )
         // Only enabled choices count, in the printer's order.
         assertEquals(
-            ProjectIntents.PrintWorkflowDecision(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, true, listOf(leveling)),
+            ProjectIntents.PrintWorkflowDecision(
+                ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, true, listOf(leveling),
+                ProjectIntents.OptionalToolHeadMappingList.Absent(ProjectIntents.Empty),
+            ),
             view.decide(ProjectIntents.PrintWorkflowDecisionChoice.UploadAndPrint, overwrite = true, chosen = setOf(timelapse, leveling)),
         )
         assertEquals(SendDialogView.CANCEL, view.decide(ProjectIntents.PrintWorkflowDecisionChoice.Cancel, overwrite = true, chosen = setOf(leveling)))

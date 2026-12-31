@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 object ProjectCommandPaletteChecks {
     private const val WAIT_S = 60L
     /** The browser catalogue's size (`buildRegistry`), every action on `command-palette`. */
-    private const val CATALOGUE = 240
+    private const val CATALOGUE = 241
     private const val NEEDS_MODEL = "Select a model first."
 
     private fun <T> done(future: CompletableFuture<T>): T = future.get(WAIT_S, TimeUnit.SECONDS)

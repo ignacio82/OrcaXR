@@ -5,14 +5,82 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+default = ["full"]
+full = ["dep:libm"]
+
 [dependencies]
 serde.workspace = true
 ryu-js.workspace = true
-libm.workspace = true
+libm = { workspace = true, optional = true }
 serde_json.workspace = true
 
 [dev-dependencies]
 sha2.workspace = true
+
+[[test]]
+name = "artifact_summary"
+required-features = ["full"]
+
+[[test]]
+name = "document_session"
+required-features = ["full"]
+
+[[test]]
+name = "document_vectors"
+required-features = ["full"]
+
+[[test]]
+name = "inspection"
+required-features = ["full"]
+
+[[test]]
+name = "live_plan"
+required-features = ["full"]
+
+[[test]]
+name = "oracle"
+required-features = ["full"]
+
+[[test]]
+name = "preview"
+required-features = ["full"]
+
+[[test]]
+name = "reference"
+required-features = ["full"]
+
+[[test]]
+name = "requests"
+required-features = ["full"]
+
+[[test]]
+name = "resources"
+required-features = ["full"]
+
+[[test]]
+name = "session"
+required-features = ["full"]
+
+[[test]]
+name = "short_tower_bench"
+required-features = ["full"]
+
+[[test]]
+name = "short_tower_vectors"
+required-features = ["full"]
+
+[[test]]
+name = "toolpath_obj"
+required-features = ["full"]
+
+[[test]]
+name = "views"
+required-features = ["full"]
+
+[[test]]
+name = "wave_scan"
+required-features = ["full"]
 
 [lints]
 workspace = true

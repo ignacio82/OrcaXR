@@ -768,6 +768,7 @@ async fn discover_and_subscribe(
                 method: t("GET"),
                 operation: t(op),
                 timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
             },
         })
     };
@@ -899,6 +900,7 @@ impl Reading {
             method: t("GET"),
             operation: t("print_job_identity"),
             timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+            json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
         };
         match flow
             .ask(wire::PrinterSessionEffect::Request(
@@ -1491,6 +1493,7 @@ async fn send(
                         method: send.method,
                         operation: send.operation,
                         timeout_ms: wire::OptionalFinite::Absent(wire::Empty {}),
+                        json_body: wire::OptionalPrinterJsonText::Absent(wire::Empty {}),
                     },
                 },
             ))

@@ -101,6 +101,7 @@
   "ui.changeModelColors.reset": "Скинути",
   "ui.changeModelColors.undo": "Скасувати",
   "ui.generatedSettingsPanel.detailLevel": "Рівень деталізації",
+  "ui.headAssignmentDialog.cancel": "Скасувати",
   "ui.liveControlPanel.cancel": "Скасувати",
   "ui.liveControlPanel.clearPause": "Очищення",
   "ui.liveControlPanel.layerNumberLabel": "Номер шару",

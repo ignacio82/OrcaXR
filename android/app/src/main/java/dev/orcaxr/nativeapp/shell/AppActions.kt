@@ -106,7 +106,7 @@ object AppActions {
     val PRINTER = listOf(
         "scan_network", "printer_test_connection", "printer_pause_print", "printer_resume_print",
         "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart",
-        "printer_browse_storage", "printer_print_stored_file", "printer_rename_stored_file",
+        "printer_browse_storage", "printer_print_stored_file", "printer_preview_stored_file", "printer_rename_stored_file",
         "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send",
         "printer_run_macro", "printer_list_macros", "printer_show_status", "printer_view_history",
         "view_webcam", "printer_toggle_light", "printer_pause_after_layer",

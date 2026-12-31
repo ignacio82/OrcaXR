@@ -96,7 +96,7 @@ if (typeof module !== 'undefined' && module.exports) {
     const previewResponse = await fetch(previewManifestUrl, { cache: 'no-cache' });
     if (!previewResponse.ok) throw new Error('Preview asset inventory is unavailable');
     const preview = await previewResponse.json();
-    if (preview.schemaVersion !== 1 || preview.workerProtocol !== 2 || !Array.isArray(preview.assets) || preview.assets.length > 256)
+    if (preview.schemaVersion !== 1 || preview.workerProtocol !== 3 || !Array.isArray(preview.assets) || preview.assets.length > 256)
       throw new Error('Preview asset inventory is incompatible');
     resources.add(previewManifestUrl.href);
     for (const file of preview.assets) {
