@@ -616,6 +616,7 @@ async function paintAtFirstHit(page) {
   const viewport = await page.$('#viewport');
   assert.ok(viewport, 'the workspace viewport exists');
   const box = await viewport.boundingBox();
+  const undoBefore = await page.evaluate(() => globalThis.window.workspace.getCanonicalSummary().history.undoCount);
   for (let radius = 0; radius <= 120; radius += 24) {
     for (const [dx, dy] of [
       [0, 0],
@@ -626,12 +627,47 @@ async function paintAtFirstHit(page) {
     ]) {
       await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
       await page.mouse.down();
+      // A paint gesture disables OrbitControls synchronously only when the ray hit a paintable mesh.
+      const hitMesh = await page.evaluate(() => globalThis.window.workspace.orbitControls?.enabled === false);
       await page.mouse.up();
+      if (!hitMesh) continue;
+      // endPaintStroke commits asynchronously through the project session worker; wait for the
+      // new history entry rather than polling a stale facet count from an earlier stroke.
+      await page.waitForFunction(
+        (expected) => globalThis.window.workspace.getCanonicalSummary().history.undoCount > expected,
+        { timeout: 15_000 },
+        undoBefore,
+      );
       const facets = await page.evaluate(() => globalThis.window.workspace.getPaintedFacetCount?.() ?? 0);
       if (facets > 0) return facets;
     }
   }
   return 0;
+}
+
+async function selectObjectsRow(page, target) {
+  await page.waitForFunction(
+    (key) =>
+      [...globalThis.document.querySelectorAll('[data-objects-row-key]')].some(
+        (candidate) => candidate.dataset.objectsRowKey === key,
+      ),
+    { timeout: 30_000 },
+    target.key,
+  );
+  const clicked = await page.evaluate((key) => {
+    const row = [...globalThis.document.querySelectorAll('[data-objects-row-key]')].find(
+      (candidate) => candidate.dataset.objectsRowKey === key,
+    );
+    if (!row) return false;
+    row.dispatchEvent(new globalThis.MouseEvent('click', { bubbles: true }));
+    return true;
+  }, target.key);
+  assert.equal(clicked, true, `Objects panel row ${target.key} must be rendered before clicking`);
+  await page.waitForFunction(
+    (id) => globalThis.window.workspace.getObjectsTreeSnapshot().selection.primary?.id === id,
+    { timeout: 30_000 },
+    target.id,
+  );
 }
 
 /**
@@ -1219,17 +1255,7 @@ async function smartPaintConsentGate(page) {
       .map((row) => ({ key: row.key, id: row.entity.id }));
   });
   assert.ok(objects.length >= 1, 'the Smart Paint gate needs at least one object');
-  await page.evaluate((key) => {
-    const row = [...globalThis.document.querySelectorAll('[data-objects-row-key]')].find(
-      (candidate) => candidate.dataset.objectsRowKey === key,
-    );
-    row?.dispatchEvent(new globalThis.MouseEvent('click', { bubbles: true }));
-  }, objects[0].key);
-  await page.waitForFunction(
-    (id) => globalThis.window.workspace.getObjectsTreeSnapshot().selection.primary?.id === id,
-    {},
-    objects[0].id,
-  );
+  await selectObjectsRow(page, objects[0]);
 
   await showInspectorTab(page, 'filament');
   await page.evaluate(() => {
@@ -1343,6 +1369,9 @@ async function paintImportedModel(page) {
     timeout: 15_000,
   });
   await page.evaluate(() => globalThis.window.workspace.undo?.());
+  await page.waitForFunction(() => (globalThis.window.workspace.getPaintedFacetCount?.() ?? -1) === 0, {
+    timeout: 15_000,
+  });
   // The rail collapses once a model loads, so drive its action directly.
   await clickPanelControl(page, '#model-toolbar [data-action-id="tool_move"]');
   await page.waitForFunction(() => globalThis.window.__orcaUi.get().activeTool === 'move');
@@ -1547,17 +1576,7 @@ async function sliceAndSendActivePlate(page, printer) {
       .map((row) => ({ key: row.key, id: row.entity.id }));
   });
   assert.ok(objects.length >= 2, 'the multicolor send fixture needs two objects');
-  await page.evaluate((key) => {
-    const row = [...globalThis.document.querySelectorAll('[data-objects-row-key]')].find(
-      (candidate) => candidate.dataset.objectsRowKey === key,
-    );
-    row?.dispatchEvent(new globalThis.MouseEvent('click', { bubbles: true }));
-  }, objects[1].key);
-  await page.waitForFunction(
-    (id) => globalThis.window.workspace.getObjectsTreeSnapshot().selection.primary?.id === id,
-    {},
-    objects[1].id,
-  );
+  await selectObjectsRow(page, objects[1]);
 
   // Every tool slot must start on the same material: the engine refuses to
   // slice filaments whose temperatures are far apart, so a mixed default
