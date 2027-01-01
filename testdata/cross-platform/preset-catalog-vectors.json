@@ -23,7 +23,7 @@
     },
     {
       "path": "contracts/project-intents.json",
-      "sha256": "961e2d6ea3e58d15546cc00ac49baa119c502de902444a9095a22274ad68c217"
+      "sha256": "b9e2706eded00c92a712a2a05ac068fda6ca6d03c8f1da5a17d3c0c738a5b61b"
     },
     {
       "path": "web/src/settings/configSerialization.ts",
