@@ -361,12 +361,11 @@ try {
           ),
         { timeout: 15_000 },
       );
-      assert.equal(
-        await page.$eval(
-          "[data-printer-status-headline]",
-          (node) => node.textContent,
-        ),
-        "Idle",
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-printer-status-headline]")
+            ?.textContent === "Idle",
+        { timeout: 15_000 },
       );
     }
     const rateLimited = await page.evaluate(async () => {
