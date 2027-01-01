@@ -1752,4 +1752,26 @@
     <string name="monitor_switch_detail">Switch background monitoring from %1$s to %2$s?</string>
     <string name="monitor_switch_confirm">Switch monitoring</string>
     <string name="monitor_pause_job_changed">Active print changed from %1$s to %2$s; pause was not sent.</string>
+    <string name="action_printer_open_live_twin">Live 3D Print Twin</string>
+    <string name="action_hint_printer_open_live_twin">Open the live 3D print twin showing real-time extruded toolpaths and head motion</string>
+    <string name="live_twin_title">Live 3D Twin</string>
+    <string name="live_twin_close">Close Live Twin</string>
+    <string name="live_twin_live_badge">LIVE</string>
+    <string name="live_twin_time_machine_badge">TIME MACHINE</string>
+    <string name="live_twin_return_live">Return to Live</string>
+    <string name="live_twin_camera_free">Free</string>
+    <string name="live_twin_camera_follow">Follow Nozzle</string>
+    <string name="live_twin_camera_top">Top</string>
+    <string name="live_twin_skip_piece">Skip Piece</string>
+    <string name="live_twin_pause_after_layer">Pause after layer %1$s</string>
+    <string name="live_twin_window_truncated">Window truncated - outline preview</string>
+    <string name="live_twin_lower_simplified">Lower layers simplified</string>
+    <string name="live_twin_excluded_unknown_stop">Excluded (stop layer unknown)</string>
+    <string name="live_twin_tabletop_redirect">Live Twin is interactive inside the main spatial panel.</string>
+    <string name="live_twin_loading">Loading Live 3D Twin…</string>
+    <string name="live_twin_no_active_job">Start or attach to an active print job to open Live 3D Twin.</string>
+    <string name="live_twin_file_unavailable">Active G-code file could not be downloaded for Live 3D Twin.</string>
+    <string name="live_twin_file_read_error">Could not read cached G-code window; holding last nozzle pose.</string>
+    <string name="live_twin_live_layer">Live Layer %1$d / %2$d</string>
+    <string name="live_twin_piece_excluded_at">Excluded at layer %1$d</string>
 </resources>

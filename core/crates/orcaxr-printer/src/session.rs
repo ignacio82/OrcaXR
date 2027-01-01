@@ -2017,6 +2017,19 @@ impl PrinterSession {
         let model = lock(&self.shared).model.clone();
         lock(&model).exclude_object()
     }
+    /// Projects live telemetry into a self-contained camelCase `LiveTwinCursor`
+    /// JSON DTO for `orcaxr-gcode::twin::TwinSession::advance()`, or `None` when
+    /// disconnected or cursor telemetry is not yet available.
+    pub fn live_twin_cursor(&self) -> Option<String> {
+        let model = {
+            let s = lock(&self.shared);
+            if s.disposed || !connected(&s) || s.snapshot.is_none() {
+                return None;
+            }
+            s.model.clone()
+        };
+        lock(&model).live_twin_cursor_json()
+    }
     /// The commands the session would accept now, each with the reason it
     /// would not.
     pub fn availability(&self) -> Vec<wire::PrintJobCommandDescriptor> {

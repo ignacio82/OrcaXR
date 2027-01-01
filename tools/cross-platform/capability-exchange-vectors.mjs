@@ -101,6 +101,7 @@ const HOSTS = [
     printerJobState: "printing",
     hasCavityLed: true,
     hasPauseAtLayer: true,
+    liveTwinActive: true,
   },
   {
     mode: "prepare",
@@ -153,6 +154,7 @@ const wireHost = (h) => ({
   printerJobState: h.printerJobState,
   hasCavityLed: h.hasCavityLed === true,
   hasPauseAtLayer: h.hasPauseAtLayer === true,
+  liveTwinActive: h.liveTwinActive === true,
 });
 const uiHost = (h) => ({
   ...INITIAL_UI_STATE,
@@ -162,6 +164,7 @@ const uiHost = (h) => ({
   printerJobState: h.printerJobState,
   hasCavityLed: h.hasCavityLed === true,
   hasPauseAtLayer: h.hasPauseAtLayer === true,
+  liveTwinActive: h.liveTwinActive === true,
 });
 const SURFACES = [
   "dom-scene",

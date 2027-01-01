@@ -2350,6 +2350,12 @@
     "action_hint_printer_toggle_follow": {
       "key": "action.printer_toggle_follow.hint"
     },
+    "action_printer_open_live_twin": {
+      "key": "action.printer_open_live_twin.label"
+    },
+    "action_hint_printer_open_live_twin": {
+      "key": "action.printer_open_live_twin.hint"
+    },
     "send_assign_heads_title": {
       "key": "ui.printSubmissionDialog.assignHeads"
     },
@@ -3998,6 +4004,26 @@
     "monitor_switch_detail",
     "monitor_switch_confirm",
     "monitor_pause_job_changed",
+    "live_twin_title",
+    "live_twin_close",
+    "live_twin_live_badge",
+    "live_twin_time_machine_badge",
+    "live_twin_return_live",
+    "live_twin_camera_free",
+    "live_twin_camera_follow",
+    "live_twin_camera_top",
+    "live_twin_skip_piece",
+    "live_twin_pause_after_layer",
+    "live_twin_window_truncated",
+    "live_twin_lower_simplified",
+    "live_twin_excluded_unknown_stop",
+    "live_twin_tabletop_redirect",
+    "live_twin_loading",
+    "live_twin_no_active_job",
+    "live_twin_file_unavailable",
+    "live_twin_file_read_error",
+    "live_twin_live_layer",
+    "live_twin_piece_excluded_at",
     "send_live_preparing",
     "send_live_connecting",
     "send_live_heating",

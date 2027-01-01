@@ -11,6 +11,25 @@ enum class CameraView(val id: String) {
 }
 
 /**
+ * Live 3D Print Twin camera tracking modes (kept separate from [CameraView] so
+ * the 7 canonical View-menu camera presets remain unchanged).
+ */
+enum class LiveTwinCameraMode {
+    FREE,
+    FOLLOW_NOZZLE,
+    TOP,
+}
+
+/**
+ * Vertical NDC projection shift (`[0.0, 0.35]`) applied when a bottom sheet covers
+ * part of the Live Twin viewport so the print bed stays centered in the visible area.
+ */
+fun liveTwinSheetProjectionOffset(sheetHeightFraction: Double): Double {
+    if (!sheetHeightFraction.isFinite() || sheetHeightFraction <= 0.0) return 0.0
+    return (sheetHeightFraction * 0.5).coerceIn(0.0, 0.35)
+}
+
+/**
  * The browser's camera views (`OrcaWorkspace.frameCameraView`) on a bed of
  * a given size: the camera looks at the plate's centre lifted a little, from
  * an offset in multiples of the bed's larger side, so any bed is framed the

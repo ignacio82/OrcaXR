@@ -67,6 +67,7 @@ pub struct UiState {
     pub printer_job_state: PrinterJobState,
     pub has_cavity_led: bool,
     pub has_pause_at_layer: bool,
+    pub live_twin_active: bool,
 }
 
 impl Default for UiState {
@@ -93,6 +94,7 @@ impl Default for UiState {
             printer_job_state: PrinterJobState::Disconnected,
             has_cavity_led: false,
             has_pause_at_layer: false,
+            live_twin_active: false,
         }
     }
 }

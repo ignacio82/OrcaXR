@@ -1290,6 +1290,11 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printerSessionLiveTwinCursor, printer_session_live_twin_cursor, jstring,
+    handle: jlong,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_printerSessionCaptureIntent, printer_session_capture_intent, jstring,
     handle: jlong,
     command: JString<'local>,

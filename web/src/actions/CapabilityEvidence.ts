@@ -213,6 +213,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'printer_toggle_light',
     'printer_pause_after_layer',
     'printer_toggle_follow',
+    'printer_open_live_twin',
   ],
   'P9.5': [
     'printer_browse_storage',

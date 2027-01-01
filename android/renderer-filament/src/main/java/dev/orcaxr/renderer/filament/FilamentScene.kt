@@ -146,6 +146,11 @@ class FilamentScene(
     private val backdropBuffers = Collections.newSetFromMap(IdentityHashMap<ByteBuffer, Boolean>())
     private var toolpath: Lines? = null
     private var toolpathSegments = 0
+    private val liveTwinLayer: FilamentLiveTwinLayer
+    private var liveTwinMode = false
+    private var liveTwinOrbitingOrXr = false
+    private var liveTwinLastRenderNs = 0L
+    private var liveTwinFrameTick: (() -> Unit)? = null
     /** Marker shapes uploaded, by key, and the markers drawn now. */
     private val shapes = HashMap<String, Shape>()
     private val marked = ArrayList<Marked>()
@@ -209,6 +214,7 @@ class FilamentScene(
             wireframeMaterial.setParameter("highlight", 0f, 0f, 0f, 0f)
             wireframeMaterial.setParameter("colorBandCount", 0)
             wireframeMaterial.setPolygonOffset(-1f, -1f)
+            liveTwinLayer = FilamentLiveTwinLayer(engine, scene, handler, opaque, transparent)
             view.scene = scene
             view.camera = camera
             view.isPostProcessingEnabled = false
@@ -1376,6 +1382,54 @@ class FilamentScene(
         invalidate()
     }
 
+    /** The Filament Live 3D Print Twin layer owned by this scene. */
+    val liveTwin: FilamentLiveTwinLayer get() = liveTwinLayer
+
+    /**
+     * Switches this scene between static Preview and Live Twin layers without recreating
+     * the Filament Engine (`engineEpoch == 1`, `swapChainRecreations == 0`). Calls
+     * `engine.flushAndWait()` before releasing inactive Live Twin chunk buffers.
+     */
+    fun setLiveTwinMode(enabled: Boolean) {
+        checkOpen()
+        if (liveTwinMode == enabled) return
+        liveTwinMode = enabled
+        if (enabled) {
+            toolpath?.let { scene.removeEntity(it.entity) }
+            liveTwinLayer.setVisible(true)
+        } else {
+            liveTwinLayer.clearGeometry()
+            toolpath?.let { scene.addEntity(it.entity) }
+        }
+        invalidate()
+    }
+
+    fun setLiveTwinOrbitingOrXr(fast: Boolean) {
+        liveTwinOrbitingOrXr = fast
+    }
+
+    /** Optional per-frame host UI-thread MotionTimeline interpolation hook while Live Twin is active. */
+    fun setLiveTwinFrameTick(tick: (() -> Unit)?) {
+        liveTwinFrameTick = tick
+        if (tick != null && liveTwinMode) invalidate()
+    }
+
+    /** Marks the Live Twin scene dirty so the next paced frame renders. */
+    fun invalidateLiveTwin() {
+        if (!closed) invalidate()
+    }
+
+    /**
+     * Builds a G-code printer-mm pick ray `(originMm, unitDir)` from viewport pixel
+     * coordinates `([x], [y])` using the inverse of `Rx(-90°) * S(0.001) * T(-bedCenter)`.
+     */
+    fun liveTwinPickRayMm(x: Double, y: Double): Pair<FloatArray, FloatArray>? {
+        checkOpen()
+        if (view.viewport.width <= 0 || view.viewport.height <= 0) return null
+        val worldRay = orbit.ray(x, y, view.viewport.width, view.viewport.height, perspective)
+        return liveTwinLayer.transform.worldRayToPrinterMm(worldRay)
+    }
+
     /** LINES geometry: float3 render-space positions, float4 RGBA colours, uint indices; one entity. */
     private fun createLines(positions: ByteBuffer, colors: ByteBuffer, indices: ByteBuffer, center: FloatArray,
         halfExtent: FloatArray, material: MaterialInstance): Lines {
@@ -1526,12 +1580,23 @@ class FilamentScene(
     private val frame = Choreographer.FrameCallback { time ->
         scheduled = false
         if (!closed && active && helper.isReadyToRender && swapChain != null) {
+            if (liveTwinMode && LiveTwinMath.shouldThrottleFrame(liveTwinOrbitingOrXr, liveTwinLastRenderNs, time)) {
+                schedule()
+                return@FrameCallback
+            }
+            if (liveTwinMode) {
+                liveTwinFrameTick?.invoke()
+                liveTwinLastRenderNs = time
+            }
             val start = System.nanoTime()
             if (renderer.beginFrame(swapChain!!, time)) {
                 renderer.render(view); renderer.endFrame()
                 frames++; dirtyFrames--
                 maxFrameCpuMs = maxOf(maxFrameCpuMs, (System.nanoTime() - start) / 1_000_000.0)
                 publishSnapshot()
+            }
+            if (liveTwinMode && liveTwinFrameTick != null && dirtyFrames <= 0) {
+                dirtyFrames = 1
             }
             schedule()
         }
@@ -1569,6 +1634,9 @@ class FilamentScene(
         bedPlate?.let(::destroyPlate); bedPlate = null
         printableBox?.let(::destroyLines); printableBox = null
         toolpath?.let(::destroyLines); toolpath = null; toolpathSegments = 0
+        liveTwinMode = false
+        liveTwinFrameTick = null
+        liveTwinLayer.destroy()
         marked.forEach { destroyEntity(it.entity); engine.destroyMaterialInstance(it.material) }; marked.clear()
         shapes.values.forEach { engine.destroyVertexBuffer(it.vertices); engine.destroyIndexBuffer(it.indices) }; shapes.clear()
         backdrop?.let {

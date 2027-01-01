@@ -43,6 +43,9 @@ class PrinterSession internal constructor(handle: Long) : ProjectHandle(handle) 
     val excludeObject: ProjectIntents.ExcludeObjectState get() = read {
         ProjectIntents.decodeExcludeObjectState(NativeProject.printerSessionExcludeObject(it))
     }
+    fun liveTwinCursor(): String? = read {
+        NativeProject.printerSessionLiveTwinCursor(it)
+    }
     /** [command] is the wire name: `pause`, `resume`, `cancel`, `emergencyStop`, `firmwareRestart`. */
     fun captureIntent(command: String): ProjectIntents.PrintJobIntentReply = read {
         ProjectIntents.decodePrintJobIntentReply(NativeProject.printerSessionCaptureIntent(it, command))

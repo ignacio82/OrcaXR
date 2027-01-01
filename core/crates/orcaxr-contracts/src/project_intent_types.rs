@@ -5952,6 +5952,7 @@ pub struct CapabilityHostState {
     pub printer_job_state: PrinterJobUiState,
     pub has_cavity_led: Flag,
     pub has_pause_at_layer: Flag,
+    pub live_twin_active: Flag,
 }
 fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidIntent> {
     let object = fields(
@@ -5969,6 +5970,7 @@ fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidI
             "printerJobState",
             "hasCavityLed",
             "hasPauseAtLayer",
+            "liveTwinActive",
         ],
         false,
     )?;
@@ -5985,6 +5987,7 @@ fn read_capability_host_state(v: &Value) -> Result<CapabilityHostState, InvalidI
         printer_job_state: read_printer_job_ui_state(&object["printerJobState"])?,
         has_cavity_led: read_flag(&object["hasCavityLed"])?,
         has_pause_at_layer: read_flag(&object["hasPauseAtLayer"])?,
+        live_twin_active: read_flag(&object["liveTwinActive"])?,
     })
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]

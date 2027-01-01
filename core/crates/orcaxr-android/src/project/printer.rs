@@ -671,6 +671,16 @@ pub(super) fn printer_session_view(env: &mut JNIEnv<'_>, handle: jlong) -> Resul
     let json = wire::encode_printer_session_view(&view).map_err(|_| "output_limit")?;
     string(env, json)
 }
+pub(super) fn printer_session_live_twin_cursor(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+) -> Result<jstring> {
+    let cursor = with_session(handle, |s| Ok(s.live_twin_cursor()))?;
+    match cursor {
+        Some(json) => string(env, json),
+        None => Ok(std::ptr::null_mut()),
+    }
+}
 pub(super) fn printer_session_exclude_object(
     env: &mut JNIEnv<'_>,
     handle: jlong,

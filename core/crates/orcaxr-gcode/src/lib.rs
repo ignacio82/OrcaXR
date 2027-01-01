@@ -37,6 +37,10 @@ pub mod short_tower_verify;
 mod text;
 #[cfg(feature = "full")]
 pub mod toolpath_obj;
+#[cfg(feature = "full")]
+pub mod twin;
+#[cfg(feature = "full")]
+pub mod twin_layout;
 pub mod utf8;
 #[cfg(feature = "full")]
 pub mod view_layout;

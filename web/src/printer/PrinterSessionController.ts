@@ -113,6 +113,7 @@ export interface PrinterSession<T extends PrinterSessionTransport = MoonrakerTra
   setSubscriptionProfile?(profile: SubscriptionProfile): void;
   submitLiveControl?(command: LiveMachineControlCommand): Promise<void>;
   reportCameraMonitorUnsupported?(): void;
+  liveTwinCursor?(): string | null;
 }
 
 /** Owns one selected printer and every query, subscription, and command in its session. */

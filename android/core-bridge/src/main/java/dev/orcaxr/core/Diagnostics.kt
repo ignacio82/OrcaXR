@@ -50,6 +50,7 @@ object Diagnostics {
         val gcodeCacheEntries: Int? = null,
         val fgsMode: String? = null,
         val monitorUptimeS: Long? = null,
+        val liveTwinMode: String? = null,
     )
 
     /**
@@ -123,6 +124,7 @@ object Diagnostics {
             printer.gcodeCacheEntries?.let { append(",\"gcodeCacheEntries\":").append(it) }
             printer.fgsMode?.let { append(",\"fgsMode\":").append(quote(it)) }
             printer.monitorUptimeS?.let { append(",\"monitorUptimeS\":").append(it) }
+            printer.liveTwinMode?.let { append(",\"liveTwinMode\":").append(quote(it)) }
             append("}")
         }
         append(",\"capabilities\":{\"actionCount\":").append(input.actionCount)

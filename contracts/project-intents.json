@@ -2883,7 +2883,8 @@
         "preflightBlocked": "Flag",
         "printerJobState": "PrinterJobUiState",
         "hasCavityLed": "Flag",
-        "hasPauseAtLayer": "Flag"
+        "hasPauseAtLayer": "Flag",
+        "liveTwinActive": "Flag"
       }
     },
     "CapabilityContextPage": {

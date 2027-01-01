@@ -129,6 +129,9 @@ export class PrinterSessionSwitch<T extends PrinterSessionTransport> implements 
   reportCameraMonitorUnsupported(): void {
     this.active.reportCameraMonitorUnsupported?.();
   }
+  liveTwinCursor(): string | null {
+    return this.active.liveTwinCursor?.() ?? null;
+  }
 
   private emit(): void {
     for (const listener of [...this.listeners]) listener();

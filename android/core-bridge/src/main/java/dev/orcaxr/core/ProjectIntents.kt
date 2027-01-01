@@ -4266,10 +4266,10 @@ object ProjectIntents {
             is OptionalStartupSnapshot.Value -> w.field("value") { writeStartupSnapshot(w, v.value) }
         } }
     }
-    data class CapabilityHostState(val initialization: OptionalStartupSnapshot, val mode: WorkspaceMode, val simplifyPreviewing: Boolean, val calibrationSessionOpen: Boolean, val projectionHealthy: Boolean, val hasClipboard: Boolean, val isSlicing: Boolean, val gcodeReady: Boolean, val preflightBlocked: Boolean, val printerJobState: PrinterJobUiState, val hasCavityLed: Boolean, val hasPauseAtLayer: Boolean)
+    data class CapabilityHostState(val initialization: OptionalStartupSnapshot, val mode: WorkspaceMode, val simplifyPreviewing: Boolean, val calibrationSessionOpen: Boolean, val projectionHealthy: Boolean, val hasClipboard: Boolean, val isSlicing: Boolean, val gcodeReady: Boolean, val preflightBlocked: Boolean, val printerJobState: PrinterJobUiState, val hasCavityLed: Boolean, val hasPauseAtLayer: Boolean, val liveTwinActive: Boolean)
     private fun readCapabilityHostState(v: Any): CapabilityHostState {
-        val obj = ProjectIntentJson.fields(v, setOf("initialization", "mode", "simplifyPreviewing", "calibrationSessionOpen", "projectionHealthy", "hasClipboard", "isSlicing", "gcodeReady", "preflightBlocked", "printerJobState", "hasCavityLed", "hasPauseAtLayer"), false)
-        return CapabilityHostState(readOptionalStartupSnapshot(obj.get("initialization")), readWorkspaceMode(obj.get("mode")), readFlag(obj.get("simplifyPreviewing")), readFlag(obj.get("calibrationSessionOpen")), readFlag(obj.get("projectionHealthy")), readFlag(obj.get("hasClipboard")), readFlag(obj.get("isSlicing")), readFlag(obj.get("gcodeReady")), readFlag(obj.get("preflightBlocked")), readPrinterJobUiState(obj.get("printerJobState")), readFlag(obj.get("hasCavityLed")), readFlag(obj.get("hasPauseAtLayer")))
+        val obj = ProjectIntentJson.fields(v, setOf("initialization", "mode", "simplifyPreviewing", "calibrationSessionOpen", "projectionHealthy", "hasClipboard", "isSlicing", "gcodeReady", "preflightBlocked", "printerJobState", "hasCavityLed", "hasPauseAtLayer", "liveTwinActive"), false)
+        return CapabilityHostState(readOptionalStartupSnapshot(obj.get("initialization")), readWorkspaceMode(obj.get("mode")), readFlag(obj.get("simplifyPreviewing")), readFlag(obj.get("calibrationSessionOpen")), readFlag(obj.get("projectionHealthy")), readFlag(obj.get("hasClipboard")), readFlag(obj.get("isSlicing")), readFlag(obj.get("gcodeReady")), readFlag(obj.get("preflightBlocked")), readPrinterJobUiState(obj.get("printerJobState")), readFlag(obj.get("hasCavityLed")), readFlag(obj.get("hasPauseAtLayer")), readFlag(obj.get("liveTwinActive")))
     }
     private fun writeCapabilityHostState(w: ProjectIntentWriter, v: CapabilityHostState) {
         w.obj {
@@ -4285,6 +4285,7 @@ object ProjectIntents {
             w.field("printerJobState") { writePrinterJobUiState(w, v.printerJobState) }
             w.field("hasCavityLed") { writeFlag(w, v.hasCavityLed) }
             w.field("hasPauseAtLayer") { writeFlag(w, v.hasPauseAtLayer) }
+            w.field("liveTwinActive") { writeFlag(w, v.liveTwinActive) }
         }
     }
     data class CapabilityContextPage(val target: ActionContextTarget, val start: Long, val count: Long)

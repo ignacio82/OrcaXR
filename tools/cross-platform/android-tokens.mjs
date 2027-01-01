@@ -96,7 +96,7 @@ const APP_ACTIONS = [
   "support_interface_apply", "support_interface_clear",
   "short_prime_tower_apply", "short_prime_tower_disable",
   "scan_network", "printer_test_connection", "printer_inspect_filaments", "printer_pause_print", "printer_resume_print",
-  "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow", "printer_browse_storage", "printer_print_stored_file", "printer_preview_stored_file",
+  "printer_cancel_print", "printer_emergency_stop", "printer_firmware_restart", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow", "printer_open_live_twin", "printer_browse_storage", "printer_print_stored_file", "printer_preview_stored_file",
   "printer_rename_stored_file", "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send", "printer_run_macro",
   "printer_list_macros", "printer_show_status", "printer_view_history", "view_webcam", "recreate_model_colors_fullspectrum",
   "presets_install_printer", "presets_create_custom", "presets_update_custom", "presets_delete_custom", "presets_export_bundle",

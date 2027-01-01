@@ -155,6 +155,7 @@ const FULL_STATE = {
   printerJobState: 'printing',
   hasCavityLed: true,
   hasPauseAtLayer: true,
+  liveTwinActive: false,
 } as const;
 
 test('all audited status-only placeholders are explicitly unavailable', () => {

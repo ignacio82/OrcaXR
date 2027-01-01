@@ -73,6 +73,8 @@ export interface UiStateShape {
   hasCavityLed: boolean;
   /** True when the connected printer supports SET_PAUSE_AT_LAYER on an active print or armed pause. */
   hasPauseAtLayer: boolean;
+  /** True when the Live 3D Print Twin viewport is currently open. */
+  liveTwinActive: boolean;
 }
 
 /**
@@ -113,6 +115,7 @@ export const INITIAL_UI_STATE: Readonly<UiStateShape> = Object.freeze({
   printerJobState: 'disconnected',
   hasCavityLed: false,
   hasPauseAtLayer: false,
+  liveTwinActive: false,
 });
 
 export type UiStateListener = (s: Readonly<UiStateShape>) => void;

@@ -55,6 +55,7 @@ fn ui_state(state: &Value) -> UiState {
             .unwrap(),
         has_cavity_led: flag(state, "hasCavityLed"),
         has_pause_at_layer: flag(state, "hasPauseAtLayer"),
+        live_twin_active: flag(state, "liveTwinActive"),
     }
 }
 /// A reason as the browser reports it: code, prerequisite and text.

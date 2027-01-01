@@ -142,6 +142,7 @@ pub struct LineKernel {
     saw_cr: bool,
     checked_bom: bool,
     saw_explicit_layer_change: bool,
+    skip_layer_change_at: Option<u64>,
     last_extrusion_z: Option<f32>,
 }
 
@@ -162,6 +163,7 @@ impl LineKernel {
             saw_cr: false,
             checked_bom: false,
             saw_explicit_layer_change: false,
+            skip_layer_change_at: None,
             last_extrusion_z: None,
         }
     }
@@ -176,7 +178,8 @@ impl LineKernel {
             line_overflow: false,
             saw_cr: false,
             checked_bom: byte_offset > 0,
-            saw_explicit_layer_change: true,
+            saw_explicit_layer_change: byte_offset > 0,
+            skip_layer_change_at: (byte_offset > 0).then_some(byte_offset),
             last_extrusion_z: Some(state.xyz_e[2]),
         }
     }
@@ -398,7 +401,10 @@ impl LineKernel {
         on_event: &mut impl FnMut(&mut KinematicState, KernelEvent<'_>),
     ) {
         if eq_ascii_icase(comment, b"LAYER_CHANGE") {
-            if self.saw_explicit_layer_change {
+            if self.skip_layer_change_at == Some(byte_offset) {
+                self.skip_layer_change_at = None;
+                self.saw_explicit_layer_change = true;
+            } else if self.saw_explicit_layer_change {
                 self.state.layer_1based = self.state.layer_1based.saturating_add(1);
             } else {
                 self.saw_explicit_layer_change = true;

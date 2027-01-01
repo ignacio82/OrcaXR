@@ -822,6 +822,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
                 printerJobState: "disconnected",
                 hasCavityLed: false,
                 hasPauseAtLayer: false,
+                liveTwinActive: false,
               },
               query: { page: { start: 0, count: 1 } },
             }),

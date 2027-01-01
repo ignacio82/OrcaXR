@@ -94,6 +94,7 @@ data class ShellLayout(
             bottomInsetDp: Int = 0,
             isRtl: Boolean = false,
             fontScale: Float = 1f,
+            liveTwinActive: Boolean = false,
         ): ShellLayout {
             val width = WidthClass.of(widthDp)
             val defaultPanelWidth = if (widthDp > NARROW_SIDEBAR_UP_TO_DP) SIDEBAR_DP else NARROW_SIDEBAR_DP
@@ -109,7 +110,8 @@ data class ShellLayout(
                         when (area) {
                             ShellArea.Prepare, ShellArea.Project -> Viewport.Workspace
                             ShellArea.Preview -> Viewport.Toolpath
-                            ShellArea.Workspace, ShellArea.Device -> null
+                            ShellArea.Device -> if (liveTwinActive) Viewport.Toolpath else null
+                            ShellArea.Workspace -> null
                         }
                     }
                     ShellLayout(
@@ -130,7 +132,8 @@ data class ShellLayout(
                         when (area) {
                             ShellArea.Prepare, ShellArea.Project -> Viewport.Workspace
                             ShellArea.Preview -> Viewport.Toolpath
-                            ShellArea.Workspace, ShellArea.Device -> null
+                            ShellArea.Device -> if (liveTwinActive) Viewport.Toolpath else null
+                            ShellArea.Workspace -> null
                         }
                     }
                     val canCollapse = viewport != null
@@ -186,7 +189,7 @@ data class ShellLayout(
                         val viewport = when (area) {
                             ShellArea.Prepare, ShellArea.Project -> Viewport.Workspace
                             ShellArea.Preview -> Viewport.Toolpath
-                            ShellArea.Device -> Viewport.Camera
+                            ShellArea.Device -> if (liveTwinActive) Viewport.Toolpath else Viewport.Camera
                             ShellArea.Workspace -> null
                         }
                         ShellLayout(
@@ -237,7 +240,7 @@ data class ShellLayout(
                         val viewport = when (area) {
                             ShellArea.Prepare, ShellArea.Project -> Viewport.Workspace
                             ShellArea.Preview -> Viewport.Toolpath
-                            ShellArea.Device -> Viewport.Camera
+                            ShellArea.Device -> if (liveTwinActive) Viewport.Toolpath else Viewport.Camera
                             ShellArea.Workspace -> null
                         }
                         ShellLayout(

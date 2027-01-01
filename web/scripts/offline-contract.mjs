@@ -37,19 +37,15 @@ for (const file of iconFiles) {
 assert.match(staticWorker, /SLICER_CACHE/);
 assert.match(staticWorker, /PROJECT_CORE_CACHE/);
 assert.match(staticWorker, /CAD_CORE_CACHE/);
-assert.match(
-  staticWorker,
-  /shell-v6/,
-  'Wave 1 Snapmaker U1 controls, auth, and camera chunks require the v6 static shell/runtime cache contract',
-);
+assert.match(staticWorker, /shell-v7/, 'Wave 4 Live Twin requires the v7 static shell/runtime cache contract');
 assert.match(staticWorker, /slicer-v2/, 'Engine patch 0005 requires the v2 slicer cache');
-assert.match(staticWorker, /project-core-v3/, 'Wave 1 core-project WASM requires the v3 project-core cache');
-assert.doesNotMatch(staticWorker, /shell-v[12345]/, 'old static shell caches must be retired');
+assert.match(staticWorker, /project-core-v4/, 'Wave 4 core-project WASM requires the v4 project-core cache');
+assert.doesNotMatch(staticWorker, /shell-v[123456]/, 'old static shell caches must be retired');
 assert.match(staticWorker, /SKIP_WAITING/, 'static updates must use the unsaved-work guard');
 assert.doesNotMatch(staticWorker, /precacheShell\(\)\.then/, 'install must not activate an update automatically');
 const preview = JSON.parse(await readFile(join(root, 'dist', 'core-preview-assets.json'), 'utf8'));
 assert.equal(preview.schemaVersion, 1);
-assert.equal(preview.workerProtocol, 3);
+assert.equal(preview.workerProtocol, 4);
 assert.ok(preview.assets.every((asset) => !asset.startsWith('core-project/')));
 assert.ok(preview.assets.every((asset) => !asset.startsWith('core-cad/')));
 assert.ok(preview.assets.some((asset) => /projectArchive\.worker-.*\.js$/.test(asset)));

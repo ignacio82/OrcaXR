@@ -10,7 +10,16 @@
 //! - 20-bucket 5% `progress_segments` for multi-color Android Live Updates.
 use crate::{
     artifact::SliceTally,
-    line_kernel::{KernelEvent, KinematicState, LineKernel, MoveRecord, NO_OBJECT_ID},
+    line_kernel::{
+        KernelEvent, KinematicState, LineKernel, MoveRecord, NO_OBJECT_ID, ROLE_PRIME_TOWER,
+        ROLE_UNKNOWN, is_outer_visible_role,
+    },
+    twin_layout::{
+        GHOST_LOGICAL_TOOL_MASK, GHOST_OBJECT_ID_SHIFT, GHOST_PRIME_TOWER_FLAG,
+        GHOST_STRIP_BREAK_FLAG, GHOST_VERTEX_STRIDE, HEADER_BYTES, KIND_EXCLUDE_PRISMS,
+        KIND_GHOST_LINES, MAGIC, MAX_GHOST_VERTICES, MAX_PRISM_VERTICES, PRISM_VERTEX_STRIDE,
+        UNASSIGNED_OBJECT_ID, VERSION, align4,
+    },
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -21,6 +30,25 @@ pub const MAX_TOOL_CHANGES: usize = 12_288;
 pub const MAX_OBJECTS: usize = 128;
 pub const MAX_LAYERS: usize = 4_096;
 pub const SUB_LAYER_ANCHOR_STEP_BYTES: u64 = 256 * 1024;
+const INITIAL_GHOST_QUANT_SCALE: f32 = 100.0;
+const MIN_GHOST_QUANT_SCALE: f32 = 1.0 / 32_767.0;
+
+/// Anchored `i16` ghost polyline vertex (`8 B`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(C)]
+pub struct GhostVertex {
+    pub pos_i16: [i16; 3],
+    pub tool_flags: u16,
+}
+
+/// One triangle of an extruded `[0, max_z]` `EXCLUDE_OBJECT` prism in G-code Z-up mm.
+#[derive(Debug, Clone, Copy)]
+pub struct ExcludePrismTriangle {
+    pub a: [f32; 3],
+    pub b: [f32; 3],
+    pub c: [f32; 3],
+    pub object_id: u8,
+}
 
 /// One checkpoint anchor (`<= 128 B`) enabling O(log N) ETA lookup and Wave 4 seeks.
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +94,12 @@ pub struct LivePrintPlan {
     pub tool_changes: Vec<ToolChangeEntry>,
     pub objects: Vec<PlanObject>,
     pub warnings: Vec<String>,
+    /// Phase B anchored `i16` outer-visible ghost outline (`<= 120,000 × 8 B = 937.5 KiB`).
+    pub ghost_origin_mm: [f32; 3],
+    pub ghost_quant_scale: f32,
+    pub ghost_verts: Vec<GhostVertex>,
+    /// `[min_x, min_y, max_x, max_y]` extrusion XY bounds in mm (for fallback bed centering).
+    pub xy_bounds_mm: Option<[f32; 4]>,
 }
 
 #[derive(Serialize)]
@@ -121,6 +155,16 @@ pub struct LivePrintPlanBuilder {
     warned_high_tool: bool,
     sub_layer_thinned: bool,
     layer_stride: u32,
+    // Phase B anchored i16 ghost polylines (bounded <= 120,000 × 8 B via try_reserve_exact).
+    ghost_origin_mm: Option<[f32; 3]>,
+    ghost_quant_scale: f32,
+    ghost_verts: Vec<GhostVertex>,
+    ghost_last_end: Option<[f32; 3]>,
+    ghost_last_meta: u16,
+    ghost_stride: u32,
+    ghost_seen_moves: u64,
+    saw_explicit_role: bool,
+    xy_bounds_mm: Option<[f32; 4]>,
 }
 
 impl LivePrintPlanBuilder {
@@ -147,6 +191,15 @@ impl LivePrintPlanBuilder {
             warned_high_tool: false,
             sub_layer_thinned: false,
             layer_stride: 1,
+            ghost_origin_mm: None,
+            ghost_quant_scale: INITIAL_GHOST_QUANT_SCALE,
+            ghost_verts: Vec::new(),
+            ghost_last_end: None,
+            ghost_last_meta: 0,
+            ghost_stride: 1,
+            ghost_seen_moves: 0,
+            saw_explicit_role: false,
+            xy_bounds_mm: None,
         }
     }
 
@@ -256,6 +309,8 @@ impl LivePrintPlanBuilder {
             &self.per_tool_filament_mm,
         );
 
+        self.ghost_verts.shrink_to_fit();
+
         LivePrintPlan {
             file_size: self.file_size,
             bytes_processed,
@@ -269,6 +324,10 @@ impl LivePrintPlanBuilder {
             tool_changes: self.tool_changes,
             objects: self.objects,
             warnings: self.warnings,
+            ghost_origin_mm: self.ghost_origin_mm.unwrap_or([0.0; 3]),
+            ghost_quant_scale: self.ghost_quant_scale,
+            ghost_verts: self.ghost_verts,
+            xy_bounds_mm: self.xy_bounds_mm,
         }
     }
 
@@ -333,6 +392,18 @@ impl LivePrintPlanBuilder {
                 } else {
                     self.layer_z_mm[layer_idx] = mv.end[2];
                 }
+            }
+
+            // Track XY extrusion bounds and Phase B outer-visible ghost polylines.
+            self.record_xy_bounds(mv.start);
+            self.record_xy_bounds(mv.end);
+            if mv.role_id != ROLE_UNKNOWN {
+                self.saw_explicit_role = true;
+            }
+            let outer_visible = is_outer_visible_role(mv.role_id)
+                || (!self.saw_explicit_role && mv.role_id == ROLE_UNKNOWN);
+            if outer_visible {
+                self.record_ghost_move(mv);
             }
         }
 
@@ -444,6 +515,181 @@ impl LivePrintPlanBuilder {
         }
         self.checkpoints = kept;
     }
+
+    fn record_xy_bounds(&mut self, p: [f32; 3]) {
+        if !p[0].is_finite() || !p[1].is_finite() {
+            return;
+        }
+        match &mut self.xy_bounds_mm {
+            Some(b) => {
+                b[0] = b[0].min(p[0]);
+                b[1] = b[1].min(p[1]);
+                b[2] = b[2].max(p[0]);
+                b[3] = b[3].max(p[1]);
+            }
+            None => {
+                self.xy_bounds_mm = Some([p[0], p[1], p[0], p[1]]);
+            }
+        }
+    }
+
+    fn record_ghost_move(&mut self, mv: MoveRecord) {
+        if !mv.start.iter().all(|v| v.is_finite()) || !mv.end.iter().all(|v| v.is_finite()) {
+            return;
+        }
+        let idx = self.ghost_seen_moves;
+        self.ghost_seen_moves += 1;
+        if self.ghost_stride > 1 && !idx.is_multiple_of(u64::from(self.ghost_stride)) {
+            self.ghost_last_end = None;
+            return;
+        }
+
+        let origin = *self.ghost_origin_mm.get_or_insert(mv.start);
+        self.ensure_ghost_scale_fits(origin, mv.start);
+        self.ensure_ghost_scale_fits(origin, mv.end);
+
+        let obj_u8 = if mv.active_object_id < MAX_OBJECTS as u16 {
+            mv.active_object_id as u8
+        } else {
+            UNASSIGNED_OBJECT_ID
+        };
+        let prime_flag = if mv.role_id == ROLE_PRIME_TOWER {
+            GHOST_PRIME_TOWER_FLAG
+        } else {
+            0
+        };
+        let base_meta = (u16::from(mv.logical_tool) & GHOST_LOGICAL_TOOL_MASK)
+            | prime_flag
+            | (u16::from(obj_u8) << GHOST_OBJECT_ID_SHIFT);
+
+        let contiguous = self.ghost_last_meta == base_meta
+            && self.ghost_last_end.is_some_and(|prev| {
+                let dx = prev[0] - mv.start[0];
+                let dy = prev[1] - mv.start[1];
+                let dz = prev[2] - mv.start[2];
+                dx * dx + dy * dy + dz * dz <= 1e-4
+            });
+
+        if !contiguous {
+            let start_pos = quantize_ghost_point(origin, self.ghost_quant_scale, mv.start);
+            self.push_ghost_vertex(GhostVertex {
+                pos_i16: start_pos,
+                tool_flags: base_meta | GHOST_STRIP_BREAK_FLAG,
+            });
+        }
+        let end_pos = quantize_ghost_point(origin, self.ghost_quant_scale, mv.end);
+        self.push_ghost_vertex(GhostVertex {
+            pos_i16: end_pos,
+            tool_flags: base_meta,
+        });
+        self.ghost_last_end = Some(mv.end);
+        self.ghost_last_meta = base_meta;
+    }
+
+    fn ensure_ghost_scale_fits(&mut self, origin: [f32; 3], pt: [f32; 3]) {
+        loop {
+            let fits =
+                (0..3).all(|i| ((pt[i] - origin[i]) * self.ghost_quant_scale).abs() <= 32_767.0);
+            if fits || self.ghost_quant_scale <= MIN_GHOST_QUANT_SCALE {
+                break;
+            }
+            self.ghost_quant_scale = (self.ghost_quant_scale * 0.5).max(MIN_GHOST_QUANT_SCALE);
+            for v in &mut self.ghost_verts {
+                v.pos_i16[0] >>= 1;
+                v.pos_i16[1] >>= 1;
+                v.pos_i16[2] >>= 1;
+            }
+        }
+    }
+
+    fn push_ghost_vertex(&mut self, vert: GhostVertex) {
+        if self.ghost_verts.len() >= MAX_GHOST_VERTICES {
+            self.thin_ghost_verts();
+        }
+        if self.ghost_verts.len() >= MAX_GHOST_VERTICES {
+            return;
+        }
+        if self.ghost_verts.len() == self.ghost_verts.capacity() {
+            let grow = if self.ghost_verts.capacity() == 0 {
+                4_096
+            } else {
+                self.ghost_verts
+                    .capacity()
+                    .min(MAX_GHOST_VERTICES - self.ghost_verts.len())
+            };
+            if self.ghost_verts.try_reserve_exact(grow).is_err() {
+                return;
+            }
+        }
+        self.ghost_verts.push(vert);
+    }
+
+    fn thin_ghost_verts(&mut self) {
+        self.ghost_stride = self.ghost_stride.saturating_mul(2).max(2);
+        let new_len_est = self.ghost_verts.len() / 2 + 1;
+        let mut kept = Vec::new();
+        if kept.try_reserve_exact(new_len_est).is_err() {
+            return;
+        }
+        let mut carry_break = true;
+        for (i, &v) in self.ghost_verts.iter().enumerate() {
+            if (v.tool_flags & GHOST_STRIP_BREAK_FLAG) != 0 {
+                carry_break = true;
+            }
+            if i % 2 == 0 {
+                let mut adjusted = v;
+                if carry_break {
+                    adjusted.tool_flags |= GHOST_STRIP_BREAK_FLAG;
+                    carry_break = false;
+                }
+                kept.push(adjusted);
+            }
+        }
+        self.ghost_verts = kept;
+        self.ghost_last_end = None;
+    }
+}
+
+#[inline]
+fn quantize_ghost_point(origin: [f32; 3], scale: f32, pt: [f32; 3]) -> [i16; 3] {
+    [
+        ((pt[0] - origin[0]) * scale)
+            .round()
+            .clamp(-32_767.0, 32_767.0) as i16,
+        ((pt[1] - origin[1]) * scale)
+            .round()
+            .clamp(-32_767.0, 32_767.0) as i16,
+        ((pt[2] - origin[2]) * scale)
+            .round()
+            .clamp(-32_767.0, 32_767.0) as i16,
+    ]
+}
+
+/// Header fields for an `OXTW` v1 packet.
+pub(crate) struct OxtwHeader {
+    pub kind: u16,
+    pub chunk_id: u32,
+    pub vertex_count: u32,
+    pub index_count: u32,
+    pub segment_count: u32,
+    pub origin_mm: [f32; 3],
+    pub quant_scale: f32,
+}
+
+/// Writes the fixed 40-byte little-endian `OXTW` v1 header into `out`.
+pub(crate) fn write_oxtw_header(out: &mut Vec<u8>, h: OxtwHeader) {
+    out.extend_from_slice(&MAGIC);
+    out.extend_from_slice(&VERSION.to_le_bytes());
+    out.extend_from_slice(&h.kind.to_le_bytes());
+    out.extend_from_slice(&h.chunk_id.to_le_bytes());
+    out.extend_from_slice(&h.vertex_count.to_le_bytes());
+    out.extend_from_slice(&h.index_count.to_le_bytes());
+    out.extend_from_slice(&h.segment_count.to_le_bytes());
+    for c in h.origin_mm {
+        out.extend_from_slice(&c.to_le_bytes());
+    }
+    out.extend_from_slice(&h.quant_scale.to_le_bytes());
+    debug_assert_eq!(out.len(), HEADER_BYTES);
 }
 
 fn compute_progress_segments(
@@ -644,5 +890,256 @@ impl LivePrintPlan {
         } else {
             Some(&self.checkpoints[idx - 1])
         }
+    }
+
+    /// Packs Phase B anchored `i16` outer-visible ghost polylines into an
+    /// `OXTW` v1 `kind = 1` (`ghost_lines`) packet.
+    ///
+    /// When `max_verts == 0` or `max_verts as usize >= self.ghost_verts.len()`,
+    /// all stored vertices are emitted; otherwise uniform power-of-2 stride
+    /// thinning reduces the vertex count to `<= max_verts`.
+    pub fn prepare_ghost_packet(&self, max_verts: u32) -> Vec<u8> {
+        let total = self.ghost_verts.len();
+        let stride: usize = if max_verts == 0 || (max_verts as usize) >= total {
+            1
+        } else {
+            let cap = (max_verts as usize).max(2);
+            let mut s = 1usize;
+            while total.div_ceil(s) > cap {
+                s = s.saturating_mul(2);
+                if s >= total {
+                    break;
+                }
+            }
+            s
+        };
+
+        let mut verts: Vec<GhostVertex> = Vec::new();
+        if stride == 1 {
+            verts.extend_from_slice(&self.ghost_verts);
+        } else {
+            let mut carry_break = true;
+            for (i, &v) in self.ghost_verts.iter().enumerate() {
+                if (v.tool_flags & GHOST_STRIP_BREAK_FLAG) != 0 {
+                    carry_break = true;
+                }
+                if i % stride == 0 {
+                    let mut out_v = v;
+                    if carry_break {
+                        out_v.tool_flags |= GHOST_STRIP_BREAK_FLAG;
+                        carry_break = false;
+                    }
+                    verts.push(out_v);
+                }
+            }
+        }
+
+        let mut indices: Vec<u32> = Vec::new();
+        for (i, vert) in verts.iter().enumerate().skip(1) {
+            if (vert.tool_flags & GHOST_STRIP_BREAK_FLAG) == 0 {
+                indices.push((i - 1) as u32);
+                indices.push(i as u32);
+            }
+        }
+
+        let vertex_count = verts.len() as u32;
+        let index_count = indices.len() as u32;
+        let segment_count = index_count / 2;
+        let total_bytes = HEADER_BYTES + verts.len() * GHOST_VERTEX_STRIDE + indices.len() * 4;
+        let mut out = Vec::with_capacity(total_bytes);
+        write_oxtw_header(
+            &mut out,
+            OxtwHeader {
+                kind: KIND_GHOST_LINES,
+                chunk_id: 0,
+                vertex_count,
+                index_count,
+                segment_count,
+                origin_mm: self.ghost_origin_mm,
+                quant_scale: self.ghost_quant_scale,
+            },
+        );
+        for v in &verts {
+            out.extend_from_slice(&v.pos_i16[0].to_le_bytes());
+            out.extend_from_slice(&v.pos_i16[1].to_le_bytes());
+            out.extend_from_slice(&v.pos_i16[2].to_le_bytes());
+            out.extend_from_slice(&v.tool_flags.to_le_bytes());
+        }
+        for idx in &indices {
+            out.extend_from_slice(&idx.to_le_bytes());
+        }
+        out
+    }
+
+    /// Builds extruded `[0, max_z]` prism triangles in G-code Z-up mm for all
+    /// `EXCLUDE_OBJECT` polygons (used by both `prepare_exclude_prisms_packet`
+    /// and `TwinSession::pick_prism`).
+    pub fn build_exclude_prism_triangles(&self) -> Vec<ExcludePrismTriangle> {
+        let mut tris = Vec::new();
+        for obj in &self.objects {
+            if obj.polygon.len() < 3 {
+                continue;
+            }
+            let z_top = if obj.max_z.is_finite() && obj.max_z > 0.05 {
+                obj.max_z
+            } else if let Some(&last_z) = self.layer_z_mm.last() {
+                last_z.max(1.0)
+            } else {
+                1.0
+            };
+            let pts = &obj.polygon[..obj.polygon.len().min(MAX_PRISM_VERTICES)];
+            let n = pts.len();
+            if n < 3 {
+                continue;
+            }
+            // Centroid for top/bottom fan caps.
+            let mut cx = 0.0_f32;
+            let mut cy = 0.0_f32;
+            for p in pts {
+                cx += p[0];
+                cy += p[1];
+            }
+            cx /= n as f32;
+            cy /= n as f32;
+            let c_bot = [cx, cy, 0.0];
+            let c_top = [cx, cy, z_top];
+
+            for i in 0..n {
+                let j = (i + 1) % n;
+                let p0 = pts[i];
+                let p1 = pts[j];
+                let b0 = [p0[0], p0[1], 0.0];
+                let b1 = [p1[0], p1[1], 0.0];
+                let t0 = [p0[0], p0[1], z_top];
+                let t1 = [p1[0], p1[1], z_top];
+
+                // Side quad (2 triangles).
+                tris.push(ExcludePrismTriangle {
+                    a: b0,
+                    b: b1,
+                    c: t1,
+                    object_id: obj.id,
+                });
+                tris.push(ExcludePrismTriangle {
+                    a: b0,
+                    b: t1,
+                    c: t0,
+                    object_id: obj.id,
+                });
+                // Top cap fan triangle.
+                tris.push(ExcludePrismTriangle {
+                    a: c_top,
+                    b: t0,
+                    c: t1,
+                    object_id: obj.id,
+                });
+                // Bottom cap fan triangle.
+                tris.push(ExcludePrismTriangle {
+                    a: c_bot,
+                    b: b1,
+                    c: b0,
+                    object_id: obj.id,
+                });
+            }
+        }
+        tris
+    }
+
+    /// Packs extruded `[0, max_z]` `EXCLUDE_OBJECT` prisms into an `OXTW` v1
+    /// `kind = 3` (`exclude_prisms`) packet.
+    pub fn prepare_exclude_prisms_packet(&self) -> Vec<u8> {
+        let mut verts: Vec<[f32; 3]> = Vec::new();
+        let mut indices: Vec<u16> = Vec::new();
+        let mut tri_obj_ids: Vec<u8> = Vec::new();
+
+        for obj in &self.objects {
+            if obj.polygon.len() < 3 {
+                continue;
+            }
+            let z_top = if obj.max_z.is_finite() && obj.max_z > 0.05 {
+                obj.max_z
+            } else if let Some(&last_z) = self.layer_z_mm.last() {
+                last_z.max(1.0)
+            } else {
+                1.0
+            };
+            let pts = &obj.polygon[..obj.polygon.len().min(MAX_PRISM_VERTICES)];
+            let n = pts.len();
+            if n < 3 {
+                continue;
+            }
+            // Need 2*n + 2 vertices for this prism; guard u16 index ceiling.
+            let needed = 2 * n + 2;
+            if verts.len() + needed > u16::MAX as usize {
+                break;
+            }
+            let base = verts.len() as u16;
+            let mut cx = 0.0_f32;
+            let mut cy = 0.0_f32;
+            for p in pts {
+                cx += p[0];
+                cy += p[1];
+                verts.push([p[0], p[1], 0.0]);
+            }
+            for p in pts {
+                verts.push([p[0], p[1], z_top]);
+            }
+            cx /= n as f32;
+            cy /= n as f32;
+            let c_bot_idx = base + (2 * n) as u16;
+            let c_top_idx = c_bot_idx + 1;
+            verts.push([cx, cy, 0.0]);
+            verts.push([cx, cy, z_top]);
+
+            for i in 0..n {
+                let j = (i + 1) % n;
+                let b0 = base + i as u16;
+                let b1 = base + j as u16;
+                let t0 = base + (n + i) as u16;
+                let t1 = base + (n + j) as u16;
+                // Side quad.
+                indices.extend_from_slice(&[b0, b1, t1, b0, t1, t0]);
+                tri_obj_ids.push(obj.id);
+                tri_obj_ids.push(obj.id);
+                // Top cap.
+                indices.extend_from_slice(&[c_top_idx, t0, t1]);
+                tri_obj_ids.push(obj.id);
+                // Bottom cap.
+                indices.extend_from_slice(&[c_bot_idx, b1, b0]);
+                tri_obj_ids.push(obj.id);
+            }
+        }
+
+        let vertex_count = verts.len() as u32;
+        let index_count = indices.len() as u32;
+        let tri_count = tri_obj_ids.len() as u32;
+        let idx_bytes = indices.len() * 2;
+        let idx_padded = align4(idx_bytes);
+        let total_bytes =
+            HEADER_BYTES + verts.len() * PRISM_VERTEX_STRIDE + idx_padded + tri_obj_ids.len();
+        let mut out = Vec::with_capacity(total_bytes);
+        write_oxtw_header(
+            &mut out,
+            OxtwHeader {
+                kind: KIND_EXCLUDE_PRISMS,
+                chunk_id: 0,
+                vertex_count,
+                index_count,
+                segment_count: tri_count,
+                origin_mm: [0.0; 3],
+                quant_scale: 1.0,
+            },
+        );
+        for v in &verts {
+            out.extend_from_slice(&v[0].to_le_bytes());
+            out.extend_from_slice(&v[1].to_le_bytes());
+            out.extend_from_slice(&v[2].to_le_bytes());
+        }
+        for idx in &indices {
+            out.extend_from_slice(&idx.to_le_bytes());
+        }
+        out.resize(out.len() + (idx_padded - idx_bytes), 0);
+        out.extend_from_slice(&tri_obj_ids);
+        out
     }
 }

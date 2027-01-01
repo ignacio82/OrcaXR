@@ -47,6 +47,7 @@ const baseState: UiStateShape = {
   printerJobState: 'disconnected',
   hasCavityLed: false,
   hasPauseAtLayer: false,
+  liveTwinActive: false,
 };
 
 test('catalog builds without duplicate ids', () => {

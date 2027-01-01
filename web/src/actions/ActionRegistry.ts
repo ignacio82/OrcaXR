@@ -639,7 +639,11 @@ function prerequisitesFor(action: ActionDefinition): PrerequisiteId[] {
   }
   if (action.id === 'printer_pause_print') prerequisites.push('printer-printing');
   if (action.id === 'printer_resume_print') prerequisites.push('printer-paused');
-  if (action.id === 'printer_cancel_print' || action.id === 'printer_pause_after_layer') {
+  if (
+    action.id === 'printer_cancel_print' ||
+    action.id === 'printer_pause_after_layer' ||
+    action.id === 'printer_open_live_twin'
+  ) {
     prerequisites.push('printer-job-active');
   }
   if (action.id === 'printer_toggle_light' || action.id === 'printer_toggle_follow') {

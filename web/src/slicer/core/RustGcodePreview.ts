@@ -21,6 +21,21 @@ export interface RustLivePrintPlanHandle {
     activeToolMapJson: string,
   ): string;
   layerAtFilamentMm(filamentUsedMm: number): number;
+  prepareGhost?(maxVerts: number): Uint8Array;
+  prepareExcludePrisms?(): Uint8Array;
+  close(): void;
+  free?(): void;
+}
+
+export interface RustTwinSessionHandle {
+  setPalette(paletteJson: string): void;
+  advance(cursorJson: string): string;
+  pushWindow(startByte: number, chunk: Uint8Array): void;
+  layerCutoff(targetLayer: number): string;
+  prepareGhost(maxVerts: number): Uint8Array;
+  prepareExcludePrisms(): Uint8Array;
+  prepareRibbonChunk(chunkId: number): Uint8Array;
+  pickPrism(rayOrigin: Float32Array, rayDir: Float32Array): number;
   close(): void;
   free?(): void;
 }
@@ -46,6 +61,20 @@ export async function createRustLivePrintPlan(fileSize: number): Promise<RustLiv
     .LivePrintPlan;
   if (!Ctor) throw new Error('LivePrintPlan is unavailable in this core WASM build.');
   return new Ctor(fileSize);
+}
+
+export async function createRustTwinSession(
+  plan: RustLivePrintPlanHandle,
+  paletteJson: string,
+): Promise<RustTwinSessionHandle> {
+  await ensureRustCoreReady();
+  const Ctor = (
+    coreModule as unknown as {
+      TwinSession?: { fromPlan(plan: RustLivePrintPlanHandle, paletteJson: string): RustTwinSessionHandle };
+    }
+  ).TwinSession;
+  if (!Ctor?.fromPlan) throw new Error('TwinSession is unavailable in this core WASM build.');
+  return Ctor.fromPlan(plan, paletteJson);
 }
 
 /** The preview over the shared core, and what the artifact states about

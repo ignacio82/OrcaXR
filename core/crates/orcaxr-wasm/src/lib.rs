@@ -264,7 +264,133 @@ impl LivePrintPlan {
         Ok(plan.layer_at_filament_mm(filament_used_mm))
     }
 
+    #[wasm_bindgen(js_name = prepareGhost)]
+    pub fn prepare_ghost(&self, max_verts: u32) -> Result<Vec<u8>, JsValue> {
+        let LivePlanState::Ready(plan) = &self.state else {
+            return Err(JsValue::from_str("invalid_state"));
+        };
+        Ok(plan.prepare_ghost_packet(max_verts))
+    }
+
+    #[wasm_bindgen(js_name = prepareExcludePrisms)]
+    pub fn prepare_exclude_prisms(&self) -> Result<Vec<u8>, JsValue> {
+        let LivePlanState::Ready(plan) = &self.state else {
+            return Err(JsValue::from_str("invalid_state"));
+        };
+        Ok(plan.prepare_exclude_prisms_packet())
+    }
+
     pub fn close(&mut self) {
         self.state = LivePlanState::Closed;
+    }
+}
+
+/// Windowed Live 3D Print Twin session bound to a shared `Arc<LivePrintPlan>`.
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+pub struct TwinSession {
+    inner: Option<orcaxr_gcode::twin::TwinSession>,
+}
+
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+impl TwinSession {
+    #[wasm_bindgen(js_name = fromPlan)]
+    pub fn from_plan(plan: &LivePrintPlan, palette_json: &str) -> Result<TwinSession, JsValue> {
+        let LivePlanState::Ready(arc) = &plan.state else {
+            return Err(JsValue::from_str("invalid_state"));
+        };
+        let session =
+            orcaxr_gcode::twin::TwinSession::from_plan(std::sync::Arc::clone(arc), palette_json)
+                .map_err(JsValue::from_str)?;
+        Ok(Self {
+            inner: Some(session),
+        })
+    }
+
+    #[wasm_bindgen(js_name = setPalette)]
+    pub fn set_palette(&mut self, palette_json: &str) -> Result<(), JsValue> {
+        let s = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        s.set_palette(palette_json).map_err(JsValue::from_str)
+    }
+
+    pub fn advance(&mut self, cursor_json: &str) -> Result<String, JsValue> {
+        let s = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        s.advance(cursor_json).map_err(JsValue::from_str)
+    }
+
+    #[wasm_bindgen(js_name = pushWindow)]
+    pub fn push_window(&mut self, start_byte: f64, chunk: &[u8]) -> Result<(), JsValue> {
+        let s = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        let start = if start_byte.is_finite() && start_byte >= 0.0 {
+            start_byte as u64
+        } else {
+            return Err(JsValue::from_str("invalid_request"));
+        };
+        s.push_window(start, chunk).map_err(JsValue::from_str)
+    }
+
+    #[wasm_bindgen(js_name = layerCutoff)]
+    pub fn layer_cutoff(&self, target_layer: u32) -> Result<String, JsValue> {
+        let s = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        Ok(s.layer_cutoff(target_layer))
+    }
+
+    #[wasm_bindgen(js_name = prepareGhost)]
+    pub fn prepare_ghost(&self, max_verts: u32) -> Result<Vec<u8>, JsValue> {
+        let s = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        Ok(s.plan().prepare_ghost_packet(max_verts))
+    }
+
+    #[wasm_bindgen(js_name = prepareExcludePrisms)]
+    pub fn prepare_exclude_prisms(&self) -> Result<Vec<u8>, JsValue> {
+        let s = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        Ok(s.plan().prepare_exclude_prisms_packet())
+    }
+
+    #[wasm_bindgen(js_name = prepareRibbonChunk)]
+    pub fn prepare_ribbon_chunk(&self, chunk_id: u32) -> Result<Vec<u8>, JsValue> {
+        let s = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        s.prepare_ribbon_chunk(chunk_id).map_err(JsValue::from_str)
+    }
+
+    #[wasm_bindgen(js_name = pickPrism)]
+    pub fn pick_prism(&self, ray_origin: &[f32], ray_dir: &[f32]) -> Result<i32, JsValue> {
+        let s = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        if ray_origin.len() != 3 || ray_dir.len() != 3 {
+            return Err(JsValue::from_str("invalid_request"));
+        }
+        Ok(s.pick_prism(
+            [ray_origin[0], ray_origin[1], ray_origin[2]],
+            [ray_dir[0], ray_dir[1], ray_dir[2]],
+        ))
+    }
+
+    pub fn close(&mut self) {
+        self.inner = None;
     }
 }

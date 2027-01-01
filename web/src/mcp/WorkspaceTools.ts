@@ -271,6 +271,18 @@ export function registerWorkspaceTools(
       };
     },
   );
+
+  mcp.registerTool(
+    'get_live_twin_status',
+    'Get read-only Live 3D Print Twin status including mode, tracked physical layer, Time Machine target layer, active physical head, tracker state, and excluded objects.',
+    { type: 'object', properties: {}, additionalProperties: false },
+    async function () {
+      const payload = workspace.getLiveTwinStatusForMcp();
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    },
+  );
 }
 
 /**

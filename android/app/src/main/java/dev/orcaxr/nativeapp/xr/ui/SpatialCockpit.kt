@@ -87,6 +87,7 @@ fun SpatialCockpit(
     previewModel: PreviewModel,
     deviceModel: DeviceModel,
     modifier: Modifier = Modifier,
+    telemetryHost: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost? = null,
     overlayContent: (@Composable () -> Unit)? = null,
     modalSheet: (@Composable () -> Unit)? = null
 ) {
@@ -144,6 +145,13 @@ fun SpatialCockpit(
         recenterEpoch += 1
     }
 
+    // Tear down Live Twin session & GPU buffers immediately when leaving the Device area in XR.
+    androidx.compose.runtime.LaunchedEffect(activeArea) {
+        if (activeArea != R.string.nav_device && deviceModel.liveTwin.active) {
+            deviceModel.closeLiveTwin()
+        }
+    }
+
     // Center Stage content rendered in the Activity's main composition (hosted in 3D by SpatialMainPanel)
     SpatialDarkSurface {
         Box(
@@ -166,13 +174,26 @@ fun SpatialCockpit(
             }
 
             R.string.nav_device -> {
-                DeviceScreen(
-                    model = deviceModel,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 12.dp, bottom = 12.dp),
-                    displayMode = DeviceDisplayMode.ActivePrinterOnly
-                )
+                if (deviceModel.liveTwin.active) {
+                    dev.orcaxr.nativeapp.preview.ToolpathViewport(
+                        model = previewModel,
+                        bed = projectModel.view.bed,
+                        modifier = Modifier.fillMaxSize(),
+                        mode = dev.orcaxr.nativeapp.preview.ToolpathViewportMode.LiveTwin,
+                        device = deviceModel,
+                        renderActive = true,
+                        telemetrySlot = telemetryHost?.liveTwin,
+                        isXrSurface = true,
+                    )
+                } else {
+                    DeviceScreen(
+                        model = deviceModel,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 12.dp, bottom = 12.dp),
+                        displayMode = DeviceDisplayMode.ActivePrinterOnly
+                    )
+                }
             }
 
             else -> {
@@ -226,7 +247,7 @@ fun SpatialCockpit(
     }
 
     // Bottom Scrubber / Viewport Camera HUD Orbiter anchored below the Center SpatialMainPanel
-    if (activeArea != R.string.nav_device) {
+    if (activeArea != R.string.nav_device || deviceModel.liveTwin.active) {
         Orbiter(
             position = OrbiterPosition.BottomCenter(
                 offset = DpVolumeOffset(
@@ -237,7 +258,20 @@ fun SpatialCockpit(
             )
         ) {
             SpatialDarkSurface {
-                if (activeArea == R.string.nav_preview) {
+                if (activeArea == R.string.nav_device && deviceModel.liveTwin.active) {
+                    dev.orcaxr.nativeapp.device.LiveTwinPanel(
+                        state = deviceModel.liveTwin,
+                        canPauseAtLayer = deviceModel.state.hasPauseAtLayer,
+                        onSelectCameraMode = deviceModel::setLiveTwinCameraMode,
+                        onScrubLayer = deviceModel::scrubLiveTwinLayer,
+                        onReturnToLive = deviceModel::returnLiveTwinToLive,
+                        onPauseAfterLayer = { layer -> deviceModel.setPauseAfterLayer(layer.toLong()) },
+                        onSkipPiece = { pieceName -> deviceModel.requestExcludeObject(pieceName) },
+                        onDismissPiece = deviceModel::dismissSelectedLiveTwinPiece,
+                        onCloseLiveTwin = deviceModel::closeLiveTwin,
+                        modifier = Modifier.widthIn(min = 560.dp, max = 760.dp),
+                    )
+                } else if (activeArea == R.string.nav_preview) {
                     SpatialPreviewScrubber(
                         model = previewModel,
                         modifier = Modifier.widthIn(min = 560.dp, max = 760.dp),
@@ -413,6 +447,7 @@ fun SpatialCockpit(
                             SpatialTabletopPreview(
                                 model = projectModel,
                                 onClose = { showTabletopPreview = false },
+                                liveTwinActive = deviceModel.liveTwin.active,
                             )
                         }
                     }

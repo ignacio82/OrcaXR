@@ -250,6 +250,11 @@ class MainActivity : ComponentActivity() {
             device.toggleFollowPrint(useBackgroundFgs = !inFullSpace)
             return
         }
+        if (id == "printer_open_live_twin") {
+            area = R.string.nav_device
+            device.openLiveTwin()
+            return
+        }
         if (id == "printer_preview_stored_file") {
             area = R.string.nav_device
             val selected = device.files.selected?.path?.let { units -> String(CharArray(units.size) { units[it].toChar() }) }
@@ -329,6 +334,13 @@ class MainActivity : ComponentActivity() {
         }
         if (action.id == "printer_toggle_follow") {
             val enabled = device.state.connected && device.state.activeId != null
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
+        if (action.id == "printer_open_live_twin") {
+            val jobState = device.state.snapshot?.state
+            val activePrint = jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Printing ||
+                jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Paused
+            val enabled = device.state.connected && activePrint && !device.liveTwin.active
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
@@ -980,6 +992,7 @@ class MainActivity : ComponentActivity() {
                             prepareModel = prepare,
                             previewModel = preview,
                             deviceModel = device,
+                            telemetryHost = telemetryHost,
                             modifier = Modifier.fillMaxSize(),
                             overlayContent = {
                                 Box(Modifier.fillMaxSize()) {

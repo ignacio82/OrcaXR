@@ -34,7 +34,7 @@ class ControlledWorker implements PreviewWorkerPort {
     else return;
     const session = this.session!;
     this.deliver({
-      version: 3,
+      version: 4,
       id: request.id,
       type: 'ready',
       snapshot: structuredClone({
@@ -149,7 +149,7 @@ await test('a crash, malformed message, unreadable message and post failure sett
     (worker: ControlledWorker) => worker.deliver({ version: 9 } as unknown as PreviewWorkerResponse),
     (worker: ControlledWorker) =>
       worker.deliver({
-        version: 3,
+        version: 4,
         id: worker.messages.at(-1)!.id,
         type: 'ready',
         snapshot: {} as PreviewWorkerSnapshot,

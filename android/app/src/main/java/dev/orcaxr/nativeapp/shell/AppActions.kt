@@ -109,7 +109,7 @@ object AppActions {
         "printer_browse_storage", "printer_print_stored_file", "printer_preview_stored_file", "printer_rename_stored_file",
         "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send",
         "printer_run_macro", "printer_list_macros", "printer_show_status", "printer_view_history",
-        "view_webcam", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow",
+        "view_webcam", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow", "printer_open_live_twin",
     )
 
     /** Preset management: installing printers, custom presets, and preset bundles. */

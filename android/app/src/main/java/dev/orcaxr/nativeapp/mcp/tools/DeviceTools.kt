@@ -489,5 +489,29 @@ object DeviceTools {
             )
             McpToolResult.text(McpJson.stringify(payload, indent = 2))
         }
+
+        registry.registerTool(
+            name = "get_live_twin_status",
+            description = "Get read-only Live 3D Print Twin status including mode, tracked physical layer, Time Machine target layer, active physical head, tracker state, and excluded objects.",
+            inputSchema = mapOf(
+                "type" to "object",
+                "properties" to emptyMap<String, Any>(),
+                "additionalProperties" to false,
+            ),
+        ) {
+            val device = context.device
+                ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            val twin = device.liveTwin
+            val payload = mapOf(
+                "active" to twin.active,
+                "mode" to twin.diagnosticsMode,
+                "live_layer" to twin.liveLayer,
+                "target_layer" to twin.targetLayer,
+                "active_physical_head" to twin.activePhysicalHead,
+                "tracker_state" to twin.trackerState,
+                "excluded_objects" to twin.excludedObjectNames,
+            )
+            McpToolResult.text(McpJson.stringify(payload, indent = 2))
+        }
     }
 }

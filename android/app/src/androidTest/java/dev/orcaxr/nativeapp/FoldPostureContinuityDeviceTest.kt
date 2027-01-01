@@ -333,4 +333,36 @@ class FoldPostureContinuityDeviceTest {
             )
         }
     }
+
+    @Test
+    fun toolpathViewportPreservesSingleEngineAcrossPreviewAndDeviceImeToggle() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitIdle(400L)
+            FoldPostureSource.setOverride(
+                FoldPostureOverride(
+                    posture = FoldingPosture.Flat,
+                    windowWidthDp = 412,
+                    windowHeightDp = 915,
+                    imeVisible = false,
+                ),
+            )
+            waitIdle(250L)
+            clickByLabel(scenario, "Preview")
+            waitIdle(300L)
+            FoldPostureSource.setOverride(
+                FoldPostureOverride(
+                    posture = FoldingPosture.Flat,
+                    windowWidthDp = 412,
+                    windowHeightDp = 915,
+                    imeVisible = true,
+                ),
+            )
+            waitIdle(250L)
+            var previewCreations = 0L
+            scenario.onActivity { activity ->
+                previewCreations = activity.telemetryHost.preview.creationCount()
+            }
+            assertTrue("Shared toolpath engine should be created at most once (was $previewCreations)", previewCreations <= 1L)
+        }
+    }
 }

@@ -377,6 +377,7 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                     ("gcodeCacheEntries", Number, false),
                     ("fgsMode", Text, false),
                     ("monitorUptimeS", Number, false),
+                    ("liveTwinMode", Text, false),
                 ],
             )?,
         ));

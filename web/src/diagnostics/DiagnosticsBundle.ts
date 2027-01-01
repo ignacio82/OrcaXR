@@ -132,6 +132,7 @@ export interface DiagnosticsInput {
     readonly gcodeCacheEntries?: number;
     readonly fgsMode?: string;
     readonly monitorUptimeS?: number;
+    readonly liveTwinMode?: string;
   };
   readonly capabilities: {
     readonly actionCount: number;

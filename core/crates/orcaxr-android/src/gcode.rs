@@ -1,6 +1,6 @@
 use jni::{
     JNIEnv,
-    objects::{JByteArray, JByteBuffer, JCharArray, JClass, JObject, JString, JValue},
+    objects::{JByteArray, JByteBuffer, JCharArray, JClass, JFloatArray, JObject, JString, JValue},
     sys::{jcharArray, jdouble, jint, jlong, jstring},
 };
 use orcaxr_gcode::{Cancellation, Session, SessionError, artifact::SliceTally, layout};
@@ -880,15 +880,16 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyClose(
 // --- Unified TWIN_OWNERS pool (Wave 2 LivePrintPlan, Wave 4 TwinSession, Wave 5 Export) ---
 
 const MAX_TWIN_PLANS: usize = 4;
+const MAX_TWIN_SESSIONS: usize = 2;
 
 enum TwinOwnerKind {
     PlanBuilder(Box<orcaxr_gcode::plan::LivePrintPlanBuilder>),
     Plan(Arc<orcaxr_gcode::plan::LivePrintPlan>),
+    Session(Box<orcaxr_gcode::twin::TwinSession>),
 }
 
 struct TwinSlot {
     owner: TwinOwnerKind,
-    #[allow(dead_code)]
     staged_packet: Option<Vec<u8>>,
 }
 
@@ -936,7 +937,7 @@ fn twin_plan_push(handle: i64, bytes: &[u8]) -> Result<(), &'static str> {
             builder.push(bytes);
             Ok(())
         }
-        TwinOwnerKind::Plan(_) => Err("invalid_state"),
+        TwinOwnerKind::Plan(_) | TwinOwnerKind::Session(_) => Err("invalid_state"),
     }
 }
 
@@ -967,6 +968,16 @@ fn twin_plan_finish(handle: i64) -> Result<String, &'static str> {
             );
             Ok(json)
         }
+        TwinOwnerKind::Session(session) => {
+            map.insert(
+                handle,
+                TwinSlot {
+                    owner: TwinOwnerKind::Session(session),
+                    staged_packet: slot.staged_packet,
+                },
+            );
+            Err("invalid_state")
+        }
     }
 }
 
@@ -983,7 +994,9 @@ fn twin_plan_query_live(
         let slot = map.get(&handle).ok_or("closed")?;
         match &slot.owner {
             TwinOwnerKind::Plan(plan) => Arc::clone(plan),
-            TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+            TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Session(_) => {
+                return Err("invalid_state");
+            }
         }
     };
     plan.query_live(
@@ -1001,13 +1014,142 @@ fn twin_plan_layer_at_filament(handle: i64, filament_used_mm: f64) -> Result<i32
         let slot = map.get(&handle).ok_or("closed")?;
         match &slot.owner {
             TwinOwnerKind::Plan(plan) => Arc::clone(plan),
-            TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+            TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Session(_) => {
+                return Err("invalid_state");
+            }
         }
     };
     Ok(plan.layer_at_filament_mm(filament_used_mm))
 }
 
 fn twin_plan_close(handle: i64) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    map.remove(&handle);
+    Ok(())
+}
+
+fn twin_session_open(plan_handle: i64, palette_json: &str) -> Result<i64, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let session_count = map
+        .values()
+        .filter(|s| matches!(s.owner, TwinOwnerKind::Session(_)))
+        .count();
+    if session_count >= MAX_TWIN_SESSIONS {
+        return Err("resource_limit");
+    }
+    let plan = {
+        let slot = map.get(&plan_handle).ok_or("closed")?;
+        match &slot.owner {
+            TwinOwnerKind::Plan(plan) => Arc::clone(plan),
+            _ => return Err("invalid_state"),
+        }
+    };
+    let session = orcaxr_gcode::twin::TwinSession::from_plan(plan, palette_json)?;
+    let handle = NEXT_TWIN
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+        .map_err(|_| "resource_limit")?;
+    map.insert(
+        handle,
+        TwinSlot {
+            owner: TwinOwnerKind::Session(Box::new(session)),
+            staged_packet: None,
+        },
+    );
+    Ok(handle)
+}
+
+fn twin_session_set_palette(handle: i64, palette_json: &str) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::Session(session) => session.set_palette(palette_json),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_prepare_ghost(handle: i64, max_verts: u32) -> Result<i32, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    let packet = match &slot.owner {
+        TwinOwnerKind::Plan(plan) => plan.prepare_ghost_packet(max_verts),
+        TwinOwnerKind::Session(session) => session.plan().prepare_ghost_packet(max_verts),
+        TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+    };
+    let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
+    slot.staged_packet = Some(packet);
+    Ok(len)
+}
+
+fn twin_prepare_exclude_prisms(handle: i64) -> Result<i32, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    let packet = match &slot.owner {
+        TwinOwnerKind::Plan(plan) => plan.prepare_exclude_prisms_packet(),
+        TwinOwnerKind::Session(session) => session.plan().prepare_exclude_prisms_packet(),
+        TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+    };
+    let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
+    slot.staged_packet = Some(packet);
+    Ok(len)
+}
+
+fn twin_session_advance(handle: i64, cursor_json: &str) -> Result<String, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::Session(session) => session.advance(cursor_json),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_session_push_window(
+    handle: i64,
+    start_byte: u64,
+    bytes: &[u8],
+) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::Session(session) => session.push_window(start_byte, bytes),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_session_layer_cutoff(handle: i64, target_layer: u32) -> Result<String, &'static str> {
+    let map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get(&handle).ok_or("closed")?;
+    match &slot.owner {
+        TwinOwnerKind::Session(session) => Ok(session.layer_cutoff(target_layer)),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_prepare_ribbon_chunk(handle: i64, chunk_id: u32) -> Result<i32, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    let packet = match &slot.owner {
+        TwinOwnerKind::Session(session) => session.prepare_ribbon_chunk(chunk_id)?,
+        _ => return Err("invalid_state"),
+    };
+    let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
+    slot.staged_packet = Some(packet);
+    Ok(len)
+}
+
+fn twin_pick_prism(
+    handle: i64,
+    ray_origin: [f32; 3],
+    ray_dir: [f32; 3],
+) -> Result<i32, &'static str> {
+    let map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get(&handle).ok_or("closed")?;
+    match &slot.owner {
+        TwinOwnerKind::Session(session) => Ok(session.pick_prism(ray_origin, ray_dir)),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_session_close(handle: i64) -> Result<(), &'static str> {
     let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
     map.remove(&handle);
     Ok(())
@@ -1115,6 +1257,207 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPlanClose(
     boundary(&mut env, |_| twin_plan_close(handle));
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionOpen(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    plan_handle: jlong,
+    palette_json: JString<'_>,
+) -> jlong {
+    boundary(&mut env, |env| {
+        let palette: String = env
+            .get_string(&palette_json)
+            .map_err(|_| "invalid_request")?
+            .into();
+        twin_session_open(plan_handle, &palette)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionSetPalette(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    palette_json: JString<'_>,
+) {
+    boundary(&mut env, |env| {
+        let palette: String = env
+            .get_string(&palette_json)
+            .map_err(|_| "invalid_request")?
+            .into();
+        twin_session_set_palette(handle, &palette)
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPrepareGhost(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    max_verts: jint,
+) -> jint {
+    boundary(&mut env, |_| {
+        let cap = u32::try_from(max_verts).map_err(|_| "invalid_request")?;
+        twin_prepare_ghost(handle, cap)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPrepareExcludePrisms(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) -> jint {
+    boundary(&mut env, |_| twin_prepare_exclude_prisms(handle))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionAdvance(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    cursor_json: JString<'_>,
+) -> jstring {
+    boundary(&mut env, |env| {
+        let cursor: String = env
+            .get_string(&cursor_json)
+            .map_err(|_| "invalid_request")?
+            .into();
+        let json = twin_session_advance(handle, &cursor)?;
+        string(env, json)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionPushWindow(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    start_byte: jlong,
+    bytes: JByteArray<'_>,
+    length: jint,
+) {
+    boundary(&mut env, |env| {
+        let start = u64::try_from(start_byte).map_err(|_| "invalid_request")?;
+        let len = integer(length)?;
+        let array_len = env.get_array_length(&bytes).map_err(|_| "invalid_source")?;
+        if len > array_len as usize || len > MAX_DECODE_BYTES {
+            return Err("invalid_range");
+        }
+        let mut buf = vec![0i8; len];
+        if len > 0 {
+            env.get_byte_array_region(&bytes, 0, &mut buf)
+                .map_err(|_| "invalid_source")?;
+        }
+        // SAFETY: `i8` and `u8` have identical layout and `buf` is initialized for `len`.
+        let raw: &[u8] =
+            unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, buf.len()) };
+        twin_session_push_window(handle, start, raw)
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionLayerCutoff(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    target_layer: jint,
+) -> jstring {
+    boundary(&mut env, |env| {
+        let layer = u32::try_from(target_layer).map_err(|_| "invalid_request")?;
+        let json = twin_session_layer_cutoff(handle, layer)?;
+        string(env, json)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPrepareRibbonChunk(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    chunk_id: jint,
+) -> jint {
+    boundary(&mut env, |_| {
+        let id = u32::try_from(chunk_id).map_err(|_| "invalid_request")?;
+        twin_prepare_ribbon_chunk(handle, id)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinCopyPacket(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    target: JByteBuffer<'_>,
+) -> jint {
+    boundary(&mut env, |env| {
+        let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+        let slot = map.get_mut(&handle).ok_or("closed")?;
+        let packet = slot.staged_packet.as_ref().ok_or("invalid_state")?;
+        let capacity = env
+            .get_direct_buffer_capacity(&target)
+            .map_err(|_| "invalid_buffer")?;
+        if capacity < packet.len() {
+            // Preserve staged_packet when outBuf lacks capacity so caller can reallocate and retry.
+            return Err("invalid_buffer");
+        }
+        let read_only = env
+            .call_method(&target, "isReadOnly", "()Z", &[])
+            .and_then(|v| v.z())
+            .map_err(|_| "invalid_buffer")?;
+        if read_only {
+            return Err("invalid_buffer");
+        }
+        let address = env
+            .get_direct_buffer_address(&target)
+            .map_err(|_| "invalid_buffer")?;
+        let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
+        // SAFETY: JNI guarantees `target` is a writable direct ByteBuffer with capacity >= packet.len().
+        unsafe {
+            ptr::copy_nonoverlapping(packet.as_ptr(), address, packet.len());
+        }
+        slot.staged_packet = None;
+        Ok(len)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinPickPrism(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    ray_origin: JFloatArray<'_>,
+    ray_dir: JFloatArray<'_>,
+) -> jint {
+    boundary(&mut env, |env| {
+        let origin_len = env
+            .get_array_length(&ray_origin)
+            .map_err(|_| "invalid_request")?;
+        let dir_len = env
+            .get_array_length(&ray_dir)
+            .map_err(|_| "invalid_request")?;
+        if origin_len != 3 || dir_len != 3 {
+            return Err("invalid_request");
+        }
+        let mut origin = [0.0f32; 3];
+        let mut dir = [0.0f32; 3];
+        env.get_float_array_region(&ray_origin, 0, &mut origin)
+            .map_err(|_| "invalid_request")?;
+        env.get_float_array_region(&ray_dir, 0, &mut dir)
+            .map_err(|_| "invalid_request")?;
+        twin_pick_prism(handle, origin, dir)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionClose(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) {
+    boundary(&mut env, |_| twin_session_close(handle));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1177,5 +1520,20 @@ mod tests {
             close(handle).unwrap();
         }
         assert_eq!(LIVE_OWNERS.load(Ordering::Relaxed), 0);
+    }
+    #[test]
+    fn twin_session_close_preserves_plan_arc() {
+        let gcode = b"G90\nM83\n;LAYER_CHANGE\nG0 X40 Y40 Z0.2\nG1 X60 Y40 E1.0\n";
+        let plan = twin_plan_open(gcode.len() as u64).unwrap();
+        twin_plan_push(plan, gcode).unwrap();
+        let summary = twin_plan_finish(plan).unwrap();
+        assert!(summary.contains("\"totalLayers\":1"));
+        let session = twin_session_open(plan, "{}").unwrap();
+        assert!(twin_prepare_ghost(session, 0).unwrap() >= 40);
+        twin_session_close(session).unwrap();
+        // Plan Arc remains alive and queryable after session closes.
+        assert!(twin_prepare_ghost(plan, 0).unwrap() >= 40);
+        assert!(twin_plan_query_live(plan, gcode.len() as u64, 1.0, 0.5, 1.0, "[]").is_ok());
+        twin_plan_close(plan).unwrap();
     }
 }

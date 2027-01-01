@@ -42,4 +42,5 @@ class RendererTelemetryHost {
 
     val workspace = ViewportSlot("workspace")
     val preview = ViewportSlot("preview")
+    val liveTwin = ViewportSlot("liveTwin")
 }

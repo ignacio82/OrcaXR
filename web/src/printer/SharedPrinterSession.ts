@@ -79,6 +79,7 @@ export interface PrinterSessionMachine {
   resolve(id: number, outcome: string): string;
   resolve_reply(id: number, text: string, nowMs: number): string;
   view(): string;
+  live_twin_cursor?(): string | undefined;
   capture_intent(command: string): string;
   confirm(intent: number): string;
   capture_lease(): string;
@@ -239,6 +240,10 @@ export class SharedPrinterSession<T extends PrinterSessionTransport = MoonrakerT
   reportCameraMonitorUnsupported(): void {
     if (!this.machine.report_camera_monitor_unsupported) return;
     this.input(() => this.machine.report_camera_monitor_unsupported!());
+  }
+
+  liveTwinCursor(): string | null {
+    return this.machine.live_twin_cursor?.() ?? null;
   }
 
   captureLease(): PrinterSessionLease<T> {

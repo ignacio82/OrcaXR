@@ -124,6 +124,7 @@ jobs:
           node tools/cross-platform/generate-gcode-requests.mjs
           node tools/cross-platform/test-request-generator.mjs
           node tools/cross-platform/generate-project-intents.mjs
+          node tools/cross-platform/generate-twin-layout.mjs
           node tools/cross-platform/generate-project-host.mjs
           node tools/cross-platform/generate-project-jni.mjs
           node tools/cross-platform/generate-project-archive.mjs
@@ -378,7 +379,7 @@ jobs:
           sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865' 'system-images;android-34;google_apis;x86_64' 'emulator' 'platform-tools'
       - name: Build both ABIs, shrink release, verify dependencies, lint and test geometry/boundaries
         # The hosted job has no engine build (hours of geometry dependencies): its APKs carry no local engine.
-        run: ./android/gradlew -p android -Porcaxr.localEngine=none :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :core-bridge:assembleDebugAndroidTest :core-bridge:testDebugUnitTest :renderer-api:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :xr-experiment:assembleDebug :xr-experiment:assembleDebugAndroidTest :renderer-scenecore:testDebugUnitTest :xr-experiment:lintDebug :renderer-scenecore:lintDebug --dependency-verification strict --no-daemon --console=plain
+        run: ./android/gradlew -p android -Porcaxr.localEngine=none :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :core-bridge:assembleDebugAndroidTest :core-bridge:testDebugUnitTest :renderer-api:testDebugUnitTest :renderer-filament:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :xr-experiment:assembleDebug :xr-experiment:assembleDebugAndroidTest :renderer-scenecore:testDebugUnitTest :xr-experiment:lintDebug :renderer-scenecore:lintDebug --dependency-verification strict --no-daemon --console=plain
       - name: Verify every packaged ELF and APK alignment
         run: |
           python3 tools/cross-platform/verify-artifacts.py --apk android/app/build/outputs/apk/debug/app-debug.apk

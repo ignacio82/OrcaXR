@@ -45,9 +45,9 @@ if (typeof module !== 'undefined' && module.exports) {
 } else if (typeof window === 'undefined') {
   // ---------- service worker context ----------
   const CACHE_PREFIX = 'orcaxr-coi-';
-  const SHELL_CACHE = `${CACHE_PREFIX}shell-v6`;
+  const SHELL_CACHE = `${CACHE_PREFIX}shell-v7`;
   const SLICER_CACHE = `${CACHE_PREFIX}slicer-v2`;
-  const PROJECT_CORE_CACHE = `${CACHE_PREFIX}project-core-v3`;
+  const PROJECT_CORE_CACHE = `${CACHE_PREFIX}project-core-v4`;
   const CAD_CORE_CACHE = `${CACHE_PREFIX}cad-core-v1`;
 
   const withIsolationHeaders = (res) => {
@@ -96,7 +96,7 @@ if (typeof module !== 'undefined' && module.exports) {
     const previewResponse = await fetch(previewManifestUrl, { cache: 'no-cache' });
     if (!previewResponse.ok) throw new Error('Preview asset inventory is unavailable');
     const preview = await previewResponse.json();
-    if (preview.schemaVersion !== 1 || preview.workerProtocol !== 3 || !Array.isArray(preview.assets) || preview.assets.length > 256)
+    if (preview.schemaVersion !== 1 || preview.workerProtocol !== 4 || !Array.isArray(preview.assets) || preview.assets.length > 256)
       throw new Error('Preview asset inventory is incompatible');
     resources.add(previewManifestUrl.href);
     for (const file of preview.assets) {

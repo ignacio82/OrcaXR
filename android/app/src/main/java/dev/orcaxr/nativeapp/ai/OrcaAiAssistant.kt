@@ -430,7 +430,7 @@ class OrcaAiAssistant(
          */
         fun isPrinterStatusQuery(prompt: String): Boolean {
             val lower = prompt.lowercase()
-            val mentionsPrinterOrJob = lower.contains("printer") || lower.contains("print job") || lower.contains("the print")
+            val mentionsPrinterOrJob = lower.contains("printer") || lower.contains("print job") || lower.contains("the print") || lower.contains("live twin") || lower.contains("time machine")
             val asksStatusOrTelemetry = lower.contains("finish") || lower.contains("done") || lower.contains("complete") ||
                     lower.contains("time left") || lower.contains("remaining") || lower.contains("how long") || lower.contains("how kong") ||
                     lower.contains("printing") || lower.contains("status") || lower.contains("progress") ||

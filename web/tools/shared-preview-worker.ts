@@ -109,7 +109,7 @@ export function sharedPreviewWorker(): Plugin {
         source:
           JSON.stringify({
             schemaVersion: 1,
-            workerProtocol: 3,
+            workerProtocol: 4,
             coreSet: CORE_BROWSER_ASSET.setId,
             printerSet: CORE_PRINTER_ASSET.setId,
             assets: [...assets].sort(),

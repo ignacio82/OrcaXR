@@ -203,6 +203,85 @@ impl JobStatus {
     pub fn last_eventtime(&self) -> Option<f64> {
         self.last_eventtime
     }
+    /// Projects live telemetry into a self-contained camelCase JSON DTO for
+    /// `orcaxr-gcode::twin::TwinSession::advance()` (zero `orcaxr-contracts`
+    /// dependency). Returns `None` when no cursor telemetry has arrived yet.
+    pub fn live_twin_cursor_json(&self) -> Option<String> {
+        let file_position = match self.current.file_position {
+            wire::OptionalCounter::Value(v) => Some(v),
+            wire::OptionalCounter::Absent(_) => None,
+        };
+        let live_xyz = parse_point3(field(
+            self.raw.get(&units("motion_report")),
+            "live_position",
+        ));
+        let homing_origin =
+            parse_point3(field(self.raw.get(&units("gcode_move")), "homing_origin"));
+        let active_head = match self.current.active_physical_head {
+            wire::OptionalCounter::Value(v) if v <= 15 => Some(v as u16),
+            _ => None,
+        };
+        let eventtime = self.last_eventtime.filter(|t| t.is_finite());
+        let speed_factor = match self.current.speed_factor {
+            wire::OptionalFinite::Value(v) if v.is_finite() => Some(v),
+            _ => None,
+        };
+        if file_position.is_none() && live_xyz.is_none() && eventtime.is_none() {
+            return None;
+        }
+        let print_state = match self.current.state {
+            wire::PrintJobState::Printing => "printing",
+            wire::PrintJobState::Paused => "paused",
+            wire::PrintJobState::Complete => "complete",
+            wire::PrintJobState::Cancelled => "cancelled",
+            wire::PrintJobState::Error => "error",
+            wire::PrintJobState::Standby => "standby",
+            wire::PrintJobState::Unknown => "unknown",
+        };
+        let mut out = String::with_capacity(256);
+        out.push_str("{\"filePosition\":");
+        match file_position {
+            Some(v) => out.push_str(&v.to_string()),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"liveXyzMm\":");
+        match live_xyz {
+            Some([x, y, z]) => {
+                out.push('[');
+                out.push_str(&format!("{x},{y},{z}"));
+                out.push(']');
+            }
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"homingOriginXyzMm\":");
+        match homing_origin {
+            Some([x, y, z]) => {
+                out.push('[');
+                out.push_str(&format!("{x},{y},{z}"));
+                out.push(']');
+            }
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"activePhysicalHead\":");
+        match active_head {
+            Some(h) => out.push_str(&h.to_string()),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"printState\":\"");
+        out.push_str(print_state);
+        out.push_str("\",\"eventtime\":");
+        match eventtime {
+            Some(et) => out.push_str(&format!("{et}")),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"speedFactor\":");
+        match speed_factor {
+            Some(sf) => out.push_str(&format!("{sf}")),
+            None => out.push_str("null"),
+        }
+        out.push('}');
+        Some(out)
+    }
     /// Drop objects that are no longer part of the active subscription profile
     /// (retaining core v1 objects so status never blanks out).
     pub fn prune_unsubscribed(
@@ -853,6 +932,20 @@ fn parse_point2(value: &Value) -> Option<Vec<f64>> {
         return None;
     };
     (x.is_finite() && y.is_finite()).then(|| vec![*x, *y])
+}
+
+fn parse_point3(value: Option<&Value>) -> Option<[f64; 3]> {
+    let Some(Value::Array(items)) = value else {
+        return None;
+    };
+    if items.len() < 3 {
+        return None;
+    }
+    let (Value::Number(x), Value::Number(y), Value::Number(z)) = (&items[0], &items[1], &items[2])
+    else {
+        return None;
+    };
+    (x.is_finite() && y.is_finite() && z.is_finite()).then_some([*x, *y, *z])
 }
 
 /// Projects Klipper's `exclude_object` status object from a raw status map.

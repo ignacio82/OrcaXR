@@ -18,6 +18,7 @@ export interface PrintJobPanelAdapter {
   subscribe(listener: () => void): () => void;
   onCommand(command: PrintJobCommand): void | Promise<void>;
   onExcludeObject?(objectName: string): void | Promise<void>;
+  onOpenLiveTwin?(): void | Promise<void>;
   /** Clock override for deterministic wall-clock finish formatting in tests. */
   now?(): number;
 }
@@ -39,6 +40,7 @@ export class PrintJobPanel {
   private headline?: HTMLElement;
   private progressBar?: HTMLElement;
   private progressLabel?: HTMLElement;
+  private liveTwinButton?: HTMLButtonElement;
   private excludeBox?: HTMLElement;
 
   constructor(
@@ -89,6 +91,18 @@ export class PrintJobPanel {
       controls.appendChild(button);
     }
 
+    let liveTwinButton: HTMLButtonElement | undefined;
+    if (this.adapter.onOpenLiveTwin) {
+      liveTwinButton = document.createElement('button');
+      liveTwinButton.type = 'button';
+      liveTwinButton.className = 'action-btn';
+      liveTwinButton.dataset.printJobLiveTwin = 'true';
+      liveTwinButton.style.cssText = 'flex:1 1 100%;min-height:36px;display:none;';
+      liveTwinButton.textContent = t('ui.printJobPanel.openLiveTwin', 'Live 3D Print Twin');
+      liveTwinButton.onclick = () => void this.adapter.onOpenLiveTwin?.();
+      controls.appendChild(liveTwinButton);
+    }
+
     const excludeBox = document.createElement('div');
     excludeBox.dataset.printJobExcludeObjects = 'true';
     excludeBox.style.cssText = 'display:none;flex-direction:column;gap:4px;margin-top:4px;';
@@ -99,6 +113,7 @@ export class PrintJobPanel {
     this.headline = headline;
     this.progressBar = bar;
     this.progressLabel = progressLabel;
+    this.liveTwinButton = liveTwinButton;
     this.fields = fields;
     this.excludeBox = excludeBox;
     this.unsubscribe = this.adapter.subscribe(() => this.render());
@@ -190,6 +205,11 @@ export class PrintJobPanel {
       button.setAttribute('aria-disabled', String(!allowed));
       button.title = allowed ? (descriptor?.label ?? command) : (descriptor?.reason ?? 'Connect to a printer first.');
       button.style.opacity = allowed ? '1' : '0.55';
+    }
+
+    if (this.liveTwinButton) {
+      const activePrint = snapshot?.state === 'printing' || snapshot?.state === 'paused';
+      this.liveTwinButton.style.display = activePrint ? 'block' : 'none';
     }
 
     if (this.excludeBox) {

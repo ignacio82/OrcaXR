@@ -188,6 +188,18 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     /** The confirmation a send waits for, shown above every area. */
     var sendConfirmation by mutableStateOf<PendingSend?>(null)
         private set
+    /** Wave 4 Live 3D Print Twin observable state (isolated from PreviewModel & ProjectState). */
+    var liveTwin by mutableStateOf(LiveTwinState())
+        private set
+    private val motionTimeline = MotionTimeline()
+    private val exclusionJournal by lazy { ExclusionStopLayerJournal(app) }
+    private var liveTwinScene: dev.orcaxr.renderer.filament.FilamentScene? = null
+    private var liveTwinPlan: dev.orcaxr.core.LivePrintPlanClient? = null
+    private var liveTwinSession: dev.orcaxr.core.TwinSessionClient? = null
+    private var liveTwinFile: java.io.File? = null
+    private var liveTwinJobKey: String? = null
+    private var liveTwinTicker: Runnable? = null
+    private val liveTwinNozzleBuf = FloatArray(3)
     var requestedTab by mutableStateOf<DeviceTab?>(null)
     var pauseAfterLayerPromptOpen by mutableStateOf(false)
         private set
@@ -560,6 +572,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             work {
                 try {
                     workspace.executeExcludeObject(objectName, epoch, filename).get()
+                    recordLiveTwinExclusion(objectName)
                     main.post { message = string(R.string.device_exclude_sent, objectName) }
                 } catch (failure: Throwable) {
                     val msg = unwrapFailure(failure)?.message ?: "Exclude object failed."
@@ -1357,8 +1370,447 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             gcodeCacheEntries = cacheStats.entries,
             fgsMode = PrinterMonitorCoordinator.fgsMode,
             monitorUptimeS = PrinterMonitorCoordinator.monitorUptimeSeconds(),
+            liveTwinMode = liveTwin.diagnosticsMode,
         )
     }
+
+    // --- Wave 4 Live 3D Print Twin ------------------------------------------------------------
+
+    /** Attaches or detaches the shared FilamentScene when ToolpathViewport enters/leaves LiveTwin mode. */
+    fun attachLiveTwinScene(scene: dev.orcaxr.renderer.filament.FilamentScene?) {
+        val prev = liveTwinScene
+        if (prev === scene) return
+        prev?.setLiveTwinFrameTick(null)
+        liveTwinScene = scene
+        if (scene != null && liveTwin.active) {
+            scene.liveTwin.setBedCenter(liveTwin.bedCenterXMm, liveTwin.bedCenterYMm)
+            scene.liveTwin.setLayerZMm(liveTwin.layerZMm)
+            scene.setLiveTwinFrameTick { applyLiveTwinMotionFrame(scene) }
+            work { uploadInitialLiveTwinPacketsLocked() }
+        }
+    }
+
+    /** Opens the Live 3D Print Twin for the active print job. */
+    fun openLiveTwin() {
+        if (liveTwin.active) return
+        val snap = state.snapshot
+        val filename = (snap?.filename as? ProjectIntents.OptionalText.Value)?.let { text(it.value) }.orEmpty()
+        if (!state.connected || filename.isBlank()) {
+            message = string(R.string.live_twin_no_active_job)
+            return
+        }
+        motionTimeline.reset()
+        liveTwin = LiveTwinState(
+            active = true,
+            loading = true,
+            bedCenterXMm = 135f,
+            bedCenterYMm = 135f,
+        )
+        work {
+            runCatching { workspace.session.setSubscriptionProfile(ProjectIntents.SubscriptionProfile.LiveTwin) }
+            val activePrinterId = workspace.active?.let { text(it.id) } ?: "printer"
+            val cacheKey = "$activePrinterId|$filename"
+            val metaRes = runCatching {
+                exchanges().storage(ProjectIntents.PrinterStorageOperation.Metadata(ProjectIntents.PrinterText(units(filename)))).get().result
+            }.getOrNull()
+            val meta = (metaRes as? ProjectIntents.PrinterStorageResult.Metadata)?.value
+            val sizeBytes = (meta?.sizeBytes as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+            val modifiedMs = (meta?.modifiedMs as? ProjectIntents.OptionalFinite.Value)?.value?.toLong() ?: 0L
+            val cached = if (sizeBytes > 0L) gcodeCache.getFresh(cacheKey, sizeBytes, modifiedMs) else null
+            val gcodeFile = cached ?: runCatching {
+                gcodeCache.openStreamWriter(cacheKey, filename, sizeBytes.takeIf { it > 0L }).use { writer ->
+                    val encodedPath = filename.split('/').joinToString("/") {
+                        java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+                    }
+                    workspace.downloadToSink(
+                        "/server/files/gcodes/$encodedPath",
+                        dev.orcaxr.core.MoonrakerByteSink { bytes, length -> writer.write(bytes, length) },
+                        dev.orcaxr.core.MoonrakerRequestOptions(
+                            operation = "live_twin_gcode",
+                            maxDownloadBytes = dev.orcaxr.core.GcodeFileCache.HARD_CAP_BYTES,
+                        ),
+                    ).result.get()
+                    writer.commit(sizeBytes, modifiedMs)
+                }
+            }.getOrNull()
+
+            if (!liveTwin.active) return@work
+            if (gcodeFile == null || !gcodeFile.exists()) {
+                main.post {
+                    liveTwin = liveTwin.copy(loading = false, warning = string(R.string.live_twin_file_unavailable))
+                }
+                return@work
+            }
+            liveTwinFile = gcodeFile
+            liveTwinJobKey = "$activePrinterId|$filename|${gcodeFile.length()}"
+            buildLiveTwinSessionLocked(gcodeFile)
+        }
+    }
+
+    /** Closes Live 3D Print Twin, tearing down TwinSession + LivePrintPlan and restoring Foreground telemetry. */
+    fun closeLiveTwin() {
+        stopLiveTwinTicker()
+        liveTwinScene?.setLiveTwinFrameTick(null)
+        liveTwinScene = null
+        motionTimeline.reset()
+        liveTwin = LiveTwinState(active = false)
+        work {
+            runCatching { liveTwinSession?.close() }
+            runCatching { liveTwinPlan?.close() }
+            liveTwinSession = null
+            liveTwinPlan = null
+            liveTwinFile = null
+            liveTwinJobKey = null
+            if (::workspace.isInitialized) {
+                runCatching { workspace.session.setSubscriptionProfile(ProjectIntents.SubscriptionProfile.Foreground) }
+            }
+        }
+    }
+
+    fun setLiveTwinCameraMode(mode: dev.orcaxr.renderer.LiveTwinCameraMode) {
+        liveTwin = liveTwin.copy(cameraMode = mode)
+        if (mode == dev.orcaxr.renderer.LiveTwinCameraMode.TOP) {
+            liveTwinScene?.let { scene ->
+                val w = (liveTwin.bedCenterXMm * 2.0).coerceAtLeast(100.0)
+                val d = (liveTwin.bedCenterYMm * 2.0).coerceAtLeast(100.0)
+                scene.setCamera(dev.orcaxr.renderer.CameraViews.of(dev.orcaxr.renderer.CameraView.TOP, w, d))
+            }
+        }
+    }
+
+    fun scrubLiveTwinLayer(layer: Int) {
+        val clamped = layer.coerceIn(1, liveTwin.totalLayers.coerceAtLeast(1))
+        liveTwin = liveTwin.copy(timeMachineActive = true, targetLayer = clamped)
+        work { applyTimeMachineLocked(clamped) }
+    }
+
+    fun returnLiveTwinToLive() {
+        motionTimeline.reset()
+        liveTwin = liveTwin.copy(
+            timeMachineActive = false,
+            targetLayer = liveTwin.liveLayer,
+            preWindowTruncated = false,
+        )
+        main.post {
+            liveTwinScene?.liveTwin?.applyTimeMachineState(
+                cutoffChunkId = null,
+                cutoffIndexCount = 0,
+                preWindowOnly = false,
+                ghostClipZMm = null,
+                slicePlaneZMm = null,
+            )
+            liveTwinScene?.invalidateLiveTwin()
+        }
+    }
+
+    fun pickLiveTwinAt(x: Double, y: Double) {
+        val scene = liveTwinScene ?: return
+        val ray = scene.liveTwinPickRayMm(x, y) ?: return
+        work {
+            val session = liveTwinSession ?: return@work
+            val objId = runCatching { session.pickPrism(ray.first, ray.second) }.getOrDefault(-1)
+            main.post {
+                val piece = if (objId >= 0) liveTwin.pieces.firstOrNull { it.id == objId } else null
+                liveTwin = liveTwin.copy(selectedPiece = piece)
+            }
+        }
+    }
+
+    fun dismissSelectedLiveTwinPiece() {
+        liveTwin = liveTwin.copy(selectedPiece = null)
+    }
+
+    private fun buildLiveTwinSessionLocked(file: java.io.File) {
+        try {
+            val plan = dev.orcaxr.core.LivePrintPlanClient(file.length())
+            val buf = ByteArray(128 * 1024)
+            file.inputStream().use { input ->
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    plan.push(buf, read)
+                }
+            }
+            val summaryJson = plan.finishJson()
+            val paletteJson = buildLiveTwinPaletteJson()
+            val session = dev.orcaxr.core.TwinSessionClient(plan, paletteJson)
+            liveTwinPlan?.close()
+            liveTwinSession?.close()
+            liveTwinPlan = plan
+            liveTwinSession = session
+
+            val parsed = runCatching { dev.orcaxr.nativeapp.widget.SimpleJson.parse(summaryJson) as? Map<*, *> }.getOrNull()
+            val totalLayers = ((parsed?.get("totalLayers") as? Number)?.toInt() ?: 1).coerceAtLeast(1)
+            val zList = (parsed?.get("layerZMm") as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.toFloatArray()
+                ?: FloatArray(0)
+            val rawObjs = parsed?.get("objects") as? List<*> ?: emptyList<Any?>()
+            val journal = liveTwinJobKey?.let { exclusionJournal.load(it) }.orEmpty()
+            val excludedSet = state.excludeObject?.objects?.filter { it.excluded }?.map { text(it.name) }?.toSet().orEmpty()
+            val pieces = rawObjs.mapNotNull { entry ->
+                val m = entry as? Map<*, *> ?: return@mapNotNull null
+                val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
+                val name = m["name"] as? String ?: return@mapNotNull null
+                val excluded = name in excludedSet
+                val stopLayer = journal[name] ?: 0
+                LiveTwinPieceInfo(id, name, excluded, stopLayer)
+            }
+            val unknownStop = pieces.any { it.excluded && it.stopLayer == 0 }
+
+            main.post {
+                liveTwin = liveTwin.copy(
+                    loading = false,
+                    totalLayers = totalLayers,
+                    layerZMm = zList,
+                    pieces = pieces,
+                    hasUnknownStopLayerExclusion = unknownStop,
+                    warning = null,
+                )
+                liveTwinScene?.let { scene ->
+                    scene.liveTwin.setBedCenter(liveTwin.bedCenterXMm, liveTwin.bedCenterYMm)
+                    scene.liveTwin.setLayerZMm(zList)
+                    scene.liveTwin.exclusion.clear()
+                    for (p in pieces) {
+                        if (p.excluded) scene.liveTwin.exclusion.setExcluded(p.id, true, p.stopLayer)
+                    }
+                    scene.setLiveTwinFrameTick { applyLiveTwinMotionFrame(scene) }
+                }
+                startLiveTwinTicker()
+            }
+            uploadInitialLiveTwinPacketsLocked()
+        } catch (t: Throwable) {
+            main.post {
+                liveTwin = liveTwin.copy(loading = false, warning = t.message ?: "Live Twin failed to initialize.")
+            }
+        }
+    }
+
+    private fun uploadInitialLiveTwinPacketsLocked() {
+        val session = liveTwinSession ?: return
+        val ghost = runCatching { session.copyGhostPacket(0) }.getOrNull()
+        val prisms = runCatching { session.copyExcludePrismsPacket() }.getOrNull()
+        main.post {
+            val scene = liveTwinScene ?: return@post
+            ghost?.let { scene.liveTwin.uploadGhostPacket(it) }
+            prisms?.let { scene.liveTwin.uploadExcludePrismsPacket(it) }
+            scene.liveTwin.applyExclusionMask()
+            scene.invalidateLiveTwin()
+        }
+    }
+
+    private fun buildLiveTwinPaletteJson(): String {
+        val colors = if (state.heads.isNotEmpty()) {
+            state.heads.map { h ->
+                (h.colorRgba as? ProjectIntents.OptionalText.Value)?.let { text(it.value) } ?: "#FF6B35"
+            }
+        } else {
+            listOf("#FF6B35", "#3B9EFF", "#22C55E", "#EC4899")
+        }
+        val mapEntries = (state.snapshot?.activeToolMap as? ProjectIntents.OptionalToolHeadMappingList.Value)?.value.orEmpty()
+        val colorsJson = colors.joinToString(",") { "\"$it\"" }
+        val mapJson = mapEntries.joinToString(",") {
+            """{"logicalSlot":${it.logicalSlot},"physicalHead":${it.physicalHead}}"""
+        }
+        return """{"headColorsRgba":[$colorsJson],"activeToolMap":[$mapJson]}"""
+    }
+
+    private fun startLiveTwinTicker() {
+        stopLiveTwinTicker()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!liveTwin.active) return
+                work { pollLiveTwinLocked() }
+                main.postDelayed(this, 250L) // 4 Hz tracking cadence
+            }
+        }
+        liveTwinTicker = runnable
+        main.post(runnable)
+    }
+
+    private fun stopLiveTwinTicker() {
+        liveTwinTicker?.let { main.removeCallbacks(it) }
+        liveTwinTicker = null
+    }
+
+    private fun pollLiveTwinLocked() {
+        val session = liveTwinSession ?: return
+        val file = liveTwinFile ?: return
+        if (!::workspace.isInitialized) return
+        val cursorJson = workspace.session.liveTwinCursor() ?: return
+        var pulls = 0
+        var replyJson: String? = null
+        while (pulls < 8) {
+            val res = runCatching { session.advanceJson(cursorJson) }.getOrNull() ?: return
+            val obj = runCatching { dev.orcaxr.nativeapp.widget.SimpleJson.parse(res) as? Map<*, *> }.getOrNull() ?: return
+            if (obj["kind"] == "needBytes") {
+                val startByte = (obj["startByte"] as? Number)?.toLong() ?: break
+                val reqLen = (obj["len"] as? Number)?.toInt() ?: break
+                val chunk = readSlice(file, startByte, reqLen)
+                if (chunk == null) {
+                    main.post { liveTwin = liveTwin.copy(warning = string(R.string.live_twin_file_read_error)) }
+                    return
+                }
+                session.pushWindow(startByte, chunk, chunk.size)
+                pulls++
+                continue
+            }
+            replyJson = res
+            break
+        }
+        val readyJson = replyJson ?: return
+        val ready = runCatching { dev.orcaxr.nativeapp.widget.SimpleJson.parse(readyJson) as? Map<*, *> }.getOrNull() ?: return
+        if (ready["kind"] != "ready") return
+        val delta = ready["delta"] as? Map<*, *> ?: return
+        val eventtime = (delta["eventtime"] as? Number)?.toDouble() ?: 0.0
+        val liveLayer = ((delta["liveLayer"] as? Number)?.toInt() ?: 1).coerceAtLeast(1)
+        val activeHead = (delta["activePhysicalHead"] as? Number)?.toInt() ?: -1
+        val trackerState = delta["state"] as? String ?: "printing"
+        val rawPts = delta["arcPoints"] as? List<*> ?: emptyList<Any?>()
+        val flatArc = DoubleArray(rawPts.size * 4)
+        for (i in rawPts.indices) {
+            val pt = rawPts[i] as? List<*> ?: continue
+            if (pt.size >= 4) {
+                flatArc[i * 4] = (pt[0] as? Number)?.toDouble() ?: 0.0
+                flatArc[i * 4 + 1] = (pt[1] as? Number)?.toDouble() ?: 0.0
+                flatArc[i * 4 + 2] = (pt[2] as? Number)?.toDouble() ?: 0.0
+                flatArc[i * 4 + 3] = (pt[3] as? Number)?.toDouble() ?: 0.0
+            }
+        }
+        val dirtyIds = (ready["dirtyChunks"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty()
+        val evictedIds = (ready["evictedChunks"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty()
+        val packets = dirtyIds.mapNotNull { id -> runCatching { session.copyRibbonChunkPacket(id) }.getOrNull() }
+
+        main.post {
+            motionTimeline.push(eventtime, trackerState, liveLayer, activeHead, flatArc)
+            val scene = liveTwinScene
+            if (scene != null) {
+                for (evId in evictedIds) scene.liveTwin.evictRibbonChunk(evId)
+                for (pkt in packets) scene.liveTwin.uploadRibbonChunk(pkt)
+                scene.invalidateLiveTwin()
+            }
+            liveTwin = liveTwin.copy(
+                liveLayer = liveLayer,
+                targetLayer = if (liveTwin.timeMachineActive) liveTwin.targetLayer else liveLayer,
+                activePhysicalHead = activeHead.takeIf { it >= 0 },
+                trackerState = trackerState,
+                lowerLayersSimplified = liveTwin.lowerLayersSimplified || evictedIds.isNotEmpty(),
+            )
+        }
+    }
+
+    private fun applyTimeMachineLocked(targetLayer: Int) {
+        val session = liveTwinSession ?: return
+        val liveLayer = liveTwin.liveLayer
+        if (targetLayer > liveLayer) {
+            val zMm = liveTwin.layerZMm.getOrNull((targetLayer - 1).coerceIn(0, (liveTwin.layerZMm.size - 1).coerceAtLeast(0)))
+            main.post {
+                liveTwin = liveTwin.copy(preWindowTruncated = false)
+                liveTwinScene?.liveTwin?.applyTimeMachineState(
+                    cutoffChunkId = null,
+                    cutoffIndexCount = 0,
+                    preWindowOnly = false,
+                    ghostClipZMm = zMm,
+                    slicePlaneZMm = zMm,
+                )
+                liveTwinScene?.invalidateLiveTwin()
+            }
+            return
+        }
+        val cutoffJson = runCatching { session.layerCutoffJson(targetLayer) }.getOrNull() ?: return
+        val cutoff = runCatching { dev.orcaxr.nativeapp.widget.SimpleJson.parse(cutoffJson) as? Map<*, *> }.getOrNull() ?: return
+        if (cutoff["kind"] == "preWindow") {
+            val zMm = (cutoff["zMm"] as? Number)?.toFloat() ?: 0f
+            main.post {
+                liveTwin = liveTwin.copy(preWindowTruncated = true)
+                liveTwinScene?.liveTwin?.applyTimeMachineState(
+                    cutoffChunkId = null,
+                    cutoffIndexCount = 0,
+                    preWindowOnly = true,
+                    ghostClipZMm = zMm,
+                    slicePlaneZMm = zMm,
+                )
+                liveTwinScene?.invalidateLiveTwin()
+            }
+        } else {
+            val chunkId = (cutoff["chunkId"] as? Number)?.toInt() ?: 0
+            val indexCount = (cutoff["indexCount"] as? Number)?.toInt() ?: 0
+            main.post {
+                liveTwin = liveTwin.copy(preWindowTruncated = false)
+                liveTwinScene?.liveTwin?.applyTimeMachineState(
+                    cutoffChunkId = chunkId,
+                    cutoffIndexCount = indexCount,
+                    preWindowOnly = false,
+                    ghostClipZMm = null,
+                    slicePlaneZMm = null,
+                )
+                liveTwinScene?.invalidateLiveTwin()
+            }
+        }
+    }
+
+    private fun applyLiveTwinMotionFrame(scene: dev.orcaxr.renderer.filament.FilamentScene) {
+        if (!liveTwin.active || liveTwin.timeMachineActive) return
+        if (!motionTimeline.sample(liveTwinNozzleBuf)) return
+        val headCount = (state.capabilities?.headCount?.toInt() ?: 1).coerceIn(1, 4)
+        val activeHead = (liveTwin.activePhysicalHead ?: 0).coerceIn(0, headCount - 1)
+        val headTemp = state.heads.getOrNull(activeHead)?.let {
+            (it.actualC as? ProjectIntents.OptionalFinite.Value)?.value?.toFloat()
+        } ?: (state.snapshot?.extruder as? ProjectIntents.OptionalPrintJobTemperature.Value)?.value?.actualC?.toFloat() ?: 0f
+        scene.liveTwin.updateToolheads(
+            nozzleXMm = liveTwinNozzleBuf[0],
+            nozzleYMm = liveTwinNozzleBuf[1],
+            nozzleZMm = liveTwinNozzleBuf[2],
+            headTempC = headTemp,
+            headCount = headCount,
+            activeHead = activeHead,
+        )
+        if (liveTwin.cameraMode == dev.orcaxr.renderer.LiveTwinCameraMode.FOLLOW_NOZZLE) {
+            val cur = scene.cameraState()
+            val target = scene.liveTwin.transform.printerMmToPoint3(
+                liveTwinNozzleBuf[0].toDouble(),
+                liveTwinNozzleBuf[1].toDouble(),
+                liveTwinNozzleBuf[2].toDouble(),
+            )
+            scene.setCamera(dev.orcaxr.renderer.OrbitCamera(cur.yaw, cur.pitch, cur.distance, target))
+        }
+    }
+
+    private fun recordLiveTwinExclusion(objectName: String) {
+        val stopLayer = liveTwin.liveLayer.coerceAtLeast(1)
+        liveTwinJobKey?.let { key -> exclusionJournal.record(key, objectName, stopLayer) }
+        main.post {
+            val updated = liveTwin.pieces.map { p ->
+                if (p.name == objectName) p.copy(excluded = true, stopLayer = stopLayer) else p
+            }
+            val matched = updated.firstOrNull { it.name == objectName }
+            liveTwin = liveTwin.copy(
+                pieces = updated,
+                selectedPiece = if (liveTwin.selectedPiece?.name == objectName) matched else liveTwin.selectedPiece,
+                hasUnknownStopLayerExclusion = updated.any { it.excluded && it.stopLayer == 0 },
+            )
+            if (matched != null) {
+                liveTwinScene?.liveTwin?.exclusion?.setExcluded(matched.id, true, stopLayer)
+                liveTwinScene?.liveTwin?.applyExclusionMask()
+                liveTwinScene?.invalidateLiveTwin()
+            }
+        }
+    }
+
+    private fun readSlice(file: java.io.File, startByte: Long, len: Int): ByteArray? = runCatching {
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            val fileLen = raf.length()
+            if (startByte < 0 || startByte >= fileLen) return@use ByteArray(0)
+            val toRead = minOf(len.toLong(), fileLen - startByte).toInt().coerceAtLeast(0)
+            val out = ByteArray(toRead)
+            raf.seek(startByte)
+            var off = 0
+            while (off < toRead) {
+                val n = raf.read(out, off, toRead - off)
+                if (n <= 0) break
+                off += n
+            }
+            if (off == toRead) out else out.copyOf(off)
+        }
+    }.getOrNull()
 
     /** Sends one live machine control command (speed, fan, head/bed temp, cavity LED, pause-after-layer). */
     fun submitLiveControl(key: String, command: ProjectIntents.LiveMachineControlCommand) {
@@ -1685,6 +2137,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        closeLiveTwin()
         cancelCameraFrame()
         stopPrepareTicker()
         val monitoring = PrintMonitorService.monitoringActive

@@ -10,8 +10,8 @@
     "seeding": "Translations are upstream msgstr values for the same English, matched exactly or after removing a wxWidgets accelerator marker or a trailing ellipsis. Nothing is machine-translated."
   },
   "referenceLocale": "en",
-  "messageCount": 1823,
-  "actionMessageCount": 770,
+  "messageCount": 1831,
+  "actionMessageCount": 773,
   "catalogs": [
     {
       "locale": "ca",

@@ -89,6 +89,7 @@ fun DeviceScreen(
     modifier: Modifier = Modifier,
     displayMode: DeviceDisplayMode = DeviceDisplayMode.Adaptive2D,
     cameraPaneActive: Boolean = false,
+    liveTwinPaneActive: Boolean = false,
 ) {
     val state = model.state
     val context = LocalContext.current
@@ -244,6 +245,30 @@ fun DeviceScreen(
                 }
             }
             item { CredentialFields(state, model) }
+            if (model.liveTwin.active) {
+                item {
+                    LiveTwinPanel(
+                        state = model.liveTwin,
+                        canPauseAtLayer = state.hasPauseAtLayer,
+                        onSelectCameraMode = model::setLiveTwinCameraMode,
+                        onScrubLayer = model::scrubLiveTwinLayer,
+                        onReturnToLive = model::returnLiveTwinToLive,
+                        onPauseAfterLayer = { layer -> model.setPauseAfterLayer(layer.toLong()) },
+                        onSkipPiece = { pieceName -> model.requestExcludeObject(pieceName) },
+                        onDismissPiece = model::dismissSelectedLiveTwinPiece,
+                        onCloseLiveTwin = model::closeLiveTwin,
+                    )
+                }
+            } else if (!liveTwinPaneActive && state.connected && (state.snapshot?.state == ProjectIntents.PrintJobState.Printing || state.snapshot?.state == ProjectIntents.PrintJobState.Paused)) {
+                item {
+                    OutlinedButton(
+                        onClick = model::openLiveTwin,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.action_printer_open_live_twin))
+                    }
+                }
+            }
             if (state.connected) {
                 item {
                     PrimaryScrollableTabRow(

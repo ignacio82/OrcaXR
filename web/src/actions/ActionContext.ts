@@ -711,6 +711,10 @@ export class ActionContext {
     return this.workspace.togglePrinterFollow();
   }
 
+  openLiveTwin(): Promise<void> {
+    return this.workspace.openLiveTwin();
+  }
+
   // ---- Advanced Features ----------------------------------------------
   async autoPlaceWipeTower(options?: { readonly enabled?: boolean; readonly plateId?: PlateId }): Promise<void> {
     if (options?.enabled !== undefined) {

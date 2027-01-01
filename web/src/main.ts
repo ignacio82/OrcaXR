@@ -1634,6 +1634,9 @@ function setupDomUI(
       onCommand: async (command) => {
         await registry.invoke(PRINT_JOB_ACTION_IDS[command], 'dom-inspector', actionCtx, uiState.get());
       },
+      onOpenLiveTwin: async () => {
+        await registry.invoke('printer_open_live_twin', 'dom-inspector', actionCtx, uiState.get());
+      },
     });
     surfaces.own(panel);
     panel.mount();
@@ -1723,6 +1726,138 @@ function setupDomUI(
         ? t('app.main.followPrintEnabled', 'Following active print alerts for this session.')
         : t('app.main.followPrintDisabled', 'Stopped following active print alerts.'),
     );
+  });
+
+  // Dynamically loaded Wave 4 Live 3D Print Twin controller (keeps main entry bundle slim).
+  let liveTwinController: import('./ui/preview/LiveTwinController').LiveTwinController | null = null;
+  let liveTwinPlanCtrl: import('./printer/LivePrintPlanController').LivePrintPlanController | null = null;
+  let liveTwinPlanId: number | null = null;
+  let liveTwinBlob: Blob | null = null;
+
+  const closeWebLiveTwin = async (): Promise<void> => {
+    workspace.setLiveTwinFrameHook(null);
+    if (liveTwinController) {
+      await liveTwinController.close();
+    }
+    if (liveTwinPlanCtrl && liveTwinPlanId !== null) {
+      await liveTwinPlanCtrl.closePlan(liveTwinPlanId);
+      liveTwinPlanId = null;
+    }
+    liveTwinBlob = null;
+    uiState.update({ liveTwinActive: false });
+    printerSession.setSubscriptionProfile?.('foreground');
+  };
+
+  surfaces.defer(() => {
+    void closeWebLiveTwin();
+    liveTwinController?.dispose();
+    liveTwinController = null;
+    liveTwinPlanCtrl?.dispose();
+    liveTwinPlanCtrl = null;
+  });
+
+  surfaces.bind(workspace, 'onOpenLiveTwin', async () => {
+    if (liveTwinController?.getStatus().active) {
+      await closeWebLiveTwin();
+      workspace.setStatus(t('app.main.liveTwinClosed', 'Closed Live 3D Print Twin.'));
+      return;
+    }
+    const snap = printJobSnapshot;
+    const filename = snap?.filename?.trim() ?? '';
+    if (printerConnectionState?.status !== 'connected' || !filename) {
+      workspace.setStatus(t('app.main.liveTwinNoActiveJob', 'Connect to a printing job to open Live 3D Twin.'));
+      return;
+    }
+    try {
+      const [{ LivePrintPlanController }, { LiveTwinController }, { sharedGcodeFileCache }] = await Promise.all([
+        import('./printer/LivePrintPlanController'),
+        import('./ui/preview/LiveTwinController'),
+        import('./printer/GcodeFileCache'),
+      ]);
+      const { transport } = await connectConfiguredPrinter();
+      const meta = await readPrinterFileMetadata(transport, filename).catch(() => undefined);
+      let fileBlob: Blob | null =
+        meta?.sizeBytes !== undefined && meta?.modifiedMs !== undefined
+          ? await sharedGcodeFileCache.getFresh(filename, meta.sizeBytes, meta.modifiedMs)
+          : null;
+      if (!fileBlob) {
+        const bytes = await downloadPrinterFile(transport, filename);
+        fileBlob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]);
+      }
+      liveTwinBlob = fileBlob;
+      liveTwinPlanCtrl ??= new LivePrintPlanController();
+      const planId = await liveTwinPlanCtrl.openPlan(fileBlob.size);
+      liveTwinPlanId = planId;
+      const chunkBytes = 256 * 1024;
+      for (let off = 0; off < fileBlob.size; off += chunkBytes) {
+        const slice = await fileBlob.slice(off, Math.min(fileBlob.size, off + chunkBytes)).arrayBuffer();
+        await liveTwinPlanCtrl.pushChunk(planId, new Uint8Array(slice), true);
+      }
+      const summary = await liveTwinPlanCtrl.finishPlan(planId);
+
+      liveTwinController ??= new LiveTwinController({
+        parent: workspace.getWorkspaceSceneGroup(),
+        planController: liveTwinPlanCtrl,
+        getCursorJson: () => printerSession.liveTwinCursor?.() ?? null,
+        readSlice: async (startByte, len) => {
+          if (!liveTwinBlob) return new ArrayBuffer(0);
+          return liveTwinBlob.slice(startByte, startByte + len).arrayBuffer();
+        },
+        getPaletteJson: () => {
+          const heads = printJobSnapshot?.heads ?? [];
+          const colors =
+            heads.length > 0
+              ? heads.map((h) => h.colorRgba ?? '#FF6B35')
+              : ['#FF6B35', '#3B9EFF', '#22C55E', '#EC4899'];
+          return JSON.stringify({
+            headColorsRgba: colors,
+            activeToolMap: printJobSnapshot?.activeToolMap ?? [],
+          });
+        },
+        getHeadTelemetry: () => {
+          const heads = printJobSnapshot?.heads ?? [];
+          const active = printJobSnapshot?.activePhysicalHead ?? 0;
+          const tempC = heads[active]?.actualC ?? printJobSnapshot?.extruder?.actualC ?? 0;
+          return { tempC, headCount: Math.max(1, heads.length), activeHead: active };
+        },
+        onStateChange: (twinState) => {
+          uiState.update({ liveTwinActive: twinState.active });
+        },
+      });
+
+      printerSession.setSubscriptionProfile?.('liveTwin');
+      const jobKey = `${printerCfg.host.trim()}|${filename}|${fileBlob.size}`;
+      await liveTwinController.open(planId, summary, jobKey, 135, 135, workspace.getWorkspaceScale());
+      workspace.setLiveTwinFrameHook(() => liveTwinController?.stepFrame());
+      workspace.setStatus(t('app.main.liveTwinOpened', 'Opened Live 3D Print Twin.'));
+    } catch (error) {
+      await closeWebLiveTwin();
+      workspace.setStatus((error as Error).message);
+    }
+  });
+
+  surfaces.bind(workspace, 'onReadLiveTwinStatusForMcp', () => {
+    const st = liveTwinController?.getStatus();
+    if (!st) {
+      return {
+        active: false,
+        mode: 'off',
+        live_layer: 1,
+        target_layer: 1,
+        active_physical_head: null,
+        tracker_state: 'printing',
+        excluded_objects: [],
+      };
+    }
+    return {
+      active: st.active,
+      mode: st.mode,
+      live_layer: st.liveLayer,
+      target_layer: st.targetLayer,
+      active_physical_head: st.activePhysicalHead,
+      tracker_state: st.trackerState,
+      excluded_objects: [...st.excludedObjects],
+    };
   });
 
   surfaces.bind(workspace, 'onReadPrinterStatusForMcp', () => {
@@ -5038,6 +5173,7 @@ function setupDomUI(
                 }
               : {}),
             fgsMode: webFollowPrintActive ? 'monitoring' : 'idle',
+            liveTwinMode: liveTwinController?.getStatus().mode ?? 'off',
           };
         })(),
         capabilities: diagnosticsCapabilities(registry.all()),

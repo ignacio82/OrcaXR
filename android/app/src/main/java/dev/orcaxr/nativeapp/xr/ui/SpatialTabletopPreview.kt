@@ -120,6 +120,7 @@ fun SpatialTabletopPreview(
     model: ProjectModel,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    liveTwinActive: Boolean = false,
 ) {
     val xrAdapter = LocalXrAdapter.current
     val session = xrAdapter?.scenecoreSession
@@ -203,7 +204,9 @@ fun SpatialTabletopPreview(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
-                val subtitle = when (val current = state) {
+                val subtitle = if (liveTwinActive) {
+                    stringResource(R.string.live_twin_tabletop_redirect)
+                } else when (val current = state) {
                     TabletopState.Loading -> stringResource(R.string.xr_tabletop_loading)
                     TabletopState.Unavailable -> stringResource(R.string.xr_tabletop_unavailable)
                     is TabletopState.Error -> current.detail

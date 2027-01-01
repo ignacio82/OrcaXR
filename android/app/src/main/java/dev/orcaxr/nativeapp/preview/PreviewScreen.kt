@@ -131,23 +131,35 @@ enum class PreviewDisplayMode {
     ControlsOnly,
 }
 
+/** Which layer the shared Filament `ToolpathViewport` displays (same resident `Engine`, zero recreation). */
+enum class ToolpathViewportMode {
+    Preview,
+    LiveTwin,
+}
+
 /**
- * Lightweight hoisted 3D G-code toolpath viewport shared by `StudioShell` (via `movableContentOf`)
- * and `PreviewScreen(PreviewDisplayMode.ViewportOnly)` so `ActivityResultLauncher`s and
- * `PrepareCommands.Facts` instantiate only once.
+ * Shared hoisted 3D Filament viewport backing both `nav_preview` (`Preview`) and
+ * `nav_device` (`LiveTwin`) so `StudioShell` keeps at most 2 resident Filament `Engine`s
+ * total (`workspaceViewport` + `toolpathViewport`).
  */
 @Composable
-fun PreviewViewport(
+fun ToolpathViewport(
     model: PreviewModel,
     bed: WorkspaceBed = WorkspaceBed.DEFAULT,
     modifier: Modifier = Modifier,
+    mode: ToolpathViewportMode = ToolpathViewportMode.Preview,
+    device: DeviceModel? = null,
     renderActive: Boolean = true,
     telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
     showDualPaneCornerChip: Boolean = false,
+    isXrSurface: Boolean = false,
     overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
 ) {
     val state = model.state
-    val renderer = remember(telemetrySlot) { PreviewRenderer(telemetrySlot) }
+    // Decoupled from telemetrySlot so switching Preview <-> LiveTwin never recreates the Filament Engine!
+    val renderer = remember { ToolpathRenderer() }
+    SideEffect { renderer.bindTelemetrySlot(telemetrySlot) }
+    SideEffect { renderer.setMode(mode, device, isXrSurface) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, renderer) {
         val observer = LifecycleEventObserver { _, event ->
@@ -174,8 +186,12 @@ fun PreviewViewport(
     SideEffect { renderer.theme(theme) }
     SideEffect { renderer.setRenderActive(renderActive) }
 
-    val label = stringResource(R.string.workspace_view)
-    val described = status(state)
+    val label = stringResource(if (mode == ToolpathViewportMode.LiveTwin) R.string.live_twin_title else R.string.workspace_view)
+    val described = if (mode == ToolpathViewportMode.LiveTwin) {
+        device?.liveTwin?.let { "Layer ${it.liveLayer}/${it.totalLayers} ${it.trackerState}" } ?: label
+    } else {
+        status(state)
+    }
     val cameras = ViewDescription.cameraActions(renderer::show)
 
     Box(modifier) {
@@ -191,10 +207,10 @@ fun PreviewViewport(
                 ViewDescription.describe(surface, label, described, cameras)
             },
         )
-        if (showDualPaneCornerChip && state.layerBounds != null) {
+        if (mode == ToolpathViewportMode.Preview && showDualPaneCornerChip && state.layerBounds != null) {
             val bounds = state.layerBounds
             val activeRange = state.layerRange ?: bounds
-            val zSuffix = state.topZMm?.let { String.format(Locale.ROOT, " · %.2f mm", it) } ?: ""
+            val zSuffix = state.topZMm?.let { String.format(Locale.ROOT, " - %.2f mm", it) } ?: ""
             val chipText = "L${activeRange.second}/${bounds.second}$zSuffix"
             Surface(
                 modifier = Modifier
@@ -214,6 +230,32 @@ fun PreviewViewport(
         }
         overlay?.invoke(this)
     }
+}
+
+/**
+ * Compatibility wrapper preserving existing `PreviewViewport(...)` call sites over [ToolpathViewport].
+ */
+@Composable
+fun PreviewViewport(
+    model: PreviewModel,
+    bed: WorkspaceBed = WorkspaceBed.DEFAULT,
+    modifier: Modifier = Modifier,
+    renderActive: Boolean = true,
+    telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
+    showDualPaneCornerChip: Boolean = false,
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+) {
+    ToolpathViewport(
+        model = model,
+        bed = bed,
+        modifier = modifier,
+        mode = ToolpathViewportMode.Preview,
+        device = null,
+        renderActive = renderActive,
+        telemetrySlot = telemetrySlot,
+        showDualPaneCornerChip = showDualPaneCornerChip,
+        overlay = overlay,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -369,7 +411,7 @@ fun PreviewScreen(
     val slicingJob = prepare?.state?.job
     val runAction = LocalActionRunner.current
 
-    val renderer = if (displayMode == PreviewDisplayMode.ControlsOnly) null else remember { PreviewRenderer() }
+    val renderer = if (displayMode == PreviewDisplayMode.ControlsOnly) null else remember { ToolpathRenderer() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, renderer) {
         val activeRenderer = renderer ?: return@DisposableEffect onDispose {}
@@ -446,7 +488,7 @@ fun PreviewScreen(
                         if (isSending) {
                             LinearProgressIndicator(modifier = Modifier.width(64.dp))
                             TextButton(
-                                onClick = { device?.cancelSend() },
+                                onClick = { device.cancelSend() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(stringResource(R.string.send_cancel), style = MaterialTheme.typography.labelSmall)
@@ -1297,11 +1339,42 @@ private class PreviewSurface(context: Context) : SurfaceView(context) {
     }
 }
 
-/** The Filament scene behind the Preview: the bed and the shared preview's toolpath. UI thread only. */
-private class PreviewRenderer(
-    private val telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null,
-) {
+/** The shared Filament scene behind Preview and Live Twin: switches modes in-place with zero Engine recreation. UI thread only. */
+private class ToolpathRenderer {
+    private var telemetrySlot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot? = null
+    private var mode: ToolpathViewportMode = ToolpathViewportMode.Preview
+    private var liveTwinDevice: DeviceModel? = null
+    private var isXrSurface: Boolean = false
     private var renderActive = true
+
+    fun bindTelemetrySlot(slot: dev.orcaxr.nativeapp.mcp.RendererTelemetryHost.ViewportSlot?) {
+        if (telemetrySlot === slot) return
+        val activeScene = scene
+        if (activeScene != null) {
+            telemetrySlot?.detach(activeScene)
+            slot?.attach(activeScene)
+        }
+        telemetrySlot = slot
+    }
+
+    fun setMode(nextMode: ToolpathViewportMode, device: DeviceModel?, xrSurface: Boolean) {
+        val prevDevice = liveTwinDevice
+        val changed = mode != nextMode || prevDevice !== device || isXrSurface != xrSurface
+        mode = nextMode
+        liveTwinDevice = device
+        isXrSurface = xrSurface
+        if (!changed) return
+        val activeScene = scene ?: return
+        activeScene.setLiveTwinOrbitingOrXr(xrSurface)
+        if (nextMode == ToolpathViewportMode.LiveTwin) {
+            activeScene.setLiveTwinMode(true)
+            device?.attachLiveTwinScene(activeScene)
+        } else {
+            prevDevice?.attachLiveTwinScene(null)
+            activeScene.setLiveTwinMode(false)
+            present(activeScene)
+        }
+    }
 
     fun setRenderActive(active: Boolean) {
         renderActive = active
@@ -1357,6 +1430,7 @@ private class PreviewRenderer(
 
     fun pause() {
         resumed = false
+        liveTwinDevice?.attachLiveTwinScene(null)
         scene?.let {
             camera = it.cameraState()
             telemetrySlot?.detach(it)
@@ -1388,7 +1462,12 @@ private class PreviewRenderer(
         telemetrySlot?.attach(renderer)
         theme?.let { dress(renderer, it) }
         renderer.setActive(renderActive)
+        renderer.setLiveTwinOrbitingOrXr(isXrSurface)
         present(renderer)
+        if (mode == ToolpathViewportMode.LiveTwin) {
+            renderer.setLiveTwinMode(true)
+            liveTwinDevice?.attachLiveTwinScene(renderer)
+        }
         // The same file as before the pause: the viewer's orbit, not a fresh frame.
         camera?.takeIf { framed == generation }?.let(renderer::setCamera)
     }
@@ -1442,13 +1521,25 @@ private class PreviewRenderer(
                     downX = event.x; downY = event.y; lastX = downX; lastY = downY
                     dragged = false; scaling = false
                     drag = navigation.dragFor(event)
+                    if (mode == ToolpathViewportMode.LiveTwin) scene?.setLiveTwinOrbitingOrXr(true)
                 }
                 MotionEvent.ACTION_MOVE -> if (!scaling) {
                     if (abs(event.x - downX) + abs(event.y - downY) > TOUCH_SLOP) dragged = true
                     if (dragged) navigation.drag(drag, event.x - lastX, event.y - lastY)
                     lastX = event.x; lastY = event.y
                 }
-                MotionEvent.ACTION_UP -> view.performClick()
+                MotionEvent.ACTION_UP -> {
+                    if (mode == ToolpathViewportMode.LiveTwin) {
+                        scene?.setLiveTwinOrbitingOrXr(isXrSurface)
+                        if (!dragged && !scaling) {
+                            liveTwinDevice?.pickLiveTwinAt(event.x.toDouble(), event.y.toDouble())
+                        }
+                    }
+                    view.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (mode == ToolpathViewportMode.LiveTwin) scene?.setLiveTwinOrbitingOrXr(isXrSurface)
+                }
             }
             true
         }

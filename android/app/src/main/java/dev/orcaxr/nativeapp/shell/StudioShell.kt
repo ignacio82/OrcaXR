@@ -73,7 +73,8 @@ import dev.orcaxr.nativeapp.prepare.PrepareScreen
 import dev.orcaxr.nativeapp.preview.PreviewDisplayMode
 import dev.orcaxr.nativeapp.preview.PreviewModel
 import dev.orcaxr.nativeapp.preview.PreviewScreen
-import dev.orcaxr.nativeapp.preview.PreviewViewport
+import dev.orcaxr.nativeapp.preview.ToolpathViewport
+import dev.orcaxr.nativeapp.preview.ToolpathViewportMode
 import dev.orcaxr.nativeapp.project.ChangeModelColorsSheet
 import dev.orcaxr.nativeapp.project.ProjectModel
 import dev.orcaxr.nativeapp.project.ProjectScreen
@@ -192,9 +193,11 @@ fun StudioShell(
                 R.string.nav_project -> ShellArea.Project
                 else -> ShellArea.Workspace
             }
+            val liveTwinActive = device.liveTwin.active
             val layout = remember(
                 widthDp, heightDp, shellArea, posture, panelCollapsed,
                 leftInsetDp, rightInsetDp, topInsetDp, bottomInsetDp, isRtl, density.fontScale,
+                liveTwinActive,
             ) {
                 ShellLayout.of(
                     widthDp = widthDp,
@@ -208,6 +211,7 @@ fun StudioShell(
                     bottomInsetDp = bottomInsetDp,
                     isRtl = isRtl,
                     fontScale = density.fontScale,
+                    liveTwinActive = liveTwinActive,
                 )
             }
 
@@ -256,15 +260,17 @@ fun StudioShell(
                     )
                 }
             }
-            val previewViewport = remember(preview, project, telemetryHost) {
-                movableContentOf<Modifier, Boolean> { mod, renderActive ->
-                    PreviewViewport(
+            val toolpathViewport = remember(preview, project, device, telemetryHost) {
+                movableContentOf<Modifier, Boolean, ToolpathViewportMode> { mod, renderActive, mode ->
+                    ToolpathViewport(
                         model = preview,
                         bed = project.view.bed,
                         modifier = mod,
+                        mode = mode,
+                        device = if (mode == ToolpathViewportMode.LiveTwin) device else null,
                         renderActive = renderActive,
-                        telemetrySlot = telemetryHost.preview,
-                        showDualPaneCornerChip = true,
+                        telemetrySlot = if (mode == ToolpathViewportMode.LiveTwin) telemetryHost.liveTwin else telemetryHost.preview,
+                        showDualPaneCornerChip = mode == ToolpathViewportMode.Preview,
                     )
                 }
             }
@@ -320,6 +326,7 @@ fun StudioShell(
                                     model = device,
                                     modifier = Modifier.fillMaxSize(),
                                     cameraPaneActive = currentLayout.viewport == Viewport.Camera,
+                                    liveTwinPaneActive = device.liveTwin.active,
                                 )
                                 R.string.nav_project -> ProjectScreen(
                                     model = project,
@@ -398,7 +405,11 @@ fun StudioShell(
                                             horizontalHingeDp = layout.horizontalHingeDp,
                                         ),
                                     )
-                                    Viewport.Toolpath -> previewViewport(vpMod, active)
+                                    Viewport.Toolpath -> toolpathViewport(
+                                        vpMod,
+                                        active,
+                                        if (area == R.string.nav_device && liveTwinActive) ToolpathViewportMode.LiveTwin else ToolpathViewportMode.Preview,
+                                    )
                                     Viewport.Camera -> cameraViewport(vpMod, active)
                                 }
                             }
@@ -474,9 +485,10 @@ fun StudioShell(
                                         val availableHeightDp = maxHeight.value.toInt().coerceAtLeast(1)
                                         val halfDp = (availableHeightDp / 2).coerceAtLeast(200).coerceAtMost(availableHeightDp)
                                         if (imeVisible) {
-                                            previewViewport(
+                                            toolpathViewport(
                                                 Modifier.fillMaxWidth().height(halfDp.coerceAtLeast(1).dp).clearAndSetSemantics {},
                                                 false,
+                                                ToolpathViewportMode.Preview,
                                             )
                                             Surface(
                                                 color = MaterialTheme.colorScheme.background,
@@ -489,9 +501,33 @@ fun StudioShell(
                                             }
                                         } else {
                                             Column(Modifier.fillMaxSize()) {
-                                                previewViewport(Modifier.fillMaxWidth().height(halfDp.dp), true)
+                                                toolpathViewport(Modifier.fillMaxWidth().height(halfDp.dp), true, ToolpathViewportMode.Preview)
                                                 sidePanelSlot(Modifier.fillMaxWidth().weight(1f), area, layout)
                                             }
+                                        }
+                                    }
+                                }
+
+                                area == R.string.nav_device && liveTwinActive -> {
+                                    // Compact Flat Live Twin: single unbranched Column across imeVisible transitions so
+                                    // the SurfaceView never reparents (`swapChainRecreations == 0`).
+                                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                                        val availableHeightDp = maxHeight.value.toInt().coerceAtLeast(1)
+                                        val topHeightDp = if (imeVisible) {
+                                            1
+                                        } else {
+                                            (availableHeightDp * 45 / 100).coerceAtLeast(180).coerceAtMost(availableHeightDp)
+                                        }
+                                        Column(Modifier.fillMaxSize()) {
+                                            toolpathViewport(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(topHeightDp.dp)
+                                                    .then(if (imeVisible) Modifier.clearAndSetSemantics {} else Modifier),
+                                                !imeVisible,
+                                                ToolpathViewportMode.LiveTwin,
+                                            )
+                                            sidePanelSlot(Modifier.fillMaxWidth().weight(1f), area, layout)
                                         }
                                     }
                                 }

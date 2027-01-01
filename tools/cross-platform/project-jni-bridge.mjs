@@ -1435,6 +1435,9 @@ export function projectJniCore(call, zone = "UTC", profile = 32) {
     report_camera_monitor_unsupported() {
       call("printerSessionReportCameraMonitorUnsupported", this.handle);
     }
+    live_twin_cursor() {
+      return call("printerSessionLiveTwinCursor", this.handle);
+    }
   }
   class MoonrakerTransport extends Handle {
     static configure(config) {

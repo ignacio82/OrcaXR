@@ -44,4 +44,16 @@ final class NativeGcode {
     static native String twinPlanQueryLive(long handle, long filePosition, double printDurationS, double progress, double speedFactor, String activeToolMapJson);
     static native int twinPlanLayerAtFilament(long handle, double filamentUsedMm);
     static native void twinPlanClose(long handle);
+    // Live Twin session & OXTW v1 packet staging (Wave 4).
+    static native long twinSessionOpen(long planHandle, String paletteJson);
+    static native void twinSessionSetPalette(long handle, String paletteJson);
+    static native int twinPrepareGhost(long handle, int maxVerts);
+    static native int twinPrepareExcludePrisms(long handle);
+    static native String twinSessionAdvance(long handle, String cursorJson);
+    static native void twinSessionPushWindow(long handle, long startByte, byte[] chunk, int length);
+    static native String twinSessionLayerCutoff(long handle, int targetLayer);
+    static native int twinPrepareRibbonChunk(long handle, int chunkId);
+    static native int twinCopyPacket(long handle, ByteBuffer outBuf);
+    static native int twinPickPrism(long handle, float[] rayOrigin, float[] rayDir);
+    static native void twinSessionClose(long handle);
 }

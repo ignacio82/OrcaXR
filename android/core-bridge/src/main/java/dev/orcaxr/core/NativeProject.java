@@ -304,6 +304,7 @@ final class NativeProject {
     static native String printerSessionReply(long handle, long id, String text, double nowMs);
     static native String printerSessionView(long handle);
     static native String printerSessionExcludeObject(long handle);
+    static native String printerSessionLiveTwinCursor(long handle);
     static native String printerSessionCaptureIntent(long handle, String command);
     static native String printerSessionConfirm(long handle, long intent);
     static native String printerSessionCaptureLease(long handle);

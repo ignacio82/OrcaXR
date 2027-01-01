@@ -569,6 +569,11 @@ impl PrinterSession {
         wire::encode_exclude_object_state(&self.inner.exclude_object())
             .map_err(|_| error("output_limit"))
     }
+    /// Self-contained camelCase `LiveTwinCursor` JSON DTO, or `None` when
+    /// disconnected or cursor telemetry is unavailable.
+    pub fn live_twin_cursor(&self) -> Option<String> {
+        self.inner.live_twin_cursor()
+    }
     /// A command's wire name; the `PrintJobIntentReply`.
     pub fn capture_intent(&mut self, command: &str) -> Result<String, JsValue> {
         let command = session::command_named(command).ok_or_else(|| error("invalid_request"))?;

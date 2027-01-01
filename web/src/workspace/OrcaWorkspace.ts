@@ -4849,6 +4849,7 @@ export class OrcaWorkspace extends xb.Script {
       const state = this.printerHold.poll();
       if (state.phase === 'holding') this.paintPrinterHold(state.command, state.progress);
     }
+    this.liveTwinFrameHook?.();
     this.renderNavigator();
     if (this.needsRecenter) {
       const cam = xb.core.camera;
@@ -5270,8 +5271,13 @@ export class OrcaWorkspace extends xb.Script {
   onPromptPauseAfterLayer: (() => Promise<void>) | null = null;
   /** Toggle Follow Print alerts for the active printer (Wave 3). */
   onTogglePrinterFollow: (() => Promise<void>) | null = null;
+  /** Open Live 3D Print Twin for the active print job (Wave 4). */
+  onOpenLiveTwin: (() => Promise<void>) | null = null;
   /** Read-only structured printer status snapshot for WebMCP `get_printer_status`. */
   onReadPrinterStatusForMcp: (() => Record<string, unknown>) | null = null;
+  /** Read-only Live 3D Print Twin status snapshot for WebMCP `get_live_twin_status`. */
+  onReadLiveTwinStatusForMcp: (() => Record<string, unknown>) | null = null;
+  private liveTwinFrameHook: (() => void) | null = null;
 
   public async testPrinterConnection(): Promise<void> {
     if (!this.onRequestPrinterConnectionTest) {
@@ -5484,6 +5490,28 @@ export class OrcaWorkspace extends xb.Script {
     await this.onTogglePrinterFollow();
   }
 
+  public async openLiveTwin(): Promise<void> {
+    if (!this.onOpenLiveTwin) {
+      this.setStatus(
+        t('workspace.orcaWorkspace.liveTwinUnavailable', 'Live 3D Print Twin is unavailable in this shell.'),
+      );
+      return;
+    }
+    await this.onOpenLiveTwin();
+  }
+
+  public getWorkspaceSceneGroup(): THREE.Object3D {
+    return this.workspace;
+  }
+
+  public getWorkspaceScale(): number {
+    return WORKSPACE_SCALE;
+  }
+
+  public setLiveTwinFrameHook(hook: (() => void) | null): void {
+    this.liveTwinFrameHook = hook;
+  }
+
   public getPrinterStatusForMcp(): Record<string, unknown> {
     if (!this.onReadPrinterStatusForMcp) {
       return {
@@ -5492,6 +5520,21 @@ export class OrcaWorkspace extends xb.Script {
       };
     }
     return this.onReadPrinterStatusForMcp();
+  }
+
+  public getLiveTwinStatusForMcp(): Record<string, unknown> {
+    if (!this.onReadLiveTwinStatusForMcp) {
+      return {
+        active: false,
+        mode: 'off',
+        live_layer: 1,
+        target_layer: 1,
+        active_physical_head: null,
+        tracker_state: 'printing',
+        excluded_objects: [],
+      };
+    }
+    return this.onReadLiveTwinStatusForMcp();
   }
 
   /**

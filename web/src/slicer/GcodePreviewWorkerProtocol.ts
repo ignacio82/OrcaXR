@@ -12,7 +12,7 @@ import type { RichGcodeModel, RichGcodeParseOptions } from './RichGcodeModel';
 
 export type PreviewAdapter = 'rust' | 'typescript';
 export type PreviewWorkerRequest = {
-  readonly version: 3;
+  readonly version: 4;
   readonly id: number;
 } & (
   | {
@@ -37,6 +37,30 @@ export type PreviewWorkerRequest = {
     }
   | { readonly type: 'twinPlanLayerAtFilament'; readonly planId: number; readonly filamentUsedMm: number }
   | { readonly type: 'twinPlanClose'; readonly planId: number }
+  | { readonly type: 'twinSessionOpen'; readonly planId: number; readonly paletteJson: string }
+  | { readonly type: 'twinSessionSetPalette'; readonly sessionId: number; readonly paletteJson: string }
+  | { readonly type: 'twinSessionAdvance'; readonly sessionId: number; readonly cursorJson: string }
+  | {
+      readonly type: 'twinSessionPushWindow';
+      readonly sessionId: number;
+      readonly startByte: number;
+      readonly chunk: ArrayBuffer;
+    }
+  | { readonly type: 'twinSessionLayerCutoff'; readonly sessionId: number; readonly targetLayer: number }
+  | {
+      readonly type: 'twinGetPacket';
+      readonly handleId: number;
+      readonly kind: 'ghost' | 'prisms' | 'ribbonChunk';
+      readonly chunkId?: number;
+      readonly maxVerts?: number;
+    }
+  | {
+      readonly type: 'twinPickPrism';
+      readonly sessionId: number;
+      readonly rayOrigin: readonly [number, number, number];
+      readonly rayDir: readonly [number, number, number];
+    }
+  | { readonly type: 'twinSessionClose'; readonly sessionId: number }
 );
 
 export interface PreviewWorkerSnapshot {
@@ -51,13 +75,13 @@ export interface PreviewWorkerSnapshot {
   readonly projection: GcodePreviewProjection;
   readonly inspection: GcodeInspectionState;
 }
-export type PreviewWorkerResponse = { readonly version: 3; readonly id: number } & (
+export type PreviewWorkerResponse = { readonly version: 4; readonly id: number } & (
   | { readonly type: 'ready'; readonly snapshot: PreviewWorkerSnapshot }
   | { readonly type: 'error'; readonly message: string }
-  | { readonly type: 'twinAck' }
+  | { readonly type: 'twinAck'; readonly handle?: number }
   | { readonly type: 'twinJson'; readonly json: string }
   | { readonly type: 'twinInt'; readonly value: number }
-  | { readonly type: 'twinPacket'; readonly bytes: ArrayBuffer }
+  | { readonly type: 'twinPacket'; readonly buffer: ArrayBuffer | null }
   | { readonly type: 'twinError'; readonly message: string }
 );
 

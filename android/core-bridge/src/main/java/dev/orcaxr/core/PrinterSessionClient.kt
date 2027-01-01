@@ -98,6 +98,8 @@ class PrinterSessionClient(
     val view: ProjectIntents.PrinterSessionView get() = onThread { viewValue }
     /** Live Klipper `exclude_object` state accumulated in this session's status model. */
     val excludeObject: ProjectIntents.ExcludeObjectState get() = onThread { session.excludeObject }
+    /** Self-contained camelCase `LiveTwinCursor` JSON DTO, or null when unavailable. */
+    fun liveTwinCursor(): String? = onThread { session.liveTwinCursor() }
     /** The selected client's latest connection state. */
     val state: ProjectIntents.MoonrakerConnectionState? get() = onThread { currentTransport?.let { states[it] } }
 

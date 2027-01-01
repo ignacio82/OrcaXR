@@ -222,6 +222,15 @@ export const advancedActions: Action[] = [
     run: (ctx) => ctx.togglePrinterFollow(),
   },
   {
+    id: 'printer_open_live_twin',
+    label: 'Live 3D Print Twin',
+    icon: 'scene',
+    group: 'advanced',
+    disclosure: 'inspector',
+    hint: 'Open the live 3D print twin showing real-time extruded toolpaths and head motion',
+    run: (ctx) => ctx.openLiveTwin(),
+  },
+  {
     id: 'printer_browse_storage',
     mcpTool: 'browse_printer_storage',
     label: 'Browse Printer Files',

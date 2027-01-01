@@ -60,7 +60,7 @@ echo "==> [5/8] Android CI Gradle build, release shrink, androidTest compile, un
 ./android/gradlew -p android -Porcaxr.localEngine=none \
   :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest \
   :core-bridge:assembleDebugAndroidTest :core-bridge:testDebugUnitTest \
-  :renderer-api:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug \
+  :renderer-api:testDebugUnitTest :renderer-filament:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug \
   :xr-experiment:assembleDebug :xr-experiment:assembleDebugAndroidTest \
   :renderer-scenecore:testDebugUnitTest :xr-experiment:lintDebug :renderer-scenecore:lintDebug \
   --dependency-verification strict --console=plain

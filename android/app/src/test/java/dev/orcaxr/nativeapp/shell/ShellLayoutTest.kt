@@ -97,8 +97,14 @@ class ShellLayoutTest {
         assertEquals(350..362, rtl.verticalHingeDp)
         assertEquals(770 - 362, rtl.panelWidthDp)
 
-        // Device gets Camera viewport in Book split
+        // Device gets Camera viewport in Book split when Live Twin is off, and Toolpath when on
         assertEquals(Viewport.Camera, ShellLayout.of(790, ShellArea.Device, oledCrease).viewport)
+        assertEquals(Viewport.Toolpath, ShellLayout.of(790, ShellArea.Device, oledCrease, liveTwinActive = true).viewport)
+        assertEquals(Viewport.Toolpath, ShellLayout.of(790, ShellArea.Device, FoldingPosture.FlatUnfolded, liveTwinActive = true).viewport)
+        assertEquals(Viewport.Toolpath, ShellLayout.of(1280, ShellArea.Device, FoldingPosture.Flat, liveTwinActive = true).viewport)
+        val tabletop = FoldingPosture.TabletopVerticalSplit(hingeTopDp = 400, hingeBottomDp = 400)
+        assertEquals(Viewport.Camera, ShellLayout.of(790, ShellArea.Device, tabletop, heightDp = 800).viewport)
+        assertEquals(Viewport.Toolpath, ShellLayout.of(790, ShellArea.Device, tabletop, heightDp = 800, liveTwinActive = true).viewport)
 
         // Below MIN_FOLD_PANEL_DP (220 dp) falls back to single-pane
         val cramped = FoldingPosture.BookHorizontalSplit(hingeLeftDp = 180, hingeRightDp = 192)

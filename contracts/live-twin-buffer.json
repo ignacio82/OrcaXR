@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "magic": "OXTW",
+  "byteOrder": "little",
+  "alignment": 4,
+  "headerBytes": 40,
+  "header": [
+    { "name": "magic", "type": "u8", "offset": 0, "count": 4 },
+    { "name": "version", "type": "u16", "offset": 4, "count": 1 },
+    { "name": "kind", "type": "u16", "offset": 6, "count": 1 },
+    { "name": "chunk_id", "type": "u32", "offset": 8, "count": 1 },
+    { "name": "vertex_count", "type": "u32", "offset": 12, "count": 1 },
+    { "name": "index_count", "type": "u32", "offset": 16, "count": 1 },
+    { "name": "segment_count", "type": "u32", "offset": 20, "count": 1 },
+    { "name": "origin_mm", "type": "f32", "offset": 24, "count": 3 },
+    { "name": "quant_scale", "type": "f32", "offset": 36, "count": 1 }
+  ],
+  "limits": {
+    "maxGhostVertices": 120000,
+    "maxRibbonChunkVertices": 65534,
+    "maxRibbonChunkSegments": 5461,
+    "maxActiveRibbonSegments": 120000,
+    "maxWindowRecords": 240000,
+    "maxPrismVertices": 64,
+    "unassignedObjectId": 255
+  },
+  "kinds": {
+    "ghost_lines": {
+      "id": 1,
+      "vertexStride": 8,
+      "indexType": "u32",
+      "bitfields": {
+        "logicalToolMask": 63,
+        "stripBreakBit": 6,
+        "primeTowerBit": 7,
+        "objectIdShift": 8,
+        "objectIdMask": 255
+      },
+      "tails": []
+    },
+    "ribbon_chunk": {
+      "id": 2,
+      "vertexStride": 16,
+      "indexType": "u16",
+      "verticesPerSegment": 12,
+      "indicesPerSegment": 18,
+      "tails": [
+        "segment_object_ids:u8:align4",
+        "segment_layers:u32"
+      ]
+    },
+    "exclude_prisms": {
+      "id": 3,
+      "vertexStride": 12,
+      "indexType": "u16",
+      "tails": [
+        "triangle_object_ids:u8"
+      ]
+    }
+  }
+}
