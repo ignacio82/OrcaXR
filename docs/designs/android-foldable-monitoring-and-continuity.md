@@ -1,7 +1,7 @@
 # Track 4: Android Foldable Dual-Pane UX, Extended `PrintSendService` Monitoring & File Continuity
 
 *   **Author:** ignacio
-*   **Status:** Implemented (automated verification passed; physical Pixel 11 Pro Fold & Galaxy XR hardware gates open)
+*   **Status:** Implemented (automated verification passed; physical Pixel 11 Pro Fold & Galaxy XR hardware gates open; Section 4B's `ActivePrintMonitorRepo` / dual-type `PrintSendService` monitoring is superseded by Wave 3's single `connectedDevice` `PrintMonitorService` + `PrinterMonitorCoordinator` + `PrintMonitorWatchdogJobService` in [`snapmaker-u1-native-controls-live-twin-and-monitoring.md`](snapmaker-u1-native-controls-live-twin-and-monitoring.md))
 *   **Date:** 2026-11-29 (Implemented 2026-12-02)
 *   **Parent Roadmap:** [`roadmap.md`](roadmap.md)
 

@@ -1,7 +1,7 @@
 # Snapmaker U1 Native Controls, Live 3D Print Twin & Proactive Print Monitoring
 
 *   **Author:** ignacio
-*   **Status:** Draft
+*   **Status:** Implemented (Waves 1–5 automated verification complete; Pre-Wave 1 LAN probe verified; physical U1, Elegoo CC, Pixel Fold & Galaxy XR hardware qualification gates remain open)
 *   **Date:** 2026-12-31
 *   **Parent Roadmap:** [`roadmap.md`](roadmap.md)
 *   **Reference Inspiration:** [Gorebar/Snapmaker-U1-Twin-Android](https://github.com/Gorebar/Snapmaker-U1-Twin-Android) (MIT License; Snapmaker U1 firmware `>= 2.2.0` protocol findings)
