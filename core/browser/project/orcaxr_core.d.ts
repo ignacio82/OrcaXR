@@ -144,6 +144,20 @@ export class CapturedSelection {
 }
 
 /**
+ * Pure procedural offline Snapmaker U1 simulator (`demo://u1`, Wave 5).
+ */
+export class DemoPrinter {
+    free(): void;
+    [Symbol.dispose](): void;
+    cameraJpeg(): Uint8Array;
+    gcodeBytes(): Uint8Array;
+    http(method: string, path: string, body: string): string;
+    constructor();
+    tick(now_ms: number): string;
+    wsSend(frame_json: string): string;
+}
+
+/**
  * The hold-to-confirm gesture; each call takes the host's clock.
  */
 export class HoldToConfirm {
@@ -2256,6 +2270,7 @@ export interface InitOutput {
     readonly __wbg_capturedhistory_free: (a: number, b: number) => void;
     readonly __wbg_capturedproject_free: (a: number, b: number) => void;
     readonly __wbg_capturedselection_free: (a: number, b: number) => void;
+    readonly __wbg_demoprinter_free: (a: number, b: number) => void;
     readonly __wbg_holdtoconfirm_free: (a: number, b: number) => void;
     readonly __wbg_moonrakertransport_free: (a: number, b: number) => void;
     readonly __wbg_presetlibrary_free: (a: number, b: number) => void;
@@ -2365,6 +2380,12 @@ export interface InitOutput {
     readonly core_info: () => [number, number];
     readonly credentials_load: (a: number, b: number) => [number, number, number, number];
     readonly credentials_save: (a: number, b: number) => [number, number, number, number];
+    readonly demoprinter_cameraJpeg: (a: number) => [number, number];
+    readonly demoprinter_gcodeBytes: (a: number) => [number, number];
+    readonly demoprinter_http: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly demoprinter_new: () => number;
+    readonly demoprinter_tick: (a: number, b: number) => [number, number];
+    readonly demoprinter_wsSend: (a: number, b: number, c: number) => [number, number];
     readonly describe_transport_failure: (a: number, b: number) => [number, number, number, number];
     readonly diagnostic_entry: (a: number, b: number) => [number, number, number, number];
     readonly diagnostics_bundle: (a: number, b: number) => [number, number, number, number];

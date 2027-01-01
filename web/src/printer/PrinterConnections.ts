@@ -15,7 +15,10 @@ import {
   type MoonrakerTransportDependencies,
 } from './MoonrakerTransport';
 import type { SharedPrinterRuntime } from './SharedPrinterCore';
-import { DemoMoonrakerAdapter, isDemoEndpoint } from './DemoMoonrakerAdapter';
+import type { DemoMoonrakerAdapter } from './DemoMoonrakerAdapter';
+
+const isDemoEndpoint = (endpoint: string | null | undefined): boolean =>
+  (endpoint ?? '').trim().toLowerCase() === 'demo://u1';
 
 export type PrinterTransportChoice = 'shared' | 'typescript';
 
@@ -89,9 +92,9 @@ export class PrinterConnections {
         throw new Error('Demo U1 requires the shared printer WASM core.');
       }
       this.activeDemoAdapter?.dispose();
-      const adapter = new DemoMoonrakerAdapter(this.runtime.createDemoPrinter());
+      const { adapter, connection } = this.runtime.createDemoConnection(config, dependencies);
       this.activeDemoAdapter = adapter;
-      return this.runtime.connection(adapter.rewriteConfig(config), adapter.dependencies(dependencies));
+      return connection;
     }
     return this.runtime ? this.runtime.connection(config, dependencies) : new MoonrakerTransport(config, dependencies);
   }

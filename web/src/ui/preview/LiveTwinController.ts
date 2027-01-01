@@ -333,3 +333,53 @@ export class LiveTwinController {
     this.surface.dispose();
   }
 }
+
+export interface LiveTwinOpenBundle {
+  readonly controller: LiveTwinController;
+  readonly planController: LivePrintPlanController;
+  readonly planId: number;
+  readonly blob: Blob;
+}
+
+/**
+ * Feeds `fileBlob` in 256 KiB slices into `LivePrintPlanController` and opens
+ * `LiveTwinController` inside the lazy Live Twin chunk (keeping `main.ts` lean).
+ */
+export async function openLiveTwinBundle(args: {
+  fileBlob: Blob;
+  existingPlanCtrl: LivePrintPlanController | null;
+  existingController: LiveTwinController | null;
+  parent: THREE.Object3D;
+  jobKey: string;
+  scale: number;
+  getCursorJson: () => string | null;
+  getPaletteJson: () => string;
+  getHeadTelemetry: () => { tempC: number; headCount: number; activeHead: number };
+  onStateChange: (state: LiveTwinStatusSnapshot) => void;
+}): Promise<LiveTwinOpenBundle> {
+  const { LivePrintPlanController: PlanCtrlCtor } = await import('../../printer/LivePrintPlanController');
+  const planController = args.existingPlanCtrl ?? new PlanCtrlCtor();
+  const planId = await planController.openPlan(args.fileBlob.size);
+  const chunkBytes = 256 * 1024;
+  for (let off = 0; off < args.fileBlob.size; off += chunkBytes) {
+    const slice = await args.fileBlob.slice(off, Math.min(args.fileBlob.size, off + chunkBytes)).arrayBuffer();
+    await planController.pushChunk(planId, new Uint8Array(slice), true);
+  }
+  const summary = await planController.finishPlan(planId);
+  let activeBlob: Blob | null = args.fileBlob;
+  const controller =
+    args.existingController ??
+    new LiveTwinController({
+      parent: args.parent,
+      planController,
+      getCursorJson: args.getCursorJson,
+      readSlice: async (startByte, len) =>
+        activeBlob ? activeBlob.slice(startByte, startByte + len).arrayBuffer() : new ArrayBuffer(0),
+      getPaletteJson: args.getPaletteJson,
+      getHeadTelemetry: args.getHeadTelemetry,
+      onStateChange: args.onStateChange,
+    });
+  activeBlob = args.fileBlob;
+  await controller.open(planId, summary, args.jobKey, 135, 135, args.scale);
+  return { controller, planController, planId, blob: args.fileBlob };
+}

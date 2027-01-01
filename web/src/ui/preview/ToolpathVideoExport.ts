@@ -434,3 +434,17 @@ export function triggerGrowthVideoDownload(outcome: GrowthVideoExportOutcome): v
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** Runs end-to-end growth video export from raw G-code text and triggers browser download. */
+export async function exportAndDownloadGrowthVideo(
+  gcode: string,
+  onStatus: (message: string) => void,
+): Promise<GrowthVideoExportOutcome> {
+  const outcome = await exportGrowthVideo({
+    source: new Blob([gcode], { type: 'text/plain' }),
+    filenameBase: 'orcaxr_print',
+    onProgress: (_frac, msg) => onStatus(msg),
+  });
+  triggerGrowthVideoDownload(outcome);
+  return outcome;
+}

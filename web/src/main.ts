@@ -94,7 +94,9 @@ import { SelectionFilamentBar } from './ui/dom/SelectionFilamentBar';
 import type { ChangeModelColorsController } from './workspace/ChangeModelColorsController';
 import { askThreeMfIntake } from './ui/dom/FileIntakeDialog';
 import { PrintWorkflowController } from './printer/PrintWorkflowController';
-import { askPrintJobConfirmation } from './ui/dom/PrintJobConfirmDialog';
+const askPrintJobConfirmation = async (
+  ...args: Parameters<typeof import('./ui/dom/PrintJobConfirmDialog').askPrintJobConfirmation>
+): Promise<boolean> => (await import('./ui/dom/PrintJobConfirmDialog')).askPrintJobConfirmation(...args);
 import { PrintJobPanel } from './ui/dom/PrintJobPanel';
 import { PrinterStatusBar } from './ui/dom/PrinterStatusBar';
 import type { WorkspacePrinterDrawer } from './ui/dom/WorkspacePrinterDrawer';
@@ -1743,18 +1745,14 @@ function setupDomUI(
   let liveTwinController: import('./ui/preview/LiveTwinController').LiveTwinController | null = null;
   let liveTwinPlanCtrl: import('./printer/LivePrintPlanController').LivePrintPlanController | null = null;
   let liveTwinPlanId: number | null = null;
-  let liveTwinBlob: Blob | null = null;
 
   const closeWebLiveTwin = async (): Promise<void> => {
     workspace.setLiveTwinFrameHook(null);
-    if (liveTwinController) {
-      await liveTwinController.close();
-    }
+    if (liveTwinController) await liveTwinController.close();
     if (liveTwinPlanCtrl && liveTwinPlanId !== null) {
       await liveTwinPlanCtrl.closePlan(liveTwinPlanId);
       liveTwinPlanId = null;
     }
-    liveTwinBlob = null;
     uiState.update({ liveTwinActive: false });
     printerSession.setSubscriptionProfile?.('foreground');
   };
@@ -1773,80 +1771,60 @@ function setupDomUI(
       workspace.setStatus(t('app.main.liveTwinClosed', 'Closed Live 3D Print Twin.'));
       return;
     }
-    const snap = printJobSnapshot;
-    const filename = snap?.filename?.trim() ?? '';
+    const filename = printJobSnapshot?.filename?.trim() ?? '';
     if (printerConnectionState?.status !== 'connected' || !filename) {
       workspace.setStatus(t('app.main.liveTwinNoActiveJob', 'Connect to a printing job to open Live 3D Twin.'));
       return;
     }
     try {
-      const [{ LivePrintPlanController }, { LiveTwinController }, { sharedGcodeFileCache }] = await Promise.all([
-        import('./printer/LivePrintPlanController'),
-        import('./ui/preview/LiveTwinController'),
-        import('./printer/GcodeFileCache'),
-      ]);
-      let fileBlob: Blob | null = null;
-      if (demoModeActive && printerConnections.demoAdapter) {
-        const bytes = printerConnections.demoAdapter.gcodeBytes();
-        fileBlob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]);
-      } else {
+      const { openLiveTwinBundle } = await import('./ui/preview/LiveTwinController');
+      const { sharedGcodeFileCache } = await import('./printer/GcodeFileCache');
+      const fileBlob = await (async (): Promise<Blob> => {
+        if (demoModeActive && printerConnections.demoAdapter) {
+          const bytes = printerConnections.demoAdapter.gcodeBytes();
+          return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]);
+        }
         const { transport } = await connectConfiguredPrinter();
         const meta = await readPrinterFileMetadata(transport, filename).catch(() => undefined);
-        fileBlob =
+        const cached =
           meta?.sizeBytes !== undefined && meta?.modifiedMs !== undefined
             ? await sharedGcodeFileCache.getFresh(filename, meta.sizeBytes, meta.modifiedMs)
             : null;
-        if (!fileBlob) {
-          const bytes = await downloadPrinterFile(transport, filename);
-          fileBlob = new Blob([
-            bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-          ]);
-        }
-      }
-      liveTwinBlob = fileBlob;
-      liveTwinPlanCtrl ??= new LivePrintPlanController();
-      const planId = await liveTwinPlanCtrl.openPlan(fileBlob.size);
-      liveTwinPlanId = planId;
-      const chunkBytes = 256 * 1024;
-      for (let off = 0; off < fileBlob.size; off += chunkBytes) {
-        const slice = await fileBlob.slice(off, Math.min(fileBlob.size, off + chunkBytes)).arrayBuffer();
-        await liveTwinPlanCtrl.pushChunk(planId, new Uint8Array(slice), true);
-      }
-      const summary = await liveTwinPlanCtrl.finishPlan(planId);
-
-      liveTwinController ??= new LiveTwinController({
+        if (cached) return cached;
+        const bytes = await downloadPrinterFile(transport, filename);
+        return new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]);
+      })();
+      printerSession.setSubscriptionProfile?.('liveTwin');
+      const opened = await openLiveTwinBundle({
+        fileBlob,
+        existingPlanCtrl: liveTwinPlanCtrl,
+        existingController: liveTwinController,
         parent: workspace.getWorkspaceSceneGroup(),
-        planController: liveTwinPlanCtrl,
+        jobKey: demoModeActive ? '' : `${printerCfg.host.trim()}|${filename}|${fileBlob.size}`,
+        scale: workspace.getWorkspaceScale(),
         getCursorJson: () => printerSession.liveTwinCursor?.() ?? null,
-        readSlice: async (startByte, len) => {
-          if (!liveTwinBlob) return new ArrayBuffer(0);
-          return liveTwinBlob.slice(startByte, startByte + len).arrayBuffer();
-        },
-        getPaletteJson: () => {
-          const heads = printJobSnapshot?.heads ?? [];
-          const colors =
-            heads.length > 0
-              ? heads.map((h) => h.colorRgba ?? '#FF6B35')
-              : ['#FF6B35', '#3B9EFF', '#22C55E', '#EC4899'];
-          return JSON.stringify({
-            headColorsRgba: colors,
+        getPaletteJson: () =>
+          JSON.stringify({
+            headColorsRgba:
+              (printJobSnapshot?.heads?.length ?? 0) > 0
+                ? printJobSnapshot!.heads!.map((h) => h.colorRgba ?? '#FF6B35')
+                : ['#FF6B35', '#3B9EFF', '#22C55E', '#EC4899'],
             activeToolMap: printJobSnapshot?.activeToolMap ?? [],
-          });
-        },
+          }),
         getHeadTelemetry: () => {
           const heads = printJobSnapshot?.heads ?? [];
           const active = printJobSnapshot?.activePhysicalHead ?? 0;
-          const tempC = heads[active]?.actualC ?? printJobSnapshot?.extruder?.actualC ?? 0;
-          return { tempC, headCount: Math.max(1, heads.length), activeHead: active };
+          return {
+            tempC: heads[active]?.actualC ?? printJobSnapshot?.extruder?.actualC ?? 0,
+            headCount: Math.max(1, heads.length),
+            activeHead: active,
+          };
         },
-        onStateChange: (twinState) => {
-          uiState.update({ liveTwinActive: twinState.active });
-        },
+        onStateChange: (twinState) => uiState.update({ liveTwinActive: twinState.active }),
       });
-
-      printerSession.setSubscriptionProfile?.('liveTwin');
-      const jobKey = demoModeActive ? '' : `${printerCfg.host.trim()}|${filename}|${fileBlob.size}`;
-      await liveTwinController.open(planId, summary, jobKey, 135, 135, workspace.getWorkspaceScale());
+      liveTwinPlanCtrl = opened.planController;
+      liveTwinController = opened.controller;
+      liveTwinPlanId = opened.planId;
       workspace.setLiveTwinFrameHook(() => liveTwinController?.stepFrame());
       workspace.setStatus(t('app.main.liveTwinOpened', 'Opened Live 3D Print Twin.'));
     } catch (error) {
@@ -1895,15 +1873,8 @@ function setupDomUI(
       return;
     }
     try {
-      const { exportGrowthVideo, triggerGrowthVideoDownload } = await import('./ui/preview/ToolpathVideoExport');
-      const outcome = await exportGrowthVideo({
-        source: new Blob([gcode], { type: 'text/plain' }),
-        filenameBase: 'orcaxr_print',
-        onProgress: (_frac, msg) => {
-          workspace.setStatus(msg);
-        },
-      });
-      triggerGrowthVideoDownload(outcome);
+      const { exportAndDownloadGrowthVideo } = await import('./ui/preview/ToolpathVideoExport');
+      const outcome = await exportAndDownloadGrowthVideo(gcode, (msg) => workspace.setStatus(msg));
       workspace.setStatus(
         t('app.main.growthVideoSaved', 'Saved growth video ({filename}).', { filename: outcome.filename }),
       );

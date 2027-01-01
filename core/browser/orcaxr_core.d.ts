@@ -69,6 +69,19 @@ export class ShortTowerVerifier {
 }
 
 /**
+ * Pure streaming offline ribbon exporter for growth-video generation (Wave 5).
+ */
+export class TwinExporter {
+    free(): void;
+    [Symbol.dispose](): void;
+    close(): void;
+    finish(): number;
+    constructor(palette_json: string, max_segments: number);
+    push(bytes: Uint8Array): void;
+    takeChunk(chunk_index: number): Uint8Array | undefined;
+}
+
+/**
  * Windowed Live 3D Print Twin session bound to a shared `Arc<LivePrintPlan>`.
  */
 export class TwinSession {
@@ -98,6 +111,7 @@ export interface InitOutput {
     readonly __wbg_gcodesession_free: (a: number, b: number) => void;
     readonly __wbg_liveprintplan_free: (a: number, b: number) => void;
     readonly __wbg_shorttowerverifier_free: (a: number, b: number) => void;
+    readonly __wbg_twinexporter_free: (a: number, b: number) => void;
     readonly __wbg_twinsession_free: (a: number, b: number) => void;
     readonly core_info: () => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
@@ -124,6 +138,11 @@ export interface InitOutput {
     readonly shorttowerverifier_finish: (a: number) => [number, number, number, number];
     readonly shorttowerverifier_new: (a: number, b: number) => [number, number, number];
     readonly shorttowerverifier_pushUtf8: (a: number, b: number, c: number) => [number, number];
+    readonly twinexporter_close: (a: number) => void;
+    readonly twinexporter_finish: (a: number) => [number, number, number];
+    readonly twinexporter_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly twinexporter_push: (a: number, b: number, c: number) => [number, number];
+    readonly twinexporter_takeChunk: (a: number, b: number) => [number, number, number, number];
     readonly twinsession_advance: (a: number, b: number, c: number) => [number, number, number, number];
     readonly twinsession_close: (a: number) => void;
     readonly twinsession_fromPlan: (a: number, b: number, c: number) => [number, number, number];

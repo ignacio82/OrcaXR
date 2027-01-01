@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_demoprinter_free: (a: number, b: number) => void;
 export const __wbg_holdtoconfirm_free: (a: number, b: number) => void;
 export const __wbg_moonrakertransport_free: (a: number, b: number) => void;
 export const __wbg_printersession_free: (a: number, b: number) => void;
@@ -28,6 +29,12 @@ export const console_recent: (a: number, b: number) => [number, number, number, 
 export const core_info: () => [number, number];
 export const credentials_load: (a: number, b: number) => [number, number, number, number];
 export const credentials_save: (a: number, b: number) => [number, number, number, number];
+export const demoprinter_cameraJpeg: (a: number) => [number, number];
+export const demoprinter_gcodeBytes: (a: number) => [number, number];
+export const demoprinter_http: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+export const demoprinter_new: () => number;
+export const demoprinter_tick: (a: number, b: number) => [number, number];
+export const demoprinter_wsSend: (a: number, b: number, c: number) => [number, number];
 export const describe_transport_failure: (a: number, b: number) => [number, number, number, number];
 export const evaluate: (a: number, b: number) => [number, number];
 export const evaluate_spoolman: (a: number, b: number) => [number, number, number, number];

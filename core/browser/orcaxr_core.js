@@ -434,6 +434,78 @@ export class ShortTowerVerifier {
 if (Symbol.dispose) ShortTowerVerifier.prototype[Symbol.dispose] = ShortTowerVerifier.prototype.free;
 
 /**
+ * Pure streaming offline ribbon exporter for growth-video generation (Wave 5).
+ */
+export class TwinExporter {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        TwinExporterFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_twinexporter_free(ptr, 0);
+    }
+    close() {
+        wasm.twinexporter_close(this.__wbg_ptr);
+    }
+    /**
+     * @returns {number}
+     */
+    finish() {
+        const ret = wasm.twinexporter_finish(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+    /**
+     * @param {string} palette_json
+     * @param {number} max_segments
+     */
+    constructor(palette_json, max_segments) {
+        const ptr0 = passStringToWasm0(palette_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.twinexporter_new(ptr0, len0, max_segments);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        TwinExporterFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {Uint8Array} bytes
+     */
+    push(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.twinexporter_push(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {number} chunk_index
+     * @returns {Uint8Array | undefined}
+     */
+    takeChunk(chunk_index) {
+        const ret = wasm.twinexporter_takeChunk(this.__wbg_ptr, chunk_index);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+}
+if (Symbol.dispose) TwinExporter.prototype[Symbol.dispose] = TwinExporter.prototype.free;
+
+/**
  * Windowed Live 3D Print Twin session bound to a shared `Arc<LivePrintPlan>`.
  */
 export class TwinSession {
@@ -667,6 +739,9 @@ const LivePrintPlanFinalization = (typeof FinalizationRegistry === 'undefined')
 const ShortTowerVerifierFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_shorttowerverifier_free(ptr, 1));
+const TwinExporterFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_twinexporter_free(ptr, 1));
 const TwinSessionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_twinsession_free(ptr, 1));

@@ -22,7 +22,7 @@ import type {
 import { SharedPrinterSession } from './SharedPrinterSession';
 import type { PrintWorkflow as PrintWorkflowApi, PrintWorkflowDependencies } from './PrintWorkflowController';
 import { SharedPrintWorkflow } from './SharedPrintWorkflow';
-import type { RustDemoPrinterHandle } from './DemoMoonrakerAdapter';
+import { DemoMoonrakerAdapter, type RustDemoPrinterHandle } from './DemoMoonrakerAdapter';
 
 /** Makes connections that run on the loaded core. */
 export type SharedConnectionFactory = (
@@ -37,6 +37,10 @@ export interface SharedPrinterRuntime {
   workflow(dependencies: PrintWorkflowDependencies): PrintWorkflowApi;
   evaluateAlert(requestJson: string): string;
   createDemoPrinter(): RustDemoPrinterHandle;
+  createDemoConnection(
+    config: MoonrakerTransportConfig,
+    dependencies?: MoonrakerTransportDependencies,
+  ): { readonly adapter: DemoMoonrakerAdapter; readonly connection: MoonrakerConnection };
 }
 
 const PRINTER = { maxBytes: 3 * 1024 * 1024, component: 'printer' } as const;
@@ -73,6 +77,18 @@ export async function loadPrinterCore(
         throw new Error('DemoPrinter is unavailable in this printer core build.');
       }
       return new DemoPrinterCtor();
+    },
+    createDemoConnection: (config, dependencies) => {
+      if (typeof DemoPrinterCtor !== 'function') {
+        throw new Error('DemoPrinter is unavailable in this printer core build.');
+      }
+      const adapter = new DemoMoonrakerAdapter(new DemoPrinterCtor());
+      const connection = new SharedMoonrakerTransport(
+        core,
+        adapter.rewriteConfig(config),
+        adapter.dependencies(dependencies),
+      );
+      return { adapter, connection };
     },
   };
 }
