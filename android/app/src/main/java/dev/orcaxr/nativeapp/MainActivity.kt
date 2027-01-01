@@ -255,6 +255,18 @@ class MainActivity : ComponentActivity() {
             device.openLiveTwin()
             return
         }
+        if (id == "printer_try_demo") {
+            area = R.string.nav_device
+            device.toggleDemoMode()
+            return
+        }
+        if (AppActions.needsPreview(id)) {
+            if (id == "preview_export_growth_video") {
+                area = R.string.nav_preview
+                preview.exportGrowthVideo()
+            }
+            return
+        }
         if (id == "printer_preview_stored_file") {
             area = R.string.nav_device
             val selected = device.files.selected?.path?.let { units -> String(CharArray(units.size) { units[it].toChar() }) }
@@ -333,7 +345,7 @@ class MainActivity : ComponentActivity() {
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
         if (action.id == "printer_toggle_follow") {
-            val enabled = device.state.connected && device.state.activeId != null
+            val enabled = device.state.connected && device.state.activeId != null && !device.state.demoMode
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
         }
         if (action.id == "printer_open_live_twin") {
@@ -342,6 +354,16 @@ class MainActivity : ComponentActivity() {
                 jobState == dev.orcaxr.core.ProjectIntents.PrintJobState.Paused
             val enabled = device.state.connected && activePrint && !device.liveTwin.active
             return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
+        if (action.id == "printer_try_demo") {
+            return action.copy(enabled = true, reason = null)
+        }
+        if (action.id == "preview_export_growth_video") {
+            val enabled = preview.state.toolpath != null && !preview.state.videoExporting
+            return action.copy(enabled = enabled, reason = if (enabled) null else action.reason)
+        }
+        if (action.id == "send_to_printer" && device.state.demoMode) {
+            return action.copy(enabled = false, reason = "Disabled in Demo U1 mode.")
         }
         if (action.id == "view_perspective_toggle" || action.id == "view_auto_perspective") {
             return action.copy(enabled = project.view.ready, reason = null)

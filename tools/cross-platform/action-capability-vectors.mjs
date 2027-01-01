@@ -113,6 +113,7 @@ for (const job of [
     hasCavityLed: job === "printing" || job === "standby",
     hasPauseAtLayer: job === "printing" || job === "paused",
     liveTwinActive: job === "printing",
+    demoMode: job === "paused",
   });
 state("optional-flags-absent", {
   modelCount: 1,
@@ -188,6 +189,7 @@ for (let i = 0; i < 64; i += 1)
     hasCavityLed: flag(),
     hasPauseAtLayer: flag(),
     liveTwinActive: flag(),
+    demoMode: flag(),
     ...(random() < 0.3
       ? {
           initialization: initialization(

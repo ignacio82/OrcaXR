@@ -1449,3 +1449,43 @@ pub fn printer_evaluate_alert(request: &str) -> Result<String, JsValue> {
         wire::encode_print_alert_evaluate_reply,
     )
 }
+
+/// Pure procedural offline Snapmaker U1 simulator (`demo://u1`, Wave 5).
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct DemoPrinter {
+    inner: orcaxr_printer::demo::DemoPrinter,
+}
+
+#[wasm_bindgen]
+impl DemoPrinter {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self {
+            inner: orcaxr_printer::demo::DemoPrinter::new(),
+        }
+    }
+
+    pub fn http(&mut self, method: &str, path: &str, body: &str) -> String {
+        self.inner.http(method, path, body)
+    }
+
+    #[wasm_bindgen(js_name = cameraJpeg)]
+    pub fn camera_jpeg(&self) -> Vec<u8> {
+        self.inner.camera_jpeg()
+    }
+
+    #[wasm_bindgen(js_name = wsSend)]
+    pub fn ws_send(&mut self, frame_json: &str) -> String {
+        self.inner.ws_send(frame_json)
+    }
+
+    pub fn tick(&mut self, now_ms: f64) -> String {
+        self.inner.tick(now_ms)
+    }
+
+    #[wasm_bindgen(js_name = gcodeBytes)]
+    pub fn gcode_bytes(&self) -> Vec<u8> {
+        self.inner.gcode_bytes()
+    }
+}

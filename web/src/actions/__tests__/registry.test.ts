@@ -48,6 +48,7 @@ const baseState: UiStateShape = {
   hasCavityLed: false,
   hasPauseAtLayer: false,
   liveTwinActive: false,
+  demoMode: false,
 };
 
 test('catalog builds without duplicate ids', () => {

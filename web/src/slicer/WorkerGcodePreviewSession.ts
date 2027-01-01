@@ -93,7 +93,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
     const session = new WorkerGcodePreviewSession(source, signal, options);
     try {
       await session.enqueue({
-        version: 4,
+        version: 5,
         id: ++session.sequence,
         type: 'open',
         adapter: session.adapter,
@@ -152,7 +152,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
         ...patch,
         moveVisibility: { ...previous.patch.moveVisibility, ...patch.moveVisibility },
       };
-    await this.enqueue({ version: 4, id: ++this.sequence, type: 'view', patch });
+    await this.enqueue({ version: 5, id: ++this.sequence, type: 'view', patch });
     return this.getView();
   }
   dispose(): void {
@@ -191,7 +191,7 @@ export class WorkerGcodePreviewSession implements GcodePreviewSessionPort {
     const pending = this.active;
     if (
       !pending ||
-      response?.version !== 4 ||
+      response?.version !== 5 ||
       response.id !== pending.request.id ||
       (response.type !== 'ready' && response.type !== 'error')
     ) {

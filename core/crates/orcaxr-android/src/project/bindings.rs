@@ -2941,6 +2941,40 @@ export! {
 }
 
 export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoCreate, printer_demo_create, jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoHttp, printer_demo_http, jstring,
+    handle: jlong,
+    method: JString<'local>,
+    path: JString<'local>,
+    body: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoCameraJpeg, printer_demo_camera_jpeg, jbyteArray,
+    handle: jlong,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoWsSend, printer_demo_ws_send, jstring,
+    handle: jlong,
+    frame_json: JString<'local>,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoTick, printer_demo_tick, jstring,
+    handle: jlong,
+    now_ms: jdouble,
+}
+
+export! {
+    Java_dev_orcaxr_core_NativeProject_printerDemoGcodeBytes, printer_demo_gcode_bytes, jbyteArray,
+    handle: jlong,
+}
+
+export! {
     Java_dev_orcaxr_core_NativeProject_close, close, (),
     handle: jlong,
 }

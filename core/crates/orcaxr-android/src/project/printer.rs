@@ -1727,3 +1727,57 @@ pub(super) fn printer_evaluate_alert(
         wire::encode_print_alert_evaluate_reply,
     )
 }
+
+pub(super) fn printer_demo_create(_env: &mut JNIEnv<'_>) -> Result<jlong> {
+    let reserved = registry().reserve(false)?;
+    reserved.insert(Record::DemoPrinter(Box::new(
+        orcaxr_printer::demo::DemoPrinter::new(),
+    )))
+}
+
+pub(super) fn printer_demo_http(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    method: JString<'_>,
+    path: JString<'_>,
+    body: JString<'_>,
+) -> Result<jstring> {
+    let method = intent_text(env, &method)?;
+    let path = intent_text(env, &path)?;
+    let body = printer_text(env, &body)?;
+    let reply = with_demo_printer(handle, |d| Ok(d.http(&method, &path, &body)))?;
+    string(env, reply)
+}
+
+pub(super) fn printer_demo_camera_jpeg(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jbyteArray> {
+    let bytes = with_demo_printer(handle, |d| Ok(d.camera_jpeg()))?;
+    env.byte_array_from_slice(&bytes)
+        .map(|arr| arr.into_raw())
+        .map_err(|_| "core_failure")
+}
+
+pub(super) fn printer_demo_ws_send(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    frame_json: JString<'_>,
+) -> Result<jstring> {
+    let frame = printer_text(env, &frame_json)?;
+    let reply = with_demo_printer(handle, |d| Ok(d.ws_send(&frame)))?;
+    string(env, reply)
+}
+
+pub(super) fn printer_demo_tick(
+    env: &mut JNIEnv<'_>,
+    handle: jlong,
+    now_ms: f64,
+) -> Result<jstring> {
+    let reply = with_demo_printer(handle, |d| Ok(d.tick(now_ms)))?;
+    string(env, reply)
+}
+
+pub(super) fn printer_demo_gcode_bytes(env: &mut JNIEnv<'_>, handle: jlong) -> Result<jbyteArray> {
+    let bytes = with_demo_printer(handle, |d| Ok(d.gcode_bytes()))?;
+    env.byte_array_from_slice(&bytes)
+        .map(|arr| arr.into_raw())
+        .map_err(|_| "core_failure")
+}

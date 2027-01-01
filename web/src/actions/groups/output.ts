@@ -54,6 +54,17 @@ export const outputActions: Action[] = [
     },
   },
   {
+    id: 'preview_export_growth_video',
+    label: 'Export Growth Video',
+    icon: 'webcam',
+    group: 'output',
+    disclosure: 'menu',
+    menuSection: 'tools',
+    hint: 'Render an animated offscreen toolpath growth video of the current preview',
+    xrUnsupportedReason: 'Growth video export is available on 2D desktop and Android surfaces.',
+    run: (ctx) => ctx.exportGrowthVideo(),
+  },
+  {
     id: 'send_to_printer',
     label: 'Send to Printer',
     icon: 'printer_send',
@@ -61,6 +72,7 @@ export const outputActions: Action[] = [
     disclosure: 'menu',
     menuSection: 'tools',
     hint: 'Upload the sliced G-code to a Moonraker printer, and start it only when you confirm',
+    isEnabled: (s) => !s.demoMode,
     run: (ctx) => ctx.sendToPrinter(),
   },
 ];

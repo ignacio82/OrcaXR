@@ -2356,6 +2356,36 @@
     "action_hint_printer_open_live_twin": {
       "key": "action.printer_open_live_twin.hint"
     },
+    "action_preview_export_growth_video": {
+      "key": "action.preview_export_growth_video.label"
+    },
+    "action_hint_preview_export_growth_video": {
+      "key": "action.preview_export_growth_video.hint"
+    },
+    "action_printer_try_demo": {
+      "key": "action.printer_try_demo.label"
+    },
+    "action_hint_printer_try_demo": {
+      "key": "action.printer_try_demo.hint"
+    },
+    "demo_mode_banner": {
+      "key": "ui.printerStatusBar.demoBanner"
+    },
+    "demo_mode_exit": {
+      "key": "ui.printerStatusBar.exitDemo"
+    },
+    "demo_mode_try": {
+      "key": "action.printer_try_demo.label"
+    },
+    "video_export_failed": {
+      "key": "app.main.growthVideoFailed",
+      "arguments": [
+        "reason"
+      ]
+    },
+    "video_export_no_source": {
+      "key": "app.main.growthVideoNoSource"
+    },
     "send_assign_heads_title": {
       "key": "ui.printSubmissionDialog.assignHeads"
     },
@@ -4024,6 +4054,10 @@
     "live_twin_file_read_error",
     "live_twin_live_layer",
     "live_twin_piece_excluded_at",
+    "video_export_exporting",
+    "video_export_cancel",
+    "video_export_saved",
+    "video_export_share",
     "send_live_preparing",
     "send_live_connecting",
     "send_live_heating",

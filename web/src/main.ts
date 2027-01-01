@@ -519,7 +519,18 @@ function setupDomUI(
     btnPrinterSend.dataset.sendBusy = String(busy);
   };
 
+  let demoModeActive = false;
+  let refreshPrinterStatusBar: (() => void) | null = null;
   const configuredPrinterTransport = (): MoonrakerConnection => {
+    if (demoModeActive) {
+      return printerSession.select({
+        id: 'demo://u1',
+        name: 'Demo Snapmaker U1 (Simulated)',
+        endpoint: 'demo://u1',
+        port: 1,
+        enableExtendedCapabilities: true,
+      });
+    }
     const endpoint = printerCfg.host.trim();
     if (!endpoint) throw new MoonrakerTransportError('invalid_endpoint', 'connect');
     return printerSession.select({
@@ -1774,15 +1785,23 @@ function setupDomUI(
         import('./ui/preview/LiveTwinController'),
         import('./printer/GcodeFileCache'),
       ]);
-      const { transport } = await connectConfiguredPrinter();
-      const meta = await readPrinterFileMetadata(transport, filename).catch(() => undefined);
-      let fileBlob: Blob | null =
-        meta?.sizeBytes !== undefined && meta?.modifiedMs !== undefined
-          ? await sharedGcodeFileCache.getFresh(filename, meta.sizeBytes, meta.modifiedMs)
-          : null;
-      if (!fileBlob) {
-        const bytes = await downloadPrinterFile(transport, filename);
+      let fileBlob: Blob | null = null;
+      if (demoModeActive && printerConnections.demoAdapter) {
+        const bytes = printerConnections.demoAdapter.gcodeBytes();
         fileBlob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer]);
+      } else {
+        const { transport } = await connectConfiguredPrinter();
+        const meta = await readPrinterFileMetadata(transport, filename).catch(() => undefined);
+        fileBlob =
+          meta?.sizeBytes !== undefined && meta?.modifiedMs !== undefined
+            ? await sharedGcodeFileCache.getFresh(filename, meta.sizeBytes, meta.modifiedMs)
+            : null;
+        if (!fileBlob) {
+          const bytes = await downloadPrinterFile(transport, filename);
+          fileBlob = new Blob([
+            bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+          ]);
+        }
       }
       liveTwinBlob = fileBlob;
       liveTwinPlanCtrl ??= new LivePrintPlanController();
@@ -1826,13 +1845,74 @@ function setupDomUI(
       });
 
       printerSession.setSubscriptionProfile?.('liveTwin');
-      const jobKey = `${printerCfg.host.trim()}|${filename}|${fileBlob.size}`;
+      const jobKey = demoModeActive ? '' : `${printerCfg.host.trim()}|${filename}|${fileBlob.size}`;
       await liveTwinController.open(planId, summary, jobKey, 135, 135, workspace.getWorkspaceScale());
       workspace.setLiveTwinFrameHook(() => liveTwinController?.stepFrame());
       workspace.setStatus(t('app.main.liveTwinOpened', 'Opened Live 3D Print Twin.'));
     } catch (error) {
       await closeWebLiveTwin();
       workspace.setStatus((error as Error).message);
+    }
+  });
+
+  surfaces.bind(workspace, 'onReadDemoMode', () => demoModeActive);
+
+  surfaces.bind(workspace, 'onToggleDemoPrinter', async () => {
+    if (demoModeActive) {
+      await closeWebLiveTwin();
+      demoModeActive = false;
+      webFollowPrintActive = false;
+      uiState.update({ demoMode: false });
+      printerSession.clear();
+      printerConnections.disposeDemoAdapter();
+      refreshPrinterStatusBar?.();
+      workspace.setStatus(t('app.main.demoModeExited', 'Exited Demo U1 mode.'));
+      return;
+    }
+    try {
+      await closeWebLiveTwin();
+      await printerConnections.prepare();
+      demoModeActive = true;
+      webFollowPrintActive = false;
+      uiState.update({ demoMode: true });
+      await connectConfiguredPrinter();
+      refreshPrinterStatusBar?.();
+      workspace.setStatus(t('app.main.demoModeStarted', 'Connected to DEMO MODE (Simulated U1).'));
+    } catch (error) {
+      demoModeActive = false;
+      uiState.update({ demoMode: false });
+      printerConnections.disposeDemoAdapter();
+      workspace.setStatus((error as Error).message);
+    }
+  });
+
+  surfaces.bind(workspace, 'onExportGrowthVideo', async () => {
+    const gcode = workspace.getLastGcode();
+    if (!gcode) {
+      workspace.setStatus(
+        t('app.main.growthVideoNoSource', 'Slice a plate or open a G-code file before exporting a growth video.'),
+      );
+      return;
+    }
+    try {
+      const { exportGrowthVideo, triggerGrowthVideoDownload } = await import('./ui/preview/ToolpathVideoExport');
+      const outcome = await exportGrowthVideo({
+        source: new Blob([gcode], { type: 'text/plain' }),
+        filenameBase: 'orcaxr_print',
+        onProgress: (_frac, msg) => {
+          workspace.setStatus(msg);
+        },
+      });
+      triggerGrowthVideoDownload(outcome);
+      workspace.setStatus(
+        t('app.main.growthVideoSaved', 'Saved growth video ({filename}).', { filename: outcome.filename }),
+      );
+    } catch (error) {
+      workspace.setStatus(
+        t('app.main.growthVideoFailed', 'Growth video export failed: {reason}', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
     }
   });
 
@@ -1940,6 +2020,7 @@ function setupDomUI(
       notifyStatusBar();
     });
 
+    refreshPrinterStatusBar = notifyStatusBar;
     const statusBar = new PrinterStatusBar(printerStatusHost, {
       getSummary: () => {
         const summary = livePrinterStatus();
@@ -1979,6 +2060,10 @@ function setupDomUI(
         printerDrawer?.toggle();
       },
       isDrawerOpen: () => printerDrawer?.isOpen() ?? false,
+      isDemoMode: () => demoModeActive,
+      onExitDemo: async () => {
+        await workspace.toggleDemoPrinter();
+      },
       getFinishTimeText: () =>
         printJobSnapshot
           ? formatPrintFinishTime(
@@ -3715,6 +3800,10 @@ function setupDomUI(
         const invoked = await registry.invoke('view_open_gcode', 'dom-menu', actionCtx, uiState.get());
         if (!invoked) throw new Error('Opening a G-code file is unavailable.');
       },
+      onExportGrowthVideo: async () => {
+        const invoked = await registry.invoke('preview_export_growth_video', 'dom-inspector', actionCtx, uiState.get());
+        if (!invoked) throw new Error('Growth video export is unavailable.');
+      },
       getAuthorableEvents: () =>
         workspace
           .getLayerEventCapabilities()
@@ -5174,6 +5263,7 @@ function setupDomUI(
               : {}),
             fgsMode: webFollowPrintActive ? 'monitoring' : 'idle',
             liveTwinMode: liveTwinController?.getStatus().mode ?? 'off',
+            demoMode: demoModeActive,
           };
         })(),
         capabilities: diagnosticsCapabilities(registry.all()),

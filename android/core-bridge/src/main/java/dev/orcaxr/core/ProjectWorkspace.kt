@@ -260,7 +260,7 @@ class ProjectWorkspace(
             ProjectIntents.OptionalStartupSnapshot.Absent(ProjectIntents.Empty), ProjectIntents.WorkspaceMode.Prepare,
             simplifyPreviewing = previewing, calibrationSessionOpen = false, projectionHealthy = true, hasClipboard = clipboard,
             isSlicing = false, gcodeReady = false, preflightBlocked = false, printerJobState = ProjectIntents.PrinterJobUiState.Disconnected,
-            hasCavityLed = false, hasPauseAtLayer = false, liveTwinActive = false,
+            hasCavityLed = false, hasPauseAtLayer = false, liveTwinActive = false, demoMode = false,
         )
         private const val MAX_PLATES = 4096L
         /** The browser's capture timing: 5 s after the latest edit, at most 30 s after the first unsaved one. */
@@ -1064,7 +1064,7 @@ class ProjectWorkspace(
             ProjectIntents.OptionalStartupSnapshot.Absent(ProjectIntents.Empty), ProjectIntents.WorkspaceMode.Prepare,
             simplifyPreviewing = simplifyPreview != null, calibrationSessionOpen = false, projectionHealthy = true, hasClipboard = clipboard != null,
             isSlicing = slicing, gcodeReady = gcodeReady, preflightBlocked = block, printerJobState = ProjectIntents.PrinterJobUiState.Disconnected,
-            hasCavityLed = false, hasPauseAtLayer = false, liveTwinActive = false,
+            hasCavityLed = false, hasPauseAtLayer = false, liveTwinActive = false, demoMode = false,
         )
         // Where the browser offers each: Slice, Cancel Slice and Download on its toolbar, Slice All Plates and the exports in its menu.
         listOf(

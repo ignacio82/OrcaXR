@@ -20,7 +20,9 @@ import dev.orcaxr.core.GcodeSession
 import dev.orcaxr.core.GcodeViewLayout
 import dev.orcaxr.core.GcodeViewPacket
 import dev.orcaxr.core.ProjectRevision
+import dev.orcaxr.core.TwinExporterClient
 import dev.orcaxr.core.WaveScanReport
+import dev.orcaxr.nativeapp.R
 import dev.orcaxr.nativeapp.prepare.PrepareWords
 import dev.orcaxr.renderer.GcodeIndexEntry
 import dev.orcaxr.renderer.GcodeMoveFilter
@@ -28,11 +30,16 @@ import dev.orcaxr.renderer.GcodePreviewIndex
 import dev.orcaxr.renderer.GcodePreviewPlan
 import dev.orcaxr.renderer.GcodeWindow
 import dev.orcaxr.renderer.ToolpathGeometry
+import dev.orcaxr.renderer.VideoExportInput
+import dev.orcaxr.renderer.VideoExportResult
+import dev.orcaxr.renderer.filament.ToolpathVideoExporter
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,6 +99,12 @@ data class PreviewState(
     val slice: ProjectRevision? = null,
     /** The slice shown was withdrawn: the project changed after it was sliced ([PreviewCurrency]). The next source read replaces it. */
     val withdrawn: Boolean = false,
+    /** True while an offscreen growth-video export is rendering in the background. */
+    val videoExporting: Boolean = false,
+    /** Normalized `[0, 1]` progress of the active growth-video export. */
+    val videoExportProgress: Float = 0f,
+    /** MediaStore content URI string of the most recently saved growth video, ready for Share Sheet. */
+    val videoExportSavedUri: String? = null,
 )
 
 /**
@@ -128,6 +141,9 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
     private var waveScan: WaveScanReport? = null
     private var name: String? = null
     private var generation = 0L
+    private var lastSourceOpener: (() -> InputStream)? = null
+    private val videoExportCancelled = AtomicBoolean(false)
+    private val videoExportExecutor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "gcode-video-export") }
     /** The shown slice's project state, the latest one the project reported, and whether a slice was withdrawn. */
     private val currency = PreviewCurrency()
 
@@ -338,6 +354,7 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
                 }
                 session = opened
                 name = shown
+                lastSourceOpener = document.open
                 currency.shown(slice)
                 generation++
             } catch (failure: Throwable) {
@@ -558,11 +575,110 @@ class PreviewModel(application: Application) : AndroidViewModel(application) {
     /** "Previous moves" (-1) or "Next moves" (1): the adjacent bounded window of a print too large to load at once. */
     fun step(direction: Int) = change { it.step(direction) }
 
+    /**
+     * Streams the currently opened preview G-code directly into `TwinExporterClient`
+     * and renders an offscreen 30 fps portrait MP4 via [ToolpathVideoExporter]
+     * without touching SAF or duplicating the G-code file in JVM heap.
+     */
+    fun exportGrowthVideo(
+        paletteJson: String = "{}",
+        onStage: (String) -> Unit = {},
+    ) {
+        if (state.videoExporting) return
+        val opener = lastSourceOpener
+        val displayName = name ?: state.source
+        if (opener == null || displayName.isNullOrBlank()) {
+            message = getApplication<Application>().getString(R.string.video_export_no_source)
+            return
+        }
+        videoExportCancelled.set(false)
+        main.post {
+            state = state.copy(videoExporting = true, videoExportProgress = 0f, videoExportSavedUri = null)
+        }
+        videoExportExecutor.execute {
+            val chunks = ArrayList<ByteBuffer>()
+            try {
+                onStage("stream_gcode")
+                TwinExporterClient(paletteJson = paletteJson).use { exporter ->
+                    val buf = ByteArray(READ_CHUNK)
+                    opener().use { input ->
+                        while (!videoExportCancelled.get()) {
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            if (read > 0) exporter.push(buf, read)
+                        }
+                    }
+                    if (videoExportCancelled.get()) {
+                        main.post { state = state.copy(videoExporting = false, videoExportProgress = 0f) }
+                        return@execute
+                    }
+                    val count = exporter.finish()
+                    for (i in 0 until count) {
+                        if (videoExportCancelled.get()) break
+                        val pkt = exporter.takeChunk(i) ?: break
+                        chunks.add(pkt)
+                    }
+                }
+                if (videoExportCancelled.get()) {
+                    main.post { state = state.copy(videoExporting = false, videoExportProgress = 0f) }
+                    return@execute
+                }
+                val exporterApi = ToolpathVideoExporter(getApplication())
+                val outcome = exporterApi.export(
+                    input = VideoExportInput(displayName = displayName, chunks = chunks),
+                    onProgress = { frac ->
+                        main.post { state = state.copy(videoExportProgress = frac.coerceIn(0f, 1f)) }
+                    },
+                    isCancelled = { videoExportCancelled.get() },
+                    onStage = onStage,
+                )
+                main.post {
+                    when (outcome) {
+                        is VideoExportResult.Saved -> {
+                            state = state.copy(
+                                videoExporting = false,
+                                videoExportProgress = 1f,
+                                videoExportSavedUri = outcome.uriString,
+                            )
+                            message = getApplication<Application>().getString(R.string.video_export_saved)
+                        }
+                        VideoExportResult.Cancelled -> {
+                            state = state.copy(videoExporting = false, videoExportProgress = 0f)
+                        }
+                        is VideoExportResult.Failed -> {
+                            state = state.copy(videoExporting = false, videoExportProgress = 0f)
+                            message = getApplication<Application>().getString(R.string.video_export_failed, outcome.reason)
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                main.post {
+                    state = state.copy(videoExporting = false, videoExportProgress = 0f)
+                    message = getApplication<Application>().getString(
+                        R.string.video_export_failed,
+                        t.message ?: t.javaClass.simpleName,
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelGrowthVideoExport() {
+        videoExportCancelled.set(true)
+    }
+
+    fun clearSavedGrowthVideo() {
+        state = state.copy(videoExportSavedUri = null)
+    }
+
     override fun onCleared() {
+        videoExportCancelled.set(true)
+        videoExportExecutor.shutdownNow()
         worker.execute {
             session?.close()
             session = null
             model = null
+            lastSourceOpener = null
         }
         worker.shutdown()
     }

@@ -94,7 +94,7 @@ fun SpatialPrinterMonitor(
                 ) {
                     IconButton(
                         onClick = { model.toggleFollowPrint(useBackgroundFgs = false) },
-                        enabled = state.connected,
+                        enabled = state.connected && !state.demoMode,
                         modifier = Modifier.size(XrSpatialTokens.MinTouchTarget),
                     ) {
                         Icon(
@@ -126,6 +126,29 @@ fun SpatialPrinterMonitor(
                             contentDescription = stringResource(R.string.xr_printer_monitor_close),
                             tint = XrSpatialTokens.ColorTextMuted,
                         )
+                    }
+                }
+            }
+
+            if (state.demoMode) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.demo_mode_banner),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        androidx.compose.material3.FilledTonalButton(onClick = { model.exitDemoMode() }) {
+                            Text(stringResource(R.string.demo_mode_exit))
+                        }
                     }
                 }
             }

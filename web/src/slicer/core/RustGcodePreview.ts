@@ -40,6 +40,14 @@ export interface RustTwinSessionHandle {
   free?(): void;
 }
 
+export interface RustTwinExporterHandle {
+  push(bytes: Uint8Array): void;
+  finish(): number;
+  takeChunk(chunkIndex: number): Uint8Array | undefined;
+  close(): void;
+  free?(): void;
+}
+
 let coreInitPromise: Promise<void> | undefined;
 
 export async function ensureRustCoreReady(): Promise<void> {
@@ -75,6 +83,20 @@ export async function createRustTwinSession(
   ).TwinSession;
   if (!Ctor?.fromPlan) throw new Error('TwinSession is unavailable in this core WASM build.');
   return Ctor.fromPlan(plan, paletteJson);
+}
+
+export async function createRustTwinExporter(
+  paletteJson: string,
+  maxSegments: number,
+): Promise<RustTwinExporterHandle> {
+  await ensureRustCoreReady();
+  const Ctor = (
+    coreModule as unknown as {
+      TwinExporter?: new (paletteJson: string, maxSegments: number) => RustTwinExporterHandle;
+    }
+  ).TwinExporter;
+  if (!Ctor) throw new Error('TwinExporter is unavailable in this core WASM build.');
+  return new Ctor(paletteJson, maxSegments);
 }
 
 /** The preview over the shared core, and what the artifact states about

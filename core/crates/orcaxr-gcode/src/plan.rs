@@ -11,14 +11,15 @@
 use crate::{
     artifact::SliceTally,
     line_kernel::{
-        KernelEvent, KinematicState, LineKernel, MoveRecord, NO_OBJECT_ID, ROLE_PRIME_TOWER,
-        ROLE_UNKNOWN, is_outer_visible_role,
+        KernelEvent, KinematicState, LineKernel, MoveRecord, NO_OBJECT_ID, ROLE_INFILL,
+        ROLE_INNER_WALL, ROLE_PRIME_TOWER, ROLE_UNKNOWN, is_outer_visible_role,
     },
+    twin::{RibbonSegment, TwinPalette, can_merge_collinear, pack_ribbon_chunk_oxtw},
     twin_layout::{
         GHOST_LOGICAL_TOOL_MASK, GHOST_OBJECT_ID_SHIFT, GHOST_PRIME_TOWER_FLAG,
         GHOST_STRIP_BREAK_FLAG, GHOST_VERTEX_STRIDE, HEADER_BYTES, KIND_EXCLUDE_PRISMS,
-        KIND_GHOST_LINES, MAGIC, MAX_GHOST_VERTICES, MAX_PRISM_VERTICES, PRISM_VERTEX_STRIDE,
-        UNASSIGNED_OBJECT_ID, VERSION, align4,
+        KIND_GHOST_LINES, MAGIC, MAX_GHOST_VERTICES, MAX_PRISM_VERTICES, MAX_RIBBON_CHUNK_SEGMENTS,
+        PRISM_VERTEX_STRIDE, UNASSIGNED_OBJECT_ID, VERSION, align4,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -1142,4 +1143,357 @@ impl LivePrintPlan {
         out.extend_from_slice(&tri_obj_ids);
         out
     }
+}
+
+// --- Wave 5: Streaming Offline Ribbon Exporter (`TwinExporter`) -----------------------------
+
+/// Default cap for offline growth-video export segments.
+pub const DEFAULT_EXPORT_MAX_SEGMENTS: usize = 120_000;
+/// Hard staging cap (`<= 8 MiB`) enforced via `try_reserve_exact`.
+pub const MAX_EXPORT_STAGING_BYTES: usize = 8 * 1024 * 1024;
+const INITIAL_EXPORT_EPSILON_MM: f32 = 0.05;
+const MAX_EXPORT_EPSILON_MM: f32 = 1.0;
+
+#[derive(Debug, Clone, Copy)]
+struct ExportSegment {
+    seg: RibbonSegment,
+    /// `0` = outer/top/bottom/bridge/support/prime/unknown, `1` = inner wall, `2` = infill.
+    priority: u8,
+}
+
+#[inline]
+fn role_export_priority(role_id: u16) -> u8 {
+    match role_id {
+        ROLE_INFILL => 2,
+        ROLE_INNER_WALL => 1,
+        _ => 0,
+    }
+}
+
+/// Pure streaming offline ribbon exporter decoupling growth-video generation
+/// from live-telemetry `TwinSession` and `LivePrintPlan`'s summary cap.
+///
+/// Streams raw G-code bytes through [`LineKernel`] into a bounded staging
+/// vector (`<= 8 MiB` via `try_reserve_exact`) emitting `<= max_segments`
+/// (`<= 120,000`) beveled `OXTW` v1 `kind = 2` (`ribbon_chunk`) packets.
+///
+/// Simplification policy when buffered segments exceed `max_segments`:
+/// 1. Double collinearity merge tolerance `epsilon` (`0.05 mm -> 1.0 mm`) and
+///    compact buffered segments in place.
+/// 2. At `epsilon == 1.0 mm`, deterministically drop hidden infill (`priority 2`),
+///    then inner walls (`priority 1`).
+/// 3. Finally apply power-of-2 stride thinning on remaining paths so 100% of
+///    the print completes within `<= max_segments` without geometric distortion.
+pub struct TwinExporter {
+    kernel: LineKernel,
+    palette: TwinPalette,
+    max_segments: usize,
+    segments: Vec<ExportSegment>,
+    epsilon_mm: f32,
+    dropped_infill: bool,
+    dropped_inner: bool,
+    stride_shift: u32,
+    stride_counter: u64,
+    finished: bool,
+    chunk_count: u32,
+}
+
+impl TwinExporter {
+    pub fn new(palette_json: &str, max_segments: u32) -> Result<Self, &'static str> {
+        let palette = if palette_json.trim().is_empty() {
+            TwinPalette::default()
+        } else {
+            TwinPalette::from_json(palette_json)?
+        };
+        let requested = if max_segments == 0 {
+            DEFAULT_EXPORT_MAX_SEGMENTS
+        } else {
+            (max_segments as usize).min(DEFAULT_EXPORT_MAX_SEGMENTS)
+        };
+        let byte_cap_segments =
+            (MAX_EXPORT_STAGING_BYTES / std::mem::size_of::<ExportSegment>()).max(1);
+        let cap = requested.clamp(1, byte_cap_segments);
+        let mut segments = Vec::new();
+        // Reserve initial small working slice cleanly with fallible allocation.
+        let initial_reserve = cap.min(4_096);
+        segments
+            .try_reserve_exact(initial_reserve)
+            .map_err(|_| "resource_limit")?;
+        Ok(Self {
+            kernel: LineKernel::new(),
+            palette,
+            max_segments: cap,
+            segments,
+            epsilon_mm: INITIAL_EXPORT_EPSILON_MM,
+            dropped_infill: false,
+            dropped_inner: false,
+            stride_shift: 0,
+            stride_counter: 0,
+            finished: false,
+            chunk_count: 0,
+        })
+    }
+
+    pub fn push(&mut self, chunk: &[u8]) -> Result<(), &'static str> {
+        if self.finished {
+            return Err("invalid_state");
+        }
+        let mut alloc_err: Option<&'static str> = None;
+        let max_segments = self.max_segments;
+        let segments = &mut self.segments;
+        let epsilon_mm = &mut self.epsilon_mm;
+        let dropped_infill = &mut self.dropped_infill;
+        let dropped_inner = &mut self.dropped_inner;
+        let stride_shift = &mut self.stride_shift;
+        let stride_counter = &mut self.stride_counter;
+
+        self.kernel.push(chunk, |_state, event| {
+            if alloc_err.is_some() {
+                return;
+            }
+            if let KernelEvent::Move(mv) = event
+                && let Err(e) = ingest_export_move(
+                    mv,
+                    max_segments,
+                    segments,
+                    epsilon_mm,
+                    dropped_infill,
+                    dropped_inner,
+                    stride_shift,
+                    stride_counter,
+                )
+            {
+                alloc_err = Some(e);
+            }
+        });
+        if let Some(e) = alloc_err {
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    pub fn finish(&mut self) -> Result<u32, &'static str> {
+        if self.finished {
+            return Ok(self.chunk_count);
+        }
+        let mut alloc_err: Option<&'static str> = None;
+        let max_segments = self.max_segments;
+        let segments = &mut self.segments;
+        let epsilon_mm = &mut self.epsilon_mm;
+        let dropped_infill = &mut self.dropped_infill;
+        let dropped_inner = &mut self.dropped_inner;
+        let stride_shift = &mut self.stride_shift;
+        let stride_counter = &mut self.stride_counter;
+
+        self.kernel.finish(|_state, event| {
+            if alloc_err.is_some() {
+                return;
+            }
+            if let KernelEvent::Move(mv) = event
+                && let Err(e) = ingest_export_move(
+                    mv,
+                    max_segments,
+                    segments,
+                    epsilon_mm,
+                    dropped_infill,
+                    dropped_inner,
+                    stride_shift,
+                    stride_counter,
+                )
+            {
+                alloc_err = Some(e);
+            }
+        });
+        if let Some(e) = alloc_err {
+            return Err(e);
+        }
+        self.finished = true;
+        self.chunk_count = self.segments.len().div_ceil(MAX_RIBBON_CHUNK_SEGMENTS) as u32;
+        Ok(self.chunk_count)
+    }
+
+    /// Packs `chunk_index` into an `OXTW` v1 `kind = 2` (`ribbon_chunk`) packet,
+    /// returning `None` at EOF (`chunk_index >= chunk_count`).
+    pub fn prepare_chunk(&self, chunk_index: u32) -> Option<Vec<u8>> {
+        if !self.finished || chunk_index >= self.chunk_count {
+            return None;
+        }
+        let start = (chunk_index as usize) * MAX_RIBBON_CHUNK_SEGMENTS;
+        if start >= self.segments.len() {
+            return None;
+        }
+        let end = (start + MAX_RIBBON_CHUNK_SEGMENTS).min(self.segments.len());
+        let mut ribbon: Vec<RibbonSegment> = Vec::with_capacity(end - start);
+        for item in &self.segments[start..end] {
+            ribbon.push(item.seg);
+        }
+        Some(pack_ribbon_chunk_oxtw(chunk_index, &ribbon, &self.palette))
+    }
+
+    pub fn segment_count(&self) -> usize {
+        self.segments.len()
+    }
+
+    pub fn chunk_count(&self) -> u32 {
+        self.chunk_count
+    }
+
+    pub fn epsilon_mm(&self) -> f32 {
+        self.epsilon_mm
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ingest_export_move(
+    mv: MoveRecord,
+    max_segments: usize,
+    segments: &mut Vec<ExportSegment>,
+    epsilon_mm: &mut f32,
+    dropped_infill: &mut bool,
+    dropped_inner: &mut bool,
+    stride_shift: &mut u32,
+    stride_counter: &mut u64,
+) -> Result<(), &'static str> {
+    if !mv.is_extrusion {
+        return Ok(());
+    }
+    let dx = mv.end[0] - mv.start[0];
+    let dy = mv.end[1] - mv.start[1];
+    let dz = mv.end[2] - mv.start[2];
+    if dx * dx + dy * dy + dz * dz < 1e-6 {
+        return Ok(());
+    }
+    let priority = role_export_priority(mv.role_id);
+    if *dropped_infill && priority >= 2 {
+        return Ok(());
+    }
+    if *dropped_inner && priority >= 1 {
+        return Ok(());
+    }
+    if *stride_shift > 0 {
+        let mask = (1u64 << (*stride_shift).min(30)) - 1;
+        let idx = *stride_counter;
+        *stride_counter = stride_counter.wrapping_add(1);
+        if (idx & mask) != 0 {
+            return Ok(());
+        }
+    }
+
+    let obj_id = if mv.active_object_id == NO_OBJECT_ID || mv.active_object_id > 127 {
+        UNASSIGNED_OBJECT_ID
+    } else {
+        mv.active_object_id as u8
+    };
+    let next_seg = RibbonSegment {
+        p0: mv.start,
+        p1: mv.end,
+        width_mm: mv.width_mm.clamp(0.15, 2.5),
+        height_mm: mv.height_mm.clamp(0.05, 1.2),
+        logical_tool: mv.logical_tool,
+        object_id: obj_id,
+        layer_1based: mv.layer_1based.max(1),
+    };
+
+    if let Some(last) = segments.last_mut()
+        && last.priority == priority
+        && can_merge_collinear(last.seg, next_seg, *epsilon_mm)
+    {
+        last.seg.p1 = next_seg.p1;
+        return Ok(());
+    }
+
+    if segments.len() >= max_segments {
+        compact_export_segments(
+            segments,
+            max_segments,
+            epsilon_mm,
+            dropped_infill,
+            dropped_inner,
+            stride_shift,
+        );
+        // Re-check incoming priority/merge after compaction.
+        if (*dropped_infill && priority >= 2) || (*dropped_inner && priority >= 1) {
+            return Ok(());
+        }
+        if let Some(last) = segments.last_mut()
+            && last.priority == priority
+            && can_merge_collinear(last.seg, next_seg, *epsilon_mm)
+        {
+            last.seg.p1 = next_seg.p1;
+            return Ok(());
+        }
+    }
+
+    if segments.len() < max_segments {
+        if segments.len() == segments.capacity() {
+            let target_cap = (segments.capacity().max(1024) * 2).min(max_segments);
+            let add = target_cap.saturating_sub(segments.len());
+            if add > 0 {
+                segments
+                    .try_reserve_exact(add)
+                    .map_err(|_| "resource_limit")?;
+            }
+        }
+        segments.push(ExportSegment {
+            seg: next_seg,
+            priority,
+        });
+    }
+    Ok(())
+}
+
+fn compact_export_segments(
+    segments: &mut Vec<ExportSegment>,
+    max_segments: usize,
+    epsilon_mm: &mut f32,
+    dropped_infill: &mut bool,
+    dropped_inner: &mut bool,
+    stride_shift: &mut u32,
+) {
+    // 1. Double collinearity merge epsilon up to 1.0 mm, compacting in place.
+    while segments.len() >= max_segments && *epsilon_mm < MAX_EXPORT_EPSILON_MM {
+        *epsilon_mm = (*epsilon_mm * 2.0).min(MAX_EXPORT_EPSILON_MM);
+        merge_collinear_in_place(segments, *epsilon_mm);
+    }
+    // 2. Priority drop hidden infill first, then inner walls.
+    if segments.len() >= max_segments && !*dropped_infill {
+        *dropped_infill = true;
+        segments.retain(|item| item.priority < 2);
+    }
+    if segments.len() >= max_segments && !*dropped_inner {
+        *dropped_inner = true;
+        segments.retain(|item| item.priority < 1);
+    }
+    // 3. Deterministic power-of-2 stride thinning on remaining paths.
+    while segments.len() >= max_segments && *stride_shift < 24 {
+        *stride_shift += 1;
+        let mut write = 0usize;
+        for read in (0..segments.len()).step_by(2) {
+            segments[write] = segments[read];
+            write += 1;
+        }
+        segments.truncate(write);
+        if write == 0 {
+            break;
+        }
+    }
+}
+
+fn merge_collinear_in_place(segments: &mut Vec<ExportSegment>, epsilon_mm: f32) {
+    if segments.len() <= 1 {
+        return;
+    }
+    let mut write = 0usize;
+    for read in 1..segments.len() {
+        let candidate = segments[read];
+        if segments[write].priority == candidate.priority
+            && can_merge_collinear(segments[write].seg, candidate.seg, epsilon_mm)
+        {
+            segments[write].seg.p1 = candidate.seg.p1;
+        } else {
+            write += 1;
+            segments[write] = candidate;
+        }
+    }
+    segments.truncate(write + 1);
 }

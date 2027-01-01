@@ -56,6 +56,7 @@ fn ui_state(state: &Value) -> UiState {
         has_cavity_led: flag(state, "hasCavityLed"),
         has_pause_at_layer: flag(state, "hasPauseAtLayer"),
         live_twin_active: flag(state, "liveTwinActive"),
+        demo_mode: flag(state, "demoMode"),
     }
 }
 /// A reason as the browser reports it: code, prerequisite and text.

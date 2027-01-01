@@ -3,8 +3,10 @@ import type { GcodePreviewController } from './GcodePreviewController';
 import {
   createRustGcodePreview,
   createRustLivePrintPlan,
+  createRustTwinExporter,
   createRustTwinSession,
   type RustLivePrintPlanHandle,
+  type RustTwinExporterHandle,
   type RustTwinSessionHandle,
 } from './core/RustGcodePreview';
 import { GcodePreviewSession } from './GcodePreviewSession';
@@ -18,7 +20,7 @@ import {
   type PreviewWorkerResponse,
 } from './GcodePreviewWorkerProtocol';
 
-const WORKER_PROTOCOL = 4 as const;
+const WORKER_PROTOCOL = 5 as const;
 const MAX_TWIN_PLANS = 4;
 const MAX_TWIN_SESSIONS = 2;
 
@@ -30,6 +32,7 @@ let waveScan: WaveScanReport | undefined;
 let nextSessionId = 1;
 const twinPlans = new Map<number, RustLivePrintPlanHandle>();
 const twinSessions = new Map<number, RustTwinSessionHandle>();
+let twinExporter: RustTwinExporterHandle | undefined;
 
 function isTwinRequest(request: PreviewWorkerRequest): boolean {
   return request.type.startsWith('twin');
@@ -216,6 +219,64 @@ async function handleTwinRequest(request: PreviewWorkerRequest): Promise<void> {
           twinSessions.delete(request.sessionId);
           twin.close();
           twin.free?.();
+        }
+        self.postMessage({ version: WORKER_PROTOCOL, id: request.id, type: 'twinAck' } satisfies PreviewWorkerResponse);
+        return;
+      }
+      case 'twinExportOpen': {
+        if (twinExporter) {
+          twinExporter.close();
+          twinExporter.free?.();
+          twinExporter = undefined;
+        }
+        twinExporter = await createRustTwinExporter(request.paletteJson, request.maxSegments);
+        self.postMessage({ version: WORKER_PROTOCOL, id: request.id, type: 'twinAck' } satisfies PreviewWorkerResponse);
+        return;
+      }
+      case 'twinExportPush': {
+        if (!twinExporter) throw new Error('closed');
+        twinExporter.push(new Uint8Array(request.chunk));
+        self.postMessage({ version: WORKER_PROTOCOL, id: request.id, type: 'twinAck' } satisfies PreviewWorkerResponse);
+        return;
+      }
+      case 'twinExportFinish': {
+        if (!twinExporter) throw new Error('closed');
+        const value = twinExporter.finish();
+        self.postMessage({
+          version: WORKER_PROTOCOL,
+          id: request.id,
+          type: 'twinInt',
+          value,
+        } satisfies PreviewWorkerResponse);
+        return;
+      }
+      case 'twinExportGetChunk': {
+        if (!twinExporter) throw new Error('closed');
+        const bytes = twinExporter.takeChunk(request.chunkIndex);
+        if (!bytes) {
+          self.postMessage({
+            version: WORKER_PROTOCOL,
+            id: request.id,
+            type: 'twinPacket',
+            buffer: null,
+          } satisfies PreviewWorkerResponse);
+          return;
+        }
+        const buffer = ownedArrayBuffer(bytes);
+        const response: PreviewWorkerResponse = {
+          version: WORKER_PROTOCOL,
+          id: request.id,
+          type: 'twinPacket',
+          buffer,
+        };
+        self.postMessage(response, { transfer: [buffer] });
+        return;
+      }
+      case 'twinExportClose': {
+        if (twinExporter) {
+          twinExporter.close();
+          twinExporter.free?.();
+          twinExporter = undefined;
         }
         self.postMessage({ version: WORKER_PROTOCOL, id: request.id, type: 'twinAck' } satisfies PreviewWorkerResponse);
         return;

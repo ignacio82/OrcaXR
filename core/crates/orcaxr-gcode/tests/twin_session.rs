@@ -200,3 +200,59 @@ fn twin_session_pull_loop_tracking_collinear_merge_and_time_machine() {
         "expected desync after 8 consecutive corridor misses"
     );
 }
+
+#[test]
+fn twin_exporter_streams_merges_priority_drops_and_emits_oxtw_chunks() {
+    use orcaxr_gcode::plan::TwinExporter;
+
+    // Build synthetic multi-role G-code with collinear runs, infill, inner walls, and outer walls.
+    let mut gcode = String::from("G90\nM83\n");
+    for layer in 0..8 {
+        let z = 0.2 * (layer as f32 + 1.0);
+        gcode.push_str(&format!(";LAYER_CHANGE\n;Z:{z:.2}\nG0 Z{z:.2}\n"));
+        // Outer wall rectangle (priority 0)
+        gcode.push_str(";TYPE:Outer wall\n");
+        gcode.push_str(&format!("G0 X20 Y20 Z{z:.2}\n"));
+        gcode.push_str("G1 X40 Y20 E0.5\nG1 X60 Y20 E0.5\n"); // collinear
+        gcode.push_str("G1 X60 Y60 E1.0\nG1 X20 Y60 E1.0\nG1 X20 Y20 E1.0\n");
+        // Inner wall zig-zag (priority 1)
+        gcode.push_str(";TYPE:Inner wall\n");
+        for i in 0..10 {
+            let x0 = 22.0 + i as f32 * 3.0;
+            let y0 = if i % 2 == 0 { 22.0 } else { 58.0 };
+            let y1 = if i % 2 == 0 { 58.0 } else { 22.0 };
+            gcode.push_str(&format!(
+                "G0 X{x0:.1} Y{y0:.1}\nG1 X{x0:.1} Y{y1:.1} E0.5\n"
+            ));
+        }
+        // Infill zig-zag (priority 2)
+        gcode.push_str(";TYPE:Sparse infill\n");
+        for i in 0..20 {
+            let x0 = 24.0 + i as f32 * 1.5;
+            let y0 = if i % 2 == 0 { 24.0 } else { 56.0 };
+            let y1 = if i % 2 == 0 { 56.0 } else { 24.0 };
+            gcode.push_str(&format!(
+                "G0 X{x0:.1} Y{y0:.1}\nG1 X{x0:.1} Y{y1:.1} E0.5\n"
+            ));
+        }
+    }
+
+    // Small cap triggers epsilon doubling -> priority drop (infill, inner wall) -> stride thinning.
+    let mut exporter = TwinExporter::new(r##"{"headColorsRgba":["#FF6B35"]}"##, 40).unwrap();
+    let bytes = gcode.as_bytes();
+    for chunk in bytes.chunks(137) {
+        exporter.push(chunk).unwrap();
+    }
+    let chunk_count = exporter.finish().unwrap();
+    assert_eq!(chunk_count, 1);
+    assert!(exporter.segment_count() <= 40);
+    assert!(exporter.segment_count() > 0);
+    assert!(exporter.epsilon_mm() >= 0.05 && exporter.epsilon_mm() <= 1.0);
+
+    let pkt = exporter.prepare_chunk(0).expect("chunk 0 present");
+    assert_eq!(&pkt[0..4], &MAGIC);
+    assert_eq!(read_u16(&pkt, OFF_KIND), KIND_RIBBON_CHUNK);
+    let scount = read_u32(&pkt, OFF_SEGMENT_COUNT) as usize;
+    assert_eq!(scount, exporter.segment_count());
+    assert!(exporter.prepare_chunk(1).is_none(), "EOF at chunk_count");
+}

@@ -99,6 +99,7 @@ const FIELDS = {
   hasCavityLed: { rust: "has_cavity_led", kind: "flag" },
   hasPauseAtLayer: { rust: "has_pause_at_layer", kind: "flag" },
   liveTwinActive: { rust: "live_twin_active", kind: "flag" },
+  demoMode: { rust: "demo_mode", kind: "flag" },
 };
 
 // One rule, `(s) => <expression>`, as a Rust expression over `s: &UiState`.

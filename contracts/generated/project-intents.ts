@@ -2880,7 +2880,8 @@ const shapes = {
       "printerJobState": "PrinterJobUiState",
       "hasCavityLed": "Flag",
       "hasPauseAtLayer": "Flag",
-      "liveTwinActive": "Flag"
+      "liveTwinActive": "Flag",
+      "demoMode": "Flag"
     }
   },
   "CapabilityContextPage": {
@@ -9412,7 +9413,7 @@ export interface ProjectStartupFeatureWire {readonly id: ProjectEditTextWire;rea
 export type ProjectStartupFeaturesWire = readonly ProjectStartupFeatureWire[];
 export interface ProjectStartupSnapshotWire {readonly phase: ProjectStartupBootPhaseWire;readonly features: ProjectStartupFeaturesWire;}
 export type ProjectOptionalStartupSnapshotWire = {readonly absent:ProjectEmptyWire} | {readonly value:ProjectStartupSnapshotWire};
-export interface ProjectCapabilityHostStateWire {readonly initialization: ProjectOptionalStartupSnapshotWire;readonly mode: ProjectWorkspaceModeWire;readonly simplifyPreviewing: ProjectFlagWire;readonly calibrationSessionOpen: ProjectFlagWire;readonly projectionHealthy: ProjectFlagWire;readonly hasClipboard: ProjectFlagWire;readonly isSlicing: ProjectFlagWire;readonly gcodeReady: ProjectFlagWire;readonly preflightBlocked: ProjectFlagWire;readonly printerJobState: ProjectPrinterJobUiStateWire;readonly hasCavityLed: ProjectFlagWire;readonly hasPauseAtLayer: ProjectFlagWire;readonly liveTwinActive: ProjectFlagWire;}
+export interface ProjectCapabilityHostStateWire {readonly initialization: ProjectOptionalStartupSnapshotWire;readonly mode: ProjectWorkspaceModeWire;readonly simplifyPreviewing: ProjectFlagWire;readonly calibrationSessionOpen: ProjectFlagWire;readonly projectionHealthy: ProjectFlagWire;readonly hasClipboard: ProjectFlagWire;readonly isSlicing: ProjectFlagWire;readonly gcodeReady: ProjectFlagWire;readonly preflightBlocked: ProjectFlagWire;readonly printerJobState: ProjectPrinterJobUiStateWire;readonly hasCavityLed: ProjectFlagWire;readonly hasPauseAtLayer: ProjectFlagWire;readonly liveTwinActive: ProjectFlagWire;readonly demoMode: ProjectFlagWire;}
 export interface ProjectCapabilityContextPageWire {readonly target: ProjectActionContextTargetWire;readonly start: ProjectCounterWire;readonly count: ProjectCounterWire;}
 export type ProjectActionIdsWire = readonly ProjectEditTextWire[];
 export interface ProjectCapabilityActionsWire {readonly ids: ProjectActionIdsWire;}

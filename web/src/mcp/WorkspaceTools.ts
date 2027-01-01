@@ -229,11 +229,25 @@ export function registerWorkspaceTools(
     },
   );
 
+  const demoModeError = () => ({
+    isError: true,
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify({
+          error: 'demo_mode',
+          message: 'Printer MCP tools are disabled while isolated Demo U1 mode is active.',
+        }),
+      },
+    ],
+  });
+
   mcp.registerTool(
     'get_printer_status',
     'Read live Moonraker/Klipper printer status, multi-head telemetry, chamber light, pause-after-layer state, and discovered capabilities (read-only).',
     { type: 'object', properties: {}, additionalProperties: false },
     async function () {
+      if (workspace.isDemoModeActive()) return demoModeError();
       const payload = workspace.getPrinterStatusForMcp();
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
@@ -254,6 +268,7 @@ export function registerWorkspaceTools(
       additionalProperties: false,
     },
     async function (args: Record<string, unknown>) {
+      if (workspace.isDemoModeActive()) return demoModeError();
       const filename = typeof args.filename === 'string' ? args.filename : '';
       const usedMm = typeof args.filament_used_mm === 'number' ? args.filament_used_mm : 0;
       const { sharedGcodeFileCache } = await import('../printer/GcodeFileCache');
@@ -277,6 +292,7 @@ export function registerWorkspaceTools(
     'Get read-only Live 3D Print Twin status including mode, tracked physical layer, Time Machine target layer, active physical head, tracker state, and excluded objects.',
     { type: 'object', properties: {}, additionalProperties: false },
     async function () {
+      if (workspace.isDemoModeActive()) return demoModeError();
       const payload = workspace.getLiveTwinStatusForMcp();
       return {
         content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],

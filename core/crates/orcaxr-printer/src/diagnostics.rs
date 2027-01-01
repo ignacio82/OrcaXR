@@ -378,6 +378,7 @@ pub fn bundle_json(request: &str) -> Result<String, &'static str> {
                     ("fgsMode", Text, false),
                     ("monitorUptimeS", Number, false),
                     ("liveTwinMode", Text, false),
+                    ("demoMode", Flag, false),
                 ],
             )?,
         ));

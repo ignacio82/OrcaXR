@@ -469,13 +469,19 @@ fn rule_17(s: &UiState) -> bool {
     s.mode == Mode::Preview || s.model_count > 0
 }
 fn rule_18(s: &UiState) -> bool {
-    s.calibration_session_open
+    !s.demo_mode
 }
 fn rule_19(s: &UiState) -> bool {
-    s.has_cavity_led
+    s.calibration_session_open
 }
 fn rule_20(s: &UiState) -> bool {
+    s.has_cavity_led
+}
+fn rule_21(s: &UiState) -> bool {
     s.has_pause_at_layer
+}
+fn rule_22(s: &UiState) -> bool {
+    !s.live_twin_active
 }
 
 /// The registry's catalog, in its order.
@@ -3582,6 +3588,27 @@ pub static ACTIONS: &[Action] = &[
         visible: None,
     },
     Action {
+        id: "preview_export_growth_video",
+        label: "Export Growth Video",
+        group: Group::Output,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomMenu,
+            Surface::DomInspector,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P7.4.",
+        ),
+        prerequisites: &[Prerequisite::PreviewAvailable],
+        xr_unsupported_reason: Some(
+            "Growth video export is available on 2D desktop and Android surfaces.",
+        ),
+        enabled: None,
+        visible: None,
+    },
+    Action {
         id: "send_to_printer",
         label: "Send to Printer",
         group: Group::Output,
@@ -3598,7 +3625,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::HasGcode],
         xr_unsupported_reason: None,
-        enabled: None,
+        enabled: Some(rule_18),
         visible: None,
     },
     Action {
@@ -4035,7 +4062,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_18),
+        enabled: Some(rule_19),
         visible: None,
     },
     Action {
@@ -4055,7 +4082,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[],
         xr_unsupported_reason: None,
-        enabled: Some(rule_18),
+        enabled: Some(rule_19),
         visible: None,
     },
     Action {
@@ -4335,7 +4362,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::PrinterConnected],
         xr_unsupported_reason: None,
-        enabled: Some(rule_19),
+        enabled: Some(rule_20),
         visible: None,
     },
     Action {
@@ -4354,7 +4381,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::PrinterJobActive],
         xr_unsupported_reason: None,
-        enabled: Some(rule_20),
+        enabled: Some(rule_21),
         visible: None,
     },
     Action {
@@ -4373,7 +4400,7 @@ pub static ACTIONS: &[Action] = &[
         ),
         prerequisites: &[Prerequisite::PrinterConnected],
         xr_unsupported_reason: None,
-        enabled: None,
+        enabled: Some(rule_18),
         visible: None,
     },
     Action {
@@ -4391,6 +4418,26 @@ pub static ACTIONS: &[Action] = &[
             "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.4.",
         ),
         prerequisites: &[Prerequisite::PrinterJobActive],
+        xr_unsupported_reason: None,
+        enabled: Some(rule_22),
+        visible: None,
+    },
+    Action {
+        id: "printer_try_demo",
+        label: "Try Demo U1",
+        group: Group::Advanced,
+        surfaces: &[
+            Surface::CommandPalette,
+            Surface::DomMenu,
+            Surface::XrMenu,
+            Surface::DomInspector,
+        ],
+        context: &[],
+        status: Status::Partial,
+        reason: Some(
+            "Local behavior exists, but Snapmaker v2.3.5 parity has not passed its full acceptance and evidence gate. Tracked by P9.7.",
+        ),
+        prerequisites: &[],
         xr_unsupported_reason: None,
         enabled: None,
         visible: None,

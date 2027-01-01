@@ -37,6 +37,10 @@ export interface PrinterStatusBarPort {
   isDrawerOpen?(): boolean;
   /** Optional wall-clock estimated finish time text (e.g. `2:35 PM`), omitted when unavailable. */
   getFinishTimeText?(): string | null;
+  /** Returns whether isolated offline Demo U1 mode is currently active. */
+  isDemoMode?(): boolean;
+  /** Exits isolated offline Demo U1 mode. */
+  onExitDemo?(): void | Promise<void>;
   /** Injected so the hold animation is drivable and disposable in a test. */
   now?(): number;
   scheduleFrame?(callback: () => void): number;
@@ -61,6 +65,7 @@ export class PrinterStatusBar {
   private controls?: HTMLElement;
   private holdNote?: HTMLElement;
   private drawerButton?: HTMLButtonElement;
+  private demoBanner?: HTMLElement;
   private unsubscribe?: () => void;
   private frame?: number;
   private disposed = false;
@@ -92,6 +97,27 @@ export class PrinterStatusBar {
       'width:min(380px,calc(100% - 24px));display:flex;flex-direction:column;gap:6px;padding:9px 11px;' +
       'border-radius:var(--radius-lg);border:1px solid var(--oxr-stroke);' +
       'background:var(--oxr-bg-card);box-shadow:var(--shadow-panel);pointer-events:auto;';
+
+    const demoBanner = doc.createElement('div');
+    demoBanner.dataset.printerDemoBanner = 'true';
+    demoBanner.setAttribute('role', 'status');
+    demoBanner.style.cssText =
+      'display:none;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;' +
+      'border-radius:var(--radius-sm);background:var(--oxr-warn);color:#111418;font-size:11px;font-weight:700;';
+    const demoLabel = doc.createElement('span');
+    demoLabel.textContent = t('ui.printerStatusBar.demoBanner', 'DEMO MODE (Simulated U1)');
+    const demoExit = doc.createElement('button');
+    demoExit.type = 'button';
+    demoExit.dataset.printerDemoExit = 'true';
+    demoExit.textContent = t('ui.printerStatusBar.exitDemo', 'Exit Demo');
+    demoExit.style.cssText =
+      'margin:0;padding:2px 7px;border-radius:4px;border:1px solid #11141866;background:#ffffffcc;color:#111418;font-size:11px;font-weight:600;cursor:pointer;';
+    demoExit.addEventListener('click', () => {
+      void this.port.onExitDemo?.();
+    });
+    demoBanner.append(demoLabel, demoExit);
+    root.appendChild(demoBanner);
+    this.demoBanner = demoBanner;
 
     const line = doc.createElement('div');
     line.style.cssText = 'display:flex;align-items:center;gap:8px;';
@@ -175,10 +201,15 @@ export class PrinterStatusBar {
   private render(): void {
     if (!this.root || this.disposed) return;
     const summary = this.port.getSummary();
-    this.root.hidden = !summary.present;
-    this.root.dataset.printerStatusPresent = summary.present ? 'true' : 'false';
+    const demoActive = this.port.isDemoMode?.() === true;
+    const visible = summary.present || demoActive;
+    this.root.hidden = !visible;
+    this.root.dataset.printerStatusPresent = visible ? 'true' : 'false';
     this.root.dataset.printerStatusStale = summary.stale ? 'true' : 'false';
-    if (!summary.present) {
+    if (this.demoBanner) {
+      this.demoBanner.style.display = demoActive ? 'flex' : 'none';
+    }
+    if (!visible) {
       // Nothing to watch: stop drawing, and drop any hold in progress so it
       // cannot complete against a surface the operator can no longer see. The
       // text below is still refreshed, so a hidden bar never holds a stale

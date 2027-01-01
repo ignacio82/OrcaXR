@@ -33,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -150,6 +151,34 @@ fun DeviceScreen(
         modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (state.demoMode) {
+            item(key = "demo_banner") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.demo_mode_banner),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        FilledTonalButton(
+                            onClick = { model.exitDemoMode() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text(stringResource(R.string.demo_mode_exit), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
         if (showPrintersSection) {
             item { Text(stringResource(R.string.device_printers), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
             if (state.printers.isEmpty()) {
@@ -190,6 +219,13 @@ fun DeviceScreen(
                         shape = MaterialTheme.shapes.small,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) { Text(stringResource(R.string.device_find_printers)) }
+                    if (!state.demoMode) {
+                        FilledTonalButton(
+                            onClick = { model.enterDemoMode() },
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) { Text(stringResource(R.string.demo_mode_try)) }
+                    }
                 }
             }
             if (state.discovery.searching) {

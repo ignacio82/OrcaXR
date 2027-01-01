@@ -51,6 +51,7 @@ object Diagnostics {
         val fgsMode: String? = null,
         val monitorUptimeS: Long? = null,
         val liveTwinMode: String? = null,
+        val demoMode: Boolean? = null,
     )
 
     /**
@@ -125,6 +126,7 @@ object Diagnostics {
             printer.fgsMode?.let { append(",\"fgsMode\":").append(quote(it)) }
             printer.monitorUptimeS?.let { append(",\"monitorUptimeS\":").append(it) }
             printer.liveTwinMode?.let { append(",\"liveTwinMode\":").append(quote(it)) }
+            printer.demoMode?.let { append(",\"demoMode\":").append(it) }
             append("}")
         }
         append(",\"capabilities\":{\"actionCount\":").append(input.actionCount)

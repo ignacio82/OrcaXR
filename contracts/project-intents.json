@@ -2884,7 +2884,8 @@
         "printerJobState": "PrinterJobUiState",
         "hasCavityLed": "Flag",
         "hasPauseAtLayer": "Flag",
-        "liveTwinActive": "Flag"
+        "liveTwinActive": "Flag",
+        "demoMode": "Flag"
       }
     },
     "CapabilityContextPage": {

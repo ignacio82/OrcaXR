@@ -58,6 +58,7 @@ const STATE: Readonly<UiStateShape> = {
   hasCavityLed: false,
   hasPauseAtLayer: false,
   liveTwinActive: false,
+  demoMode: false,
 };
 
 function host(): FakePanel {

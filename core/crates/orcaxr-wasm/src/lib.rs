@@ -394,3 +394,52 @@ impl TwinSession {
         self.inner = None;
     }
 }
+
+/// Pure streaming offline ribbon exporter for growth-video generation (Wave 5).
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+pub struct TwinExporter {
+    inner: Option<orcaxr_gcode::plan::TwinExporter>,
+}
+
+#[cfg(feature = "gcode")]
+#[wasm_bindgen]
+impl TwinExporter {
+    #[wasm_bindgen(constructor)]
+    pub fn new(palette_json: &str, max_segments: u32) -> Result<TwinExporter, JsValue> {
+        let exporter = orcaxr_gcode::plan::TwinExporter::new(palette_json, max_segments)
+            .map_err(JsValue::from_str)?;
+        Ok(Self {
+            inner: Some(exporter),
+        })
+    }
+
+    pub fn push(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        let exp = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        exp.push(bytes).map_err(JsValue::from_str)
+    }
+
+    pub fn finish(&mut self) -> Result<u32, JsValue> {
+        let exp = self
+            .inner
+            .as_mut()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        exp.finish().map_err(JsValue::from_str)
+    }
+
+    #[wasm_bindgen(js_name = takeChunk)]
+    pub fn take_chunk(&mut self, chunk_index: u32) -> Result<Option<Vec<u8>>, JsValue> {
+        let exp = self
+            .inner
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("closed"))?;
+        Ok(exp.prepare_chunk(chunk_index))
+    }
+
+    pub fn close(&mut self) {
+        self.inner = None;
+    }
+}

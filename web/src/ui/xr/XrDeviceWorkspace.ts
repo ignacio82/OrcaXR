@@ -62,6 +62,7 @@ export interface XrDeviceHistoryJob {
 
 export interface XrDeviceContext {
   readonly printerName: string;
+  readonly demoMode?: boolean;
   readonly telemetry: XrDeviceTelemetry;
   readonly cameraFrameUrl?: string;
   readonly cameraNonCorsNotice?: string;
@@ -78,6 +79,7 @@ export interface XrDeviceContext {
   onPauseAfterLayer?(): void;
   onRunMacro?(macroName: string): void;
   onPrintStoredFile?(filename: string): void;
+  onExitDemo?(): void;
   onClose?(): void;
 }
 
@@ -108,6 +110,39 @@ export function renderXrDeviceWorkspace<PanelNode, ImageNode, TextNode>(
     justifyContent: 'space-between',
   });
   ui.appendChild(container, header);
+
+  if (ctx.demoMode) {
+    const demoRow = ui.createPanel({
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      padding: 8,
+      cornerRadius: tokens.radius.sm,
+      fillColor: C.warn,
+    });
+    ui.appendChild(
+      demoRow,
+      ui.createText('DEMO MODE (Simulated U1)', {
+        fontSize: 13,
+        fontWeight: 'bold',
+        color: '#111418',
+      }),
+    );
+    if (ctx.onExitDemo) {
+      const exitBtn = createXrButton(ui, {
+        label: 'Exit Demo',
+        fontSize: 12,
+        paddingLeft: 10,
+        paddingRight: 10,
+        paddingTop: 4,
+        paddingBottom: 4,
+        onClick: ctx.onExitDemo,
+      });
+      ui.appendChild(demoRow, exitBtn.root);
+    }
+    ui.appendChild(container, demoRow);
+  }
 
   const titleCol = ui.createPanel({ flexDirection: 'row', alignItems: 'center', gap: 10 });
   const title = ui.createText(ctx.printerName || '3D Printer', {

@@ -56,4 +56,10 @@ final class NativeGcode {
     static native int twinCopyPacket(long handle, ByteBuffer outBuf);
     static native int twinPickPrism(long handle, float[] rayOrigin, float[] rayDir);
     static native void twinSessionClose(long handle);
+    // Streaming offline ribbon exporter for growth video export (Wave 5).
+    static native long twinExportOpen(String paletteJson, int maxSegments);
+    static native void twinExportPush(long handle, byte[] bytes, int length);
+    static native int twinExportFinish(long handle);
+    static native int twinExportPrepareChunk(long handle, int chunkIndex);
+    static native void twinExportClose(long handle);
 }

@@ -165,6 +165,8 @@ class MoonrakerClient(
     localNetwork: LocalNetworkPermission? = null,
     /** Optional diagnostic hook for underlying HTTP/WebSocket IO exceptions (never alters protocol outcomes). */
     private val onTransportError: ((operation: String, detail: String) -> Unit)? = null,
+    /** Optional in-memory Demo U1 adapter that intercepts HTTP/WS before LAN policy or OS sockets. */
+    private val demoAdapter: DemoMoonrakerAdapter? = null,
 ) : AutoCloseable {
     companion object {
         /** A request deadline of none at all, for a transfer the operator can stop. */
@@ -190,49 +192,57 @@ class MoonrakerClient(
 
     private val sharedConnectionPool = LanTransportPolicy.idleConnections()
 
-    private val http: OkHttpClient = http.newBuilder()
-        // Refused at once, rather than left to time out, while the app may not use the local network.
-        .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
-        // Plain HTTP only to a local address, judged where the connection landed.
-        .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
-        .connectionPool(sharedConnectionPool)
-        .dispatcher(Dispatcher().apply {
-            maxRequests = 32
-            maxRequestsPerHost = 4
-        })
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
-        .connectTimeout(0, TimeUnit.MILLISECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(0, TimeUnit.MILLISECONDS)
-        .callTimeout(0, TimeUnit.MILLISECONDS)
-        // Do not set OkHttp's pingInterval here: the shared core runs the configured JSON-RPC
-        // heartbeat (e.g. 240s timeout during slow Wi-Fi uploads), whereas OkHttp's fixed 15s
-        // ping interval kills the WebSocket on brief upload congestion and aborts the session lease.
-        .build()
+    private val http: OkHttpClient = if (demoAdapter != null) {
+        demoAdapter.httpClient()
+    } else {
+        http.newBuilder()
+            // Refused at once, rather than left to time out, while the app may not use the local network.
+            .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
+            // Plain HTTP only to a local address, judged where the connection landed.
+            .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
+            .connectionPool(sharedConnectionPool)
+            .dispatcher(Dispatcher().apply {
+                maxRequests = 32
+                maxRequestsPerHost = 4
+            })
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(0, TimeUnit.MILLISECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .writeTimeout(0, TimeUnit.MILLISECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            // Do not set OkHttp's pingInterval here: the shared core runs the configured JSON-RPC
+            // heartbeat (e.g. 240s timeout during slow Wi-Fi uploads), whereas OkHttp's fixed 15s
+            // ping interval kills the WebSocket on brief upload congestion and aborts the session lease.
+            .build()
+    }
 
     /**
      * Dedicated 1-concurrency OkHttp client for streaming `downloadToSink` transfers,
      * sharing [LanTransportPolicy] and [LocalNetworkAccess] so urgent control requests
      * execute immediately on primary slots without aborting large G-code downloads.
      */
-    private val downloadHttp: OkHttpClient = http.newBuilder()
-        .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
-        .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
-        .connectionPool(sharedConnectionPool)
-        .dispatcher(Dispatcher().apply {
-            maxRequests = 1
-            maxRequestsPerHost = 1
-        })
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
+    private val downloadHttp: OkHttpClient = if (demoAdapter != null) {
+        demoAdapter.httpClient()
+    } else {
+        http.newBuilder()
+            .apply { localNetwork?.let { addInterceptor(LocalNetworkAccess.gate(it, http.dns)) } }
+            .addNetworkInterceptor(LanTransportPolicy.cleartextGuard)
+            .connectionPool(sharedConnectionPool)
+            .dispatcher(Dispatcher().apply {
+                maxRequests = 1
+                maxRequestsPerHost = 1
+            })
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .build()
+    }
     private val textBound = MoonrakerTransport.maxTextUnits
     private val transport = MoonrakerTransport(config)
     @Volatile private var thread: Thread? = null
@@ -708,7 +718,8 @@ class MoonrakerClient(
         val socket = try {
             val headers = headersOf(*open.headers.flatMap { listOf(text(it.name), text(it.value)) }.toTypedArray())
             val req = Request.Builder().url(urlText).headers(headers).build()
-            http.newWebSocket(req, object : WebSocketListener() {
+            val wsFactory: WebSocket.Factory = demoAdapter?.webSocketFactory() ?: http
+            wsFactory.newWebSocket(req, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = post { input { transport.socketOpen(id, clock()) } }
                 override fun onMessage(webSocket: WebSocket, text: String) = post { message(id, text) }
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) = post { message(id, bytes.utf8()) }

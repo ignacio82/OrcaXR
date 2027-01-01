@@ -137,6 +137,8 @@ data class DeviceState(
     val liveControlPending: Set<String> = emptySet(),
     val followingPrint: Boolean = false,
     val monitorState: String = "idle",
+    /** True while isolated offline Demo U1 mode (`demo://u1`) is active. */
+    val demoMode: Boolean = false,
 )
 
 private const val TRANSCRIPT_LINES = 200
@@ -157,6 +159,11 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
     private lateinit var workspace: DeviceWorkspace
     private lateinit var finder: AndroidPrinterDiscovery
     private var subscription: AutoCloseable? = null
+    private var demoAdapter: dev.orcaxr.core.DemoMoonrakerAdapter? = null
+    private var demoSession: dev.orcaxr.core.PrinterSessionClient? = null
+    private var demoSubscription: AutoCloseable? = null
+    private var liveTwinBytes: ByteArray? = null
+    private fun activeSession(): dev.orcaxr.core.PrinterSessionClient = demoSession ?: workspace.session
     private fun string(resId: Int): String = getApplication<Application>().getString(resId)
     private fun string(resId: Int, vararg args: Any): String = getApplication<Application>().getString(resId, *args)
     private val app: Application get() = getApplication()
@@ -328,10 +335,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             },
         )
         val directory = workspace.directory
-        val active = workspace.active
-        val activeId = active?.let { text(it.id) }
-        val connection = workspace.session.state
-        val snapshot = (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val inDemo = demoSession != null
+        val active = if (inDemo) null else workspace.active
+        val activeId = if (inDemo) dev.orcaxr.core.DemoMoonrakerAdapter.DEMO_PRINTER_ID else active?.let { text(it.id) }
+        val session = activeSession()
+        val connection = session.state
+        val snapshot = (session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
         val capabilities = (snapshot?.capabilities as? ProjectIntents.OptionalPrinterCapabilities.Value)?.value
         val heads = (snapshot?.heads as? ProjectIntents.OptionalToolHeadStatusList.Value)?.value.orEmpty()
         val next = DeviceState(
@@ -340,10 +349,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 PrinterRow(text(entry.id), text(entry.name), "${text(entry.host)} · port $port")
             },
             activeId = activeId,
-            apiKey = activeId?.let(workspace::apiKey) ?: "",
+            apiKey = if (inDemo) "" else (activeId?.let(workspace::apiKey) ?: ""),
             remember = workspace.credentials.remember,
-            localNetworkBlocked = workspace.localNetworkBlocked(),
-            localNetworkGranted = workspace.localNetworkGranted(),
+            localNetworkBlocked = if (inDemo) false else workspace.localNetworkBlocked(),
+            localNetworkGranted = if (inDemo) true else workspace.localNetworkGranted(),
             discovery = discovery,
             connected = connection is ProjectIntents.MoonrakerConnectionState.Connected,
             connecting = connection is ProjectIntents.MoonrakerConnectionState.Connecting ||
@@ -352,13 +361,19 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 null -> "Not connected"
                 is ProjectIntents.MoonrakerConnectionState.Disconnected -> "Disconnected"
                 is ProjectIntents.MoonrakerConnectionState.Connecting -> "Connecting…"
-                is ProjectIntents.MoonrakerConnectionState.Connected -> "Connected"
+                is ProjectIntents.MoonrakerConnectionState.Connected -> if (inDemo) "Connected (Demo U1)" else "Connected"
                 is ProjectIntents.MoonrakerConnectionState.Reconnecting ->
                     "Reconnecting (attempt ${connection.value.attempt}) after ${connection.value.lastError.code.name}"
                 is ProjectIntents.MoonrakerConnectionState.Error -> "Connection failed: ${connection.value.error.code.name}"
             },
-            summary = if (active != null) workspace.summary() else null,
-            estimatedFinishTime = if (active != null && connection is ProjectIntents.MoonrakerConnectionState.Connected) {
+            summary = if (inDemo) {
+                workspace.summaryFor(session, configured = true)
+            } else if (active != null) {
+                workspace.summary()
+            } else {
+                null
+            },
+            estimatedFinishTime = if ((inDemo || active != null) && connection is ProjectIntents.MoonrakerConnectionState.Connected) {
                 snapshot?.let { snap ->
                     PrintFinishTime.formatForDevice(
                         app,
@@ -374,10 +389,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             } else {
                 null
             },
-            commands = workspace.session.view.availability,
-            excludeObject = if (active != null) workspace.excludeObjectState() else null,
-            spoolman = state.spoolman,
-            spoolBindings = activeId?.let(::loadSpoolBindings) ?: emptyMap(),
+            commands = session.view.availability,
+            excludeObject = if (inDemo) session.excludeObject else if (active != null) workspace.excludeObjectState() else null,
+            spoolman = if (inDemo) null else state.spoolman,
+            spoolBindings = if (inDemo) emptyMap() else (activeId?.let(::loadSpoolBindings) ?: emptyMap()),
             keepLiveUpdateWhilePrinting = keepLiveUpdateWhilePrinting(),
             snapshot = snapshot,
             capabilities = capabilities,
@@ -391,8 +406,9 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             heads = heads,
             u1FirmwareTooOld = capabilities?.u1FirmwareTooOld == true,
             liveControlPending = state.liveControlPending,
-            followingPrint = activeId != null && PrinterMonitorCoordinator.monitoredPrinterId == activeId && PrintMonitorService.monitoringActive,
-            monitorState = PrinterMonitorCoordinator.fgsMode,
+            followingPrint = !inDemo && activeId != null && PrinterMonitorCoordinator.monitoredPrinterId == activeId && PrintMonitorService.monitoringActive,
+            monitorState = if (inDemo) "idle" else PrinterMonitorCoordinator.fgsMode,
+            demoMode = inDemo,
         )
         main.post { state = next }
     }
@@ -1348,7 +1364,8 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         if (!::workspace.isInitialized) {
             return Diagnostics.Printer(state.activeId != null, state.connected, null)
         }
-        val snap = (workspace.session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
+        val session = activeSession()
+        val snap = (session.view.snapshot as? ProjectIntents.OptionalPrintJobSnapshot.Value)?.value
         val caps = (snap?.capabilities as? ProjectIntents.OptionalPrinterCapabilities.Value)?.value
         val tokens = buildList {
             if (caps?.hasMultiHead == true) add("heads:${caps.headCount}")
@@ -1364,14 +1381,58 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             jobState = snap?.state?.name?.lowercase(),
             capabilitiesSummary = tokens.takeIf { it.isNotEmpty() }?.joinToString("+"),
             subscriptionProfile = PrinterMonitorCoordinator.subscriptionProfileOverride ?: "foreground",
-            wsAuthMode = workspace.session.client?.wsAuthMode ?: "none",
+            wsAuthMode = session.client?.wsAuthMode ?: "none",
             activeCameraMechanism = routes.getOrNull(route)?.name?.lowercase(),
             gcodeCacheBytes = cacheStats.bytes,
             gcodeCacheEntries = cacheStats.entries,
             fgsMode = PrinterMonitorCoordinator.fgsMode,
             monitorUptimeS = PrinterMonitorCoordinator.monitorUptimeSeconds(),
             liveTwinMode = liveTwin.diagnosticsMode,
+            demoMode = state.demoMode,
         )
+    }
+
+    // --- Wave 5 Isolated Procedural Offline Demo U1 (`demo://u1`) -----------------------------
+
+    /** Toggles isolated offline Demo U1 mode without touching saved printers, vault, or disk caches. */
+    fun toggleDemoMode() {
+        if (state.demoMode) exitDemoMode() else enterDemoMode()
+    }
+
+    fun enterDemoMode() {
+        if (state.demoMode) return
+        closeLiveTwin()
+        work {
+            if (PrintMonitorService.monitoringActive) {
+                runCatching { PrintMonitorService.stop(app) }
+            }
+            val adapter = dev.orcaxr.core.DemoMoonrakerAdapter()
+            val session = adapter.openSession()
+            demoAdapter?.close()
+            demoSession?.close()
+            demoSubscription?.close()
+            demoAdapter = adapter
+            demoSession = session
+            demoSubscription = session.subscribe { worker.execute { publish() } }
+            publish()
+            runCatching { session.connect().get(5, java.util.concurrent.TimeUnit.SECONDS) }
+            publish()
+        }
+    }
+
+    fun exitDemoMode() {
+        if (!state.demoMode && demoSession == null) return
+        closeLiveTwin()
+        work {
+            runCatching { demoSubscription?.close() }
+            runCatching { demoSession?.close() }
+            runCatching { demoAdapter?.close() }
+            demoSubscription = null
+            demoSession = null
+            demoAdapter = null
+            liveTwinBytes = null
+            publish()
+        }
     }
 
     // --- Wave 4 Live 3D Print Twin ------------------------------------------------------------
@@ -1407,7 +1468,17 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             bedCenterYMm = 135f,
         )
         work {
-            runCatching { workspace.session.setSubscriptionProfile(ProjectIntents.SubscriptionProfile.LiveTwin) }
+            runCatching { activeSession().setSubscriptionProfile(ProjectIntents.SubscriptionProfile.LiveTwin) }
+            val demo = demoAdapter
+            if (demo != null) {
+                val bytes = demo.gcodeBytes()
+                if (!liveTwin.active) return@work
+                liveTwinBytes = bytes
+                liveTwinFile = null
+                liveTwinJobKey = null // Zero local exclusion journal writes in Demo mode
+                buildLiveTwinSessionFromBytesLocked(bytes)
+                return@work
+            }
             val activePrinterId = workspace.active?.let { text(it.id) } ?: "printer"
             val cacheKey = "$activePrinterId|$filename"
             val metaRes = runCatching {
@@ -1460,9 +1531,10 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             liveTwinSession = null
             liveTwinPlan = null
             liveTwinFile = null
+            liveTwinBytes = null
             liveTwinJobKey = null
-            if (::workspace.isInitialized) {
-                runCatching { workspace.session.setSubscriptionProfile(ProjectIntents.SubscriptionProfile.Foreground) }
+            if (::workspace.isInitialized || demoSession != null) {
+                runCatching { activeSession().setSubscriptionProfile(ProjectIntents.SubscriptionProfile.Foreground) }
             }
         }
     }
@@ -1520,6 +1592,19 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         liveTwin = liveTwin.copy(selectedPiece = null)
     }
 
+    private fun buildLiveTwinSessionFromBytesLocked(bytes: ByteArray) {
+        try {
+            val plan = dev.orcaxr.core.LivePrintPlanClient(bytes.size.toLong())
+            plan.push(bytes, bytes.size)
+            val summaryJson = plan.finishJson()
+            finalizeLiveTwinPlanLocked(plan, summaryJson)
+        } catch (t: Throwable) {
+            main.post {
+                liveTwin = liveTwin.copy(loading = false, warning = t.message ?: "Live Twin failed to initialize.")
+            }
+        }
+    }
+
     private fun buildLiveTwinSessionLocked(file: java.io.File) {
         try {
             val plan = dev.orcaxr.core.LivePrintPlanClient(file.length())
@@ -1532,6 +1617,16 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             val summaryJson = plan.finishJson()
+            finalizeLiveTwinPlanLocked(plan, summaryJson)
+        } catch (t: Throwable) {
+            main.post {
+                liveTwin = liveTwin.copy(loading = false, warning = t.message ?: "Live Twin failed to initialize.")
+            }
+        }
+    }
+
+    private fun finalizeLiveTwinPlanLocked(plan: dev.orcaxr.core.LivePrintPlanClient, summaryJson: String) {
+        try {
             val paletteJson = buildLiveTwinPaletteJson()
             val session = dev.orcaxr.core.TwinSessionClient(plan, paletteJson)
             liveTwinPlan?.close()
@@ -1633,9 +1728,11 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
 
     private fun pollLiveTwinLocked() {
         val session = liveTwinSession ?: return
-        val file = liveTwinFile ?: return
-        if (!::workspace.isInitialized) return
-        val cursorJson = workspace.session.liveTwinCursor() ?: return
+        val file = liveTwinFile
+        val memBytes = liveTwinBytes
+        if (file == null && memBytes == null) return
+        if (!::workspace.isInitialized && demoSession == null) return
+        val cursorJson = activeSession().liveTwinCursor() ?: return
         var pulls = 0
         var replyJson: String? = null
         while (pulls < 8) {
@@ -1644,7 +1741,13 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
             if (obj["kind"] == "needBytes") {
                 val startByte = (obj["startByte"] as? Number)?.toLong() ?: break
                 val reqLen = (obj["len"] as? Number)?.toInt() ?: break
-                val chunk = readSlice(file, startByte, reqLen)
+                val chunk = if (memBytes != null) {
+                    val from = startByte.toInt().coerceIn(0, memBytes.size)
+                    val to = (from + reqLen).coerceIn(from, memBytes.size)
+                    memBytes.copyOfRange(from, to)
+                } else {
+                    readSlice(checkNotNull(file), startByte, reqLen)
+                }
                 if (chunk == null) {
                     main.post { liveTwin = liveTwin.copy(warning = string(R.string.live_twin_file_read_error)) }
                     return
@@ -1817,7 +1920,7 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         main.post { state = state.copy(liveControlPending = state.liveControlPending + key) }
         work {
             try {
-                workspace.session.submitLiveControl(command).get()
+                activeSession().submitLiveControl(command).get()
             } catch (t: Throwable) {
                 val cause = unwrapFailure(t) ?: t
                 main.post { message = cause.message ?: "Live control command failed." }
@@ -2146,6 +2249,12 @@ class DeviceModel(application: Application) : AndroidViewModel(application) {
         }
         PrintMonitorService.onCancel = null
         worker.execute {
+            runCatching { demoSubscription?.close() }
+            runCatching { demoSession?.close() }
+            runCatching { demoAdapter?.close() }
+            demoSubscription = null
+            demoSession = null
+            demoAdapter = null
             listening?.close()
             subscription?.close()
             if (::finder.isInitialized) finder.close()

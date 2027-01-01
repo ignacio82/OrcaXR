@@ -219,6 +219,7 @@ export const advancedActions: Action[] = [
     group: 'advanced',
     disclosure: 'inspector',
     hint: 'Toggle active print monitoring and alert notifications for the selected printer',
+    isEnabled: (s) => !s.demoMode,
     run: (ctx) => ctx.togglePrinterFollow(),
   },
   {
@@ -228,7 +229,18 @@ export const advancedActions: Action[] = [
     group: 'advanced',
     disclosure: 'inspector',
     hint: 'Open the live 3D print twin showing real-time extruded toolpaths and head motion',
+    isEnabled: (s) => !s.liveTwinActive,
     run: (ctx) => ctx.openLiveTwin(),
+  },
+  {
+    id: 'printer_try_demo',
+    label: 'Try Demo U1',
+    icon: 'slice',
+    group: 'advanced',
+    disclosure: 'menu',
+    menuSection: 'tools',
+    hint: 'Start or exit an isolated offline simulated Snapmaker U1 session',
+    run: (ctx) => ctx.toggleDemoPrinter(),
   },
   {
     id: 'printer_browse_storage',

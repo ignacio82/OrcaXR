@@ -149,6 +149,7 @@ enum Record {
     PrintWorkflow(Box<orcaxr_printer::workflow::PrintWorkflow>),
     PrinterSession(Box<orcaxr_printer::session::PrinterSession>),
     MoonrakerTransport(Box<orcaxr_printer::transport::MoonrakerTransport>),
+    DemoPrinter(Box<orcaxr_printer::demo::DemoPrinter>),
 }
 fn registry() -> &'static Registry<Record> {
     static REGISTRY: OnceLock<Registry<Record>> = OnceLock::new();
@@ -184,6 +185,11 @@ macro_rules! access {
 }
 access!(with_upload, Upload, Box<Upload>);
 access!(with_session, Session, Box<Session>);
+access!(
+    with_demo_printer,
+    DemoPrinter,
+    Box<orcaxr_printer::demo::DemoPrinter>
+);
 access!(with_project, Project, ProjectSnapshot);
 access!(with_export, Export, ExportCapture);
 access!(with_preflight, Preflight, Box<Report>);

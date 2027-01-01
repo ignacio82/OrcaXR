@@ -12,7 +12,7 @@ import type { RichGcodeModel, RichGcodeParseOptions } from './RichGcodeModel';
 
 export type PreviewAdapter = 'rust' | 'typescript';
 export type PreviewWorkerRequest = {
-  readonly version: 4;
+  readonly version: 5;
   readonly id: number;
 } & (
   | {
@@ -61,6 +61,11 @@ export type PreviewWorkerRequest = {
       readonly rayDir: readonly [number, number, number];
     }
   | { readonly type: 'twinSessionClose'; readonly sessionId: number }
+  | { readonly type: 'twinExportOpen'; readonly paletteJson: string; readonly maxSegments: number }
+  | { readonly type: 'twinExportPush'; readonly chunk: ArrayBuffer }
+  | { readonly type: 'twinExportFinish' }
+  | { readonly type: 'twinExportGetChunk'; readonly chunkIndex: number }
+  | { readonly type: 'twinExportClose' }
 );
 
 export interface PreviewWorkerSnapshot {
@@ -75,7 +80,7 @@ export interface PreviewWorkerSnapshot {
   readonly projection: GcodePreviewProjection;
   readonly inspection: GcodeInspectionState;
 }
-export type PreviewWorkerResponse = { readonly version: 4; readonly id: number } & (
+export type PreviewWorkerResponse = { readonly version: 5; readonly id: number } & (
   | { readonly type: 'ready'; readonly snapshot: PreviewWorkerSnapshot }
   | { readonly type: 'error'; readonly message: string }
   | { readonly type: 'twinAck'; readonly handle?: number }

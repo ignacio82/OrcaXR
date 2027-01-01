@@ -7,6 +7,13 @@ import dev.orcaxr.nativeapp.mcp.McpToolRegistry
 import dev.orcaxr.nativeapp.mcp.McpToolResult
 
 object DeviceTools {
+    private fun demoBlocked(device: dev.orcaxr.nativeapp.device.DeviceModel): McpToolResult? =
+        if (device.state.demoMode) {
+            McpToolResult.error("demo_mode: Printer MCP tools are disabled while isolated Demo U1 mode is active.")
+        } else {
+            null
+        }
+
     fun register(registry: McpToolRegistry, context: McpContext) {
         registry.registerTool(
             name = "get_printer_status",
@@ -19,6 +26,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device / printer manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val state = device.state
             val summary = state.summary
@@ -107,6 +115,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val printersList = device.state.printers.map { p ->
                 mapOf(
@@ -147,6 +156,7 @@ object DeviceTools {
         ) { args ->
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val targetName = args["printer_name"] as? String
             val targetId = args["printer_id"] as? String
@@ -174,6 +184,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             device.disconnect()
             McpToolResult.text("Disconnected from printer.")
@@ -190,6 +201,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
             val prepare = context.prepare
                 ?: return@registerTool McpToolResult.error("Prepare model is not available.")
 
@@ -219,6 +231,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val pending = device.sendConfirmation
             if (pending == null) {
@@ -297,6 +310,7 @@ object DeviceTools {
         ) { args ->
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val pending = device.sendConfirmation
                 ?: return@registerTool McpToolResult.error("No send confirmation dialog is currently waiting for input.")
@@ -339,6 +353,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val send = device.sendState
             val status = mapOf(
@@ -381,6 +396,7 @@ object DeviceTools {
 
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             if (!device.state.connected) {
                 return@registerTool McpToolResult.error("No printer is currently connected.")
@@ -412,6 +428,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
 
             val state = device.state
             val sendState = device.sendState
@@ -474,6 +491,7 @@ object DeviceTools {
         ) { args ->
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
             val filename = args["filename"] as? String
                 ?: return@registerTool McpToolResult.error("Missing required parameter: filename")
             val usedMm = (args["filament_used_mm"] as? Number)?.toDouble()
@@ -501,6 +519,7 @@ object DeviceTools {
         ) {
             val device = context.device
                 ?: return@registerTool McpToolResult.error("Device manager is not available.")
+            demoBlocked(device)?.let { return@registerTool it }
             val twin = device.liveTwin
             val payload = mapOf(
                 "active" to twin.active,

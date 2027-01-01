@@ -133,6 +133,7 @@ export interface DiagnosticsInput {
     readonly fgsMode?: string;
     readonly monitorUptimeS?: number;
     readonly liveTwinMode?: string;
+    readonly demoMode?: boolean;
   };
   readonly capabilities: {
     readonly actionCount: number;

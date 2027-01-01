@@ -170,7 +170,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'presets_import_bundle',
   ],
   'P7.1': ['slice_active_plate', 'slice_all_plates', 'slice_cancel'],
-  'P7.4': ['toggle_preview', 'preview_configure'],
+  'P7.4': ['toggle_preview', 'preview_configure', 'preview_export_growth_video'],
   'P7.5': ['view_show_gcode_window'],
   'P7.7': ['save_gcode_to_downloads', 'view_open_gcode', 'save_all_plate_gcode'],
   'P7.8': ['layer_event_mutate'],
@@ -232,7 +232,7 @@ export const ACTION_IDS_BY_PARITY_TASK = {
     'calib_delete_result',
     'calib_export_history',
   ],
-  'P9.7': ['printer_show_status'],
+  'P9.7': ['printer_show_status', 'printer_try_demo'],
   'P10.3': ['help_shortcuts'],
   'P10.4': ['help_language'],
   'P11.1': [

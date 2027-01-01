@@ -75,6 +75,8 @@ export interface GcodePreviewPanelAdapter {
   subscribe?(listener: () => void): () => void;
   onUpdateView(patch: GcodePreviewViewPatch): void | Promise<void>;
   onOpenGcode?(): void | Promise<void>;
+  /** Export an animated offscreen growth video of the active preview. */
+  onExportGrowthVideo?(): void | Promise<void>;
   /** Event kinds the selected printer profile can perform, or none to hide authoring. */
   getAuthorableEvents?(): readonly GcodePreviewAuthorableEvent[];
   /** Author one event at the exact height the viewer is showing. */
@@ -150,14 +152,28 @@ export class GcodePreviewPanel {
     heading.style.cssText = 'margin:0;font-size:13px;font-weight:600;';
     root.append(heading);
 
-    if (this.adapter.onOpenGcode) {
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.dataset.previewOpenGcode = 'true';
-      open.textContent = t('ui.gcodePreviewPanel.openGCodeFile', 'Open G-code file…');
-      open.style.cssText = controlStyle(false);
-      open.onclick = () => void this.run(() => this.adapter.onOpenGcode?.());
-      root.append(open);
+    if (this.adapter.onOpenGcode || (this.adapter.onExportGrowthVideo && state.active)) {
+      const actionRow = document.createElement('div');
+      actionRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+      if (this.adapter.onOpenGcode) {
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.dataset.previewOpenGcode = 'true';
+        open.textContent = t('ui.gcodePreviewPanel.openGCodeFile', 'Open G-code file…');
+        open.style.cssText = controlStyle(false);
+        open.onclick = () => void this.run(() => this.adapter.onOpenGcode?.());
+        actionRow.append(open);
+      }
+      if (this.adapter.onExportGrowthVideo && state.active) {
+        const exportBtn = document.createElement('button');
+        exportBtn.type = 'button';
+        exportBtn.dataset.previewExportGrowthVideo = 'true';
+        exportBtn.textContent = t('ui.gcodePreviewPanel.exportGrowthVideo', 'Export Growth Video');
+        exportBtn.style.cssText = controlStyle(false);
+        exportBtn.onclick = () => void this.run(() => this.adapter.onExportGrowthVideo?.());
+        actionRow.append(exportBtn);
+      }
+      root.append(actionRow);
     }
 
     const status = document.createElement('p');

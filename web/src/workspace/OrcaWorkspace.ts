@@ -5273,6 +5273,12 @@ export class OrcaWorkspace extends xb.Script {
   onTogglePrinterFollow: (() => Promise<void>) | null = null;
   /** Open Live 3D Print Twin for the active print job (Wave 4). */
   onOpenLiveTwin: (() => Promise<void>) | null = null;
+  /** Export animated offscreen growth video of the current preview (Wave 5). */
+  onExportGrowthVideo: (() => Promise<void>) | null = null;
+  /** Toggle isolated offline simulated Snapmaker U1 session (Wave 5). */
+  onToggleDemoPrinter: (() => Promise<void>) | null = null;
+  /** Returns whether isolated offline Demo U1 mode is currently active. */
+  onReadDemoMode: (() => boolean) | null = null;
   /** Read-only structured printer status snapshot for WebMCP `get_printer_status`. */
   onReadPrinterStatusForMcp: (() => Record<string, unknown>) | null = null;
   /** Read-only Live 3D Print Twin status snapshot for WebMCP `get_live_twin_status`. */
@@ -5498,6 +5504,28 @@ export class OrcaWorkspace extends xb.Script {
       return;
     }
     await this.onOpenLiveTwin();
+  }
+
+  public async exportGrowthVideo(): Promise<void> {
+    if (!this.onExportGrowthVideo) {
+      this.setStatus(
+        t('workspace.orcaWorkspace.growthVideoUnavailable', 'Growth video export is unavailable in this shell.'),
+      );
+      return;
+    }
+    await this.onExportGrowthVideo();
+  }
+
+  public async toggleDemoPrinter(): Promise<void> {
+    if (!this.onToggleDemoPrinter) {
+      this.setStatus(t('workspace.orcaWorkspace.demoUnavailable', 'Demo U1 mode is unavailable in this shell.'));
+      return;
+    }
+    await this.onToggleDemoPrinter();
+  }
+
+  public isDemoModeActive(): boolean {
+    return this.onReadDemoMode?.() ?? false;
   }
 
   public getWorkspaceSceneGroup(): THREE.Object3D {

@@ -107,6 +107,7 @@ function readInput(value: unknown): DiagnosticsInput {
       ['fgsMode', 'text', false],
       ['monitorUptimeS', 'number', false],
       ['liveTwinMode', 'text', false],
+      ['demoMode', 'flag', false],
     ]);
   read.capabilities = section(value.capabilities, [
     ['actionCount', 'number', true],

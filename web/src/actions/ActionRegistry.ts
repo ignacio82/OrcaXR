@@ -627,7 +627,9 @@ function prerequisitesFor(action: ActionDefinition): PrerequisiteId[] {
   else if (SELECTION_PREREQUISITES.has(action.id)) prerequisites.push('has-selection');
   if (MODEL_PREREQUISITES.has(action.id)) prerequisites.push('has-model');
   if (GCODE_PREREQUISITES.has(action.id)) prerequisites.push('has-gcode');
-  if (action.id === 'toggle_preview') prerequisites.push('preview-available');
+  if (action.id === 'toggle_preview' || action.id === 'preview_export_growth_video') {
+    prerequisites.push('preview-available');
+  }
   if (TWO_MODEL_PREREQUISITES.has(action.id)) prerequisites.push('has-two-models');
   if (action.id === 'edit_paste') prerequisites.push('has-clipboard');
   if (action.id === 'delete_plate') prerequisites.push('has-multiple-plates');
@@ -663,6 +665,8 @@ const INSPECTOR_MIRRORED = new Set([
   'send_to_printer',
   'view_webcam',
   'printer_preview_stored_file',
+  'preview_export_growth_video',
+  'printer_try_demo',
   // The Project page carries Open and Save beside what they act on, the way
   // upstream's Project tab does. Same action, second place to reach it.
   'file_open_project',

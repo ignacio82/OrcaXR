@@ -115,6 +115,9 @@ object PrinterMonitorCoordinator {
 
     /** Acquires a ref-counted lease on [printerId] and returns its pooled [PrinterSessionClient]. */
     fun acquireLease(context: Context, printerId: String, kind: LeaseKind): PrinterSessionClient {
+        require(!dev.orcaxr.core.DemoMoonrakerAdapter.isDemoIdentity(printerId)) {
+            "demo_mode: Demo U1 cannot acquire background or pooled LAN leases."
+        }
         val ws = workspace(context)
         synchronized(lock) {
             leases.getOrPut(printerId) { LinkedHashSet() }.add(kind)

@@ -67,7 +67,7 @@ export class LivePrintPlanController {
   }
 
   private onMessage(response: PreviewWorkerResponse): void {
-    if (response?.version !== 4 || !Number.isSafeInteger(response.id)) return;
+    if (response?.version !== 5 || !Number.isSafeInteger(response.id)) return;
     const call = this.pending.get(response.id);
     if (!call) return;
     this.pending.delete(response.id);
@@ -107,7 +107,7 @@ export class LivePrintPlanController {
     const planId = this.nextPlanId++;
     const id = this.nextRequestId++;
     await this.call({
-      version: 4,
+      version: 5,
       id,
       type: 'twinPlanOpen',
       planId,
@@ -126,12 +126,12 @@ export class LivePrintPlanController {
       payload.byteLength === payload.buffer.byteLength
         ? [payload.buffer]
         : undefined;
-    await this.call({ version: 4, id, type: 'twinPlanPush', planId, bytes: payload }, transfer);
+    await this.call({ version: 5, id, type: 'twinPlanPush', planId, bytes: payload }, transfer);
   }
 
   async finishPlan(planId: number): Promise<LivePrintPlanSummary> {
     const id = this.nextRequestId++;
-    const res = await this.call({ version: 4, id, type: 'twinPlanFinish', planId });
+    const res = await this.call({ version: 5, id, type: 'twinPlanFinish', planId });
     if (res.type !== 'twinJson') throw new Error('Unexpected worker response for twinPlanFinish.');
     return JSON.parse(res.json) as LivePrintPlanSummary;
   }
@@ -150,7 +150,7 @@ export class LivePrintPlanController {
     const activeToolMapJson =
       params.activeToolMap && params.activeToolMap.length > 0 ? JSON.stringify(params.activeToolMap) : '[]';
     const res = await this.call({
-      version: 4,
+      version: 5,
       id,
       type: 'twinPlanQueryLive',
       planId,
@@ -167,7 +167,7 @@ export class LivePrintPlanController {
   async layerAtFilamentMm(planId: number, filamentUsedMm: number): Promise<number> {
     const id = this.nextRequestId++;
     const res = await this.call({
-      version: 4,
+      version: 5,
       id,
       type: 'twinPlanLayerAtFilament',
       planId,
@@ -181,7 +181,7 @@ export class LivePrintPlanController {
     if (!this.worker || this.disposed) return;
     const id = this.nextRequestId++;
     try {
-      await this.call({ version: 4, id, type: 'twinPlanClose', planId });
+      await this.call({ version: 5, id, type: 'twinPlanClose', planId });
     } catch {
       // Best-effort cleanup on close.
     }
@@ -191,7 +191,7 @@ export class LivePrintPlanController {
 
   async openTwinSession(planId: number, paletteJson: string): Promise<number> {
     const id = this.nextRequestId++;
-    const res = await this.call({ version: 4, id, type: 'twinSessionOpen', planId, paletteJson });
+    const res = await this.call({ version: 5, id, type: 'twinSessionOpen', planId, paletteJson });
     if (res.type !== 'twinAck' || typeof res.handle !== 'number') {
       throw new Error('Unexpected worker response for twinSessionOpen.');
     }
@@ -200,24 +200,24 @@ export class LivePrintPlanController {
 
   async setTwinPalette(sessionId: number, paletteJson: string): Promise<void> {
     const id = this.nextRequestId++;
-    await this.call({ version: 4, id, type: 'twinSessionSetPalette', sessionId, paletteJson });
+    await this.call({ version: 5, id, type: 'twinSessionSetPalette', sessionId, paletteJson });
   }
 
   async advanceTwinSession(sessionId: number, cursorJson: string): Promise<string> {
     const id = this.nextRequestId++;
-    const res = await this.call({ version: 4, id, type: 'twinSessionAdvance', sessionId, cursorJson });
+    const res = await this.call({ version: 5, id, type: 'twinSessionAdvance', sessionId, cursorJson });
     if (res.type !== 'twinJson') throw new Error('Unexpected worker response for twinSessionAdvance.');
     return res.json;
   }
 
   async pushTwinWindow(sessionId: number, startByte: number, chunk: ArrayBuffer): Promise<void> {
     const id = this.nextRequestId++;
-    await this.call({ version: 4, id, type: 'twinSessionPushWindow', sessionId, startByte, chunk }, [chunk]);
+    await this.call({ version: 5, id, type: 'twinSessionPushWindow', sessionId, startByte, chunk }, [chunk]);
   }
 
   async layerCutoffTwinSession(sessionId: number, targetLayer: number): Promise<string> {
     const id = this.nextRequestId++;
-    const res = await this.call({ version: 4, id, type: 'twinSessionLayerCutoff', sessionId, targetLayer });
+    const res = await this.call({ version: 5, id, type: 'twinSessionLayerCutoff', sessionId, targetLayer });
     if (res.type !== 'twinJson') throw new Error('Unexpected worker response for twinSessionLayerCutoff.');
     return res.json;
   }
@@ -229,7 +229,7 @@ export class LivePrintPlanController {
   ): Promise<ArrayBuffer | null> {
     const id = this.nextRequestId++;
     const res = await this.call({
-      version: 4,
+      version: 5,
       id,
       type: 'twinGetPacket',
       handleId,
@@ -247,7 +247,7 @@ export class LivePrintPlanController {
     rayDir: readonly [number, number, number],
   ): Promise<number> {
     const id = this.nextRequestId++;
-    const res = await this.call({ version: 4, id, type: 'twinPickPrism', sessionId, rayOrigin, rayDir });
+    const res = await this.call({ version: 5, id, type: 'twinPickPrism', sessionId, rayOrigin, rayDir });
     if (res.type !== 'twinInt') throw new Error('Unexpected worker response for twinPickPrism.');
     return res.value;
   }
@@ -256,7 +256,7 @@ export class LivePrintPlanController {
     if (!this.worker || this.disposed) return;
     const id = this.nextRequestId++;
     try {
-      await this.call({ version: 4, id, type: 'twinSessionClose', sessionId });
+      await this.call({ version: 5, id, type: 'twinSessionClose', sessionId });
     } catch {
       // Best-effort cleanup on close.
     }

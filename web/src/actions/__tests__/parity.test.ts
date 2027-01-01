@@ -156,6 +156,7 @@ const FULL_STATE = {
   hasCavityLed: true,
   hasPauseAtLayer: true,
   liveTwinActive: false,
+  demoMode: false,
 } as const;
 
 test('all audited status-only placeholders are explicitly unavailable', () => {

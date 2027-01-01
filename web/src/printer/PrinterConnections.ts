@@ -15,6 +15,7 @@ import {
   type MoonrakerTransportDependencies,
 } from './MoonrakerTransport';
 import type { SharedPrinterRuntime } from './SharedPrinterCore';
+import { DemoMoonrakerAdapter, isDemoEndpoint } from './DemoMoonrakerAdapter';
 
 export type PrinterTransportChoice = 'shared' | 'typescript';
 
@@ -31,6 +32,7 @@ export class PrinterConnections {
   private loading: Promise<void> | null = null;
   private failure: unknown = null;
   private readonly ready: ((runtime: SharedPrinterRuntime) => void)[] = [];
+  private activeDemoAdapter: DemoMoonrakerAdapter | null = null;
 
   constructor(
     readonly choice: PrinterTransportChoice,
@@ -70,7 +72,27 @@ export class PrinterConnections {
     return this.failure;
   }
 
+  /** Returns the active in-memory Demo U1 adapter when connected to `demo://u1`, else `null`. */
+  get demoAdapter(): DemoMoonrakerAdapter | null {
+    return this.activeDemoAdapter && !this.activeDemoAdapter.isDisposed ? this.activeDemoAdapter : null;
+  }
+
+  /** Disposes any active in-memory Demo U1 adapter cleanly. */
+  disposeDemoAdapter(): void {
+    this.activeDemoAdapter?.dispose();
+    this.activeDemoAdapter = null;
+  }
+
   create(config: MoonrakerTransportConfig, dependencies?: MoonrakerTransportDependencies): MoonrakerConnection {
+    if (isDemoEndpoint(config.endpoint)) {
+      if (!this.runtime) {
+        throw new Error('Demo U1 requires the shared printer WASM core.');
+      }
+      this.activeDemoAdapter?.dispose();
+      const adapter = new DemoMoonrakerAdapter(this.runtime.createDemoPrinter());
+      this.activeDemoAdapter = adapter;
+      return this.runtime.connection(adapter.rewriteConfig(config), adapter.dependencies(dependencies));
+    }
     return this.runtime ? this.runtime.connection(config, dependencies) : new MoonrakerTransport(config, dependencies);
   }
 }

@@ -22,6 +22,7 @@ import type {
 import { SharedPrinterSession } from './SharedPrinterSession';
 import type { PrintWorkflow as PrintWorkflowApi, PrintWorkflowDependencies } from './PrintWorkflowController';
 import { SharedPrintWorkflow } from './SharedPrintWorkflow';
+import type { RustDemoPrinterHandle } from './DemoMoonrakerAdapter';
 
 /** Makes connections that run on the loaded core. */
 export type SharedConnectionFactory = (
@@ -35,6 +36,7 @@ export interface SharedPrinterRuntime {
   session<T extends PrinterSessionTransport>(createTransport: (selection: PrinterSelection) => T): PrinterSessionApi<T>;
   workflow(dependencies: PrintWorkflowDependencies): PrintWorkflowApi;
   evaluateAlert(requestJson: string): string;
+  createDemoPrinter(): RustDemoPrinterHandle;
 }
 
 const PRINTER = { maxBytes: 3 * 1024 * 1024, component: 'printer' } as const;
@@ -55,6 +57,7 @@ export async function loadPrinterCore(
   };
   const evaluateAlertFn = (printerWasm as unknown as { printer_evaluate_alert?: (req: string) => string })
     .printer_evaluate_alert;
+  const DemoPrinterCtor = (printerWasm as unknown as { DemoPrinter?: new () => RustDemoPrinterHandle }).DemoPrinter;
   return {
     connection: (config, dependencies) => new SharedMoonrakerTransport(core, config, dependencies),
     session: (createTransport) => new SharedPrinterSession(core, createTransport),
@@ -64,6 +67,12 @@ export async function loadPrinterCore(
         throw new Error('printer_evaluate_alert is unavailable in this printer core build.');
       }
       return evaluateAlertFn(requestJson);
+    },
+    createDemoPrinter: () => {
+      if (typeof DemoPrinterCtor !== 'function') {
+        throw new Error('DemoPrinter is unavailable in this printer core build.');
+      }
+      return new DemoPrinterCtor();
     },
   };
 }

@@ -68,6 +68,7 @@ pub struct UiState {
     pub has_cavity_led: bool,
     pub has_pause_at_layer: bool,
     pub live_twin_active: bool,
+    pub demo_mode: bool,
 }
 
 impl Default for UiState {
@@ -95,6 +96,7 @@ impl Default for UiState {
             has_cavity_led: false,
             has_pause_at_layer: false,
             live_twin_active: false,
+            demo_mode: false,
         }
     }
 }

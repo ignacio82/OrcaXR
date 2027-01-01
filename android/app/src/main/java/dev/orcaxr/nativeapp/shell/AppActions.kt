@@ -102,6 +102,9 @@ object AppActions {
         "help_startup_recovery", "help_mcp_settings", "help_ai_assistant",
     )
 
+    /** Direct preview actions routed to PreviewModel without invoking SAF export. */
+    val PREVIEW = listOf("preview_export_growth_video")
+
     /** Printer and Moonraker device operations. */
     val PRINTER = listOf(
         "scan_network", "printer_test_connection", "printer_pause_print", "printer_resume_print",
@@ -109,7 +112,7 @@ object AppActions {
         "printer_browse_storage", "printer_print_stored_file", "printer_preview_stored_file", "printer_rename_stored_file",
         "printer_download_stored_file", "printer_delete_stored_file", "printer_console_send",
         "printer_run_macro", "printer_list_macros", "printer_show_status", "printer_view_history",
-        "view_webcam", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow", "printer_open_live_twin",
+        "view_webcam", "printer_toggle_light", "printer_pause_after_layer", "printer_toggle_follow", "printer_open_live_twin", "printer_try_demo",
     )
 
     /** Preset management: installing printers, custom presets, and preset bundles. */
@@ -152,7 +155,7 @@ object AppActions {
     )
 
     /** Every catalogue action the app performs. */
-    val PERFORMED: Set<String> = (DOCUMENT + RECOVERY_AND_IMPORT + AUXILIARIES + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + EXPORT + VIEW + HELP + PRINTER + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
+    val PERFORMED: Set<String> = (DOCUMENT + RECOVERY_AND_IMPORT + AUXILIARIES + HISTORY + CAMERA + TOOLBAR + PANELS + PREPARE + PREVIEW + EXPORT + VIEW + HELP + PRINTER + PRESETS + CALIBRATION + ADVANCED).toSet() + ProjectEditing.PERFORMED + ProjectEditing.CREATED
 
     /**
      * Whether running [id] needs the Workspace's 3D view on screen: a camera
@@ -172,6 +175,12 @@ object AppActions {
 
     /** Whether running [id] is the Prepare area's: its buttons carry it out, with their progress and outcome. */
     fun needsPrepare(id: String): Boolean = id in PREPARE
+
+    /** Whether running [id] is a direct Preview action routed to PreviewModel. */
+    fun needsPreview(id: String): Boolean = id in PREVIEW
+
+    /** Whether running [id] is a Printer / Moonraker action routed to DeviceModel. */
+    fun needsPrinter(id: String): Boolean = id in PRINTER
 
     /** The [actions] (a surface's, in catalogue order) the app performs, in that order. */
     fun performed(actions: List<ProjectActionState>): List<ProjectActionState> = actions.filter { it.id in PERFORMED }

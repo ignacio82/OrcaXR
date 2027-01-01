@@ -102,6 +102,7 @@ const HOSTS = [
     hasCavityLed: true,
     hasPauseAtLayer: true,
     liveTwinActive: true,
+    demoMode: false,
   },
   {
     mode: "prepare",
@@ -111,6 +112,7 @@ const HOSTS = [
     simplifyPreviewing: true,
     calibrationSessionOpen: true,
     printerJobState: "paused",
+    demoMode: true,
   },
   {
     mode: "prepare",
@@ -155,6 +157,7 @@ const wireHost = (h) => ({
   hasCavityLed: h.hasCavityLed === true,
   hasPauseAtLayer: h.hasPauseAtLayer === true,
   liveTwinActive: h.liveTwinActive === true,
+  demoMode: h.demoMode === true,
 });
 const uiHost = (h) => ({
   ...INITIAL_UI_STATE,
@@ -165,6 +168,7 @@ const uiHost = (h) => ({
   hasCavityLed: h.hasCavityLed === true,
   hasPauseAtLayer: h.hasPauseAtLayer === true,
   liveTwinActive: h.liveTwinActive === true,
+  demoMode: h.demoMode === true,
 });
 const SURFACES = [
   "dom-scene",

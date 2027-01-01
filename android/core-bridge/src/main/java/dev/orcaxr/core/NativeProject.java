@@ -655,5 +655,11 @@ final class NativeProject {
     static native long stageAuxiliary(long handle, String request, byte[] bytes);
     static native byte[] exportAuxiliary(long handle, String request);
     static native String printerEvaluateAlert(String requestJson);
+    static native long printerDemoCreate();
+    static native String printerDemoHttp(long handle, String method, String path, String body);
+    static native byte[] printerDemoCameraJpeg(long handle);
+    static native String printerDemoWsSend(long handle, String frameJson);
+    static native String printerDemoTick(long handle, double nowMs);
+    static native byte[] printerDemoGcodeBytes(long handle);
     static native void close(long handle);
 }

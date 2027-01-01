@@ -881,11 +881,13 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_shortTowerVerifyClose(
 
 const MAX_TWIN_PLANS: usize = 4;
 const MAX_TWIN_SESSIONS: usize = 2;
+const MAX_TWIN_EXPORTS: usize = 1;
 
 enum TwinOwnerKind {
     PlanBuilder(Box<orcaxr_gcode::plan::LivePrintPlanBuilder>),
     Plan(Arc<orcaxr_gcode::plan::LivePrintPlan>),
     Session(Box<orcaxr_gcode::twin::TwinSession>),
+    Exporter(Box<orcaxr_gcode::plan::TwinExporter>),
 }
 
 struct TwinSlot {
@@ -937,7 +939,9 @@ fn twin_plan_push(handle: i64, bytes: &[u8]) -> Result<(), &'static str> {
             builder.push(bytes);
             Ok(())
         }
-        TwinOwnerKind::Plan(_) | TwinOwnerKind::Session(_) => Err("invalid_state"),
+        TwinOwnerKind::Plan(_) | TwinOwnerKind::Session(_) | TwinOwnerKind::Exporter(_) => {
+            Err("invalid_state")
+        }
     }
 }
 
@@ -978,6 +982,16 @@ fn twin_plan_finish(handle: i64) -> Result<String, &'static str> {
             );
             Err("invalid_state")
         }
+        TwinOwnerKind::Exporter(exporter) => {
+            map.insert(
+                handle,
+                TwinSlot {
+                    owner: TwinOwnerKind::Exporter(exporter),
+                    staged_packet: slot.staged_packet,
+                },
+            );
+            Err("invalid_state")
+        }
     }
 }
 
@@ -994,7 +1008,9 @@ fn twin_plan_query_live(
         let slot = map.get(&handle).ok_or("closed")?;
         match &slot.owner {
             TwinOwnerKind::Plan(plan) => Arc::clone(plan),
-            TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Session(_) => {
+            TwinOwnerKind::PlanBuilder(_)
+            | TwinOwnerKind::Session(_)
+            | TwinOwnerKind::Exporter(_) => {
                 return Err("invalid_state");
             }
         }
@@ -1014,7 +1030,9 @@ fn twin_plan_layer_at_filament(handle: i64, filament_used_mm: f64) -> Result<i32
         let slot = map.get(&handle).ok_or("closed")?;
         match &slot.owner {
             TwinOwnerKind::Plan(plan) => Arc::clone(plan),
-            TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Session(_) => {
+            TwinOwnerKind::PlanBuilder(_)
+            | TwinOwnerKind::Session(_)
+            | TwinOwnerKind::Exporter(_) => {
                 return Err("invalid_state");
             }
         }
@@ -1073,7 +1091,7 @@ fn twin_prepare_ghost(handle: i64, max_verts: u32) -> Result<i32, &'static str> 
     let packet = match &slot.owner {
         TwinOwnerKind::Plan(plan) => plan.prepare_ghost_packet(max_verts),
         TwinOwnerKind::Session(session) => session.plan().prepare_ghost_packet(max_verts),
-        TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+        TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Exporter(_) => return Err("invalid_state"),
     };
     let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
     slot.staged_packet = Some(packet);
@@ -1086,7 +1104,7 @@ fn twin_prepare_exclude_prisms(handle: i64) -> Result<i32, &'static str> {
     let packet = match &slot.owner {
         TwinOwnerKind::Plan(plan) => plan.prepare_exclude_prisms_packet(),
         TwinOwnerKind::Session(session) => session.plan().prepare_exclude_prisms_packet(),
-        TwinOwnerKind::PlanBuilder(_) => return Err("invalid_state"),
+        TwinOwnerKind::PlanBuilder(_) | TwinOwnerKind::Exporter(_) => return Err("invalid_state"),
     };
     let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
     slot.staged_packet = Some(packet);
@@ -1150,6 +1168,72 @@ fn twin_pick_prism(
 }
 
 fn twin_session_close(handle: i64) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    map.remove(&handle);
+    Ok(())
+}
+
+fn twin_export_open(palette_json: &str, max_segments: u32) -> Result<i64, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let export_count = map
+        .values()
+        .filter(|s| matches!(s.owner, TwinOwnerKind::Exporter(_)))
+        .count();
+    if export_count >= MAX_TWIN_EXPORTS {
+        return Err("resource_limit");
+    }
+    let exporter = orcaxr_gcode::plan::TwinExporter::new(palette_json, max_segments)?;
+    let handle = NEXT_TWIN
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+        .map_err(|_| "resource_limit")?;
+    map.insert(
+        handle,
+        TwinSlot {
+            owner: TwinOwnerKind::Exporter(Box::new(exporter)),
+            staged_packet: None,
+        },
+    );
+    Ok(handle)
+}
+
+fn twin_export_push(handle: i64, bytes: &[u8]) -> Result<(), &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::Exporter(exporter) => exporter.push(bytes),
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_export_finish(handle: i64) -> Result<i32, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    match &mut slot.owner {
+        TwinOwnerKind::Exporter(exporter) => {
+            let count = exporter.finish()?;
+            i32::try_from(count).map_err(|_| "resource_limit")
+        }
+        _ => Err("invalid_state"),
+    }
+}
+
+fn twin_export_prepare_chunk(handle: i64, chunk_index: u32) -> Result<i32, &'static str> {
+    let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
+    let slot = map.get_mut(&handle).ok_or("closed")?;
+    let maybe_packet = match &slot.owner {
+        TwinOwnerKind::Exporter(exporter) => exporter.prepare_chunk(chunk_index),
+        _ => return Err("invalid_state"),
+    };
+    let Some(packet) = maybe_packet else {
+        slot.staged_packet = None;
+        return Ok(0);
+    };
+    let len = i32::try_from(packet.len()).map_err(|_| "resource_limit")?;
+    slot.staged_packet = Some(packet);
+    Ok(len)
+}
+
+fn twin_export_close(handle: i64) -> Result<(), &'static str> {
     let mut map = twin_owners().lock().map_err(|_| "invalid_state")?;
     map.remove(&handle);
     Ok(())
@@ -1458,6 +1542,79 @@ pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinSessionClose(
     boundary(&mut env, |_| twin_session_close(handle));
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinExportOpen(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    palette_json: JString<'_>,
+    max_segments: jint,
+) -> jlong {
+    boundary(&mut env, |env| {
+        let palette: String = env
+            .get_string(&palette_json)
+            .map_err(|_| "invalid_request")?
+            .into();
+        let max_seg = u32::try_from(max_segments).map_err(|_| "invalid_request")?;
+        twin_export_open(&palette, max_seg)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinExportPush(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    bytes: JByteArray<'_>,
+    length: jint,
+) {
+    boundary(&mut env, |env| {
+        let capacity = env.get_array_length(&bytes).map_err(|_| "invalid_source")?;
+        let len = integer(length)?;
+        if len > MAX_TALLY_CHUNK || len > integer(capacity)? {
+            return Err("source_length");
+        }
+        let mut buf = vec![0i8; len];
+        if len > 0 {
+            env.get_byte_array_region(&bytes, 0, &mut buf)
+                .map_err(|_| "invalid_source")?;
+        }
+        // SAFETY: `buf` is a live `Vec<i8>` of length `len`, and `i8`/`u8` share layout and alignment.
+        let slice = unsafe { std::slice::from_raw_parts(buf.as_ptr() as *const u8, len) };
+        twin_export_push(handle, slice)
+    });
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinExportFinish(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) -> jint {
+    boundary(&mut env, |_| twin_export_finish(handle))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinExportPrepareChunk(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+    chunk_index: jint,
+) -> jint {
+    boundary(&mut env, |_| {
+        let idx = u32::try_from(chunk_index).map_err(|_| "invalid_request")?;
+        twin_export_prepare_chunk(handle, idx)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_orcaxr_core_NativeGcode_twinExportClose(
+    mut env: JNIEnv<'_>,
+    _: JClass<'_>,
+    handle: jlong,
+) {
+    boundary(&mut env, |_| twin_export_close(handle));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1535,5 +1692,20 @@ mod tests {
         assert!(twin_prepare_ghost(plan, 0).unwrap() >= 40);
         assert!(twin_plan_query_live(plan, gcode.len() as u64, 1.0, 0.5, 1.0, "[]").is_ok());
         twin_plan_close(plan).unwrap();
+    }
+    #[test]
+    fn twin_export_slot_cap_and_eof() {
+        let gcode =
+            b"G90\nM83\n;LAYER_CHANGE\n;TYPE:Outer wall\nG0 X20 Y20 Z0.2\nG1 X50 Y20 E1.0\n";
+        let h1 = twin_export_open("{}", 1000).unwrap();
+        assert_eq!(twin_export_open("{}", 1000), Err("resource_limit"));
+        twin_export_push(h1, gcode).unwrap();
+        assert_eq!(twin_export_finish(h1), Ok(1));
+        assert!(twin_export_prepare_chunk(h1, 0).unwrap() > 40);
+        assert_eq!(twin_export_prepare_chunk(h1, 1), Ok(0));
+        twin_export_close(h1).unwrap();
+        let h2 = twin_export_open("{}", 1000).unwrap();
+        assert!(h2 > h1);
+        twin_export_close(h2).unwrap();
     }
 }

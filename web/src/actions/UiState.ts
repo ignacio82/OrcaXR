@@ -75,6 +75,7 @@ export interface UiStateShape {
   hasPauseAtLayer: boolean;
   /** True when the Live 3D Print Twin viewport is currently open. */
   liveTwinActive: boolean;
+  demoMode: boolean;
 }
 
 /**
@@ -116,6 +117,7 @@ export const INITIAL_UI_STATE: Readonly<UiStateShape> = Object.freeze({
   hasCavityLed: false,
   hasPauseAtLayer: false,
   liveTwinActive: false,
+  demoMode: false,
 });
 
 export type UiStateListener = (s: Readonly<UiStateShape>) => void;

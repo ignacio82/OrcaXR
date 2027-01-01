@@ -487,9 +487,11 @@ class DeviceWorkspace(
     fun disconnect() = reselect()
 
     /** The status surfaces' summary of the session, as the browser renders it. */
-    fun summary(): ProjectIntents.PrinterStatusSummary {
-        val view = session.view
-        val connection = session.state?.let { state ->
+    fun summary(): ProjectIntents.PrinterStatusSummary = summaryFor(session, active != null)
+
+    fun summaryFor(targetSession: PrinterSessionClient, configured: Boolean = true): ProjectIntents.PrinterStatusSummary {
+        val view = targetSession.view
+        val connection = targetSession.state?.let { state ->
             ProjectIntents.OptionalMoonrakerConnectionView.Value(
                 when (state) {
                     is ProjectIntents.MoonrakerConnectionState.Disconnected -> ProjectIntents.MoonrakerConnectionView.Disconnected(ProjectIntents.Empty)
@@ -502,7 +504,7 @@ class DeviceWorkspace(
                 },
             )
         } ?: ProjectIntents.OptionalMoonrakerConnectionView.Absent(ProjectIntents.Empty)
-        return PrinterControl.summary(ProjectIntents.PrinterStatusRequest(view.snapshot, connection, clock(), active != null))
+        return PrinterControl.summary(ProjectIntents.PrinterStatusRequest(view.snapshot, connection, clock(), configured))
     }
 
     private fun openClient(selection: ProjectIntents.PrinterSelection): MoonrakerClient {

@@ -535,6 +535,51 @@ fun PreviewScreen(
                                 )
                             }
                         }
+                        if (state.toolpath != null) {
+                            val shareContext = LocalContext.current
+                            if (state.videoExporting) {
+                                LinearProgressIndicator(
+                                    progress = { state.videoExportProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.width(64.dp),
+                                )
+                                TextButton(
+                                    onClick = { model.cancelGrowthVideoExport() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Text(stringResource(R.string.video_export_cancel), style = MaterialTheme.typography.labelSmall)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { model.exportGrowthVideo() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(stringResource(R.string.action_preview_export_growth_video), style = MaterialTheme.typography.labelSmall)
+                                }
+                                state.videoExportSavedUri?.let { uriStr ->
+                                    val shareTitle = stringResource(R.string.video_export_share)
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "video/mp4"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, android.net.Uri.parse(uriStr))
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            runCatching {
+                                                shareContext.startActivity(
+                                                    android.content.Intent.createChooser(
+                                                        shareIntent,
+                                                        shareTitle,
+                                                    ),
+                                                )
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(shareTitle, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

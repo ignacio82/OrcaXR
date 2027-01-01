@@ -217,6 +217,7 @@ pub fn ui_state(facts: &Facts, host: &wire::CapabilityHostState) -> UiState {
         has_cavity_led: host.has_cavity_led,
         has_pause_at_layer: host.has_pause_at_layer,
         live_twin_active: host.live_twin_active,
+        demo_mode: host.demo_mode,
     }
 }
 

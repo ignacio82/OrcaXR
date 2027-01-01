@@ -714,6 +714,12 @@ export class ActionContext {
   openLiveTwin(): Promise<void> {
     return this.workspace.openLiveTwin();
   }
+  exportGrowthVideo(): Promise<void> {
+    return this.workspace.exportGrowthVideo();
+  }
+  toggleDemoPrinter(): Promise<void> {
+    return this.workspace.toggleDemoPrinter();
+  }
 
   // ---- Advanced Features ----------------------------------------------
   async autoPlaceWipeTower(options?: { readonly enabled?: boolean; readonly plateId?: PlateId }): Promise<void> {
