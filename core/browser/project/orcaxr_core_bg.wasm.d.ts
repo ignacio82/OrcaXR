@@ -248,6 +248,7 @@ export const printersession_dispose: (a: number) => [number, number, number, num
 export const printersession_exclude_object: (a: number) => [number, number, number, number];
 export const printersession_execute: (a: number, b: number, c: number) => [number, number, number, number];
 export const printersession_lease_current: (a: number, b: number, c: number) => [number, number, number];
+export const printersession_live_twin_cursor: (a: number) => [number, number];
 export const printersession_new: () => number;
 export const printersession_notification: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const printersession_refresh: (a: number) => [number, number, number, number];

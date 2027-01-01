@@ -50,6 +50,8 @@ export class LivePrintPlan {
     finish(): string;
     layerAtFilamentMm(filament_used_mm: number): number;
     constructor(file_size: number);
+    prepareExcludePrisms(): Uint8Array;
+    prepareGhost(max_verts: number): Uint8Array;
     push(bytes: Uint8Array): void;
     queryLive(file_position: number, print_duration_s: number, progress: number, speed_factor: number, active_tool_map_json: string): string;
 }
@@ -66,6 +68,25 @@ export class ShortTowerVerifier {
     pushUtf8(bytes: Uint8Array): void;
 }
 
+/**
+ * Windowed Live 3D Print Twin session bound to a shared `Arc<LivePrintPlan>`.
+ */
+export class TwinSession {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    advance(cursor_json: string): string;
+    close(): void;
+    static fromPlan(plan: LivePrintPlan, palette_json: string): TwinSession;
+    layerCutoff(target_layer: number): string;
+    pickPrism(ray_origin: Float32Array, ray_dir: Float32Array): number;
+    prepareExcludePrisms(): Uint8Array;
+    prepareGhost(max_verts: number): Uint8Array;
+    prepareRibbonChunk(chunk_id: number): Uint8Array;
+    pushWindow(start_byte: number, chunk: Uint8Array): void;
+    setPalette(palette_json: string): void;
+}
+
 export function core_info(): string;
 
 export function evaluate(request: string): string;
@@ -77,6 +98,7 @@ export interface InitOutput {
     readonly __wbg_gcodesession_free: (a: number, b: number) => void;
     readonly __wbg_liveprintplan_free: (a: number, b: number) => void;
     readonly __wbg_shorttowerverifier_free: (a: number, b: number) => void;
+    readonly __wbg_twinsession_free: (a: number, b: number) => void;
     readonly core_info: () => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
     readonly gcodesession_append: (a: number, b: number, c: number, d: number) => [number, number];
@@ -95,11 +117,23 @@ export interface InitOutput {
     readonly liveprintplan_finish: (a: number) => [number, number, number, number];
     readonly liveprintplan_layerAtFilamentMm: (a: number, b: number) => [number, number, number];
     readonly liveprintplan_new: (a: number) => [number, number, number];
+    readonly liveprintplan_prepareExcludePrisms: (a: number) => [number, number, number, number];
+    readonly liveprintplan_prepareGhost: (a: number, b: number) => [number, number, number, number];
     readonly liveprintplan_push: (a: number, b: number, c: number) => [number, number];
     readonly liveprintplan_queryLive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly shorttowerverifier_finish: (a: number) => [number, number, number, number];
     readonly shorttowerverifier_new: (a: number, b: number) => [number, number, number];
     readonly shorttowerverifier_pushUtf8: (a: number, b: number, c: number) => [number, number];
+    readonly twinsession_advance: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly twinsession_close: (a: number) => void;
+    readonly twinsession_fromPlan: (a: number, b: number, c: number) => [number, number, number];
+    readonly twinsession_layerCutoff: (a: number, b: number) => [number, number, number, number];
+    readonly twinsession_pickPrism: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly twinsession_prepareExcludePrisms: (a: number) => [number, number, number, number];
+    readonly twinsession_prepareGhost: (a: number, b: number) => [number, number, number, number];
+    readonly twinsession_prepareRibbonChunk: (a: number, b: number) => [number, number, number, number];
+    readonly twinsession_pushWindow: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly twinsession_setPalette: (a: number, b: number, c: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

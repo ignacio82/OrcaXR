@@ -2380,6 +2380,20 @@ export class PrinterSession {
         }
         return ret[0] !== 0;
     }
+    /**
+     * Self-contained camelCase `LiveTwinCursor` JSON DTO, or `None` when
+     * disconnected or cursor telemetry is unavailable.
+     * @returns {string | undefined}
+     */
+    live_twin_cursor() {
+        const ret = wasm.printersession_live_twin_cursor(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
     constructor() {
         const ret = wasm.printersession_new();
         this.__wbg_ptr = ret;

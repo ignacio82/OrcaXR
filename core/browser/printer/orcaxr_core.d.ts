@@ -214,6 +214,11 @@ export class PrinterSession {
      * A `PrinterSessionLease`; whether it is still current.
      */
     lease_current(lease: string): boolean;
+    /**
+     * Self-contained camelCase `LiveTwinCursor` JSON DTO, or `None` when
+     * disconnected or cursor telemetry is unavailable.
+     */
+    live_twin_cursor(): string | undefined;
     constructor();
     /**
      * A notification's method and params (JSON) as transport `transport`
@@ -852,6 +857,7 @@ export interface InitOutput {
     readonly printersession_exclude_object: (a: number) => [number, number, number, number];
     readonly printersession_execute: (a: number, b: number, c: number) => [number, number, number, number];
     readonly printersession_lease_current: (a: number, b: number, c: number) => [number, number, number];
+    readonly printersession_live_twin_cursor: (a: number) => [number, number];
     readonly printersession_new: () => number;
     readonly printersession_notification: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly printersession_refresh: (a: number) => [number, number, number, number];

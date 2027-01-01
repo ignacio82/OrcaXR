@@ -303,6 +303,31 @@ export class LivePrintPlan {
         return this;
     }
     /**
+     * @returns {Uint8Array}
+     */
+    prepareExcludePrisms() {
+        const ret = wasm.liveprintplan_prepareExcludePrisms(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @param {number} max_verts
+     * @returns {Uint8Array}
+     */
+    prepareGhost(max_verts) {
+        const ret = wasm.liveprintplan_prepareGhost(this.__wbg_ptr, max_verts);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
      * @param {Uint8Array} bytes
      */
     push(bytes) {
@@ -409,6 +434,170 @@ export class ShortTowerVerifier {
 if (Symbol.dispose) ShortTowerVerifier.prototype[Symbol.dispose] = ShortTowerVerifier.prototype.free;
 
 /**
+ * Windowed Live 3D Print Twin session bound to a shared `Arc<LivePrintPlan>`.
+ */
+export class TwinSession {
+    static __wrap(ptr) {
+        const obj = Object.create(TwinSession.prototype);
+        obj.__wbg_ptr = ptr;
+        TwinSessionFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        TwinSessionFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_twinsession_free(ptr, 0);
+    }
+    /**
+     * @param {string} cursor_json
+     * @returns {string}
+     */
+    advance(cursor_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(cursor_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.twinsession_advance(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    close() {
+        wasm.twinsession_close(this.__wbg_ptr);
+    }
+    /**
+     * @param {LivePrintPlan} plan
+     * @param {string} palette_json
+     * @returns {TwinSession}
+     */
+    static fromPlan(plan, palette_json) {
+        _assertClass(plan, LivePrintPlan);
+        const ptr0 = passStringToWasm0(palette_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.twinsession_fromPlan(plan.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return TwinSession.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} target_layer
+     * @returns {string}
+     */
+    layerCutoff(target_layer) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.twinsession_layerCutoff(this.__wbg_ptr, target_layer);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {Float32Array} ray_origin
+     * @param {Float32Array} ray_dir
+     * @returns {number}
+     */
+    pickPrism(ray_origin, ray_dir) {
+        const ptr0 = passArrayF32ToWasm0(ray_origin, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArrayF32ToWasm0(ray_dir, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.twinsession_pickPrism(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @returns {Uint8Array}
+     */
+    prepareExcludePrisms() {
+        const ret = wasm.twinsession_prepareExcludePrisms(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @param {number} max_verts
+     * @returns {Uint8Array}
+     */
+    prepareGhost(max_verts) {
+        const ret = wasm.twinsession_prepareGhost(this.__wbg_ptr, max_verts);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @param {number} chunk_id
+     * @returns {Uint8Array}
+     */
+    prepareRibbonChunk(chunk_id) {
+        const ret = wasm.twinsession_prepareRibbonChunk(this.__wbg_ptr, chunk_id);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @param {number} start_byte
+     * @param {Uint8Array} chunk
+     */
+    pushWindow(start_byte, chunk) {
+        const ptr0 = passArray8ToWasm0(chunk, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.twinsession_pushWindow(this.__wbg_ptr, start_byte, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {string} palette_json
+     */
+    setPalette(palette_json) {
+        const ptr0 = passStringToWasm0(palette_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.twinsession_setPalette(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+}
+if (Symbol.dispose) TwinSession.prototype[Symbol.dispose] = TwinSession.prototype.free;
+
+/**
  * @returns {string}
  */
 export function core_info() {
@@ -478,10 +667,27 @@ const LivePrintPlanFinalization = (typeof FinalizationRegistry === 'undefined')
 const ShortTowerVerifierFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_shorttowerverifier_free(ptr, 1));
+const TwinSessionFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_twinsession_free(ptr, 1));
+
+function _assertClass(instance, klass) {
+    if (!(instance instanceof klass)) {
+        throw new Error(`expected instance of ${klass.name}`);
+    }
+}
 
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedFloat32ArrayMemory0 = null;
+function getFloat32ArrayMemory0() {
+    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
+        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -514,6 +720,13 @@ function passArray16ToWasm0(arg, malloc) {
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -595,6 +808,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedFloat32ArrayMemory0 = null;
     cachedUint16ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
